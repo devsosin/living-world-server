@@ -1,0 +1,21 @@
+{
+  "kind": "battle_snapshot",
+  "start": {
+    "battle_id": 7,
+    "map": { "width": 24.0, "height": 16.0 },
+    "tick_ms": 200,
+    "max_ticks": 150,
+    "units": [
+      { "id": 1, "side": "allied", "is_player": true, "max_hp": 60, "max_mp": 10 },
+      { "id": 2, "side": "hostile", "is_player": false, "max_hp": 40, "max_mp": 0 }
+    ]
+  },
+  "frame": {
+    "battle_id": 7,
+    "tick": 12,
+    "units": [
+      { "id": 1, "pos": [8.4, 8.0], "hp": 52, "mp": 10, "state": "idle" },
+      { "id": 2, "pos": [9.9, 8.0], "hp": 31, "mp": 0, "state": "idle" }
+    ]
+  }
+}

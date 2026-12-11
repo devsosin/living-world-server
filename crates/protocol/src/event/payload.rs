@@ -6,6 +6,7 @@ use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Tactic, Unit};
 use serde::{Deserialize, Serialize};
 
+use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::snapshot::Encounter;
 
 /// `{"kind": "...", "payload": {...}}` 로 직렬화된다.
@@ -36,6 +37,9 @@ pub enum EventBody {
     StateChanged {
         cause: StateChangeCause,
     },
+    /// 전투 시작. 이후 프레임은 이벤트가 아니다 (`BattleMessage`).
+    BattleStarted(BattleStartInfo),
+    BattleEnded(BattleEndInfo),
 }
 
 /// `StateChanged` 의 원인.

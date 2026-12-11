@@ -22,20 +22,36 @@ pub enum ErrorCode {
     SquadFull,
     /// 대상(장소·유닛·조우)이 없음 (404).
     TargetNotFound,
+    /// 전투를 찾을 수 없음 (404).
+    BattleNotFound,
+    /// 목표가 스킬·테이밍 사거리 밖 (422).
+    OutOfRange,
+    /// 스킬·테이밍이 재사용 대기 중 (422).
+    OnCooldown,
+    /// MP 부족 (422).
+    NotEnoughMp,
+    /// 플레이어 캐릭터가 아닌 유닛을 직접 조작하려 함 (422).
+    NotPlayerUnit,
+    /// 이미 끝난 전투 (409).
+    BattleEnded,
 }
 
 impl ErrorCode {
     /// 이 코드가 돌려줄 HTTP 상태 코드.
     pub fn http_status(self) -> u16 {
         match self {
-            ErrorCode::StaleStateVersion => 409,
-            ErrorCode::TargetNotFound => 404,
+            ErrorCode::StaleStateVersion | ErrorCode::BattleEnded => 409,
+            ErrorCode::TargetNotFound | ErrorCode::BattleNotFound => 404,
             ErrorCode::IdempotencyKeyConflict
             | ErrorCode::InvalidAction
             | ErrorCode::NotAdjacent
             | ErrorCode::AlreadyMoving
             | ErrorCode::NotMoving
-            | ErrorCode::SquadFull => 422,
+            | ErrorCode::SquadFull
+            | ErrorCode::OutOfRange
+            | ErrorCode::OnCooldown
+            | ErrorCode::NotEnoughMp
+            | ErrorCode::NotPlayerUnit => 422,
         }
     }
 }

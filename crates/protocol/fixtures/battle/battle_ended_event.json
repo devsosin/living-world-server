@@ -1,0 +1,11 @@
+{
+  "seq": 52,
+  "state_version": 1251,
+  "text": "전투에서 승리했다.",
+  "kind": "battle_ended",
+  "payload": {
+    "battle_id": 7,
+    "tick": 42,
+    "result": { "type": "victory", "experience": 30, "gold": 12, "drops": ["wolf_pelt"] }
+  }
+}

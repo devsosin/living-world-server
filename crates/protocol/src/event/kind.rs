@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::payload::EventBody;
 
-/// 이벤트 `kind`. 전투 시작·종료·프레임·테이밍 결과는 server#17 에서 더한다.
+/// 이벤트 `kind`. 전투 시작·종료는 확정 이벤트다. 프레임은 이벤트가 아니다 (`battle` 모듈).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EventKind {
@@ -14,6 +14,8 @@ pub enum EventKind {
     EncounterStarted,
     UnitEnlisted,
     StateChanged,
+    BattleStarted,
+    BattleEnded,
 }
 
 impl EventBody {
@@ -26,6 +28,8 @@ impl EventBody {
             EventBody::EncounterStarted { .. } => EventKind::EncounterStarted,
             EventBody::UnitEnlisted { .. } => EventKind::UnitEnlisted,
             EventBody::StateChanged { .. } => EventKind::StateChanged,
+            EventBody::BattleStarted(_) => EventKind::BattleStarted,
+            EventBody::BattleEnded(_) => EventKind::BattleEnded,
         }
     }
 }

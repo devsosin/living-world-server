@@ -1,0 +1,80 @@
+//! 전투 프레임: 매 틱 보내는 작은 메시지. `seq`·`state_version` 을 쓰지 않는다.
+
+use living_world_domain::EntityId;
+use serde::{Deserialize, Serialize};
+
+use super::id::BattleId;
+
+/// 유닛의 이번 틱 행동 상태.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitState {
+    Idle,
+    Moving,
+    Attacking,
+    /// 스킬 사용 중 (서버 입력 처리 server#16 이후 쓰인다).
+    Casting,
+    /// 쓰러짐 (HP 0). 이후 프레임에도 남는다.
+    Defeated,
+}
+
+/// 남은 재사용 대기(틱). `skill` 은 스킬 ID 문자열.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cooldown {
+    pub skill: String,
+    pub ticks: u32,
+}
+
+/// 유닛 한 명의 틱 끝 상태. 정적 정보는 시작 정보에 있다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FrameUnit {
+    pub id: EntityId,
+    /// `[x, y]`, 소수 둘째 자리.
+    pub pos: [f64; 2],
+    pub hp: u32,
+    pub mp: u32,
+    /// 재사용 대기 중인 스킬만. 없으면 생략한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cd: Vec<Cooldown>,
+    pub state: UnitState,
+}
+
+/// 이번 틱에 일어난 일. `type` 으로 구분한다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum FrameEvent {
+    /// 일반 공격. 빗나가면 `damage` 는 0.
+    Attacked {
+        attacker: EntityId,
+        target: EntityId,
+        hit: bool,
+        damage: u32,
+        target_hp: u32,
+    },
+    Defeated {
+        unit: EntityId,
+    },
+    SkillUsed {
+        unit: EntityId,
+        skill: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<EntityId>,
+    },
+    /// 테이밍 시도 결과.
+    TameAttempted {
+        unit: EntityId,
+        target: EntityId,
+        success: bool,
+    },
+}
+
+/// `{"kind": "battle_frame", ...}` 의 본문 (`kind` 는 [`BattleMessage`](super::BattleMessage) 가 붙인다).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BattleFrame {
+    pub battle_id: BattleId,
+    pub tick: u32,
+    pub units: Vec<FrameUnit>,
+    /// 이벤트가 없으면 생략한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<FrameEvent>,
+}
