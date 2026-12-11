@@ -1,20 +1,13 @@
-//! 순수 규칙: 전투, 포획, 이동, 확률 계산. I/O 를 하지 않는다.
+//! 순수 규칙: 전투, 포획, 이동, 확률 계산. I/O·시계 읽기를 하지 않는다 (시각·난수는 인자로 받는다).
+
+pub mod actions;
+pub mod movement;
+pub mod probability;
+pub mod random;
+pub mod state;
 
 pub use living_world_domain::EntityId;
-
-/// 확률을 0.0..=1.0 범위로 제한한다.
-pub fn clamp_probability(p: f64) -> f64 {
-    p.clamp(0.0, 1.0)
-}
+pub use probability::clamp_probability;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn probability_is_clamped() {
-        assert_eq!(clamp_probability(1.5), 1.0);
-        assert_eq!(clamp_probability(-0.2), 0.0);
-        assert_eq!(clamp_probability(0.4), 0.4);
-    }
-}
+mod tests;
