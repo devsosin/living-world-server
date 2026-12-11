@@ -1,0 +1,17 @@
+[package]
+name = "living-world-domain"
+description = "엔티티, 월드 상태, 이벤트 타입"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

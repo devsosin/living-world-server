@@ -1,0 +1,42 @@
+# Living World 서버
+
+AI 텍스트 RPG "살아 있는 세계"의 Rust 서버 저장소입니다. 지속되는 공유 월드를 서버가 권위 있게 관리하고, AI 호출과 무거운 계산은 별도 워커 프로세스로 분리합니다. 현재는 구조만 갖춘 골격 단계이며 게임 로직은 아직 없습니다. 설계는 `../docs/plan/world_ai_rpg_plan_v0.4.html` 의 9장을 따릅니다.
+
+## 구성
+
+### crates (공용 라이브러리)
+
+| crate | 역할 | 의존 |
+| --- | --- | --- |
+| `domain` | 개체, 월드 상태, 이벤트 타입 | - |
+| `rules` | 전투, 포획, 이동, 확률 계산. 순수 규칙이며 I/O 를 하지 않습니다 | domain |
+| `protocol` | Command / Job / Result / Event 타입 | domain |
+| `storage` | DB, outbox, 작업 큐 (DB 코드는 아직 없습니다) | domain, protocol |
+| `ai-client` | LLM API 어댑터와 응답 스키마 (HTTP 코드는 아직 없습니다) | domain (protocol 예정) |
+
+패키지 이름은 `living-world-<crate>` 입니다. 앱 bin 은 아직 공용 crate 에 의존하지 않으며, 실제로 쓰는 시점에 의존성을 추가합니다. 의존 방향은 `rules` → `domain`, `protocol` → `domain`, `storage`·`ai-client` → `domain` + `protocol`, apps → 필요한 crate 입니다.
+
+### apps (실행 파일)
+
+| bin | 역할 |
+| --- | --- |
+| `world-server` | API, WebSocket, 월드 액터 |
+| `ai-worker` | AI 호출, 서술·전략 생성 |
+| `sim-worker` | 대규모 전투, 지역 시뮬레이션 |
+| `scheduler-worker` | 만료된 예약 이벤트를 명령으로 제출 |
+
+각 bin 은 같은 workspace 에서 독립적으로 빌드하고 배포합니다.
+
+## 빌드와 테스트
+
+`rust-toolchain.toml` 이 stable 도구 체인을 지정합니다.
+
+```sh
+cargo build --workspace
+cargo test --workspace
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo run -p world-server
+```
+
+로그 수준은 `RUST_LOG` 환경 변수로 조절합니다. 예: `RUST_LOG=debug cargo run -p world-server`
