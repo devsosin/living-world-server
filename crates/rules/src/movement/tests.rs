@@ -1,3 +1,4 @@
+use living_world_domain::character::Character;
 use living_world_domain::ids::{EncounterTableId, RouteId};
 use living_world_domain::time::{GameTime, Position};
 
@@ -189,7 +190,7 @@ fn stopped_after(seconds: u64) -> Position {
     cancel(&plan, GameTime(T0.0 + seconds)).unwrap().position()
 }
 
-fn character_stopped(position: Position) -> living_world_domain::character::Character {
+fn character_stopped(position: Position) -> Character {
     let mut character = character_at("a");
     character.position = position;
     character
