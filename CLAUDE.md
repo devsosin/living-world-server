@@ -1,56 +1,81 @@
-# living-world-server
+# living-world-server — Rust workspace for the "Living World" AI text RPG
 
-Rust Cargo workspace for the "Living World" AI text RPG server. Public, MIT. Skeleton only (no game logic yet) — it lives on branch `agent/261211-161210` until merged into `develop`.
+Server side of a persistent shared world. Public, MIT. Skeleton stage: crates and apps exist, no game logic yet. Workspace context: this repo is `server/` in the Living World workspace; paths marked *(workspace)* are outside this repo.
 
-## Layout (from the skeleton)
+## Stack
+
+| Area | Choice |
+|---|---|
+| Language / toolchain | Rust (edition 2024, `rust-toolchain.toml`), host `cargo` |
+| Shape | Cargo workspace, 4 deploy units (apps) + 5 lib crates |
+| HTTP / DB (planned) | Axum + SQLx + PostgreSQL 16, SQLx migrations in root `migrations/` (not created yet) |
+| AI / LLM | adapters in Rust (`ai-client`), no separate Python server; output is validated before use |
+| Package names | `living-world-<crate>` for libs, app crates use their folder name |
+
+## Structure
 
 ```text
-Cargo.toml            # workspace, edition 2024, shared lints (unsafe forbidden)
-rust-toolchain.toml
-crates/
-├── domain/     # entities, world state, event types
-├── rules/      # combat, capture, movement, probability — pure, no I/O
-├── protocol/   # Command / Job / Result / Event types
-├── storage/    # DB, outbox, job queue (no DB code yet)
-└── ai-client/  # LLM API adapter, response schemas (no HTTP yet)
-apps/
-├── world-engine/      # auth, world actors, resolution, state commits, API/WebSocket — only bin that commits authoritative state
-├── ai-worker/         # AI calls, narration/strategy generation
-├── sim-worker/        # large battles, regional simulation
-└── scheduler-worker/  # submits expired scheduled events as commands
+Cargo.toml   # [workspace] members, [workspace.dependencies], [workspace.lints]
+clippy.toml  # harness clippy settings
+crates/      # libs
+  domain/      # entities, world state, event types
+  rules/       # combat, capture, movement, probability — pure, no I/O
+  protocol/    # Command / Job / Result / Event contracts
+  storage/     # DB, outbox, job queue (no DB code yet)
+  ai-client/   # LLM API adapter, response schemas (no HTTP yet)
+apps/        # bins (one deploy unit each)
+  world-engine/      # auth, world actors, resolution, state commits, API/WebSocket
+  ai-worker/         # AI calls, narration/strategy generation
+  sim-worker/        # large battles, regional simulation
+  scheduler-worker/  # submits expired scheduled events as commands
+scripts/verify.sh    # local merge gate
 ```
 
-Package names are `living-world-<crate>`. Dependency direction: `rules`/`protocol` → `domain`; `storage`/`ai-client` → `domain` + `protocol`; apps → what they need.
+Dependency direction (lib crates point down, apps point at libs, never at each other):
 
-## Rules
+- `domain` depends on no workspace crate.
+- `rules` → `domain` only. **Pure**: no I/O, no clock, no randomness source of its own, so results are deterministic and testable.
+- `protocol` → `domain`. `storage` and `ai-client` → `domain` + `protocol`. Neither `rules` nor `domain` may depend on `storage` or `ai-client`.
+- **A bin crate never depends on another bin crate**; shared code moves into a lib crate (CLEAN_ARCHITECTURE §7).
+- Storage and AI crates know no web framework (no Axum types); HTTP stays in `world-engine`.
 
-- **Server is authoritative; AI only proposes.** Workers compute/propose and submit to `world-engine`, which validates and commits exactly once. Never commit state from workers or trust AI output unvalidated.
-- Specs live in `../docs/design/` (relative to the workspace): `13-server-architecture.md`, `14-server-concurrency.md`, `15-data-and-contracts.md`, `07-ai-layers.md`. Change the docs first, then code.
-- `rules` stays pure (no I/O) so it is deterministic and testable.
-- Stack for new work: Axum + SQLx + PostgreSQL; AI/LLM calls are adapters in Rust (no separate Python server). Never edit applied migrations (sqlx rejects the checksum).
-- Do not commit `target/`.
+Authority rules (specs: `docs/design/13-server-architecture.md`, `14-server-concurrency.md`, `15-data-and-contracts.md`, `07-ai-layers.md`, all *(workspace)*; change docs first, then code):
 
-## Commands
+- **Only `world-engine` validates and commits authoritative state**, exactly once. `ai-worker`, `sim-worker` and `scheduler-worker` compute or propose and **submit results/commands** to it; they never write world state themselves.
+- **AI only proposes**: parse into typed structures, validate against `rules` before commit. Never trust unvalidated AI output.
+- Never edit an applied SQLx migration (sqlx rejects the checksum). Do not commit `target/`.
 
-Host has `cargo`. Run from the repo root:
+## Code rules
 
-```sh
-cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-scripts/verify.sh   # (planned) runs the three above; CI is local, no GitHub Actions
-```
+Code rules: harness `docs/rust/CODE_STYLE.md` and `CLEAN_ARCHITECTURE.md` (`docs/REPO_ARCHITECTURE.md` wins for layout, none exists yet). Follow them; do not restate them here.
+Find before you create: constants, helpers and external clients live under fixed names — grep `crates/*/src/<domain>/constants.rs`, `src/constants.rs`, `src/support/`, `src/integrations/` (CLEAN_ARCHITECTURE §8).
+Before a new feature or domain, look at an existing one of the same kind and follow its folder structure.
 
-(not verified: cargo commands were not run in this task; the skeleton is not on this branch.)
+- Apps: thin `main.rs` (config, runtime, logging, shutdown), logic in `lib.rs` modules; config from environment variables, fail fast on missing keys; non-zero exit on failure (CLEAN_ARCHITECTURE §3 "Executable").
+- Item order per CODE_STYLE §7 (`harness:code-order` skill): inner docs → `mod` → `use` → const/static → one block per type (definition → impl → trait impls → functions it calls) → `#[cfg(test)] mod tests` last. `use` at the top, no long paths in code, no glob imports.
+- Lints: `[workspace.lints]` in `Cargo.toml` (harness `lints.toml` set, plus `unsafe_code = "forbid"`) and `clippy.toml`; every member has `[lints] workspace = true`. Library-only lints (`missing_docs`, `print_stdout` …) stay off until a crate becomes a published lib.
+- Docs and comments in the code are Korean (existing skeleton); identifiers English.
 
-## Workflow
+## Branches
 
-- Branch flow: feature branch → PR to `develop` → `develop` → `deploy` → `main` via PRs. Never commit to `develop`, `deploy` or `main` directly; no force-push.
-- Run `scripts/verify.sh` (or the commands above) before opening a PR.
-- Deployment is out of scope for now.
+`develop` (default branch) ← work branches `<type>/<id>-<summary>`; PRs target `develop`. Release: PR `develop` → `deploy`, then PR `deploy` → `main` with no other changes. No GitHub Actions: CI is local only, deployment is out of scope.
+
+## Checks
+
+| Command | What |
+|---|---|
+| `scripts/verify.sh` | all of the below in order; DB steps are skipped until `migrations/` exists; prints the PR body summary |
+| `cargo fmt --all --check` | format |
+| `cargo clippy --workspace --all-targets -- -D warnings` | lint |
+| `cargo test --workspace` | tests |
+| `harness:code-order` skill on `crates apps` | item order; a reorder is its own `style:` commit |
+
+Every PR, the release PR into `deploy` included: `scripts/verify.sh` passes before opening it (re-run after each push) and its summary goes into the PR body. No CI runs on PRs.
+
+Refactoring: clippy → find references → `ponytail:ponytail-audit` (Skill tool) → Graphify only if needed (output in `/tmp`).
 
 ## Issues
 
-- File issues here with `harness:github-issue` (config `.claude/github-issue.yml`, prefix SRV); one issue = one PR; larger work = epic + sub-issues. PR title = issue title, `Closes #N`.
-- Labels: one `type:`, `area:`, `priority:` P0–P2, `status:` needs-decision / blocked. Milestones `PHASE 0`–`PHASE 4` (from `docs/design/17-mvp-roadmap.md`).
+- File issues here with `harness:github-issue` (config `.claude/github-issue.yml`, prefix SRV, base `develop`); one issue = one PR; larger work = epic + sub-issues. PR title = issue title, `Closes #N`. Set `code_order: { rust: [crates, apps] }` and `verify: [scripts/verify.sh]` in that config.
+- Labels: one `type:`, `area:` (engine, rules, protocol, storage, ai, sim, scheduler), `priority:` P0–P2, `status:` needs-decision / blocked. Milestones `PHASE 0`–`PHASE 4` (from `docs/design/17-mvp-roadmap.md` *(workspace)*).
 - Cross-repo work: one issue per repo, linked both ways, each linking the `docs/design/…` file. Templates arrive with branch `chore/github-issue-setup`.
