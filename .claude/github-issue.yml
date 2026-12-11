@@ -11,6 +11,10 @@ labels:
       color: 5319e7
       description: engine
       when: apps/world-engine 가 대상일 때
+    - name: "area:domain"
+      color: 5319e7
+      description: domain
+      when: crates/domain 이 대상일 때
     - name: "area:rules"
       color: 5319e7
       description: rules
