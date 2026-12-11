@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 living-world-domain.workspace = true
+living-world-rules.workspace = true
 serde.workspace = true
 
 [lints]

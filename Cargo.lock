@@ -68,6 +68,7 @@ name = "living-world-protocol"
 version = "0.1.0"
 dependencies = [
  "living-world-domain",
+ "living-world-rules",
  "serde",
  "serde_json",
 ]

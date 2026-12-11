@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// 행동 ID. 조회 전용 `inspect` 는 읽기라 포함하지 않는다. 전투 입력은 server#17 에서 더한다.
+/// 행동 ID. 조회 전용 `inspect` 는 읽기라 포함하지 않는다. 전투 입력은 `BattleInput`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ActionId {

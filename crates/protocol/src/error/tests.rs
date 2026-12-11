@@ -17,6 +17,12 @@ fn codes_map_to_design_http_statuses() {
         (ErrorCode::NotMoving, "NOT_MOVING", 422),
         (ErrorCode::SquadFull, "SQUAD_FULL", 422),
         (ErrorCode::TargetNotFound, "TARGET_NOT_FOUND", 404),
+        (ErrorCode::BattleNotFound, "BATTLE_NOT_FOUND", 404),
+        (ErrorCode::OutOfRange, "OUT_OF_RANGE", 422),
+        (ErrorCode::OnCooldown, "ON_COOLDOWN", 422),
+        (ErrorCode::NotEnoughMp, "NOT_ENOUGH_MP", 422),
+        (ErrorCode::NotPlayerUnit, "NOT_PLAYER_UNIT", 422),
+        (ErrorCode::BattleEnded, "BATTLE_ENDED", 409),
     ];
     for (code, name, status) in table {
         assert_eq!(serde_json::to_value(code).unwrap(), Value::from(name));

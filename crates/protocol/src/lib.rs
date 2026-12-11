@@ -1,4 +1,4 @@
-//! 서버·클라이언트·워커가 함께 쓰는 계약(wire 타입): 행동 요청·응답, 오류, 확정 이벤트, 스냅샷.
+//! 서버·클라이언트·워커가 함께 쓰는 계약(wire 타입): 행동 요청·응답, 오류, 확정 이벤트, 스냅샷, 전투 프레임·입력.
 //!
 //! 이 crate 는 `domain` 만 알고 I/O 가 없다. 모든 JSON 필드는 `snake_case`, 열거형 값은
 //! `snake_case`(오류 코드만 `SCREAMING_SNAKE_CASE`), 게임 시각은 게임 초 단위 정수다.
@@ -8,6 +8,7 @@
 //! 필드·열거형 값 추가는 올리지 않으며, 클라이언트는 모르는 필드를 무시한다.
 
 pub mod action;
+pub mod battle;
 pub mod error;
 pub mod event;
 pub mod job;
@@ -15,6 +16,11 @@ pub mod snapshot;
 mod version;
 
 pub use action::{ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse};
+pub use battle::{
+    BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleEndInfo, BattleFrame,
+    BattleId, BattleInput, BattleMessage, BattleResult, BattleSide, BattleSnapshot,
+    BattleStartInfo,
+};
 pub use error::{ApiError, ErrorCode};
 pub use event::{EventBody, EventKind, StateChangeCause, WorldEvent};
 pub use job::{JobId, JobTarget};

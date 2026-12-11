@@ -35,7 +35,7 @@ Dependency direction (lib crates point down, apps point at libs, never at each o
 
 - `domain` depends on no workspace crate.
 - `rules` → `domain` only. **Pure**: no I/O, no clock, no randomness source of its own, so results are deterministic and testable.
-- `protocol` → `domain`. `storage` and `ai-client` → `domain` + `protocol`. Neither `rules` nor `domain` may depend on `storage` or `ai-client`.
+- `protocol` → `domain` + `rules` (only to convert `rules::battle` types to wire types; no logic).
 - **A bin crate never depends on another bin crate**; shared code moves into a lib crate (CLEAN_ARCHITECTURE §7).
 - Storage and AI crates know no web framework (no Axum types); HTTP stays in `world-engine`.
 
