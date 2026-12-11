@@ -1,0 +1,31 @@
+//! 스냅샷 본문.
+
+use living_world_domain::character::Character;
+use living_world_domain::map::GameMap;
+use living_world_domain::unit::{Army, Tactic};
+use serde::{Deserialize, Serialize};
+
+use super::clock::WorldClock;
+use super::encounter::Encounter;
+use super::movement::Movement;
+use crate::action::ActionId;
+use crate::version::{EventSeq, StateVersion};
+
+/// 이 플레이어가 보는 확정 상태 전체.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Snapshot {
+    /// 이 스냅샷에 반영된 마지막 이벤트 순번. 이후 `seq` 부터 이어 받는다.
+    pub seq: EventSeq,
+    pub state_version: StateVersion,
+    pub clock: WorldClock,
+    pub map: GameMap,
+    pub character: Character,
+    pub army: Army,
+    pub tactic: Tactic,
+    /// 이동 중이 아니면 `null`.
+    pub movement: Option<Movement>,
+    /// 조우 중이 아니면 `null`.
+    pub encounter: Option<Encounter>,
+    /// 지금 요청할 수 있는 행동.
+    pub available_actions: Vec<ActionId>,
+}

@@ -1,30 +1,22 @@
-//! 프로세스 간 계약: Command / Job / Result / Event.
+//! 서버·클라이언트·워커가 함께 쓰는 계약(wire 타입): 행동 요청·응답, 오류, 확정 이벤트, 스냅샷.
+//!
+//! 이 crate 는 `domain` 만 알고 I/O 가 없다. 모든 JSON 필드는 `snake_case`, 열거형 값은
+//! `snake_case`(오류 코드만 `SCREAMING_SNAKE_CASE`), 게임 시각은 게임 초 단위 정수다.
+//! TypeScript 로 옮기기 쉽도록 태그가 있는 열거형은 `type`/`kind`/`status` 한 필드로 구분한다.
+//!
+//! **버전 규칙**: 필드·값을 지우거나 의미를 바꾸면 [`PROTOCOL_VERSION`] 을 올린다.
+//! 필드·열거형 값 추가는 올리지 않으며, 클라이언트는 모르는 필드를 무시한다.
 
-use living_world_domain::EntityId;
-use serde::{Deserialize, Serialize};
+pub mod action;
+pub mod error;
+pub mod event;
+pub mod job;
+pub mod snapshot;
+mod version;
 
-/// 작업을 식별하는 ID.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct JobId(pub u64);
-
-/// 작업이 다루는 대상 개체 참조.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct JobTarget {
-    pub job: JobId,
-    pub entity: EntityId,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn job_target_roundtrips_through_json() {
-        let t = JobTarget {
-            job: JobId(1),
-            entity: EntityId(2),
-        };
-        let json = serde_json::to_string(&t).unwrap();
-        assert_eq!(serde_json::from_str::<JobTarget>(&json).unwrap(), t);
-    }
-}
+pub use action::{ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse};
+pub use error::{ApiError, ErrorCode};
+pub use event::{EventBody, EventKind, StateChangeCause, WorldEvent};
+pub use job::{JobId, JobTarget};
+pub use snapshot::{Encounter, Movement, Snapshot, WorldClock};
+pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};

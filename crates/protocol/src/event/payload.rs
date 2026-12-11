@@ -1,0 +1,48 @@
+//! 이벤트 본문: `kind` 와 `payload` 가 한 열거형으로 묶인다.
+
+use living_world_domain::EntityId;
+use living_world_domain::ids::{LocationId, RouteId};
+use living_world_domain::time::GameTime;
+use living_world_domain::unit::{Tactic, Unit};
+use serde::{Deserialize, Serialize};
+
+use crate::snapshot::Encounter;
+
+/// `{"kind": "...", "payload": {...}}` 로 직렬화된다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "payload", rename_all = "snake_case")]
+pub enum EventBody {
+    MoveStarted {
+        route: RouteId,
+        from: LocationId,
+        to: LocationId,
+        started_at_seconds: GameTime,
+        arrives_at_seconds: GameTime,
+    },
+    MoveCompleted {
+        location: LocationId,
+    },
+    /// 출발 지점으로 되돌아갔다.
+    MoveCancelled {
+        returned_to: LocationId,
+    },
+    EncounterStarted {
+        encounter: Encounter,
+    },
+    UnitEnlisted {
+        unit: Unit,
+    },
+    /// 위의 종류에 속하지 않는 상태 변경.
+    StateChanged {
+        cause: StateChangeCause,
+    },
+}
+
+/// `StateChanged` 의 원인.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum StateChangeCause {
+    Rested { hp: u32, mp: u32 },
+    UnitReleased { unit_id: EntityId },
+    TacticSet { tactic: Tactic },
+}

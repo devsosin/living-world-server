@@ -1,0 +1,143 @@
+use living_world_domain::EntityId;
+use living_world_domain::ids::{LocationId, MonsterSpeciesId, RouteId};
+use living_world_domain::time::GameTime;
+use living_world_domain::unit::Tactic;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::snapshot::Encounter;
+
+fn envelope(body: EventBody) -> WorldEvent {
+    WorldEvent {
+        seq: crate::EventSeq(5),
+        state_version: crate::StateVersion(1249),
+        text: "서술".into(),
+        body,
+    }
+}
+
+fn roundtrip(event: &WorldEvent) -> Value {
+    let value = serde_json::to_value(event).unwrap();
+    assert_eq!(
+        &serde_json::from_value::<WorldEvent>(value.clone()).unwrap(),
+        event
+    );
+    value
+}
+
+#[test]
+fn envelope_has_seq_kind_payload_state_version() {
+    let event = envelope(EventBody::MoveStarted {
+        route: RouteId::new("gate_forest"),
+        from: LocationId::new("gate"),
+        to: LocationId::new("north_forest"),
+        started_at_seconds: GameTime(100),
+        arrives_at_seconds: GameTime(1900),
+    });
+    assert_eq!(
+        roundtrip(&event),
+        json!({
+            "seq": 5,
+            "state_version": 1249,
+            "text": "서술",
+            "kind": "move_started",
+            "payload": {
+                "route": "gate_forest",
+                "from": "gate",
+                "to": "north_forest",
+                "started_at_seconds": 100,
+                "arrives_at_seconds": 1900
+            }
+        })
+    );
+}
+
+#[test]
+fn every_kind_roundtrips_and_matches_body() {
+    let bodies = [
+        (
+            EventBody::MoveCompleted {
+                location: LocationId::new("north_forest"),
+            },
+            EventKind::MoveCompleted,
+            "move_completed",
+        ),
+        (
+            EventBody::MoveCancelled {
+                returned_to: LocationId::new("gate"),
+            },
+            EventKind::MoveCancelled,
+            "move_cancelled",
+        ),
+        (
+            EventBody::EncounterStarted {
+                encounter: Encounter {
+                    id: EntityId(9),
+                    species: MonsterSpeciesId::new("wolf"),
+                    name: "늑대".into(),
+                    tameable: true,
+                },
+            },
+            EventKind::EncounterStarted,
+            "encounter_started",
+        ),
+        (
+            EventBody::StateChanged {
+                cause: StateChangeCause::TacticSet {
+                    tactic: Tactic::Retreat,
+                },
+            },
+            EventKind::StateChanged,
+            "state_changed",
+        ),
+        (
+            EventBody::StateChanged {
+                cause: StateChangeCause::Rested { hp: 30, mp: 10 },
+            },
+            EventKind::StateChanged,
+            "state_changed",
+        ),
+        (
+            EventBody::StateChanged {
+                cause: StateChangeCause::UnitReleased {
+                    unit_id: EntityId(3),
+                },
+            },
+            EventKind::StateChanged,
+            "state_changed",
+        ),
+    ];
+    for (body, kind, name) in bodies {
+        assert_eq!(body.kind(), kind);
+        let value = roundtrip(&envelope(body));
+        assert_eq!(value["kind"], name);
+        assert_eq!(serde_json::to_value(kind).unwrap(), name);
+    }
+}
+
+#[test]
+fn unit_enlisted_carries_the_unit() {
+    use living_world_domain::stats::Stats;
+    use living_world_domain::unit::{Unit, UnitKind, UnitStatus};
+    let stats = Stats {
+        max_hp: 20,
+        max_mp: 0,
+        attack: 5,
+        defense: 2,
+        accuracy: 3,
+        evasion: 1,
+    };
+    let unit = Unit {
+        id: EntityId(4),
+        name: "늑대".into(),
+        kind: UnitKind::CapturedMonster {
+            species: MonsterSpeciesId::new("wolf"),
+        },
+        stats,
+        hp: 20,
+        status: UnitStatus::Ready,
+    };
+    let event = envelope(EventBody::UnitEnlisted { unit });
+    assert_eq!(event.body.kind(), EventKind::UnitEnlisted);
+    assert_eq!(roundtrip(&event)["payload"]["unit"]["id"], 4);
+}
