@@ -4,6 +4,7 @@ use living_world_domain::ids::LocationId;
 use living_world_domain::map::GameMap;
 
 use super::types::{ActionOption, InfoView};
+use crate::movement::{Stop, resume_options};
 
 /// `from` 에서 갈 수 있는(차단되지 않은) 인접 장소. 지도의 경로 순서를 따른다.
 pub(super) fn move_options<'a>(
@@ -27,4 +28,19 @@ pub(super) fn info_views() -> [ActionOption; 4] {
         ActionOption::View(InfoView::Army),
         ActionOption::View(InfoView::Log),
     ]
+}
+
+/// 경로 위 정지 지점에서 갈 수 있는 양 끝 노드 (`to` 쪽, `from` 쪽 순서, 남은 시간 올림).
+pub(super) fn stopped_options(
+    map: &GameMap,
+    stop: &Stop<'_>,
+) -> impl Iterator<Item = ActionOption> {
+    let route = stop.route.clone();
+    resume_options(map, stop)
+        .into_iter()
+        .map(move |(end, duration_minutes)| ActionOption::Move {
+            route: route.clone(),
+            to: end,
+            duration_minutes,
+        })
 }

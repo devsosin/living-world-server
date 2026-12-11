@@ -160,3 +160,18 @@ fn duplicate_catalog_ids_and_inconsistent_character_are_rejected() {
         Err(WorldError::InvalidCharacter(_))
     ));
 }
+
+#[test]
+fn starting_position_must_be_a_node() {
+    let mut world = world();
+    world.character.position = Position::StoppedOnRoute {
+        route: RouteId::new("r"),
+        from: LocationId::new("a"),
+        to: LocationId::new("b"),
+        traveled_seconds: 0,
+    };
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::InvalidCharacter(_))
+    ));
+}

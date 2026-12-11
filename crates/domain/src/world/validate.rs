@@ -59,7 +59,7 @@ impl StaticWorld {
         match &character.position {
             Position::AtNode { location } if self.map.location(location).is_some() => {}
             Position::AtNode { location } => return Err(unknown("장소", &location.0)),
-            Position::OnRoute { .. } => {
+            Position::OnRoute { .. } | Position::StoppedOnRoute { .. } => {
                 return Err(WorldError::InvalidCharacter("시작은 노드 위여야 한다"));
             }
         }

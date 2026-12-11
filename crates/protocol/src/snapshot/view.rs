@@ -22,7 +22,8 @@ pub struct Snapshot {
     pub character: Character,
     pub army: Army,
     pub tactic: Tactic,
-    /// 이동 중이 아니면 `null`.
+    /// 이동 중이 아니면 `null` (경로 위에서 멈춰 있어도 `null` — `character.position` 의
+    /// `stopped_on_route` 로 알 수 있다).
     pub movement: Option<Movement>,
     /// 조우 중이 아니면 `null`.
     pub encounter: Option<Encounter>,

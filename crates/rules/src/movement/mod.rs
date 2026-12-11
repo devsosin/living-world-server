@@ -7,6 +7,7 @@ mod encounter;
 mod errors;
 mod plan;
 mod progress;
+mod resume;
 mod types;
 
 pub use cancel::cancel;
@@ -14,6 +15,7 @@ pub use encounter::roll_encounter;
 pub use errors::MoveError;
 pub use plan::{current_move, plan_move};
 pub use progress::position_at;
+pub use resume::{Stop, resume_options};
 pub use types::{CancelOutcome, MovePlan, RoutePoint};
 
 #[cfg(test)]
