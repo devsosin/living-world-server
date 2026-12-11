@@ -1,0 +1,150 @@
+//! 전투 상태와 시작.
+
+use std::collections::HashSet;
+
+use living_world_domain::EntityId;
+use living_world_domain::stats::Stats;
+use living_world_domain::unit::Tactic;
+
+use super::config::BattleConfig;
+use super::constants::RULE_VERSION;
+use super::errors::BattleError;
+use super::geometry::Vec2;
+use super::outcome::BattleOutcome;
+use super::types::{BattleCommand, BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
+use crate::random::SeededRandom;
+
+/// 전투 중인 유닛 하나.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Combatant {
+    pub id: EntityId,
+    pub side: Side,
+    pub is_player_character: bool,
+    pub stats: Stats,
+    pub hp: u32,
+    pub mp: u32,
+    pub tactic: Tactic,
+    pub position: Vec2,
+    /// 다음 일반 공격까지 남은 틱.
+    pub attack_cooldown: u32,
+    pub bounty: Bounty,
+}
+
+impl Combatant {
+    pub fn is_alive(&self) -> bool {
+        self.hp > 0
+    }
+
+    /// 남은 HP 비율 (0.0..=1.0).
+    pub fn hp_ratio(&self) -> f64 {
+        if self.stats.max_hp == 0 {
+            return 0.0;
+        }
+        (f64::from(self.hp) / f64::from(self.stats.max_hp)).min(1.0)
+    }
+}
+
+/// 진행 중이거나 끝난 전투. 시드는 밖으로 공개하지 않고 `seed()` 로 서버 기록용으로만 읽는다.
+#[derive(Debug, Clone)]
+pub struct BattleState {
+    pub battle_id: BattleId,
+    pub config: BattleConfig,
+    pub tick: Tick,
+    pub units: Vec<Combatant>,
+    pub outcome: Option<BattleOutcome>,
+    pub(super) rule_version: u32,
+    pub(super) seed: u64,
+    pub(super) rng: SeededRandom,
+    pub(super) command_log: Vec<(Tick, BattleCommand)>,
+}
+
+impl BattleState {
+    /// 서버 기록용 시드 (클라이언트에 보내지 않는다).
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    /// 전투를 시작할 때의 규칙 버전.
+    pub fn rule_version(&self) -> u32 {
+        self.rule_version
+    }
+
+    /// 지금까지 적용된 `(틱, 명령)` 로그.
+    pub fn command_log(&self) -> &[(Tick, BattleCommand)] {
+        &self.command_log
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.outcome.is_some()
+    }
+}
+
+/// 참가자를 검증하고 진영별 시작 위치에 놓아 전투를 시작한다.
+pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
+    validate(&setup.participants)?;
+    let units = place(&setup.config, setup.participants);
+    Ok(BattleState {
+        battle_id: setup.battle_id,
+        config: setup.config,
+        tick: 0,
+        units,
+        outcome: None,
+        rule_version: RULE_VERSION,
+        seed: setup.seed,
+        rng: SeededRandom::new(setup.seed),
+        command_log: Vec::new(),
+    })
+}
+
+fn validate(participants: &[BattleParticipant]) -> Result<(), BattleError> {
+    let mut seen = HashSet::new();
+    if !participants.iter().all(|p| seen.insert(p.id.0)) {
+        return Err(BattleError::DuplicateUnit);
+    }
+    let mut players = participants.iter().filter(|p| p.is_player_character);
+    let player = players.next().ok_or(BattleError::NoPlayerCharacter)?;
+    if players.next().is_some() {
+        return Err(BattleError::MultiplePlayerCharacters);
+    }
+    if player.side != Side::Allied {
+        return Err(BattleError::PlayerNotAllied);
+    }
+    if !participants.iter().any(|p| p.side == Side::Hostile) {
+        return Err(BattleError::NoOpponent);
+    }
+    Ok(())
+}
+
+/// 아군은 왼쪽, 적은 오른쪽 가장자리 안쪽에 세로로 고르게 놓는다.
+fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Combatant> {
+    let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
+    let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
+    let (mut next_allied, mut next_hostile) = (0usize, 0usize);
+    participants
+        .into_iter()
+        .map(|p| {
+            let (x, index, total) = match p.side {
+                Side::Allied => (config.spawn_margin, &mut next_allied, allied),
+                Side::Hostile => (
+                    config.map_width - config.spawn_margin,
+                    &mut next_hostile,
+                    hostile,
+                ),
+            };
+            *index += 1;
+            let y = config.map_height * *index as f64 / (total + 1) as f64;
+            Combatant {
+                id: p.id,
+                side: p.side,
+                is_player_character: p.is_player_character,
+                stats: p.stats,
+                hp: p.hp.min(p.stats.max_hp),
+                mp: p.mp.min(p.stats.max_mp),
+                tactic: p.tactic,
+                position: Vec2::new(x, y),
+                attack_cooldown: 0,
+                bounty: p.bounty,
+            }
+        })
+        .collect()
+}

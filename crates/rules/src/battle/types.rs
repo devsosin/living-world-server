@@ -1,0 +1,77 @@
+//! 전투 입력 타입: 참가자, 보상, 명령 자리.
+
+use living_world_domain::EntityId;
+use living_world_domain::ids::ItemId;
+use living_world_domain::stats::Stats;
+use living_world_domain::unit::Tactic;
+
+use super::config::BattleConfig;
+
+/// 전투 시작 후 지난 틱 번호 (첫 틱은 1).
+pub type Tick = u32;
+
+/// 전투 ID. 승리 보상은 전투 ID 당 한 번만 지급한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct BattleId(pub u64);
+
+/// 진영.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    /// 플레이어 캐릭터와 부대.
+    Allied,
+    /// 적.
+    Hostile,
+}
+
+/// 쓰러뜨렸을 때 얻는 보상 (적 참가자 단위, 드롭은 확정 목록).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Bounty {
+    pub experience: u32,
+    pub gold: u32,
+    pub drops: Vec<ItemId>,
+}
+
+/// 전투 참가자. 시작 위치는 서버가 정한다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BattleParticipant {
+    pub id: EntityId,
+    pub side: Side,
+    pub is_player_character: bool,
+    pub stats: Stats,
+    pub hp: u32,
+    pub mp: u32,
+    pub tactic: Tactic,
+    pub bounty: Bounty,
+}
+
+/// 전투 시작에 필요한 모든 입력. 같은 `BattleSetup` 과 같은 명령 로그면 같은 결과가 나온다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BattleSetup {
+    pub battle_id: BattleId,
+    pub seed: u64,
+    pub config: BattleConfig,
+    pub participants: Vec<BattleParticipant>,
+}
+
+impl BattleSetup {
+    /// 기본 수치로 만든다.
+    pub fn new(
+        battle_id: BattleId,
+        seed: u64,
+        participants: Vec<BattleParticipant>,
+    ) -> BattleSetup {
+        BattleSetup {
+            battle_id,
+            seed,
+            config: BattleConfig::default(),
+            participants,
+        }
+    }
+}
+
+/// 플레이어 입력 명령의 자리. 이동·스킬·테이밍은 server#16, 테이밍 판정은 server#8 이 변형을 더한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BattleCommand {
+    /// 직접 입력을 끝내고 자동 행동으로 돌아간다. 지금은 로그에만 남는다.
+    ResumeAuto,
+}
