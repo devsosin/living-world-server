@@ -1,0 +1,20 @@
+//! 정적 월드 로딩·검증 오류.
+
+use thiserror::Error;
+
+use crate::map::MapError;
+
+/// 정적 월드 로딩·검증 실패.
+#[derive(Debug, Error)]
+pub enum WorldError {
+    #[error("정적 월드 JSON 을 읽을 수 없다: {0}")]
+    Parse(#[from] serde_json::Error),
+    #[error("지도 검증 실패: {0}")]
+    Map(#[from] MapError),
+    #[error("{kind} ID 중복: {id}")]
+    Duplicate { kind: &'static str, id: String },
+    #[error("존재하지 않는 {kind} 참조: {id}")]
+    UnknownReference { kind: &'static str, id: String },
+    #[error("시작 캐릭터가 올바르지 않다: {0}")]
+    InvalidCharacter(&'static str),
+}

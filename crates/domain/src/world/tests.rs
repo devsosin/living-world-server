@@ -1,0 +1,162 @@
+use super::*;
+use crate::character::{SkillKind, exp_for_level};
+use crate::ids::{EncounterTableId, LocationId, RouteId, SkillId};
+use crate::map::MapError;
+use crate::time::{CalendarTime, Position};
+
+fn world() -> StaticWorld {
+    static_world().unwrap()
+}
+
+#[test]
+fn starting_state_matches_the_ui_mockup_except_for_the_army() {
+    let world = world();
+    let hero = &world.character;
+    assert_eq!((hero.name.as_str(), hero.level), ("레온", 4));
+    assert_eq!((hero.hp, hero.stats.max_hp), (82, 100));
+    assert_eq!((hero.mp, hero.stats.max_mp), (30, 40));
+    assert_eq!((hero.gold, hero.food), (120, 24));
+    assert_eq!(
+        hero.position,
+        Position::AtNode {
+            location: world.start_location.clone()
+        }
+    );
+    assert_eq!(world.start_location, LocationId::new("gate"));
+    assert!(hero.exp >= exp_for_level(4));
+    assert_eq!(
+        (world.army.used_slots(), world.army.capacity()),
+        (0, 8),
+        "솔로 시작"
+    );
+}
+
+#[test]
+fn start_time_is_year_3_day_12_morning() {
+    let expected = CalendarTime {
+        year: 3,
+        day: 12,
+        hour: 8,
+        minute: 40,
+        second: 0,
+    };
+    assert_eq!(world().start_time.to_calendar(), expected);
+}
+
+#[test]
+fn map_is_phase0_sized_with_gate_to_north_forest_in_30_minutes() {
+    let world = world();
+    assert!((3..=5).contains(&world.map.regions.len()));
+    assert!((5..=6).contains(&world.map.locations.len()));
+    let from = LocationId::new("gate");
+    let to = LocationId::new("north_forest");
+    let (route, _) = world
+        .map
+        .neighbors(&from)
+        .find(|(_, end)| **end == to)
+        .unwrap();
+    assert_eq!(route.duration_minutes, 30);
+    assert!(world.map.regions.iter().any(|r| r.contested), "분쟁 지역");
+}
+
+#[test]
+fn species_table_has_two_capturable_and_one_non_capturable() {
+    let world = world();
+    let capturable = world.species.iter().filter(|s| s.capturable).count();
+    assert_eq!(capturable, 2);
+    assert!(world.species.iter().any(|s| !s.capturable));
+    assert!(
+        world
+            .species
+            .iter()
+            .all(|s| s.capturable || s.base_capture_rate == 0.0),
+        "포획 불가 종의 기본률은 0"
+    );
+}
+
+#[test]
+fn character_has_fireball_with_mp_12_and_no_capture_tool() {
+    let world = world();
+    let fireball = world
+        .skills
+        .iter()
+        .find(|s| s.id == SkillId::new("fireball"))
+        .unwrap();
+    assert_eq!(fireball.kind, SkillKind::Active { mp_cost: 12 });
+    assert!(world.character.skills.contains(&fireball.id));
+    assert!(world.items.iter().all(|i| !i.id.0.contains("capture")));
+}
+
+#[test]
+fn json_roundtrip_preserves_the_world() {
+    let world = world();
+    let json = world.to_json().unwrap();
+    assert_eq!(StaticWorld::from_json(&json).unwrap(), world);
+}
+
+#[test]
+fn invalid_json_is_a_parse_error() {
+    assert!(matches!(
+        StaticWorld::from_json("{}"),
+        Err(WorldError::Parse(_))
+    ));
+}
+
+#[test]
+fn broken_graph_is_rejected_by_the_world_loader() {
+    let mut broken = world();
+    broken
+        .map
+        .routes
+        .retain(|r| r.id != RouteId::new("gate_east_road"));
+    broken
+        .map
+        .routes
+        .retain(|r| r.id != RouteId::new("east_road_gorge"));
+    let json = broken.to_json().unwrap();
+    assert!(matches!(
+        StaticWorld::from_json(&json),
+        Err(WorldError::Map(MapError::Unreachable(_)))
+    ));
+}
+
+#[test]
+fn dangling_references_are_rejected() {
+    let mut world = world();
+    world.map.locations[1].encounter_table = Some(EncounterTableId::new("nope"));
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::UnknownReference {
+            kind: "조우 테이블",
+            ..
+        })
+    ));
+    let mut world = self::world();
+    world.character.skills.push(SkillId::new("nope"));
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::UnknownReference { kind: "스킬", .. })
+    ));
+}
+
+#[test]
+fn duplicate_catalog_ids_and_inconsistent_character_are_rejected() {
+    let mut world = world();
+    world.species.push(world.species[0].clone());
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::Duplicate { .. })
+    ));
+    let mut world = self::world();
+    world.character.level = 9;
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::InvalidCharacter(_))
+    ));
+    let mut world = self::world();
+    world.character.hp = world.character.stats.max_hp + 1;
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::InvalidCharacter(_))
+    ));
+}

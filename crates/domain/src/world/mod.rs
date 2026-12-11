@@ -1,0 +1,14 @@
+//! 정적 MVP 월드: 지도, 시작 캐릭터·부대, 몬스터 종 표. JSON 에서 읽어 검증한다.
+
+mod constants;
+mod errors;
+mod loader;
+mod types;
+mod validate;
+
+pub use errors::WorldError;
+pub use loader::static_world;
+pub use types::StaticWorld;
+
+#[cfg(test)]
+mod tests;

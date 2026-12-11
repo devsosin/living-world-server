@@ -1,0 +1,87 @@
+//! 지도 구성 요소 타입 (직렬화되는 정적 데이터).
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{EncounterTableId, LocationId, RegionId, RouteId};
+
+/// 지도 위 표시 좌표 (0~100 상대 좌표). 이동 진행 지점 보간에 쓰는 필수 값.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MapPoint {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl MapPoint {
+    /// `self` 에서 `other` 로 `fraction`(0~1) 만큼 간 지점.
+    pub fn lerp(self, other: MapPoint, fraction: f64) -> MapPoint {
+        MapPoint {
+            x: self.x + (other.x - self.x) * fraction,
+            y: self.y + (other.y - self.y) * fraction,
+        }
+    }
+}
+
+/// 장소의 성격.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LocationKind {
+    /// 시작 거점이 될 수 있는 안전한 마을·성문.
+    Settlement,
+    /// 숲·협곡 등 탐험 지역.
+    Wilderness,
+    /// 세력 거점.
+    Stronghold,
+    /// 교역로.
+    TradeRoad,
+}
+
+/// 넓은 지역(왕국, 숲 등).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Region {
+    pub id: RegionId,
+    pub name: String,
+    /// 위험도 (1 안전 ~ 5 극위험).
+    pub danger: u8,
+    /// 분쟁 지역 여부 (설계상 세력 영향력 표시용).
+    pub contested: bool,
+}
+
+/// 그래프의 노드.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Location {
+    pub id: LocationId,
+    pub name: String,
+    pub region: RegionId,
+    pub kind: LocationKind,
+    pub danger: u8,
+    /// 조우 테이블. 없으면 조우가 일어나지 않는다.
+    pub encounter_table: Option<EncounterTableId>,
+    pub point: MapPoint,
+}
+
+/// 그래프의 간선. 양방향이다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Route {
+    pub id: RouteId,
+    pub a: LocationId,
+    pub b: LocationId,
+    pub distance_km: u32,
+    /// 소요 게임 분.
+    pub duration_minutes: u32,
+    pub danger: u8,
+    /// 차단 여부 (런타임에 사건이 바꾼다).
+    pub blocked: bool,
+}
+
+impl Route {
+    /// `from` 의 반대편 끝. `from` 이 이 경로의 끝이 아니면 `None`.
+    pub fn other_end(&self, from: &LocationId) -> Option<&LocationId> {
+        if &self.a == from {
+            Some(&self.b)
+        } else if &self.b == from {
+            Some(&self.a)
+        } else {
+            None
+        }
+    }
+}
