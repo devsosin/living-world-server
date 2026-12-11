@@ -1,3 +1,5 @@
+# Config for harness:github-issue. Large work = epic + sub-issues (--parent), done by the skill itself, no extra keys.
+# Milestones (PHASE 0-4 / 설계 확정) are repo settings, not config keys.
 repo: devsosin/living-world-server
 language: ko
 title_format: "[{id}] {summary}"
@@ -43,4 +45,6 @@ labels:
     description: 선행 작업·외부 사유로 막힘
 verify:
   - scripts/verify.sh
+code_order:
+  rust: [crates, apps]
 decided: 2026-12-11
