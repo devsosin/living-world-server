@@ -20,12 +20,14 @@ AI 텍스트 RPG "살아 있는 세계"의 Rust 서버 저장소입니다. 지�
 
 | bin | 역할 |
 | --- | --- |
-| `world-server` | API, WebSocket, 월드 액터 |
+| `world-engine` | 설계 문서의 "Rust World Engine" 입니다. 인증, 월드 액터, 전투 판정, 상태 변경, 구독(API·WebSocket)을 맡으며 권위 있는 상태 변경은 이 bin 만 수행합니다 |
 | `ai-worker` | AI 호출, 서술·전략 생성 |
 | `sim-worker` | 대규모 전투, 지역 시뮬레이션 |
 | `scheduler-worker` | 만료된 예약 이벤트를 명령으로 제출 |
 
 각 bin 은 같은 workspace 에서 독립적으로 빌드하고 배포합니다.
+
+나머지 워커(`ai-worker`, `sim-worker`, `scheduler-worker`)는 계산·제안만 하고 결과를 `world-engine` 에 제출합니다. `world-engine` 이 결과를 검증해 단 한 번 커밋합니다.
 
 ## 빌드와 테스트
 
@@ -36,7 +38,11 @@ cargo build --workspace
 cargo test --workspace
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p world-server
+cargo run -p world-engine
 ```
 
-로그 수준은 `RUST_LOG` 환경 변수로 조절합니다. 예: `RUST_LOG=debug cargo run -p world-server`
+로그 수준은 `RUST_LOG` 환경 변수로 조절합니다. 예: `RUST_LOG=debug cargo run -p world-engine`
+
+## 라이선스
+
+MIT 라이선스입니다. 자세한 내용은 `LICENSE` 를 참고하십시오.

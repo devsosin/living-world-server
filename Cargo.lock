@@ -402,7 +402,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "world-server"
+name = "world-engine"
 version = "0.1.0"
 dependencies = [
  "tokio",

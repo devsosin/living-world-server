@@ -1,6 +1,6 @@
 [package]
-name = "world-server"
-description = "world-server: API, WebSocket, 월드 액터"
+name = "world-engine"
+description = "world-engine: 인증, 월드 액터, 전투 판정, 상태 변경, 구독"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
