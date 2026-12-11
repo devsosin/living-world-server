@@ -1,0 +1,59 @@
+use living_world_domain::ids::{LocationId, RouteId};
+use living_world_domain::time::GameTime;
+use living_world_domain::unit::Tactic;
+use living_world_domain::world::static_world;
+use serde_json::json;
+
+use super::*;
+use crate::action::ActionId;
+use crate::version::{EventSeq, StateVersion};
+
+fn sample() -> Snapshot {
+    let world = static_world().unwrap();
+    Snapshot {
+        seq: EventSeq(12),
+        state_version: StateVersion(1248),
+        clock: WorldClock {
+            game_time_seconds: world.start_time,
+            time_scale: 6.0,
+            server_time_ms: 1_800_000_000_000,
+        },
+        map: world.map,
+        character: world.character,
+        army: world.army,
+        tactic: Tactic::default(),
+        movement: Some(Movement {
+            route: RouteId::new("r1"),
+            from: LocationId::new("gate"),
+            to: LocationId::new("north_forest"),
+            started_at_seconds: GameTime(100),
+            arrives_at_seconds: GameTime(1900),
+        }),
+        encounter: None,
+        available_actions: vec![ActionId::CancelMove],
+    }
+}
+
+#[test]
+fn snapshot_roundtrips_through_json() {
+    let snap = sample();
+    let text = serde_json::to_string(&snap).unwrap();
+    assert_eq!(serde_json::from_str::<Snapshot>(&text).unwrap(), snap);
+}
+
+#[test]
+fn snapshot_exposes_clock_and_movement_fields() {
+    let value = serde_json::to_value(sample()).unwrap();
+    assert_eq!(value["clock"]["time_scale"], 6.0);
+    assert!(value["clock"]["game_time_seconds"].is_u64());
+    assert_eq!(value["clock"]["server_time_ms"], 1_800_000_000_000_u64);
+    assert_eq!(
+        value["movement"],
+        json!({
+            "route": "r1", "from": "gate", "to": "north_forest",
+            "started_at_seconds": 100, "arrives_at_seconds": 1900
+        })
+    );
+    assert_eq!(value["encounter"], json!(null));
+    assert_eq!(value["tactic"], "balanced");
+}

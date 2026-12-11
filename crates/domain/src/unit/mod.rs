@@ -3,10 +3,12 @@
 mod army;
 mod constants;
 mod errors;
+mod tactic;
 mod types;
 
 pub use army::Army;
 pub use errors::ArmyError;
+pub use tactic::Tactic;
 pub use types::{Unit, UnitKind, UnitStatus};
 
 #[cfg(test)]
