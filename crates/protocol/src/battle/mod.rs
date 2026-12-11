@@ -20,7 +20,7 @@ mod message;
 mod response;
 mod start;
 
-pub use end::{BattleEndInfo, BattleResult};
+pub use end::{BattleEndInfo, BattleResult, TamedInfo};
 pub use frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
 pub use id::{BattleId, BattleSide};
 pub use input::{BattleActionRequest, BattleInput, Point};

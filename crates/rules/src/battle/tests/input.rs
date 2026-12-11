@@ -13,7 +13,7 @@ const SQUAD: EntityId = EntityId(3);
 fn battle() -> BattleState {
     let strong = stats(500, 10, 20);
     let mut p = duel(strong, strong);
-    p[1].tameable = true;
+    p[1].tame = Some(tameable());
     p.push(participant(3, Side::Allied, false, strong));
     start_battle(BattleSetup::new(BattleId(1), 7, p)).unwrap()
 }
@@ -121,7 +121,7 @@ fn taming_needs_a_tameable_foe_within_range_and_no_cooldown() {
     state.units[0].cooldowns.start(Ability::Tame, 1);
     assert_eq!(check(&state, tame), Err(CommandError::OnCooldown));
     state.units[0].cooldowns = Cooldowns::default();
-    state.units[1].tameable = false;
+    state.units[1].tame = None;
     assert_eq!(check(&state, tame), Err(CommandError::NotTameable));
     let on_squad = BattleCommand::Tame { target: SQUAD };
     assert_eq!(check(&state, on_squad), Err(CommandError::InvalidTarget));
@@ -237,4 +237,14 @@ fn same_seed_and_command_log_replay_identically() {
     let (c, ticks_c) = replay(mk(5), a.command_log()).unwrap();
     assert_eq!(ticks_a, ticks_c);
     assert_eq!(a.units, c.units);
+}
+
+#[test]
+fn taming_range_boundary_is_two_units() {
+    let mut state = battle();
+    let tame = BattleCommand::Tame { target: FOE };
+    place_foe(&mut state, constants::TAMING_RANGE);
+    assert_eq!(check(&state, tame), Ok(Accepted::Tame { target: FOE }));
+    place_foe(&mut state, constants::TAMING_RANGE + 0.01);
+    assert_eq!(check(&state, tame), Err(CommandError::OutOfRange));
 }

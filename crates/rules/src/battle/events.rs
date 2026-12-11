@@ -28,8 +28,12 @@ pub enum BattleEvent {
         target: Option<EntityId>,
         damage: u32,
     },
-    /// 테이밍 시도가 받아들여졌다 (조건·비용 처리 끝). 성공 판정은 server#8 이 잇는다.
-    TameRequested { unit: EntityId, target: EntityId },
+    /// 테이밍 시도와 판정 결과. 성공하면 대상은 전투에서 빠지고 `BattleState::tamed()` 에 남는다.
+    TameAttempted {
+        unit: EntityId,
+        target: EntityId,
+        success: bool,
+    },
 }
 
 /// 유닛 한 명의 틱 끝 상태.

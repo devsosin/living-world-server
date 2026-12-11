@@ -10,6 +10,7 @@ use crate::battle::{
     Ability, BattleId, BattleParticipant, BattleSetup, BattleState, Bounty, CommandError, Side,
     Vec2, start_battle, step,
 };
+use crate::capture::TameProfile;
 use crate::state::Engagement;
 use crate::tests::{character_at, line_map};
 
@@ -39,7 +40,12 @@ fn participant(id: u64, side: Side, role: Role) -> BattleParticipant {
         hp: 100,
         mp: 30,
         tactic: Tactic::default(),
-        tameable: role == Role::Tameable,
+        tame: (role == Role::Tameable).then_some(TameProfile {
+            species: None,
+            base_rate: 0.3,
+            resistance: 0.0,
+        }),
+        taming_skill: 0,
         bounty: Bounty::default(),
     }
 }

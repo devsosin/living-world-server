@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod battle;
+pub mod capture;
 pub mod movement;
 pub mod probability;
 pub mod random;

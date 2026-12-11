@@ -4,13 +4,14 @@ use living_world_domain::EntityId;
 
 use super::fixtures::*;
 use crate::battle::*;
+use crate::random::SeededRandom;
 
 const PLAYER: EntityId = EntityId(1);
 const FOE: EntityId = EntityId(2);
 
 fn close_duel() -> BattleState {
     let mut p = duel(stats(200, 10, 0), stats(200, 10, 0));
-    p[1].tameable = true;
+    p[1].tame = Some(tameable());
     let mut state = start_battle(BattleSetup::new(BattleId(1), 9, p)).unwrap();
     state.units[0].position = Vec2::new(6.0, 8.0);
     state.units[1].position = Vec2::new(10.0, 8.0);
@@ -129,16 +130,18 @@ fn a_fireball_that_kills_reports_the_defeat() {
 }
 
 #[test]
-fn an_accepted_tame_pays_the_cooldown_and_leaves_the_outcome_to_the_seam() {
+fn a_failed_tame_pays_the_cooldown_and_the_battle_goes_on() {
     let mut state = close_duel();
+    state.rng = SeededRandom::new(seed_for(0.3, false));
     state.units[1].position = Vec2::new(7.5, 8.0);
     let tame = BattleCommand::Tame { target: FOE };
     let result = step(&mut state, &[(1, tame)]).unwrap();
-    let requested = BattleEvent::TameRequested {
+    let attempted = BattleEvent::TameAttempted {
         unit: PLAYER,
         target: FOE,
+        success: false,
     };
-    assert!(result.events.contains(&requested));
+    assert!(result.events.contains(&attempted));
     assert_eq!(state.units[0].mp, 30);
     assert_eq!(
         state.units[1].hp, 200,
@@ -150,6 +153,7 @@ fn an_accepted_tame_pays_the_cooldown_and_leaves_the_outcome_to_the_seam() {
             .iter()
             .any(|c| c.ability == Ability::Tame)
     );
+    assert!(result.outcome.is_none() && state.tamed().is_empty());
     let again = step(&mut state, &[(2, tame)]).unwrap();
     assert_eq!(again.rejected, vec![(tame, CommandError::OnCooldown)]);
 }
