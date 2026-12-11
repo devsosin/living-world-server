@@ -1,0 +1,18 @@
+[package]
+name = "living-world-protocol"
+description = "Command / Job / Result / Event 타입"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+living-world-domain.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
