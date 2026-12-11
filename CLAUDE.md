@@ -76,6 +76,6 @@ Refactoring: clippy → find references → `ponytail:ponytail-audit` (Skill too
 
 ## Issues
 
-- File issues here with `harness:github-issue` (config `.claude/github-issue.yml`, prefix SRV, base `develop`); one issue = one PR; larger work = epic + sub-issues. PR title = issue title, `Closes #N`. Set `code_order: { rust: [crates, apps] }` and `verify: [scripts/verify.sh]` in that config.
-- Labels: one `type:`, `area:` (engine, rules, protocol, storage, ai, sim, scheduler), `priority:` P0–P2, `status:` needs-decision / blocked. Milestones `PHASE 0`–`PHASE 4` (from `docs/design/17-mvp-roadmap.md` *(workspace)*).
-- Cross-repo work: one issue per repo, linked both ways, each linking the `docs/design/…` file. Templates arrive with branch `chore/github-issue-setup`.
+- Follow the `harness:github-issue` skill as-is; this repo's config is `.claude/github-issue.yml` (prefix `SRV`, base `develop`). Large work is an epic with sub-issues (`--parent`); one issue = one PR.
+- Cross-repo work: an epic in the repo that owns most of it, with a sub-issue in each repo; link the `docs/design/…` file. Design changes get their docs sub-issue first.
+- Labels, milestones and templates come from the config and the repo (`.github/` arrives with branch `chore/github-issue-setup`); no separate rule set here.
