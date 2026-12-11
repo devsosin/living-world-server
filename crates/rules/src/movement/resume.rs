@@ -12,6 +12,43 @@ use super::errors::MoveError;
 use super::plan::build_plan;
 use super::types::MovePlan;
 
+/// `Position::StoppedOnRoute` 의 필드를 빌린 보기.
+#[derive(Debug, Clone, Copy)]
+pub struct Stop<'a> {
+    pub route: &'a RouteId,
+    pub from: &'a LocationId,
+    pub to: &'a LocationId,
+    pub traveled_seconds: u64,
+}
+
+impl Stop<'_> {
+    fn route<'m>(&self, map: &'m GameMap) -> Result<&'m Route, MoveError> {
+        map.route(self.route)
+            .filter(|route| route.other_end(self.from) == Some(self.to))
+            .ok_or(MoveError::InconsistentPosition)
+    }
+}
+
+impl<'a> Stop<'a> {
+    /// 위치가 경로 위 정지 상태면 그 필드를 빌린다.
+    pub fn of(position: &'a Position) -> Option<Stop<'a>> {
+        match position {
+            Position::StoppedOnRoute {
+                route,
+                from,
+                to,
+                traveled_seconds,
+            } => Some(Stop {
+                route,
+                from,
+                to,
+                traveled_seconds: *traveled_seconds,
+            }),
+            _ => None,
+        }
+    }
+}
+
 /// 정지 지점 `traveled_seconds`(`from` → `to` 쪽)에서 `target` 끝으로 가는 계획.
 ///
 /// # Errors
@@ -62,41 +99,4 @@ pub fn resume_options(map: &GameMap, stop: &Stop<'_>) -> Vec<(LocationId, u32)> 
         .into_iter()
         .map(|(end, seconds)| (end.clone(), seconds.div_ceil(SECONDS_PER_MINUTE) as u32))
         .collect()
-}
-
-/// `Position::StoppedOnRoute` 의 필드를 빌린 보기.
-#[derive(Debug, Clone, Copy)]
-pub struct Stop<'a> {
-    pub route: &'a RouteId,
-    pub from: &'a LocationId,
-    pub to: &'a LocationId,
-    pub traveled_seconds: u64,
-}
-
-impl Stop<'_> {
-    fn route<'m>(&self, map: &'m GameMap) -> Result<&'m Route, MoveError> {
-        map.route(self.route)
-            .filter(|route| route.other_end(self.from) == Some(self.to))
-            .ok_or(MoveError::InconsistentPosition)
-    }
-}
-
-impl<'a> Stop<'a> {
-    /// 위치가 경로 위 정지 상태면 그 필드를 빌린다.
-    pub fn of(position: &'a Position) -> Option<Stop<'a>> {
-        match position {
-            Position::StoppedOnRoute {
-                route,
-                from,
-                to,
-                traveled_seconds,
-            } => Some(Stop {
-                route,
-                from,
-                to,
-                traveled_seconds: *traveled_seconds,
-            }),
-            _ => None,
-        }
-    }
 }
