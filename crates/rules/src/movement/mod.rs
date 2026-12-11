@@ -1,0 +1,20 @@
+//! 이동 규칙: 계획, 경로 위 진행 지점, 취소 정지 지점, 도착 조우 판정.
+//! 시각과 난수는 모두 인자로 받는다 (시계·작업 큐 연결은 server#14).
+
+mod cancel;
+mod constants;
+mod encounter;
+mod errors;
+mod plan;
+mod progress;
+mod types;
+
+pub use cancel::cancel;
+pub use encounter::roll_encounter;
+pub use errors::MoveError;
+pub use plan::{current_move, plan_move};
+pub use progress::position_at;
+pub use types::{CancelOutcome, MovePlan, RoutePoint};
+
+#[cfg(test)]
+mod tests;
