@@ -1,0 +1,47 @@
+//! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
+
+/// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+pub const RULE_VERSION: u32 = 1;
+
+/// 초당 틱 수 (200ms).
+pub const TICKS_PER_SECOND: u32 = 5;
+/// 틱 상한 (30초).
+pub const MAX_TICKS: u32 = 150;
+/// 전투 맵 가로·세로 (단위).
+pub const MAP_WIDTH: f64 = 24.0;
+pub const MAP_HEIGHT: f64 = 16.0;
+/// 이동 속도 (단위/초).
+pub const MOVE_SPEED: f64 = 3.0;
+/// 근접 사거리 (단위).
+pub const MELEE_RANGE: f64 = 1.5;
+/// 테이밍 가능 거리 (단위). 테이밍 로직은 server#8 이 쓴다.
+pub const TAMING_RANGE: f64 = 2.0;
+/// 도주 구역 폭: 맵 경계에서 안쪽 (단위).
+pub const FLEE_ZONE_WIDTH: f64 = 1.5;
+/// 시작 위치가 맵 좌우 경계에서 떨어진 거리 (도주 구역 밖이어야 한다).
+pub const SPAWN_MARGIN: f64 = 3.0;
+
+/// 일반 공격 간격 (틱, 1초).
+pub const ATTACK_INTERVAL_TICKS: u32 = 5;
+/// 기본 명중률. `clamp(기본 + 명중 − 회피 + 지형, 5%, 95%)`, 지형 보정은 없다.
+pub const BASE_HIT_CHANCE: f64 = 0.75;
+/// 명중·회피 점수 1 당 확률 변화.
+pub const HIT_CHANCE_PER_POINT: f64 = 0.01;
+pub const MIN_HIT_CHANCE: f64 = 0.05;
+pub const MAX_HIT_CHANCE: f64 = 0.95;
+/// 피해 = max(최소 피해, 공격 − 방어).
+pub const MIN_DAMAGE: u32 = 1;
+
+/// 프리셋별 후퇴 임계: 남은 HP 비율이 이 값 미만이면 적에게서 멀어진다.
+pub const RETREAT_BELOW_ATTACK: f64 = 0.0;
+pub const RETREAT_BELOW_BALANCED: f64 = 0.2;
+pub const RETREAT_BELOW_RETREAT: f64 = 0.5;
+
+/// 패배 시 HP 회복 비율 (최대 HP 대비).
+pub const DEFEAT_HP_RECOVERY_RATIO: f64 = 0.3;
+/// 패배 시 경험치 감소율.
+pub const DEFEAT_EXPERIENCE_LOSS_RATIO: f64 = 0.1;
+/// 틱 상한 판정에서 HP 비율 합이 같다고 보는 오차.
+pub const HP_RATIO_EPSILON: f64 = 1e-9;
+/// 이동 도착 판정 오차.
+pub const RANGE_EPSILON: f64 = 1e-9;

@@ -1,6 +1,7 @@
 //! 순수 규칙: 전투, 포획, 이동, 확률 계산. I/O·시계 읽기를 하지 않는다 (시각·난수는 인자로 받는다).
 
 pub mod actions;
+pub mod battle;
 pub mod movement;
 pub mod probability;
 pub mod random;
