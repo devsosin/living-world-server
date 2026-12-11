@@ -98,3 +98,44 @@ fn same_state_gives_same_list() {
         options_for(&character, Engagement::Free)
     );
 }
+
+#[test]
+fn stopped_on_route_offers_both_ends_then_views() {
+    use living_world_domain::time::Position;
+    let mut character = character_at("a");
+    character.position = Position::StoppedOnRoute {
+        route: RouteId::new("ab"),
+        from: loc("a"),
+        to: loc("b"),
+        traveled_seconds: 10 * 60 + 1,
+    };
+    let options = options_for(&character, Engagement::Free);
+    // 남은 시간은 올림: b 쪽 19분 59초 → 20, a 쪽 10분 1초 → 11.
+    let mut expected = vec![
+        ActionOption::Move {
+            route: RouteId::new("ab"),
+            to: loc("b"),
+            duration_minutes: 20,
+        },
+        ActionOption::Move {
+            route: RouteId::new("ab"),
+            to: loc("a"),
+            duration_minutes: 11,
+        },
+    ];
+    expected.extend(views());
+    assert_eq!(options, expected);
+}
+
+#[test]
+fn stopped_on_blocked_route_offers_only_views() {
+    use living_world_domain::time::Position;
+    let mut character = character_at("a");
+    character.position = Position::StoppedOnRoute {
+        route: RouteId::new("bc"),
+        from: loc("b"),
+        to: loc("c"),
+        traveled_seconds: 60,
+    };
+    assert_eq!(options_for(&character, Engagement::Free), views());
+}

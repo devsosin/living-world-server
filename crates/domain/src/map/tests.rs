@@ -190,3 +190,30 @@ fn point_at_node_is_the_node_point() {
         Some(MapPoint { x: 20.0, y: 0.0 })
     );
 }
+
+#[test]
+fn stopped_on_route_point_uses_traveled_seconds() {
+    let map = line_map();
+    let stopped = |traveled_seconds| Position::StoppedOnRoute {
+        route: RouteId::new("ab"),
+        from: LocationId::new("a"),
+        to: LocationId::new("b"),
+        traveled_seconds,
+    };
+    // 시계(now)와 무관하다.
+    assert_eq!(
+        map.point_at(&stopped(15 * 60), GameTime(0)),
+        Some(MapPoint { x: 5.0, y: 0.0 })
+    );
+    assert_eq!(
+        map.point_at(&stopped(99_999), GameTime(0)),
+        Some(MapPoint { x: 10.0, y: 0.0 })
+    );
+    let wrong = Position::StoppedOnRoute {
+        route: RouteId::new("ab"),
+        from: LocationId::new("a"),
+        to: LocationId::new("c"),
+        traveled_seconds: 0,
+    };
+    assert_eq!(map.point_at(&wrong, GameTime(0)), None);
+}

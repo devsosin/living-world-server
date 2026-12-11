@@ -6,10 +6,12 @@ use living_world_domain::map::GameMap;
 use living_world_domain::time::{GameTime, Position};
 
 use super::errors::MoveError;
+use super::resume::{Stop, resume_plan};
 use super::types::MovePlan;
 use crate::state::Engagement;
 
-/// 인접한 장소로 가는 이동 계획을 만든다 (목적지 = 노드).
+/// 인접한 장소로 가는 이동 계획을 만든다 (목적지 = 노드). 경로 위 정지 지점에서는 그 경로의
+/// 양 끝 노드로만 갈 수 있다.
 ///
 /// # Errors
 /// 전투 중·이동 중·같은 장소·비인접·차단 경로·지도에 없는 장소면 `MoveError`.
@@ -25,6 +27,9 @@ pub fn plan_move(
     }
     let from = match &character.position {
         Position::OnRoute { .. } => return Err(MoveError::AlreadyMoving),
+        Position::StoppedOnRoute { .. } => {
+            return resume_from_stop(map, &character.position, target, now);
+        }
         Position::AtNode { location } => location,
     };
     if map.location(target).is_none() {
@@ -53,7 +58,7 @@ pub fn plan_move(
 /// 이동 중이 아니면 `NotMoving`, 경로·끝점이 지도와 안 맞으면 `InconsistentPosition`.
 pub fn current_move(map: &GameMap, position: &Position) -> Result<MovePlan, MoveError> {
     match position {
-        Position::AtNode { .. } => Err(MoveError::NotMoving),
+        Position::AtNode { .. } | Position::StoppedOnRoute { .. } => Err(MoveError::NotMoving),
         Position::OnRoute {
             route,
             from,
@@ -63,7 +68,7 @@ pub fn current_move(map: &GameMap, position: &Position) -> Result<MovePlan, Move
     }
 }
 
-fn build_plan(
+pub(super) fn build_plan(
     map: &GameMap,
     route_id: &RouteId,
     from: &LocationId,
@@ -88,4 +93,18 @@ fn build_plan(
         arrival_danger: end.danger,
         arrival_encounter_table: end.encounter_table.clone(),
     })
+}
+
+/// 정지 지점에서 `target`(경로 양 끝 중 하나)으로 다시 가는 계획.
+fn resume_from_stop(
+    map: &GameMap,
+    position: &Position,
+    target: &LocationId,
+    now: GameTime,
+) -> Result<MovePlan, MoveError> {
+    let stop = Stop::of(position).ok_or(MoveError::InconsistentPosition)?;
+    if map.location(target).is_none() {
+        return Err(MoveError::UnknownLocation(target.clone()));
+    }
+    resume_plan(map, &stop, target, now)
 }

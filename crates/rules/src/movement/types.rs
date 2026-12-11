@@ -61,3 +61,15 @@ pub struct CancelOutcome {
     pub elapsed_seconds: u64,
     pub stopped: RoutePoint,
 }
+
+impl CancelOutcome {
+    /// 취소 뒤 `Character.position` 에 기록할 값: 경로 위 정지 지점.
+    pub fn position(&self) -> Position {
+        Position::StoppedOnRoute {
+            route: self.route.clone(),
+            from: self.from.clone(),
+            to: self.to.clone(),
+            traveled_seconds: self.elapsed_seconds,
+        }
+    }
+}
