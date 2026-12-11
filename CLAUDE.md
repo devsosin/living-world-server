@@ -48,3 +48,9 @@ scripts/verify.sh   # (planned) runs the three above; CI is local, no GitHub Act
 - Branch flow: feature branch → PR to `develop` → `develop` → `deploy` → `main` via PRs. Never commit to `develop`, `deploy` or `main` directly; no force-push.
 - Run `scripts/verify.sh` (or the commands above) before opening a PR.
 - Deployment is out of scope for now.
+
+## Issues
+
+- File issues here with `harness:github-issue` (config `.claude/github-issue.yml`, prefix SRV); one issue = one PR; larger work = epic + sub-issues. PR title = issue title, `Closes #N`.
+- Labels: one `type:`, `area:`, `priority:` P0–P2, `status:` needs-decision / blocked. Milestones `PHASE 0`–`PHASE 4` (from `docs/design/17-mvp-roadmap.md`).
+- Cross-repo work: one issue per repo, linked both ways, each linking the `docs/design/…` file. Templates arrive with branch `chore/github-issue-setup`.
