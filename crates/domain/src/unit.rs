@@ -93,12 +93,6 @@ impl Army {
     }
 }
 
-/// 역직렬화 중간 형태. 상한·중복 검사를 통과해야 `Army` 가 된다.
-#[derive(Deserialize)]
-struct ArmyData {
-    units: Vec<Unit>,
-}
-
 impl TryFrom<ArmyData> for Army {
     type Error = ArmyError;
 
@@ -109,6 +103,12 @@ impl TryFrom<ArmyData> for Army {
         }
         Ok(army)
     }
+}
+
+/// 역직렬화 중간 형태. 상한·중복 검사를 통과해야 `Army` 가 된다.
+#[derive(Deserialize)]
+struct ArmyData {
+    units: Vec<Unit>,
 }
 
 #[cfg(test)]

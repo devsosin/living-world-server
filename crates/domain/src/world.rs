@@ -154,14 +154,6 @@ impl StaticWorld {
     }
 }
 
-/// 내장 정적 MVP 월드를 읽어 검증해 돌려준다.
-///
-/// # Errors
-/// 내장 데이터가 깨졌을 때 (테스트가 막는다) `WorldError`.
-pub fn static_world() -> Result<StaticWorld, WorldError> {
-    StaticWorld::from_json(STATIC_WORLD_JSON)
-}
-
 fn ensure_unique<'a>(
     kind: &'static str,
     ids: impl Iterator<Item = &'a String>,
@@ -183,6 +175,14 @@ fn unknown(kind: &'static str, id: &str) -> WorldError {
         kind,
         id: id.to_string(),
     }
+}
+
+/// 내장 정적 MVP 월드를 읽어 검증해 돌려준다.
+///
+/// # Errors
+/// 내장 데이터가 깨졌을 때 (테스트가 막는다) `WorldError`.
+pub fn static_world() -> Result<StaticWorld, WorldError> {
+    StaticWorld::from_json(STATIC_WORLD_JSON)
 }
 
 #[cfg(test)]
