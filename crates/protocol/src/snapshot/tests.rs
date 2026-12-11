@@ -1,5 +1,5 @@
 use living_world_domain::ids::{LocationId, RouteId};
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::Tactic;
 use living_world_domain::world::static_world;
 use serde_json::json;
@@ -56,4 +56,27 @@ fn snapshot_exposes_clock_and_movement_fields() {
     );
     assert_eq!(value["encounter"], json!(null));
     assert_eq!(value["tactic"], "balanced");
+}
+
+#[test]
+fn stopped_on_route_position_is_serialized_in_the_character_and_movement_is_null() {
+    let mut snap = sample();
+    snap.movement = None;
+    snap.character.position = Position::StoppedOnRoute {
+        route: RouteId::new("r1"),
+        from: LocationId::new("gate"),
+        to: LocationId::new("north_forest"),
+        traveled_seconds: 600,
+    };
+    let value = serde_json::to_value(&snap).unwrap();
+    assert_eq!(value["movement"], json!(null));
+    assert_eq!(
+        value["character"]["position"],
+        json!({
+            "type": "stopped_on_route", "route": "r1", "from": "gate",
+            "to": "north_forest", "traveled_seconds": 600
+        })
+    );
+    let text = serde_json::to_string(&snap).unwrap();
+    assert_eq!(serde_json::from_str::<Snapshot>(&text).unwrap(), snap);
 }

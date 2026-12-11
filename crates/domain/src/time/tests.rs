@@ -1,5 +1,5 @@
 use super::*;
-use crate::ids::LocationId;
+use crate::ids::{LocationId, RouteId};
 
 fn calendar(year: u64, day: u64, hour: u64, minute: u64, second: u64) -> CalendarTime {
     CalendarTime {
@@ -49,4 +49,20 @@ fn position_serializes_with_type_tag() {
     let json = serde_json::to_string(&at_node).unwrap();
     assert_eq!(json, r#"{"type":"at_node","location":"gate"}"#);
     assert_eq!(serde_json::from_str::<Position>(&json).unwrap(), at_node);
+}
+
+#[test]
+fn stopped_on_route_serializes_with_type_tag() {
+    let stopped = Position::StoppedOnRoute {
+        route: RouteId::new("ab"),
+        from: LocationId::new("a"),
+        to: LocationId::new("b"),
+        traveled_seconds: 600,
+    };
+    let json = serde_json::to_string(&stopped).unwrap();
+    assert_eq!(
+        json,
+        r#"{"type":"stopped_on_route","route":"ab","from":"a","to":"b","traveled_seconds":600}"#
+    );
+    assert_eq!(serde_json::from_str::<Position>(&json).unwrap(), stopped);
 }
