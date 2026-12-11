@@ -41,6 +41,8 @@ pub struct BattleParticipant {
     pub hp: u32,
     pub mp: u32,
     pub tactic: Tactic,
+    /// 포획 가능 종인지 (테이밍 버튼 활성 조건, 06 문서). 적 참가자에만 뜻이 있다.
+    pub tameable: bool,
     pub bounty: Bounty,
 }
 
@@ -67,11 +69,4 @@ impl BattleSetup {
             participants,
         }
     }
-}
-
-/// 플레이어 입력 명령의 자리. 이동·스킬·테이밍은 server#16, 테이밍 판정은 server#8 이 변형을 더한다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BattleCommand {
-    /// 직접 입력을 끝내고 자동 행동으로 돌아간다. 지금은 로그에만 남는다.
-    ResumeAuto,
 }

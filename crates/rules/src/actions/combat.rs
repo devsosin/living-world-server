@@ -1,8 +1,67 @@
-//! 전투 중 후보의 자리. 스킬·테이밍·후퇴 등은 server#16 이 이 함수를 채운다.
+//! 전투 중 후보: 스킬·테이밍·직접 이동·자동 복귀. 활성 여부는 입력 검증(`validate_command`)과
+//! 같은 규칙으로 정하므로 버튼이 켜진 명령은 다음 틱에도 거부되지 않는다 (상태가 그대로면).
 
-use super::types::{ActionContext, ActionOption};
+use living_world_domain::EntityId;
 
-/// 전투 중 후보. 지금은 비어 있다: 이동은 거부되고 전투 행동은 아직 없다.
-pub(super) fn combat_options(_ctx: &ActionContext<'_>) -> Vec<ActionOption> {
-    Vec::new()
+use super::types::{ActionContext, ActionOption, Availability, CombatAction, CombatOption};
+use crate::battle::{Ability, BattleCommand, BattleState, Side, Vec2, validate_command};
+
+/// 전투 중 후보. 순서: 방패 방어, 적별 화염구, 적별 테이밍, 직접 이동, 자동 복귀.
+/// 전투 상태가 없거나 끝났거나 플레이어 캐릭터가 쓰러졌으면 비어 있다. 도주는 별도 버튼이 아니다.
+pub(super) fn combat_options(ctx: &ActionContext<'_>) -> Vec<ActionOption> {
+    let Some(battle) = ctx.battle else {
+        return Vec::new();
+    };
+    let Some(player) = battle
+        .units
+        .iter()
+        .find(|u| u.is_player_character && u.is_alive())
+        .filter(|_| !battle.is_finished())
+    else {
+        return Vec::new();
+    };
+    let foes: Vec<EntityId> = battle
+        .units
+        .iter()
+        .filter(|u| u.side == Side::Hostile && u.is_alive())
+        .map(|u| u.id)
+        .collect();
+    let mut actions = vec![CombatAction::UseSkill {
+        skill: Ability::Guard,
+        target: None,
+    }];
+    actions.extend(foes.iter().map(|&target| CombatAction::UseSkill {
+        skill: Ability::Fireball,
+        target: Some(target),
+    }));
+    actions.extend(foes.iter().map(|&target| CombatAction::Tame { target }));
+    actions.extend([CombatAction::MoveUnit, CombatAction::SetAuto]);
+    actions
+        .into_iter()
+        .map(|action| {
+            let availability = availability(battle, player.id, player.position, &action);
+            ActionOption::Combat(CombatOption {
+                action,
+                availability,
+            })
+        })
+        .collect()
+}
+
+fn availability(
+    battle: &BattleState,
+    player: EntityId,
+    position: Vec2,
+    action: &CombatAction,
+) -> Availability {
+    let command = match *action {
+        CombatAction::UseSkill { skill, target } => BattleCommand::UseSkill { skill, target },
+        CombatAction::Tame { target } => BattleCommand::Tame { target },
+        CombatAction::MoveUnit => BattleCommand::MoveUnit { to: position },
+        CombatAction::SetAuto => BattleCommand::ResumeAuto,
+    };
+    match validate_command(battle, player, &command) {
+        Ok(_) => Availability::Enabled,
+        Err(reason) => Availability::Disabled(reason),
+    }
 }

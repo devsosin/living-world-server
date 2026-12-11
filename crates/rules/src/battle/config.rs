@@ -1,8 +1,8 @@
 //! 전투 설정: 기본값은 `constants.rs`, 테스트·밸런스 검증은 필드를 바꿔 쓴다.
 
 use super::constants::{
-    ATTACK_INTERVAL_TICKS, BASE_HIT_CHANCE, FLEE_ZONE_WIDTH, MAP_HEIGHT, MAP_WIDTH, MAX_TICKS,
-    MELEE_RANGE, MOVE_SPEED, SPAWN_MARGIN, TICKS_PER_SECOND,
+    ATTACK_INTERVAL_TICKS, BASE_HIT_CHANCE, FIREBALL_RANGE, FLEE_ZONE_WIDTH, MAP_HEIGHT, MAP_WIDTH,
+    MAX_TICKS, MELEE_RANGE, MOVE_SPEED, SPAWN_MARGIN, TAMING_RANGE, TICKS_PER_SECOND,
 };
 
 /// 전투 한 판의 수치 묶음.
@@ -18,6 +18,8 @@ pub struct BattleConfig {
     pub spawn_margin: f64,
     pub attack_interval_ticks: u32,
     pub base_hit_chance: f64,
+    pub taming_range: f64,
+    pub fireball_range: f64,
 }
 
 impl BattleConfig {
@@ -40,6 +42,8 @@ impl Default for BattleConfig {
             spawn_margin: SPAWN_MARGIN,
             attack_interval_ticks: ATTACK_INTERVAL_TICKS,
             base_hit_chance: BASE_HIT_CHANCE,
+            taming_range: TAMING_RANGE,
+            fireball_range: FIREBALL_RANGE,
         }
     }
 }

@@ -7,11 +7,13 @@ use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 
 use super::config::BattleConfig;
-use super::constants::RULE_VERSION;
+use super::constants::{GUARD_DEFENSE_BONUS, RULE_VERSION};
 use super::errors::BattleError;
 use super::geometry::Vec2;
+use super::input::BattleCommand;
 use super::outcome::BattleOutcome;
-use super::types::{BattleCommand, BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
+use super::skills::Cooldowns;
+use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
 use crate::random::SeededRandom;
 
 /// 전투 중인 유닛 하나.
@@ -27,10 +29,26 @@ pub struct Combatant {
     pub position: Vec2,
     /// 다음 일반 공격까지 남은 틱.
     pub attack_cooldown: u32,
+    /// 스킬·테이밍 재사용 대기.
+    pub cooldowns: Cooldowns,
+    /// 방패 방어가 남은 틱.
+    pub guard_ticks: u32,
+    /// 이동 입력의 목표. 있으면 도착 전까지 자동 이동을 대체한다.
+    pub move_target: Option<Vec2>,
+    pub tameable: bool,
     pub bounty: Bounty,
 }
 
 impl Combatant {
+    /// 방패 방어 같은 지속 효과를 반영한 능력치.
+    pub fn effective_stats(&self) -> Stats {
+        let mut stats = self.stats;
+        if self.guard_ticks > 0 {
+            stats.defense = stats.defense.saturating_add(GUARD_DEFENSE_BONUS);
+        }
+        stats
+    }
+
     pub fn is_alive(&self) -> bool {
         self.hp > 0
     }
@@ -143,6 +161,10 @@ fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Com
                 tactic: p.tactic,
                 position: Vec2::new(x, y),
                 attack_cooldown: 0,
+                cooldowns: Cooldowns::default(),
+                guard_ticks: 0,
+                move_target: None,
+                tameable: p.tameable,
                 bounty: p.bounty,
             }
         })

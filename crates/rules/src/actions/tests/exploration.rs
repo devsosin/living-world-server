@@ -3,7 +3,7 @@ use living_world_domain::ids::RouteId;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::Army;
 
-use super::*;
+use crate::actions::*;
 use crate::movement::{MoveError, plan_move};
 use crate::state::Engagement;
 use crate::tests::{character_at, line_map, loc};
@@ -18,6 +18,7 @@ fn options_for(character: &Character, engagement: Engagement) -> Vec<ActionOptio
         character,
         army: &army,
         engagement,
+        battle: None,
         now: NOW,
     })
 }
@@ -77,7 +78,7 @@ fn while_moving_only_cancel_and_views_are_offered() {
 }
 
 #[test]
-fn in_combat_offers_no_move_and_no_views_for_now() {
+fn in_combat_offers_no_move_and_no_views() {
     let options = options_for(&character_at("a"), Engagement::InCombat);
     assert!(
         options
@@ -86,7 +87,7 @@ fn in_combat_offers_no_move_and_no_views_for_now() {
     );
     assert!(
         options.is_empty(),
-        "battle candidates are added by server#16"
+        "no battle state given: nothing to offer"
     );
 }
 

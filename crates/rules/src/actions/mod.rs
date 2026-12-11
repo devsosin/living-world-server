@@ -7,7 +7,7 @@ mod exploration;
 mod types;
 
 pub use available::available_actions;
-pub use types::{ActionContext, ActionOption, InfoView};
+pub use types::{ActionContext, ActionOption, Availability, CombatAction, CombatOption, InfoView};
 
 #[cfg(test)]
 mod tests;

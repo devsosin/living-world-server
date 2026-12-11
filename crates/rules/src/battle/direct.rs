@@ -1,0 +1,105 @@
+//! 플레이어 명령 적용과 직접 이동. 검증을 통과한 명령만 상태를 바꾼다.
+
+use living_world_domain::EntityId;
+
+use super::ai::{Action, nearest_enemy};
+use super::constants::{GUARD_DURATION_TICKS, RANGE_EPSILON};
+use super::events::BattleEvent;
+use super::input::Accepted;
+use super::skills::{Ability, fireball_damage};
+use super::state::BattleState;
+
+/// 검증된 명령을 플레이어 캐릭터(`player`)에게 적용한다. 스킬·테이밍은 이번 틱의 행동 슬롯을 쓴다.
+pub(super) fn apply(
+    state: &mut BattleState,
+    player: usize,
+    accepted: Accepted,
+    events: &mut Vec<BattleEvent>,
+) {
+    match accepted {
+        Accepted::Move(to) => state.units[player].move_target = Some(to),
+        Accepted::Auto => state.units[player].move_target = None,
+        Accepted::Skill { ability, target } => {
+            let damage = cast(state, player, ability, target);
+            events.push(BattleEvent::SkillUsed {
+                unit: state.units[player].id,
+                skill: ability,
+                target,
+                damage,
+            });
+            let defeated = target.filter(|id| state.units.iter().any(|u| u.id == *id && u.hp == 0));
+            events.extend(defeated.map(|unit| BattleEvent::Defeated { unit }));
+        }
+        Accepted::Tame { target } => {
+            pay(state, player, Ability::Tame);
+            events.push(BattleEvent::TameRequested {
+                unit: state.units[player].id,
+                target,
+            });
+        }
+    }
+}
+
+/// 이동 입력이 남아 있으면 이번 틱 행동을 정한다: 일반 공격이 가능하면 공격, 아니면 목표로 이동.
+pub(super) fn decide(state: &BattleState, index: usize) -> Option<Action> {
+    let unit = &state.units[index];
+    let to = unit.move_target?;
+    let melee = state.config.melee_range + RANGE_EPSILON;
+    if unit.attack_cooldown == 0
+        && let Some(foe) = nearest_enemy(state, index)
+        && unit.position.distance(state.units[foe].position) <= melee
+    {
+        return Some(Action::Attack(foe));
+    }
+    Some(Action::Move(unit.position.step_toward(
+        to,
+        state.config.step_distance(),
+        0.0,
+    )))
+}
+
+/// 이동한 뒤 목표에 닿았으면 직접 이동을 끝낸다.
+pub(super) fn arrive(state: &mut BattleState, index: usize) {
+    let unit = &mut state.units[index];
+    if unit
+        .move_target
+        .is_some_and(|to| unit.position.distance(to) <= RANGE_EPSILON)
+    {
+        unit.move_target = None;
+    }
+}
+
+fn cast(state: &mut BattleState, player: usize, ability: Ability, target: Option<EntityId>) -> u32 {
+    pay(state, player, ability);
+    match (ability, target) {
+        (Ability::Guard, _) => {
+            state.units[player].guard_ticks = GUARD_DURATION_TICKS;
+            0
+        }
+        (Ability::Fireball, Some(id)) => {
+            let foe = state.units.iter().position(|u| u.id == id);
+            foe.map_or(0, |foe| fireball(state, player, foe))
+        }
+        _ => 0,
+    }
+}
+
+fn fireball(state: &mut BattleState, player: usize, foe: usize) -> u32 {
+    let dealt = fireball_damage(
+        &state.units[player].stats,
+        &state.units[foe].effective_stats(),
+    )
+    .min(state.units[foe].hp);
+    state.units[foe].hp -= dealt;
+    dealt
+}
+
+/// MP·재사용 대기·행동 슬롯(일반 공격 간격)을 치른다.
+fn pay(state: &mut BattleState, player: usize, ability: Ability) {
+    let spec = ability.spec(&state.config);
+    let interval = state.config.attack_interval_ticks;
+    let unit = &mut state.units[player];
+    unit.mp -= spec.mp_cost;
+    unit.cooldowns.start(ability, spec.cooldown_ticks);
+    unit.attack_cooldown = unit.attack_cooldown.max(interval);
+}

@@ -1,11 +1,13 @@
 //! 행동 후보와 입력 상태 타입.
 
+use living_world_domain::EntityId;
 use living_world_domain::character::Character;
 use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::map::GameMap;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::Army;
 
+use crate::battle::{Ability, BattleState, CommandError};
 use crate::state::Engagement;
 
 /// 즉시 열람하는 정보 화면 (시간을 쓰지 않는다).
@@ -30,6 +32,37 @@ pub enum ActionOption {
     CancelMove,
     /// 시간을 쓰지 않는 열람.
     View(InfoView),
+    /// 전투 중 입력 (실시간 틱 전투).
+    Combat(CombatOption),
+}
+
+/// 전투 중 버튼 하나: 입력의 종류와 지금 켜져 있는지.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CombatOption {
+    pub action: CombatAction,
+    pub availability: Availability,
+}
+
+/// 전투 입력의 종류. 도주는 가장자리로의 `MoveUnit` 이다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CombatAction {
+    UseSkill {
+        skill: Ability,
+        target: Option<EntityId>,
+    },
+    Tame {
+        target: EntityId,
+    },
+    /// 목표 지점은 입력 때 받는다.
+    MoveUnit,
+    SetAuto,
+}
+
+/// 버튼 활성 여부. 비활성이면 거부될 사유를 함께 준다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Availability {
+    Enabled,
+    Disabled(CommandError),
 }
 
 /// 후보 생성 입력. 모두 엔진이 가진 현재 상태의 읽기 전용 참조다.
@@ -39,5 +72,7 @@ pub struct ActionContext<'a> {
     pub character: &'a Character,
     pub army: &'a Army,
     pub engagement: Engagement,
+    /// 전투 중이면 진행 중인 전투 상태 (전투 후보의 근거).
+    pub battle: Option<&'a BattleState>,
     pub now: GameTime,
 }
