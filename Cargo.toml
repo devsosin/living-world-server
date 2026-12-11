@@ -23,6 +23,17 @@ tracing-subscriber = "0.3"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"
+wildcard_imports = "warn"
+enum_glob_use = "warn"
+absolute_paths = "warn"
+needless_for_each = "warn"
+fn_params_excessive_bools = "warn"
+too_many_lines = "warn"
