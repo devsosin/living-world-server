@@ -1,0 +1,16 @@
+[package]
+name = "world-engine"
+description = "world-engine: 인증, 월드 액터, 전투 판정, 상태 변경, 구독"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

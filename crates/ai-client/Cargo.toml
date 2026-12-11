@@ -1,0 +1,16 @@
+[package]
+name = "living-world-ai-client"
+description = "LLM API 어댑터, 응답 스키마"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+living-world-domain.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
