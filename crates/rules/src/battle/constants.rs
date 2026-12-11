@@ -1,7 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-pub const RULE_VERSION: u32 = 1;
+pub const RULE_VERSION: u32 = 2;
 
 /// 초당 틱 수 (200ms).
 pub const TICKS_PER_SECOND: u32 = 5;
@@ -45,3 +45,15 @@ pub const DEFEAT_EXPERIENCE_LOSS_RATIO: f64 = 0.1;
 pub const HP_RATIO_EPSILON: f64 = 1e-9;
 /// 이동 도착 판정 오차.
 pub const RANGE_EPSILON: f64 = 1e-9;
+
+/// 화염구: MP 소모, 재사용 대기(틱, 5초), 사거리(단위), 위력(공격력 대비 %).
+pub const FIREBALL_MP_COST: u32 = 12;
+pub const FIREBALL_COOLDOWN_TICKS: u32 = 25;
+pub const FIREBALL_RANGE: f64 = 6.0;
+pub const FIREBALL_POWER_PERCENT: u64 = 150;
+/// 방패 방어: MP 없음, 재사용 대기(10초), 지속(3초), 방어 가산.
+pub const GUARD_COOLDOWN_TICKS: u32 = 50;
+pub const GUARD_DURATION_TICKS: u32 = 15;
+pub const GUARD_DEFENSE_BONUS: u32 = 5;
+/// 테이밍 시도 뒤 재사용 대기 (틱, 3초). 가능 거리는 `TAMING_RANGE`.
+pub const TAME_COOLDOWN_TICKS: u32 = 15;

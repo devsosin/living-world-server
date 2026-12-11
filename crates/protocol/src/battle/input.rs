@@ -1,7 +1,6 @@
 //! 전투 입력: `POST /worlds/{world_id}/actions` 본문 (`battle_id` 가 있으면 전투 입력).
 
 use living_world_domain::EntityId;
-use living_world_rules::battle::BattleCommand;
 use serde::{Deserialize, Serialize};
 
 use super::id::BattleId;
@@ -37,7 +36,7 @@ pub enum BattleInput {
 
 impl BattleInput {
     /// 형태 검사 (서버 상태를 보지 않는다): 좌표는 유한한 0 이상 수, 스킬 ID 는 비어 있지 않아야 한다.
-    /// 사거리·MP·재사용 대기·전투 존재 여부는 입력 처리(server#16)가 판정한다.
+    /// 사거리·MP·재사용 대기·전투 존재 여부는 `rules` 의 `validate_command` 가 판정한다.
     pub fn validate_shape(&self) -> Result<(), ErrorCode> {
         match self {
             BattleInput::MoveUnit { to } if !is_coordinate(to.x) || !is_coordinate(to.y) => {
@@ -47,17 +46,6 @@ impl BattleInput {
                 Err(ErrorCode::InvalidAction)
             }
             _ => Ok(()),
-        }
-    }
-
-    /// 코어(`rules`)가 이미 받는 명령으로 바꾼다. 이동·스킬·테이밍은 server#16 이 코어에
-    /// 명령을 더할 때까지 `None`.
-    pub fn to_rules_command(&self) -> Option<BattleCommand> {
-        match self {
-            BattleInput::SetAuto => Some(BattleCommand::ResumeAuto),
-            BattleInput::MoveUnit { .. }
-            | BattleInput::UseSkill { .. }
-            | BattleInput::Tame { .. } => None,
         }
     }
 }

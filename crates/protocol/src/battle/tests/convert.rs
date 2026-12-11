@@ -22,6 +22,7 @@ fn participant(id: u64, side: rules::Side, player: bool) -> rules::BattlePartici
         hp: stats.max_hp,
         mp: stats.max_mp,
         tactic: Tactic::default(),
+        tameable: false,
         bounty: rules::Bounty {
             experience: 5,
             gold: 3,
@@ -108,4 +109,42 @@ fn compact_frame_stays_small() {
     let frame = BattleFrame::from_tick(rules::BattleId(7), &ticks[1], Some(&ticks[0].units));
     let bytes = serde_json::to_string(&BattleMessage::BattleFrame(frame)).unwrap();
     assert!(bytes.len() < 250, "2 유닛 프레임이 {} 바이트", bytes.len());
+}
+
+#[test]
+fn skill_use_and_cooldowns_reach_the_frame() {
+    let mut state = rules::start_battle(setup()).unwrap();
+    let target = state.units[1].id;
+    let cast = rules::BattleCommand::UseSkill {
+        skill: rules::Ability::Fireball,
+        target: Some(target),
+    };
+    state.units[0].mp = 30;
+    state.units[0].position = rules::Vec2::new(5.0, 8.0);
+    state.units[1].position = rules::Vec2::new(8.0, 8.0);
+    let result = rules::step(&mut state, &[(1, cast)]).unwrap();
+    let frame = BattleFrame::from_tick(rules::BattleId(7), &result, None);
+    assert_eq!(frame.units[0].state, UnitState::Casting);
+    assert_eq!(
+        frame.units[0].cd,
+        vec![Cooldown {
+            skill: "fireball".into(),
+            ticks: rules::constants::FIREBALL_COOLDOWN_TICKS - 1,
+        }]
+    );
+    assert!(frame.events.iter().any(|e| matches!(
+        e,
+        FrameEvent::SkillUsed { skill, .. } if skill == "fireball"
+    )));
+    let snapshot = BattleSnapshot::from(&state);
+    assert_eq!(snapshot.frame.units[0].cd, frame.units[0].cd);
+}
+
+#[test]
+fn tame_requests_are_not_framed_until_the_outcome_exists() {
+    let event = rules::BattleEvent::TameRequested {
+        unit: EntityId(1),
+        target: EntityId(2),
+    };
+    assert_eq!(FrameEvent::from_rules(&event), None);
 }

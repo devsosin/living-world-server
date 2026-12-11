@@ -1,5 +1,5 @@
 //! 자동 행동: 가장 가까운 적에게 접근해 일반 공격. 프리셋은 후퇴 임계만 바꾼다.
-//! (프리셋별 우선순위 표는 server#10, 직접 입력은 server#16)
+//! (프리셋별 우선순위 표는 server#10, 직접 입력은 `direct.rs`)
 
 use living_world_domain::unit::Tactic;
 
@@ -45,7 +45,7 @@ pub(super) fn decide(state: &BattleState, index: usize) -> Action {
 }
 
 /// 살아 있는 가장 가까운 적. 거리가 같으면 앞선 유닛.
-fn nearest_enemy(state: &BattleState, index: usize) -> Option<usize> {
+pub(super) fn nearest_enemy(state: &BattleState, index: usize) -> Option<usize> {
     let me = &state.units[index];
     let mut best: Option<(usize, f64)> = None;
     for (i, other) in state.units.iter().enumerate() {

@@ -3,7 +3,7 @@
 use living_world_rules::battle as rules;
 
 use super::end::{BattleEndInfo, BattleResult};
-use super::frame::{BattleFrame, FrameEvent, FrameUnit, UnitState};
+use super::frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
 use super::id::{BattleId, BattleSide};
 use super::message::BattleSnapshot;
 use super::start::{BattleMap, BattleStartInfo, BattleUnitInfo};
@@ -27,8 +27,9 @@ impl From<rules::Side> for BattleSide {
     }
 }
 
-impl From<&rules::BattleEvent> for FrameEvent {
-    fn from(event: &rules::BattleEvent) -> FrameEvent {
+impl FrameEvent {
+    /// 프레임에 실을 이벤트. 테이밍 시도(`TameRequested`)는 판정(server#8) 결과가 나올 때까지 싣지 않는다.
+    pub fn from_rules(event: &rules::BattleEvent) -> Option<FrameEvent> {
         match *event {
             rules::BattleEvent::Attacked {
                 attacker,
@@ -36,14 +37,25 @@ impl From<&rules::BattleEvent> for FrameEvent {
                 hit,
                 damage,
                 target_hp,
-            } => FrameEvent::Attacked {
+            } => Some(FrameEvent::Attacked {
                 attacker,
                 target,
                 hit,
                 damage,
                 target_hp,
-            },
-            rules::BattleEvent::Defeated { unit } => FrameEvent::Defeated { unit },
+            }),
+            rules::BattleEvent::Defeated { unit } => Some(FrameEvent::Defeated { unit }),
+            rules::BattleEvent::SkillUsed {
+                unit,
+                skill,
+                target,
+                ..
+            } => Some(FrameEvent::SkillUsed {
+                unit,
+                skill: skill.id().to_owned(),
+                target,
+            }),
+            rules::BattleEvent::TameRequested { .. } => None,
         }
     }
 }
@@ -107,6 +119,7 @@ impl From<&rules::BattleState> for BattleSnapshot {
                     u.position,
                     u.hp,
                     u.mp,
+                    cooldowns(&u.cooldowns.active()),
                     if u.is_alive() {
                         UnitState::Idle
                     } else {
@@ -127,11 +140,22 @@ impl From<&rules::BattleState> for BattleSnapshot {
     }
 }
 
+fn cooldowns(active: &[rules::AbilityCooldown]) -> Vec<Cooldown> {
+    active
+        .iter()
+        .map(|c| Cooldown {
+            skill: c.ability.id().to_owned(),
+            ticks: c.ticks,
+        })
+        .collect()
+}
+
 fn frame_unit(
     id: living_world_domain::EntityId,
     position: rules::Vec2,
     hp: u32,
     mp: u32,
+    cd: Vec<Cooldown>,
     state: UnitState,
 ) -> FrameUnit {
     FrameUnit {
@@ -139,7 +163,7 @@ fn frame_unit(
         pos: [round_position(position.x), round_position(position.y)],
         hp,
         mp,
-        cd: Vec::new(),
+        cd,
         state,
     }
 }
@@ -156,14 +180,20 @@ impl BattleFrame {
         result: &rules::TickResult,
         previous: Option<&[rules::UnitFrame]>,
     ) -> BattleFrame {
-        let attackers: Vec<_> = result
-            .events
-            .iter()
-            .filter_map(|e| match e {
-                rules::BattleEvent::Attacked { attacker, .. } => Some(*attacker),
-                rules::BattleEvent::Defeated { .. } => None,
-            })
-            .collect();
+        let acting = |wanted_cast: bool| -> Vec<_> {
+            result
+                .events
+                .iter()
+                .filter_map(|e| match e {
+                    rules::BattleEvent::Attacked { attacker, .. } if !wanted_cast => {
+                        Some(*attacker)
+                    }
+                    rules::BattleEvent::SkillUsed { unit, .. } if wanted_cast => Some(*unit),
+                    _ => None,
+                })
+                .collect()
+        };
+        let (attackers, casters) = (acting(false), acting(true));
         let units = result
             .units
             .iter()
@@ -173,6 +203,8 @@ impl BattleFrame {
                     .is_some_and(|p| p.position != u.position);
                 let state = if u.hp == 0 {
                     UnitState::Defeated
+                } else if casters.contains(&u.id) {
+                    UnitState::Casting
                 } else if attackers.contains(&u.id) {
                     UnitState::Attacking
                 } else if moved {
@@ -180,14 +212,18 @@ impl BattleFrame {
                 } else {
                     UnitState::Idle
                 };
-                frame_unit(u.id, u.position, u.hp, u.mp, state)
+                frame_unit(u.id, u.position, u.hp, u.mp, cooldowns(&u.cooldowns), state)
             })
             .collect();
         BattleFrame {
             battle_id: battle_id.into(),
             tick: result.tick,
             units,
-            events: result.events.iter().map(FrameEvent::from).collect(),
+            events: result
+                .events
+                .iter()
+                .filter_map(FrameEvent::from_rules)
+                .collect(),
         }
     }
 }

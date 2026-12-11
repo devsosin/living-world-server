@@ -1,0 +1,145 @@
+//! 플레이어 입력 명령과 검증. 직접 조작은 플레이어 캐릭터만 한다.
+
+use living_world_domain::EntityId;
+use thiserror::Error;
+
+use super::geometry::Vec2;
+use super::skills::Ability;
+use super::state::{BattleState, Combatant};
+
+/// 플레이어 입력. `(틱, 명령)` 로그에 그대로 기록되어 재생된다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BattleCommand {
+    /// 목표 지점으로 이동. 도착 또는 `ResumeAuto` 전까지 자동 이동을 대체한다.
+    MoveUnit { to: Vec2 },
+    /// 스킬 사용 (화염구는 적 대상, 방패 방어는 대상 없음).
+    UseSkill {
+        skill: Ability,
+        target: Option<EntityId>,
+    },
+    /// 테이밍 시도. 성공 판정은 server#8, 여기서는 조건·비용만 다룬다.
+    Tame { target: EntityId },
+    /// 직접 입력을 끝내고 자동 행동으로 돌아간다.
+    ResumeAuto,
+}
+
+/// 명령 거부 사유.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum CommandError {
+    #[error("이미 끝난 전투다")]
+    BattleEnded,
+    #[error("플레이어 캐릭터만 직접 조작할 수 있다")]
+    NotPlayerUnit,
+    #[error("MP 가 부족하다")]
+    NotEnoughMp,
+    #[error("재사용 대기 중이다")]
+    OnCooldown,
+    #[error("사거리 밖이다")]
+    OutOfRange,
+    #[error("대상이 올바르지 않다")]
+    InvalidTarget,
+    #[error("스킬이 아니다")]
+    InvalidSkill,
+    #[error("포획할 수 없는 종이다")]
+    NotTameable,
+}
+
+/// 검증을 통과한 명령. 대상은 확인된 값이다.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Accepted {
+    /// 맵 안으로 자른 목표 지점.
+    Move(Vec2),
+    Skill {
+        ability: Ability,
+        target: Option<EntityId>,
+    },
+    Tame {
+        target: EntityId,
+    },
+    Auto,
+}
+
+/// 지금 상태(`battle.tick`)에서 `actor` 가 이 명령을 낼 수 있는지 본다. 상태는 바꾸지 않는다.
+/// 확인 순서: 전투 종료 → 조작 권한 → 대상 → 재사용 대기 → MP → 사거리.
+pub fn validate_command(
+    battle: &BattleState,
+    actor: EntityId,
+    command: &BattleCommand,
+) -> Result<Accepted, CommandError> {
+    if battle.is_finished() {
+        return Err(CommandError::BattleEnded);
+    }
+    let player = battle
+        .units
+        .iter()
+        .find(|u| u.id == actor && u.is_player_character && u.is_alive())
+        .ok_or(CommandError::NotPlayerUnit)?;
+    match *command {
+        BattleCommand::ResumeAuto => Ok(Accepted::Auto),
+        BattleCommand::MoveUnit { to } => {
+            if !to.x.is_finite() || !to.y.is_finite() {
+                return Err(CommandError::InvalidTarget);
+            }
+            Ok(Accepted::Move(battle.config.clamp_to_map(to)))
+        }
+        BattleCommand::UseSkill { skill, target } => use_skill(battle, player, skill, target),
+        BattleCommand::Tame { target } => {
+            let foe = hostile(battle, target)?;
+            if !foe.tameable {
+                return Err(CommandError::NotTameable);
+            }
+            check_ability(battle, player, Ability::Tame, Some(foe))?;
+            Ok(Accepted::Tame { target })
+        }
+    }
+}
+
+fn use_skill(
+    battle: &BattleState,
+    player: &Combatant,
+    skill: Ability,
+    target: Option<EntityId>,
+) -> Result<Accepted, CommandError> {
+    let foe = match (skill, target) {
+        (Ability::Tame, _) => return Err(CommandError::InvalidSkill),
+        (Ability::Fireball, Some(id)) => Some(hostile(battle, id)?),
+        (Ability::Fireball, None) => return Err(CommandError::InvalidTarget),
+        (Ability::Guard, None) => None,
+        (Ability::Guard, Some(_)) => return Err(CommandError::InvalidTarget),
+    };
+    check_ability(battle, player, skill, foe)?;
+    Ok(Accepted::Skill {
+        ability: skill,
+        target,
+    })
+}
+
+/// 살아 있는 적 유닛. 아군(부대)이나 없는 ID 는 대상이 될 수 없다.
+fn hostile(battle: &BattleState, id: EntityId) -> Result<&Combatant, CommandError> {
+    battle
+        .units
+        .iter()
+        .find(|u| u.id == id && u.is_alive() && u.side == super::types::Side::Hostile)
+        .ok_or(CommandError::InvalidTarget)
+}
+
+fn check_ability(
+    battle: &BattleState,
+    player: &Combatant,
+    ability: Ability,
+    foe: Option<&Combatant>,
+) -> Result<(), CommandError> {
+    let spec = ability.spec(&battle.config);
+    if player.cooldowns.remaining(ability) > 0 {
+        return Err(CommandError::OnCooldown);
+    }
+    if player.mp < spec.mp_cost {
+        return Err(CommandError::NotEnoughMp);
+    }
+    if let (Some(range), Some(foe)) = (spec.range, foe)
+        && player.position.distance(foe.position) > range + super::constants::RANGE_EPSILON
+    {
+        return Err(CommandError::OutOfRange);
+    }
+    Ok(())
+}
