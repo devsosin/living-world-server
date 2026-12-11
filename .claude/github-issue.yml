@@ -1,0 +1,50 @@
+# Config for harness:github-issue. Large work = epic + sub-issues (--parent), done by the skill itself, no extra keys.
+# Milestones (PHASE 0-4 / 설계 확정) are repo settings, not config keys.
+repo: devsosin/living-world-server
+language: ko
+title_format: "[{id}] {summary}"
+id_prefixes: [SRV]
+labels:
+  type: [type:feature, type:bug, type:chore, type:docs, type:refactor, type:test]
+  areas:
+    - name: "area:engine"
+      color: 5319e7
+      description: engine
+      when: apps/world-engine 가 대상일 때
+    - name: "area:rules"
+      color: 5319e7
+      description: rules
+      when: crates/rules 가 대상일 때
+    - name: "area:protocol"
+      color: 5319e7
+      description: protocol
+      when: crates/protocol 가 대상일 때
+    - name: "area:storage"
+      color: 5319e7
+      description: storage
+      when: crates/storage 가 대상일 때
+    - name: "area:ai"
+      color: 5319e7
+      description: ai
+      when: crates/ai-client 또는 apps/ai-worker 가 대상일 때
+    - name: "area:sim"
+      color: 5319e7
+      description: sim
+      when: apps/sim-worker 가 대상일 때
+    - name: "area:scheduler"
+      color: 5319e7
+      description: scheduler
+      when: apps/scheduler-worker 가 대상일 때
+  review:
+    name: "status:needs-decision"
+    color: e99695
+    description: 사용자 결정을 기다리는 중
+  on_hold:
+    name: "status:blocked"
+    color: 6e7781
+    description: 선행 작업·외부 사유로 막힘
+verify:
+  - scripts/verify.sh
+code_order:
+  rust: [crates, apps]
+decided: 2026-12-11
