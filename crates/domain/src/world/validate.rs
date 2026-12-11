@@ -1,0 +1,121 @@
+//! 정적 월드 검증: 지도 그래프, ID 중복, 참조, 시작 캐릭터.
+
+use std::collections::HashSet;
+
+use super::errors::WorldError;
+use super::types::StaticWorld;
+use crate::character::level_for_exp;
+use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
+use crate::time::Position;
+use crate::unit::UnitKind;
+
+impl StaticWorld {
+    /// 데이터 일관성을 검사한다: 지도 그래프, ID 중복, 참조, 시작 캐릭터.
+    ///
+    /// # Errors
+    /// 처음 발견한 문제를 돌려준다.
+    pub fn validate(&self) -> Result<(), WorldError> {
+        self.map.validate(&self.start_location)?;
+        self.validate_catalogs()?;
+        self.validate_references()?;
+        self.validate_character()
+    }
+
+    fn validate_catalogs(&self) -> Result<(), WorldError> {
+        ensure_unique("몬스터 종", self.species.iter().map(|s| &s.id.0))?;
+        ensure_unique("조우 테이블", self.encounter_tables.iter().map(|t| &t.id.0))?;
+        ensure_unique("스킬", self.skills.iter().map(|s| &s.id.0))?;
+        ensure_unique("아이템", self.items.iter().map(|i| &i.id.0))
+    }
+
+    fn validate_references(&self) -> Result<(), WorldError> {
+        for location in &self.map.locations {
+            let Some(table) = &location.encounter_table else {
+                continue;
+            };
+            if !self.encounter_tables.iter().any(|t| &t.id == table) {
+                return Err(unknown("조우 테이블", &table.0));
+            }
+        }
+        for entry in self.encounter_tables.iter().flat_map(|t| &t.entries) {
+            self.require_species(&entry.species)?;
+        }
+        for unit in self.army.units() {
+            if let UnitKind::CapturedMonster { species } = &unit.kind {
+                self.require_species(species)?;
+            }
+        }
+        for skill in &self.character.skills {
+            self.require_skill(skill)?;
+        }
+        for stack in &self.character.inventory.stacks {
+            self.require_item(&stack.item)?;
+        }
+        Ok(())
+    }
+
+    fn validate_character(&self) -> Result<(), WorldError> {
+        let character = &self.character;
+        match &character.position {
+            Position::AtNode { location } if self.map.location(location).is_some() => {}
+            Position::AtNode { location } => return Err(unknown("장소", &location.0)),
+            Position::OnRoute { .. } => {
+                return Err(WorldError::InvalidCharacter("시작은 노드 위여야 한다"));
+            }
+        }
+        if level_for_exp(character.exp) != character.level {
+            return Err(WorldError::InvalidCharacter("레벨이 경험치와 맞지 않는다"));
+        }
+        if character.hp > character.stats.max_hp || character.mp > character.stats.max_mp {
+            return Err(WorldError::InvalidCharacter("HP/MP 가 최대치를 넘는다"));
+        }
+        Ok(())
+    }
+
+    fn require_species(&self, id: &MonsterSpeciesId) -> Result<(), WorldError> {
+        if self.species.iter().any(|s| &s.id == id) {
+            Ok(())
+        } else {
+            Err(unknown("몬스터 종", &id.0))
+        }
+    }
+
+    fn require_skill(&self, id: &SkillId) -> Result<(), WorldError> {
+        if self.skills.iter().any(|s| &s.id == id) {
+            Ok(())
+        } else {
+            Err(unknown("스킬", &id.0))
+        }
+    }
+
+    fn require_item(&self, id: &ItemId) -> Result<(), WorldError> {
+        if self.items.iter().any(|i| &i.id == id) {
+            Ok(())
+        } else {
+            Err(unknown("아이템", &id.0))
+        }
+    }
+}
+
+fn ensure_unique<'a>(
+    kind: &'static str,
+    ids: impl Iterator<Item = &'a String>,
+) -> Result<(), WorldError> {
+    let mut seen = HashSet::new();
+    for id in ids {
+        if !seen.insert(id) {
+            return Err(WorldError::Duplicate {
+                kind,
+                id: id.clone(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn unknown(kind: &'static str, id: &str) -> WorldError {
+    WorldError::UnknownReference {
+        kind,
+        id: id.to_string(),
+    }
+}

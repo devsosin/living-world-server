@@ -1,0 +1,38 @@
+//! 몬스터 종과 조우 테이블.
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{EncounterTableId, MonsterSpeciesId};
+use crate::stats::Stats;
+
+/// 몬스터 종 정의.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MonsterSpecies {
+    pub id: MonsterSpeciesId,
+    pub name: String,
+    /// 포획(테이밍) 가능 여부. 불가 종은 시도 자체를 막는다.
+    pub capturable: bool,
+    /// 포획 성공률 식의 종 기본률 (06 문서). 불가 종은 0.
+    pub base_capture_rate: f64,
+    /// 포획 성공률 식의 대상 저항.
+    pub capture_resistance: f64,
+    pub stats: Stats,
+    /// 처치 시 경험치.
+    pub exp_reward: u64,
+    /// 처치 시 골드.
+    pub gold_reward: u32,
+}
+
+/// 조우 테이블의 한 줄: 종과 가중치.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EncounterEntry {
+    pub species: MonsterSpeciesId,
+    pub weight: u32,
+}
+
+/// 장소가 가리키는 조우 후보 목록.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EncounterTable {
+    pub id: EncounterTableId,
+    pub entries: Vec<EncounterEntry>,
+}

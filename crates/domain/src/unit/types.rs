@@ -1,0 +1,38 @@
+//! 유닛 타입.
+
+use serde::{Deserialize, Serialize};
+
+use crate::EntityId;
+use crate::ids::MonsterSpeciesId;
+use crate::stats::Stats;
+
+/// 유닛의 출처.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum UnitKind {
+    Mercenary,
+    Soldier,
+    /// 포획 몬스터. 종을 기억한다.
+    CapturedMonster {
+        species: MonsterSpeciesId,
+    },
+}
+
+/// 유닛 상태. 패배 시 부대 유닛은 부상이 된다 (DOC-4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitStatus {
+    Ready,
+    Injured,
+}
+
+/// 고유 ID 를 가진 부대 구성원.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Unit {
+    pub id: EntityId,
+    pub name: String,
+    pub kind: UnitKind,
+    pub stats: Stats,
+    pub hp: u32,
+    pub status: UnitStatus,
+}

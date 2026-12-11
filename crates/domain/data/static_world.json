@@ -1,0 +1,64 @@
+{
+  "note": "가칭 데이터: 지명·수치는 설계 검증용 가설이다 (docs/design/03, 06, 10). MVP 전체 규모(지역 5, 장소 약 10)는 이 파일에 항목을 더해 늘린다.",
+  "map": {
+    "regions": [
+      { "id": "arden_kingdom", "name": "아르덴 왕국", "danger": 1, "contested": false },
+      { "id": "north_woods", "name": "북쪽 숲 지대", "danger": 2, "contested": false },
+      { "id": "gray_borderlands", "name": "회색 협곡 지대", "danger": 4, "contested": true },
+      { "id": "east_trade_region", "name": "동부 교역로 지대", "danger": 2, "contested": false }
+    ],
+    "locations": [
+      { "id": "gate", "name": "아르덴 성문", "region": "arden_kingdom", "kind": "settlement", "danger": 1, "encounter_table": null, "point": { "x": 30.0, "y": 70.0 } },
+      { "id": "north_forest", "name": "북쪽 숲", "region": "north_woods", "kind": "wilderness", "danger": 2, "encounter_table": "north_forest_table", "point": { "x": 30.0, "y": 35.0 } },
+      { "id": "ruined_watchtower", "name": "무너진 망루", "region": "north_woods", "kind": "wilderness", "danger": 2, "encounter_table": "north_forest_table", "point": { "x": 10.0, "y": 18.0 } },
+      { "id": "gray_gorge", "name": "회색 협곡", "region": "gray_borderlands", "kind": "wilderness", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 60.0, "y": 20.0 } },
+      { "id": "redfang_camp", "name": "붉은엄니 야영지", "region": "gray_borderlands", "kind": "stronghold", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 88.0, "y": 8.0 } },
+      { "id": "east_trade_road", "name": "동부 교역로", "region": "east_trade_region", "kind": "trade_road", "danger": 2, "encounter_table": "east_road_table", "point": { "x": 72.0, "y": 68.0 } }
+    ],
+    "routes": [
+      { "id": "gate_north_forest", "a": "gate", "b": "north_forest", "distance_km": 3, "duration_minutes": 30, "danger": 2, "blocked": false },
+      { "id": "gate_east_road", "a": "gate", "b": "east_trade_road", "distance_km": 6, "duration_minutes": 60, "danger": 2, "blocked": false },
+      { "id": "north_forest_watchtower", "a": "north_forest", "b": "ruined_watchtower", "distance_km": 4, "duration_minutes": 45, "danger": 2, "blocked": false },
+      { "id": "north_forest_gorge", "a": "north_forest", "b": "gray_gorge", "distance_km": 7, "duration_minutes": 90, "danger": 4, "blocked": false },
+      { "id": "east_road_gorge", "a": "east_trade_road", "b": "gray_gorge", "distance_km": 8, "duration_minutes": 120, "danger": 4, "blocked": false },
+      { "id": "gorge_redfang_camp", "a": "gray_gorge", "b": "redfang_camp", "distance_km": 5, "duration_minutes": 60, "danger": 4, "blocked": false }
+    ]
+  },
+  "start_location": "gate",
+  "start_time": 63189600,
+  "character": {
+    "id": 1,
+    "name": "레온",
+    "job": "adventurer",
+    "level": 4,
+    "exp": 520,
+    "hp": 82,
+    "mp": 30,
+    "stats": { "max_hp": 100, "max_mp": 40, "attack": 14, "defense": 7, "accuracy": 8, "evasion": 6 },
+    "gold": 120,
+    "food": 24,
+    "taming": 3,
+    "position": { "type": "at_node", "location": "gate" },
+    "skills": ["taming", "fireball"],
+    "inventory": { "stacks": [{ "item": "healing_herb", "count": 3 }] }
+  },
+  "army": { "units": [] },
+  "species": [
+    { "id": "wolf", "name": "늑대", "capturable": true, "base_capture_rate": 0.3, "capture_resistance": 0.05, "stats": { "max_hp": 40, "max_mp": 0, "attack": 9, "defense": 3, "accuracy": 6, "evasion": 6 }, "exp_reward": 30, "gold_reward": 0 },
+    { "id": "forest_boar", "name": "숲멧돼지", "capturable": true, "base_capture_rate": 0.25, "capture_resistance": 0.1, "stats": { "max_hp": 55, "max_mp": 0, "attack": 10, "defense": 5, "accuracy": 4, "evasion": 2 }, "exp_reward": 35, "gold_reward": 0 },
+    { "id": "orc_scout", "name": "오크 정찰병", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 70, "max_mp": 0, "attack": 12, "defense": 6, "accuracy": 7, "evasion": 4 }, "exp_reward": 60, "gold_reward": 15 }
+  ],
+  "encounter_tables": [
+    { "id": "north_forest_table", "entries": [{ "species": "wolf", "weight": 5 }, { "species": "forest_boar", "weight": 3 }] },
+    { "id": "gray_gorge_table", "entries": [{ "species": "orc_scout", "weight": 4 }, { "species": "wolf", "weight": 2 }] },
+    { "id": "east_road_table", "entries": [{ "species": "forest_boar", "weight": 2 }, { "species": "orc_scout", "weight": 1 }] }
+  ],
+  "skills": [
+    { "id": "fireball", "name": "화염구", "kind": { "type": "active", "mp_cost": 12 }, "unlock_level": 3 },
+    { "id": "taming", "name": "조련", "kind": { "type": "passive" }, "unlock_level": 1 }
+  ],
+  "items": [
+    { "id": "healing_herb", "name": "약초", "kind": "consumable" },
+    { "id": "wolf_pelt", "name": "늑대 가죽", "kind": "material" }
+  ]
+}
