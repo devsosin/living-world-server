@@ -1,0 +1,115 @@
+//! 틱 루프 태스크: 고정 간격으로 `rules::step` 을 부르고 프레임을 내며, 끝나면 월드에 확정한다.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use living_world_protocol::{BattleEndInfo, BattleMessage, BattleResult, BattleStartInfo};
+use living_world_rules::battle::BattleState;
+use tokio::sync::mpsc;
+use tokio::time::{Instant, MissedTickBehavior, interval_at};
+
+use super::state::{Advance, Session};
+use crate::battle::repository::{BattleRegistry, Message};
+use crate::battle::types::{BattleReport, EndHook};
+use crate::clock::Clock;
+use crate::world::{WorldState, WorldStore, finish_battle};
+
+/// 태스크가 끝날 때 월드에 확정하는 데 필요한 것들.
+pub(in crate::battle) struct Context {
+    pub world_id: String,
+    pub store: WorldStore,
+    pub clock: Arc<dyn Clock>,
+    pub registry: BattleRegistry,
+    pub on_end: Option<EndHook>,
+}
+
+/// 틱 루프를 띄운다 (tokio 런타임 안에서 부른다). 연결된 구독자가 없어도 상한 틱까지 돌아 끝난다.
+pub(in crate::battle) fn spawn(
+    state: BattleState,
+    start: &BattleStartInfo,
+    inbox: mpsc::Receiver<Message>,
+    context: Context,
+) {
+    let period = Duration::from_millis(u64::from(start.tick_ms));
+    tokio::spawn(run(Session::new(state), inbox, period, context));
+}
+
+async fn run(
+    mut session: Session,
+    mut inbox: mpsc::Receiver<Message>,
+    period: Duration,
+    context: Context,
+) {
+    let mut ticker = interval_at(Instant::now() + period, period);
+    // 늦은 틱을 몰아서 따라잡지 않는다: 틱 간격이 클라이언트 보간의 전제다.
+    ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let end = loop {
+        tokio::select! {
+            _ = ticker.tick() => match session.advance() {
+                Ok(Advance { frame, end }) => {
+                    context.store.publish_battle(BattleMessage::BattleFrame(frame));
+                    if let Some(end) = end {
+                        break end;
+                    }
+                }
+                Err(error) => {
+                    tracing::error!(%error, "전투 틱 실패: 무승부로 끝낸다");
+                    break aborted(&session);
+                }
+            },
+            message = inbox.recv() => match message {
+                Some(message) => answer(&mut session, message),
+                None => break aborted(&session),
+            },
+        }
+    };
+    conclude(session, end, context).await;
+}
+
+fn answer(session: &mut Session, message: Message) {
+    // 받는 쪽이 끊겼어도 입력은 이미 쌓였거나 거절됐다.
+    match message {
+        Message::Input { request, reply } => {
+            let _ = reply.send(session.submit(&request));
+        }
+        Message::Snapshot { reply } => {
+            let _ = reply.send(session.snapshot());
+        }
+    }
+}
+
+/// 규칙이 판정을 내지 못하고 끝난 전투 (정상 경로에서는 일어나지 않는다): 보상 없는 무승부.
+fn aborted(session: &Session) -> BattleEndInfo {
+    let state = session.state();
+    BattleEndInfo {
+        battle_id: state.battle_id.into(),
+        tick: state.tick,
+        result: BattleResult::Draw,
+        tamed: Vec::new(),
+        unit_records: Vec::new(),
+    }
+}
+
+/// 레지스트리에서 빼고, `battle_ended` 이벤트·종료 훅·시계 재개를 한 액터 작업으로 확정한다.
+async fn conclude(session: Session, end: BattleEndInfo, context: Context) {
+    let Context {
+        world_id,
+        store,
+        clock,
+        registry,
+        on_end,
+    } = context;
+    registry.remove(&world_id, end.battle_id);
+    let report = BattleReport {
+        end: end.clone(),
+        state: session.into_state(),
+    };
+    let apply = move |world: &mut WorldState| {
+        if let Some(hook) = on_end {
+            hook(world, &report);
+        }
+    };
+    if finish_battle(&store, clock, end, apply).await.is_err() {
+        tracing::error!(world = %world_id, "전투 종료를 월드에 확정하지 못했다");
+    }
+}

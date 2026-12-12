@@ -3,7 +3,7 @@
 use living_world_domain::character::Character;
 use living_world_domain::map::GameMap;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
-use living_world_protocol::{Encounter, StateVersion};
+use living_world_protocol::{BattleId, Encounter, StateVersion};
 use living_world_rules::movement::Travel;
 use living_world_rules::random::SeededRandom;
 
@@ -29,6 +29,8 @@ pub struct WorldState {
     pub travel: Option<Travel>,
     /// 도착에서 맞닥뜨린 상대. 다음 이동을 시작하면 사라진다 (전투 연결은 server#13).
     pub encounter: Option<Encounter>,
+    /// 진행 중인 전투 (한 월드에 하나). 있는 동안 월드 시계는 멈추고 월드 행동은 거절한다.
+    pub battle: Option<BattleId>,
     /// 조우 판정·종 선택용 난수원 (서버 하나, 시드 고정).
     pub rng: SeededRandom,
     pub catalog: Catalog,

@@ -35,7 +35,7 @@ impl WorldStore {
         }
     }
 
-    /// 전투 프레임·스냅샷을 연결된 구독자에게 보낸다 (`seq` 없음, 재전송 없음; 전투 런타임은 server#18).
+    /// 전투 프레임·스냅샷을 연결된 구독자에게 보낸다 (`seq` 없음, 재전송 없음; 틱 루프는 `battle` 모듈이 낸다).
     pub fn publish_battle(&self, message: BattleMessage) {
         // 구독자가 없으면 보낼 곳이 없을 뿐이다.
         let _ = self.battle.send(message);

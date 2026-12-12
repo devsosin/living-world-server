@@ -59,6 +59,15 @@ fn apply(
         }
         Lookup::Miss => {}
     }
+    if state.battle.is_some() {
+        return Err(reject(
+            state,
+            Rejection::new(
+                ErrorCode::InvalidAction,
+                "전투 중에는 월드 행동을 할 수 없다",
+            ),
+        ));
+    }
     if request.expected_state_version != state.state_version {
         return Err(reject(
             state,

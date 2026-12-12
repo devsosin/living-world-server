@@ -27,3 +27,11 @@ pub(super) fn move_completed(to: &str) -> String {
 pub(super) fn encounter_started(name: &str) -> String {
     format!("{name} 와(과) 마주쳤다.")
 }
+
+pub(super) fn battle_started() -> String {
+    "전투가 시작됐다.".to_owned()
+}
+
+pub(super) fn battle_ended() -> String {
+    "전투가 끝났다.".to_owned()
+}

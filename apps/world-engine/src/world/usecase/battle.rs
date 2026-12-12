@@ -1,0 +1,75 @@
+//! 전투 경계: 시작과 끝만 월드 상태를 건드린다 (이벤트 `seq`·`state_version` 소비, 시계 정지·재개).
+//! 전투 중의 틱·프레임은 월드 상태를 바꾸지 않는다 (`crate::battle`).
+
+use std::sync::Arc;
+
+use living_world_protocol::{BattleEndInfo, BattleStartInfo, ErrorCode, EventBody, StateVersion};
+
+use super::settle::settle_due;
+use super::text;
+use crate::clock::Clock;
+use crate::world::errors::WorldError;
+use crate::world::repository::WorldStore;
+use crate::world::types::WorldState;
+
+/// 전투 시작을 확정한다: `battle_started` 이벤트, 월드 시계 정지. 이미 전투 중이면 거절한다.
+/// 시계를 멈추기 전에 이미 만기된 예약 작업을 먼저 처리해, 멈춘 시각에 밀린 일이 없게 한다.
+pub async fn begin_battle(
+    store: &WorldStore,
+    clock: Arc<dyn Clock>,
+    start: BattleStartInfo,
+) -> Result<(), WorldError> {
+    store
+        .run(move |state| {
+            settle_due(state, clock.now().game_time);
+            if state.battle.is_some() {
+                return Err(WorldError::rejected(
+                    ErrorCode::InvalidAction,
+                    "이미 전투 중이다",
+                    state.state_version,
+                ));
+            }
+            state.battle = Some(start.battle_id);
+            bump(state);
+            state.events.append(
+                state.state_version,
+                text::battle_started(),
+                EventBody::BattleStarted(start),
+            );
+            clock.pause();
+            Ok(())
+        })
+        .await?
+}
+
+/// 전투 종료를 확정한다: 호출자가 준 결과 반영(`apply`, server#13 의 보상·위치 복귀 자리),
+/// `battle_ended` 이벤트, 월드 시계 재개 (멈춘 게임 시각에서). 한 액터 작업이라 중간 상태가 보이지 않는다.
+pub async fn finish_battle<F>(
+    store: &WorldStore,
+    clock: Arc<dyn Clock>,
+    end: BattleEndInfo,
+    apply: F,
+) -> Result<(), WorldError>
+where
+    F: FnOnce(&mut WorldState) + Send + 'static,
+{
+    store
+        .run(move |state| {
+            state.battle = None;
+            apply(state);
+            bump(state);
+            state.events.append(
+                state.state_version,
+                text::battle_ended(),
+                EventBody::BattleEnded(end),
+            );
+            clock.resume();
+        })
+        .await?;
+    store.wake();
+    Ok(())
+}
+
+fn bump(state: &mut WorldState) {
+    state.state_version = StateVersion(state.state_version.0 + 1);
+}

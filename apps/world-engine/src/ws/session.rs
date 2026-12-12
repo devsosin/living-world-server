@@ -13,10 +13,19 @@ use tokio::time::{Instant, interval, timeout};
 use super::constants::{CLOSE_GOING_AWAY, CLOSE_POLICY, PING_INTERVAL, PONG_TIMEOUT, RESUME_WAIT};
 use super::frame::{ClientMessage, encode_battle, encode_event, encode_snapshot};
 use super::outbound::{Outbound, Queued};
+use crate::battle::{self, BattleRegistry};
 use crate::clock::Clock;
 use crate::world::{self, Start, WorldStore};
 
 /// 연결이 끝난 이유 (close 코드를 정한다).
+/// 접속한 월드와 그 월드의 전투 손잡이들.
+pub(super) struct Joined {
+    pub world_id: String,
+    pub store: WorldStore,
+    pub clock: Arc<dyn Clock>,
+    pub battles: BattleRegistry,
+}
+
 enum Ending {
     /// 클라이언트가 끊었거나 소켓 오류. close 프레임을 보내지 않는다.
     Gone,
@@ -28,12 +37,17 @@ enum Ending {
 /// 소켓 하나를 끝까지 돌린다. `resume` 은 쿼리로 받은 값이다.
 pub async fn run(
     socket: WebSocket,
-    store: WorldStore,
-    clock: Arc<dyn Clock>,
+    joined: Joined,
     mut shutdown: watch::Receiver<bool>,
     resume: Option<EventSeq>,
 ) {
     let (sink, mut inbound) = socket.split();
+    let Joined {
+        world_id,
+        store,
+        clock,
+        battles,
+    } = joined;
     let outbound = Outbound::spawn(sink);
     let resume = match resume {
         Some(seq) => Some(seq),
@@ -50,6 +64,10 @@ pub async fn run(
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
     };
+    if !deliver_battle_snapshot(&outbound, &battles, &world_id).await {
+        outbound.close(CLOSE_POLICY, "slow consumer").await;
+        return;
+    }
     let ending = pump(
         &outbound,
         &mut inbound,
@@ -100,6 +118,23 @@ async fn deliver_start(outbound: &Outbound, start: Start) -> bool {
 }
 
 /// 실시간 이벤트·전투 메시지 팬아웃, 클라이언트 프레임, ping 을 한 루프에서 처리한다.
+/// 전투 중이면 현재 전투 스냅샷을 먼저 보낸다 (구독은 이미 시작됐으니 이후 프레임은 이어서 온다;
+/// 스냅샷보다 오래된 프레임이 먼저 올 수 있어 클라이언트는 `tick` 이 작은 프레임을 버린다).
+async fn deliver_battle_snapshot(
+    outbound: &Outbound,
+    battles: &BattleRegistry,
+    world_id: &str,
+) -> bool {
+    match battle::snapshot(battles, world_id)
+        .await
+        .as_ref()
+        .and_then(encode_battle)
+    {
+        Some(text) => outbound.push_wait(Message::text(text)).await,
+        None => true,
+    }
+}
+
 async fn pump(
     outbound: &Outbound,
     inbound: &mut SplitStream<WebSocket>,

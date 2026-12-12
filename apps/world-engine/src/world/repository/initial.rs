@@ -27,6 +27,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         jobs: JobQueue::new(),
         travel: None,
         encounter: None,
+        battle: None,
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,

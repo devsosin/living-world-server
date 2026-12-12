@@ -2,6 +2,7 @@
 //! 로직은 모두 이 lib 에 두고 `main.rs` 는 얇게 유지한다.
 
 pub mod app;
+pub mod battle;
 pub mod clock;
 pub mod config;
 mod errors;

@@ -18,7 +18,7 @@ pub use errors::WorldError;
 pub use repository::{EventLog, WorldStore, builtin_state, initial_state};
 pub use scheduler::spawn as spawn_scheduler;
 pub use types::WorldState;
-pub use usecase::{Start, Subscription, subscribe};
+pub use usecase::{Start, Subscription, begin_battle, finish_battle, subscribe};
 
 /// 경로 표.
 pub fn router() -> Router<AppState> {

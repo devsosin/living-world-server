@@ -9,9 +9,12 @@ use crate::battle::{Ability, BattleCommand, BattleState, Side, Vec2, validate_co
 /// 전투 중 후보. 순서: 방패 방어, 적별 화염구, 적별 테이밍, 직접 이동, 자동 복귀.
 /// 전투 상태가 없거나 끝났거나 플레이어 캐릭터가 쓰러졌으면 비어 있다. 도주는 별도 버튼이 아니다.
 pub(super) fn combat_options(ctx: &ActionContext<'_>) -> Vec<ActionOption> {
-    let Some(battle) = ctx.battle else {
-        return Vec::new();
-    };
+    ctx.battle.map(battle_options).unwrap_or_default()
+}
+
+/// 월드 상태 없이 전투 상태만으로 만든 전투 후보 (전투 런타임이 매 틱 프레임에 싣는다).
+/// `combat_options` 와 같은 목록·같은 활성 판정이다.
+pub fn battle_options(battle: &BattleState) -> Vec<ActionOption> {
     let Some(player) = battle
         .units
         .iter()
