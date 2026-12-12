@@ -30,7 +30,7 @@ fn pick(state: &BattleState, index: usize, rule: TargetRule) -> Option<usize> {
     };
     let mut best: Option<(usize, (u32, f64))> = None;
     for (i, other) in state.units.iter().enumerate() {
-        if other.side == me.side || !other.is_alive() {
+        if other.side == me.side || !other.is_active() {
             continue;
         }
         let key = match rule {
@@ -50,7 +50,7 @@ fn ally_player(state: &BattleState, index: usize) -> Option<Vec2> {
     state
         .units
         .iter()
-        .find(|u| u.is_player_character && u.side == me.side && u.is_alive())
+        .find(|u| u.is_player_character && u.side == me.side && u.is_active())
         .map(|u| u.position)
 }
 

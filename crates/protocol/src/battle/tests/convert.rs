@@ -195,3 +195,32 @@ fn a_tamed_monster_is_carried_into_the_end_info() {
     let json = serde_json::to_value(&end).unwrap();
     assert_eq!(json["tamed"][0]["species"], "wolf");
 }
+
+#[test]
+fn a_withdrawn_unit_reaches_frames_and_the_end_info_records() {
+    let mut p = setup();
+    let mut wolf = participant(3, rules::Side::Allied, false);
+    wolf.tactic = Tactic::Retreat;
+    wolf.hp = 5;
+    p.participants.push(wolf);
+    let (state, ticks) = rules::replay(p, &[]).unwrap();
+    let wd = state.units[2].withdrawn_at.expect("withdrew");
+    let tick = &ticks[wd as usize - 1];
+    let frame = BattleFrame::from_tick(rules::BattleId(7), tick, None);
+    assert!(
+        frame
+            .events
+            .contains(&FrameEvent::Withdrew { unit: EntityId(3) })
+    );
+    assert_eq!(frame.units[2].state, UnitState::Withdrawn);
+    let last = ticks.last().unwrap();
+    let end = BattleEndInfo::from_tick(rules::BattleId(7), last, state.tamed()).unwrap();
+    let json = serde_json::to_value(&end).unwrap();
+    assert_eq!(json["unit_records"][2]["withdrawn"], true);
+    assert_eq!(json["unit_records"][2]["withdrawn_tick"], wd);
+    assert_eq!(json["unit_records"][2]["injured"], false);
+    assert_eq!(json["unit_records"][2]["side"], "allied");
+    assert!(json["unit_records"][0].get("withdrawn_tick").is_none());
+    let snapshot = BattleSnapshot::from(&state);
+    assert_eq!(snapshot.frame.units[2].state, UnitState::Withdrawn);
+}

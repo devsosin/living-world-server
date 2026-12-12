@@ -7,8 +7,10 @@ use super::events::{BattleEvent, TickResult, UnitFrame};
 use super::input::{BattleCommand, validate_command};
 use super::outcome::judge;
 use super::policy::{Action, decide};
+use super::record::{record_damage, unit_records};
 use super::state::BattleState;
 use super::types::Tick;
+use super::withdraw::check_withdrawal;
 use crate::random::RandomSource;
 
 /// 전투를 한 틱 진행한다. `commands` 중 이번 틱에 붙은 것만 플레이어 캐릭터의 입력으로 검증해
@@ -42,17 +44,23 @@ pub fn step(
         act(state, index, &mut events);
     }
     state.outcome = judge(state);
+    let records = state
+        .outcome
+        .as_ref()
+        .map(|outcome| unit_records(state, outcome))
+        .unwrap_or_default();
     Ok(TickResult {
         tick,
         events,
         units: frame(state),
         rejected,
+        records,
         outcome: state.outcome.clone(),
     })
 }
 
 fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
-    if !state.units[index].is_alive() {
+    if !state.units[index].is_active() {
         return;
     }
     let unit = &mut state.units[index];
@@ -67,6 +75,7 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
         }
         Action::Attack(target) => attack(state, index, target, events),
     }
+    check_withdrawal(state, index, events);
 }
 
 fn attack(state: &mut BattleState, index: usize, target: usize, events: &mut Vec<BattleEvent>) {
@@ -85,7 +94,7 @@ fn attack(state: &mut BattleState, index: usize, target: usize, events: &mut Vec
     } else {
         0
     };
-    state.units[target].hp -= dealt;
+    record_damage(state, index, target, dealt);
     state.units[index].attack_cooldown = state.config.attack_interval_ticks;
     events.push(BattleEvent::Attacked {
         attacker: state.units[index].id,
@@ -111,6 +120,7 @@ fn frame(state: &BattleState) -> Vec<UnitFrame> {
             position: u.position,
             hp: u.hp,
             mp: u.mp,
+            withdrawn: u.is_withdrawn(),
             cooldowns: u.cooldowns.active(),
         })
         .collect()

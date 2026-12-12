@@ -5,6 +5,7 @@ use living_world_domain::EntityId;
 use super::geometry::Vec2;
 use super::input::{BattleCommand, CommandError};
 use super::outcome::BattleOutcome;
+use super::record::UnitRecord;
 use super::skills::{Ability, AbilityCooldown};
 use super::types::{Side, Tick};
 
@@ -28,6 +29,8 @@ pub enum BattleEvent {
         target: Option<EntityId>,
         damage: u32,
     },
+    /// 비플레이어 유닛이 가장자리 구역에 닿아 전투를 떠났다. HP 는 그대로다.
+    Withdrew { unit: EntityId },
     /// 테이밍 시도와 판정 결과. 성공하면 대상은 전투에서 빠지고 `BattleState::tamed()` 에 남는다.
     TameAttempted {
         unit: EntityId,
@@ -44,6 +47,8 @@ pub struct UnitFrame {
     pub position: Vec2,
     pub hp: u32,
     pub mp: u32,
+    /// 이탈해 전투를 떠났는지 (떠난 뒤에도 프레임에는 남는다).
+    pub withdrawn: bool,
     /// 재사용 대기 중인 능력만.
     pub cooldowns: Vec<AbilityCooldown>,
 }
@@ -56,6 +61,8 @@ pub struct TickResult {
     pub units: Vec<UnitFrame>,
     /// 이 틱에 적용하려다 상태가 바뀌어 거부된 명령 (로그에는 남기지 않는다).
     pub rejected: Vec<(BattleCommand, CommandError)>,
+    /// 전투가 끝난 틱에만 채운다: 유닛별 기록 (전투 시작 시 목록 순서).
+    pub records: Vec<UnitRecord>,
     /// 이 틱에 전투가 끝났으면 결과.
     pub outcome: Option<BattleOutcome>,
 }

@@ -3,7 +3,7 @@
 use living_world_rules::battle as rules;
 use living_world_rules::capture::TamedMonster;
 
-use super::super::end::{BattleEndInfo, BattleResult, TamedInfo};
+use super::super::end::{BattleEndInfo, BattleResult, TamedInfo, UnitRecordInfo};
 
 impl From<&rules::BattleOutcome> for BattleResult {
     fn from(outcome: &rules::BattleOutcome) -> BattleResult {
@@ -35,6 +35,20 @@ impl From<&TamedMonster> for TamedInfo {
     }
 }
 
+impl From<&rules::UnitRecord> for UnitRecordInfo {
+    fn from(record: &rules::UnitRecord) -> UnitRecordInfo {
+        UnitRecordInfo {
+            id: record.id,
+            side: record.side.into(),
+            damage_dealt: record.damage_dealt,
+            damage_taken: record.damage_taken,
+            injured: record.injured,
+            withdrawn: record.withdrawn,
+            withdrawn_tick: record.withdrawn_tick,
+        }
+    }
+}
+
 impl BattleEndInfo {
     /// 종료 틱 결과에서 만든다. 끝나지 않은 틱이면 `None`. `tamed` 는 전투에서 포획한 개체
     /// (`BattleState::tamed()`): 승리가 아니어도 포획한 개체는 남는다.
@@ -48,6 +62,7 @@ impl BattleEndInfo {
             tick: result.tick,
             result: outcome.into(),
             tamed: tamed.iter().map(TamedInfo::from).collect(),
+            unit_records: result.records.iter().map(UnitRecordInfo::from).collect(),
         })
     }
 }

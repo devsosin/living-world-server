@@ -17,6 +17,8 @@ pub enum UnitState {
     Casting,
     /// 쓰러짐 (HP 0). 이후 프레임에도 남는다.
     Defeated,
+    /// 가장자리로 이탈해 전투를 떠남 (HP 유지). 이후 프레임에도 남고 행동·표적이 되지 않는다.
+    Withdrawn,
 }
 
 /// 남은 재사용 대기(틱). `skill` 은 스킬 ID 문자열.
@@ -53,6 +55,10 @@ pub enum FrameEvent {
         target_hp: u32,
     },
     Defeated {
+        unit: EntityId,
+    },
+    /// 비플레이어 유닛이 가장자리 구역에 닿아 전투를 떠났다.
+    Withdrew {
         unit: EntityId,
     },
     SkillUsed {

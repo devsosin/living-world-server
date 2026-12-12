@@ -50,7 +50,9 @@ impl From<&rules::BattleState> for BattleSnapshot {
                     u.hp,
                     u.mp,
                     cooldowns(&u.cooldowns.active()),
-                    if u.is_alive() {
+                    if u.is_withdrawn() {
+                        UnitState::Withdrawn
+                    } else if u.is_alive() {
                         UnitState::Idle
                     } else {
                         UnitState::Defeated

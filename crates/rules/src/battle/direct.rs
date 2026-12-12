@@ -6,6 +6,7 @@ use super::constants::{GUARD_DURATION_TICKS, RANGE_EPSILON};
 use super::events::BattleEvent;
 use super::input::Accepted;
 use super::policy::{Action, nearest_enemy};
+use super::record::record_damage;
 use super::skills::{Ability, fireball_damage};
 use super::state::BattleState;
 use super::tame;
@@ -88,7 +89,7 @@ fn fireball(state: &mut BattleState, player: usize, foe: usize) -> u32 {
         &state.units[foe].effective_stats(),
     )
     .min(state.units[foe].hp);
-    state.units[foe].hp -= dealt;
+    record_damage(state, player, foe, dealt);
     dealt
 }
 

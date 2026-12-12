@@ -25,6 +25,7 @@ impl FrameEvent {
                 target_hp,
             },
             rules::BattleEvent::Defeated { unit } => FrameEvent::Defeated { unit },
+            rules::BattleEvent::Withdrew { unit } => FrameEvent::Withdrew { unit },
             rules::BattleEvent::SkillUsed {
                 unit,
                 skill,
@@ -77,7 +78,9 @@ impl BattleFrame {
                 let moved = previous
                     .and_then(|prev| prev.iter().find(|p| p.id == u.id))
                     .is_some_and(|p| p.position != u.position);
-                let state = if u.hp == 0 {
+                let state = if u.withdrawn {
+                    UnitState::Withdrawn
+                } else if u.hp == 0 {
                     UnitState::Defeated
                 } else if casters.contains(&u.id) {
                     UnitState::Casting

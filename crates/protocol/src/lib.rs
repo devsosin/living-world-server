@@ -20,7 +20,7 @@ pub use action::{ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionRes
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleEndInfo, BattleFrame,
     BattleId, BattleInput, BattleMessage, BattleResult, BattleSide, BattleSnapshot,
-    BattleStartInfo, TamedInfo,
+    BattleStartInfo, TamedInfo, UnitRecordInfo,
 };
 pub use error::{ApiError, ErrorCode};
 pub use event::{EventBody, EventKind, StateChangeCause, WorldEvent};
