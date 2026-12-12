@@ -2,6 +2,7 @@
 
 mod act;
 mod change;
+mod encounter;
 mod moves;
 mod settle;
 mod snapshot;

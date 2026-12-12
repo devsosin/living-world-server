@@ -22,9 +22,9 @@ impl Rejection {
 /// 행동이 예약 작업에 미치는 영향.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum JobEffect {
-    /// 이 게임 시각에 이동 도착을 처리하도록 예약한다.
+    /// 이 게임 시각에 이동 도착을 처리하도록 예약하고 첫 조우 판정도 예약한다.
     ScheduleArrival(GameTime),
-    /// 예약된 이동 도착을 지운다.
+    /// 예약된 이동 도착과 조우 판정을 지운다.
     CancelArrival,
 }
 

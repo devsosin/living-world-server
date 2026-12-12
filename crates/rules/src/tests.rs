@@ -31,7 +31,7 @@ fn route(id: &str, a: &str, b: &str, minutes: u32, blocked: bool) -> Route {
         b: loc(b),
         distance_km: 1,
         duration_minutes: minutes,
-        danger: 1,
+        danger: 3,
         blocked,
     }
 }

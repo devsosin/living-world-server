@@ -1,106 +1,12 @@
-//! 이동 완료 작업: 수동 시계로 시간을 옮기며 확인한다 (실제 대기 없음).
-
-use std::sync::Arc;
+//! 이동 중 조우·도착 시험: 수동 시계로 시간을 옮기며 확인한다 (실제 대기 없음).
 
 use living_world_domain::ids::LocationId;
 use living_world_domain::time::{GameTime, Position};
-use living_world_protocol::{
-    ActionId, ActionRequest, ErrorCode, EventBody, EventSeq, IdempotencyKey, StateVersion,
-};
+use living_world_protocol::{ActionId, ErrorCode, StateVersion};
 
-use crate::clock::{ManualTime, ScaledClock};
+use super::fixture::{START, fixture, go, request};
 use crate::world::errors::WorldError;
-use crate::world::repository::{WorldStore, builtin_state};
-use crate::world::usecase::{act, settle, snapshot};
-
-const START: u64 = 63_189_600;
-
-struct Fixture {
-    store: WorldStore,
-    clock: Arc<ScaledClock>,
-    time: Arc<ManualTime>,
-}
-
-impl Fixture {
-    async fn act(&self, request: ActionRequest) -> Result<(), WorldError> {
-        act(&self.store, self.clock.clone(), request)
-            .await
-            .map(drop)
-    }
-
-    async fn settle(&self) {
-        settle(&self.store, self.clock.clone()).await.unwrap();
-    }
-
-    async fn position(&self) -> Position {
-        self.store
-            .run(|state| state.character.position.clone())
-            .await
-            .unwrap()
-    }
-
-    async fn version(&self) -> StateVersion {
-        self.store.run(|state| state.state_version).await.unwrap()
-    }
-
-    async fn kinds(&self) -> Vec<&'static str> {
-        let events = self
-            .store
-            .run(|state| state.events.since(EventSeq(0)))
-            .await
-            .unwrap();
-        events
-            .iter()
-            .map(|event| match event.body {
-                EventBody::MoveStarted { .. } => "started",
-                EventBody::MoveCompleted { .. } => "completed",
-                EventBody::MoveCancelled { .. } => "cancelled",
-                EventBody::EncounterStarted { .. } => "encounter",
-                _ => "other",
-            })
-            .collect()
-    }
-
-    /// 도착지 위험도를 최대로(조우 확정) 또는 조우 테이블을 없앤다.
-    async fn set_encounter(&self, certain: bool) {
-        self.store
-            .run(move |state| {
-                let id = LocationId::new("north_forest");
-                let location = state.map.locations.iter_mut().find(|l| l.id == id).unwrap();
-                if certain {
-                    location.danger = 10;
-                } else {
-                    location.encounter_table = None;
-                }
-            })
-            .await
-            .unwrap();
-    }
-}
-
-fn request(action: ActionId, target: Option<&str>, version: u64, key: &str) -> ActionRequest {
-    ActionRequest {
-        action_id: action,
-        target_id: target.map(Into::into),
-        replace_target_id: None,
-        expected_state_version: StateVersion(version),
-        idempotency_key: IdempotencyKey(key.into()),
-    }
-}
-
-fn fixture() -> Fixture {
-    let time = Arc::new(ManualTime::new());
-    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
-    Fixture {
-        store: WorldStore::spawn(builtin_state().unwrap()),
-        clock,
-        time,
-    }
-}
-
-fn go(target: &str, version: u64, key: &str) -> ActionRequest {
-    request(ActionId::MoveToLocation, Some(target), version, key)
-}
+use crate::world::usecase::snapshot;
 
 #[tokio::test]
 async fn position_is_unchanged_before_arrival_and_confirmed_after() {
@@ -154,6 +60,7 @@ async fn snapshot_settles_due_jobs_and_shows_progress() {
 #[tokio::test]
 async fn cancel_stops_on_route_and_drops_the_arrival_job() {
     let f = fixture();
+    f.set_encounter(false).await;
     f.act(go("north_forest", 1, "a")).await.unwrap();
     f.time.advance_seconds(100);
     f.act(request(ActionId::CancelMove, None, 2, "b"))
@@ -191,9 +98,10 @@ async fn cancel_after_arrival_is_rejected_as_not_moving() {
 #[tokio::test]
 async fn replayed_key_does_not_create_a_second_job() {
     let f = fixture();
+    f.set_encounter(false).await;
     f.act(go("north_forest", 1, "a")).await.unwrap();
     f.act(go("north_forest", 1, "a")).await.unwrap();
-    assert_eq!(f.store.run(|state| state.jobs.len()).await.unwrap(), 1);
+    assert_eq!(f.store.run(|state| state.jobs.len()).await.unwrap(), 2);
     f.time.advance_seconds(300);
     f.settle().await;
     assert_eq!(f.version().await, StateVersion(3));

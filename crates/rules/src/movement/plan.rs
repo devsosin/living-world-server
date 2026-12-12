@@ -90,7 +90,7 @@ pub(super) fn build_plan(
         duration_minutes: route.duration_minutes,
         from_point: start.point,
         to_point: end.point,
-        arrival_danger: end.danger,
+        danger: route.danger,
         arrival_encounter_table: end.encounter_table.clone(),
     })
 }

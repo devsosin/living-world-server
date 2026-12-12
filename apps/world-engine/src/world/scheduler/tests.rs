@@ -32,6 +32,10 @@ async fn scheduler_submits_arrival_without_any_request() {
     let time = Arc::new(ManualTime::new());
     let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(63_189_600), 6.0));
     let store = WorldStore::spawn(builtin_state().unwrap());
+    store
+        .run(|state| state.map.routes[0].danger = 0)
+        .await
+        .unwrap();
     spawn(store.clone(), clock.clone());
     let request = ActionRequest {
         action_id: ActionId::MoveToLocation,
@@ -55,4 +59,38 @@ async fn scheduler_submits_arrival_without_any_request() {
     assert!(matches!(position, Position::AtNode { .. }));
     let version = store.run(|state| state.state_version).await.unwrap();
     assert_eq!(version, StateVersion(3));
+}
+
+#[tokio::test(start_paused = true)]
+async fn scheduler_stops_the_move_at_a_checkpoint_without_any_request() {
+    let time = Arc::new(ManualTime::new());
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(63_189_600), 6.0));
+    let store = WorldStore::spawn(builtin_state().unwrap());
+    store
+        .run(|state| state.map.routes[0].danger = 10)
+        .await
+        .unwrap();
+    spawn(store.clone(), clock.clone());
+    let request = ActionRequest {
+        action_id: ActionId::MoveToLocation,
+        target_id: Some("north_forest".into()),
+        replace_target_id: None,
+        expected_state_version: StateVersion(1),
+        idempotency_key: IdempotencyKey("k".into()),
+    };
+    usecase::act(&store, clock, request).await.unwrap();
+    time.advance_seconds(100);
+    // 첫 판정(게임 10분 = 실제 100초)을 지나가게 한다.
+    sleep(Duration::from_secs(101)).await;
+    let position = store
+        .run(|state| state.character.position.clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        position,
+        Position::StoppedOnRoute {
+            traveled_seconds: 600,
+            ..
+        }
+    ));
 }
