@@ -96,6 +96,7 @@ impl BattleFrame {
             tick: result.tick,
             units,
             events: result.events.iter().map(FrameEvent::from_rules).collect(),
+            available_actions: Vec::new(),
         }
     }
 }
