@@ -1,9 +1,8 @@
 use living_world_domain::character::Character;
-use living_world_domain::ids::{EncounterTableId, RouteId};
+use living_world_domain::ids::RouteId;
 use living_world_domain::time::{GameTime, Position};
 
-use super::*;
-use crate::random::{RandomSource, SeededRandom};
+use crate::movement::*;
 use crate::state::Engagement;
 use crate::tests::{character_at, line_map, loc};
 
@@ -19,7 +18,7 @@ fn adjacent_move_has_duration_and_arrival_time() {
     let plan = plan_ab();
     assert_eq!(plan.duration_minutes, 30);
     assert_eq!(plan.arrives_at, GameTime(1_000 + 30 * 60));
-    assert_eq!(plan.arrival_danger, 3);
+    assert_eq!(plan.danger, 3);
     assert_eq!(
         plan.position(),
         Position::OnRoute {
@@ -137,52 +136,6 @@ fn current_move_rebuilds_plan_from_position() {
         current_move(&map, &broken).unwrap_err(),
         MoveError::InconsistentPosition
     );
-}
-
-#[test]
-fn encounter_roll_is_reproducible_with_a_fixed_seed() {
-    let plan = plan_ab();
-    let run = |seed| {
-        let mut rng = SeededRandom::new(seed);
-        (0..32)
-            .map(|_| roll_encounter(&plan, &mut rng))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(run(7), run(7));
-    let hits = run(7).into_iter().flatten().count();
-    assert!(
-        hits > 0 && hits < 32,
-        "30% chance should mix hits and misses"
-    );
-    assert!(
-        run(7)
-            .into_iter()
-            .flatten()
-            .all(|t| t == EncounterTableId::new("woods"))
-    );
-}
-
-#[test]
-fn encounter_follows_the_unit_roll_against_the_chance() {
-    struct Fixed(f64);
-    impl RandomSource for Fixed {
-        fn next_unit(&mut self) -> f64 {
-            self.0
-        }
-    }
-    let plan = plan_ab(); // 위험도 3 → 30%
-    assert!(roll_encounter(&plan, &mut Fixed(0.29)).is_some());
-    assert!(roll_encounter(&plan, &mut Fixed(0.30)).is_none());
-}
-
-#[test]
-fn no_encounter_table_means_no_encounter_and_no_roll() {
-    let map = line_map();
-    let plan = plan_move(&map, &character_at("b"), Engagement::Free, &loc("a"), T0).unwrap();
-    let mut rng = SeededRandom::new(1);
-    assert_eq!(roll_encounter(&plan, &mut rng), None);
-    let mut untouched = SeededRandom::new(1);
-    assert_eq!(rng.next_unit(), untouched.next_unit());
 }
 
 fn stopped_after(seconds: u64) -> Position {

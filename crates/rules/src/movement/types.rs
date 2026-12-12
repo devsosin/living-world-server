@@ -18,8 +18,8 @@ pub struct MovePlan {
     /// 지도 표시 보간용 양 끝 좌표.
     pub from_point: MapPoint,
     pub to_point: MapPoint,
-    /// 도착 조우 판정 입력: 도착지 위험도와 조우 테이블 (테이블이 없으면 조우 없음).
-    pub arrival_danger: u8,
+    /// 조우 판정 입력: 경로 위험도(`Route::danger`)와 도착지 조우 테이블 (테이블이 없으면 조우 없음).
+    pub danger: u8,
     pub arrival_encounter_table: Option<EncounterTableId>,
 }
 

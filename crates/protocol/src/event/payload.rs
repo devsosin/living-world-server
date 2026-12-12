@@ -27,8 +27,11 @@ pub enum EventBody {
     MoveCancelled {
         position: Position,
     },
+    /// 조우 시작. 이동 중 조우면 `position` 에 멈춘 지점(`stopped_on_route`)이 온다 (도착 때 조우면 생략).
     EncounterStarted {
         encounter: Encounter,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        position: Option<Position>,
     },
     UnitEnlisted {
         unit: Unit,

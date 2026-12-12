@@ -7,8 +7,10 @@ use living_world_domain::time::GameTime;
 /// 예약할 수 있는 작업의 종류. 처리는 액터 안에서 일반 행동과 같은 확정 경로로 한다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JobKind {
-    /// 이동 도착: 위치 확정, 도착 이벤트, 조우 판정.
+    /// 이동 도착: 위치 확정, 도착 이벤트, 마지막 조각 조우 판정.
     MoveArrival,
+    /// 이동 중 10 게임분 조우 판정 (다음 한 번만 예약해 두고, 처리하면서 다음 것을 예약한다).
+    EncounterCheck,
 }
 
 /// 완료 시각 순 작업 큐. 같은 시각이면 등록 순서다.
@@ -34,13 +36,13 @@ impl JobQueue {
         self.jobs.retain(|_, queued| *queued != kind);
     }
 
-    /// 완료 시각이 `now` 이하인 가장 이른 작업을 꺼낸다.
-    pub fn pop_due(&mut self, now: GameTime) -> Option<JobKind> {
+    /// 완료 시각이 `now` 이하인 가장 이른 작업과 그 예정 시각을 꺼낸다.
+    pub fn pop_due(&mut self, now: GameTime) -> Option<(GameTime, JobKind)> {
         let (&key, _) = self.jobs.first_key_value()?;
         if key.0 > now {
             return None;
         }
-        self.jobs.remove(&key)
+        self.jobs.remove(&key).map(|kind| (key.0, kind))
     }
 
     /// 다음 완료 시각.

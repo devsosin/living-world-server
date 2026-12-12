@@ -8,7 +8,7 @@ use living_world_protocol::{
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{moves, view};
+use super::{encounter, moves, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::JobKind;
@@ -96,8 +96,12 @@ fn commit(
         JobEffect::ScheduleArrival(due) => {
             state.encounter = None;
             state.jobs.schedule(due, JobKind::MoveArrival);
+            encounter::schedule_next_check(state, now.game_time);
         }
-        JobEffect::CancelArrival => state.jobs.cancel(JobKind::MoveArrival),
+        JobEffect::CancelArrival => {
+            state.jobs.cancel(JobKind::MoveArrival);
+            state.jobs.cancel(JobKind::EncounterCheck);
+        }
     }
     state.state_version = StateVersion(state.state_version.0 + 1);
     state.last_job += 1;

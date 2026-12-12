@@ -1,6 +1,7 @@
 //! HTTP 통합 테스트: 실제 라우터를 프로세스 안에서 `oneshot` 으로 호출한다 (소켓 없음).
 #![allow(clippy::unwrap_used)]
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::Router;
@@ -11,7 +12,8 @@ use living_world_domain::time::GameTime;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use world_engine::AppState;
-use world_engine::clock::{FrozenClock, ManualTime, ScaledClock};
+use world_engine::clock::{Clock, FrozenClock, ManualTime, ScaledClock};
+use world_engine::world::{DEV_WORLD_ID, WorldStore, builtin_state};
 
 const START: u64 = 63_189_600;
 
@@ -19,6 +21,14 @@ fn app() -> (Router, Arc<FrozenClock>) {
     let clock = Arc::new(FrozenClock::new(GameTime(START)));
     let state = AppState::dev(clock.clone()).unwrap();
     (world_engine::router(state), clock)
+}
+
+/// 첫 경로(gate - north_forest)의 위험도를 정한 개발 월드 (조우를 확정하거나 없앤다).
+fn app_with_danger(clock: Arc<dyn Clock>, danger: u8) -> Router {
+    let mut state = builtin_state().unwrap();
+    state.map.routes[0].danger = danger;
+    let worlds = HashMap::from([(DEV_WORLD_ID.to_string(), WorldStore::spawn(state))]);
+    world_engine::router(AppState::new(worlds, clock))
 }
 
 async fn call(app: &Router, request: Request<Body>) -> (StatusCode, Value) {
@@ -206,7 +216,8 @@ async fn act_other(app: &Router) -> (StatusCode, Value) {
 
 #[tokio::test]
 async fn cancel_stops_on_route_and_allows_either_end() {
-    let (app, clock) = app();
+    let clock = Arc::new(FrozenClock::new(GameTime(START)));
+    let app = app_with_danger(clock.clone(), 0);
     act(&app, mv("north_forest", 1, "k1")).await;
     clock.set(GameTime(START + 600));
     let (status, body) = act(&app, cancel(2, "k2")).await;
@@ -241,7 +252,7 @@ async fn request_cannot_inject_state() {
 async fn snapshot_progress_follows_the_clock_and_arrival_confirms_position() {
     let time = Arc::new(ManualTime::new());
     let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
-    let app = world_engine::router(AppState::dev(clock).unwrap());
+    let app = app_with_danger(clock, 0);
     act(&app, mv("north_forest", 1, "k1")).await;
 
     time.advance_seconds(100);
@@ -273,4 +284,19 @@ async fn client_sent_time_cannot_move_the_clock() {
     body["game_time_seconds"] = json!(1);
     act(&app, body).await;
     assert_eq!(snapshot(&app).await["clock"]["game_time_seconds"], START);
+}
+
+#[tokio::test]
+async fn dangerous_route_stops_the_move_on_route_with_an_encounter() {
+    let time = Arc::new(ManualTime::new());
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 600.0));
+    let app = app_with_danger(clock, 10);
+    act(&app, mv("north_forest", 1, "k1")).await;
+    time.advance_seconds(1);
+    let snap = snapshot(&app).await;
+    assert_eq!(snap["character"]["position"]["type"], "stopped_on_route");
+    assert_eq!(snap["character"]["position"]["traveled_seconds"], 600);
+    assert_eq!(snap["movement"], Value::Null);
+    assert!(snap["encounter"].is_object());
+    assert_eq!(snap["state_version"], 3);
 }

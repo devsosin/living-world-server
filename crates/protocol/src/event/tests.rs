@@ -82,6 +82,7 @@ fn every_kind_roundtrips_and_matches_body() {
                     name: "늑대".into(),
                     tameable: true,
                 },
+                position: None,
             },
             EventKind::EncounterStarted,
             "encounter_started",

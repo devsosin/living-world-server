@@ -2,3 +2,5 @@
 
 mod accepted;
 mod arrival;
+mod checkpoints;
+mod fixture;

@@ -92,7 +92,10 @@ fn jobs_come_out_in_due_order_and_only_when_due() {
     queue.schedule(GameTime(100), JobKind::MoveArrival);
     assert_eq!(queue.next_due(), Some(GameTime(100)));
     assert_eq!(queue.pop_due(GameTime(99)), None);
-    assert_eq!(queue.pop_due(GameTime(100)), Some(JobKind::MoveArrival));
+    assert_eq!(
+        queue.pop_due(GameTime(100)),
+        Some((GameTime(100), JobKind::MoveArrival))
+    );
     assert_eq!(queue.pop_due(GameTime(100)), None);
     assert_eq!(queue.next_due(), Some(GameTime(300)));
 }

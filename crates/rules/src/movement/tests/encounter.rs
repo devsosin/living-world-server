@@ -1,0 +1,153 @@
+use living_world_domain::character::Character;
+use living_world_domain::ids::EncounterTableId;
+use living_world_domain::time::GameTime;
+
+use crate::movement::*;
+use crate::random::{RandomSource, SeededRandom};
+use crate::state::Engagement;
+use crate::tests::{character_at, line_map, loc};
+
+const T0: GameTime = GameTime(1_000);
+
+struct Fixed(f64);
+
+impl RandomSource for Fixed {
+    fn next_unit(&mut self) -> f64 {
+        self.0
+    }
+}
+
+fn plan_of(minutes_to_b: u32, from: &str, to: &str) -> MovePlan {
+    let mut map = line_map();
+    map.routes[0].duration_minutes = minutes_to_b;
+    plan_move(&map, &character_at(from), Engagement::Free, &loc(to), T0).unwrap()
+}
+
+/// `after` 를 계속 갱신하며 모든 판정 지점의 (경과 분, 조각 초, 마지막 여부) 를 모은다.
+fn all_checkpoints(plan: &MovePlan) -> Vec<(u64, u64, bool)> {
+    let mut after = plan.departed_at;
+    let mut found = Vec::new();
+    while let Some(cp) = next_checkpoint(plan, after) {
+        found.push((cp.elapsed_seconds / 60, cp.piece_seconds, cp.is_final));
+        after = cp.at;
+    }
+    found
+}
+
+#[test]
+fn thirty_minute_move_checks_at_10_20_and_arrival() {
+    let plan = plan_of(30, "a", "b");
+    assert_eq!(
+        all_checkpoints(&plan),
+        [(10, 600, false), (20, 600, false), (30, 600, true)]
+    );
+}
+
+#[test]
+fn partial_last_piece_is_checked_once_at_arrival() {
+    let plan = plan_of(25, "a", "b");
+    assert_eq!(
+        all_checkpoints(&plan),
+        [(10, 600, false), (20, 600, false), (25, 300, true)]
+    );
+}
+
+#[test]
+fn short_move_still_has_one_proportional_check() {
+    let plan = plan_of(4, "a", "b");
+    assert_eq!(all_checkpoints(&plan), [(4, 240, true)]);
+}
+
+#[test]
+fn no_checkpoint_after_arrival_and_none_repeats() {
+    let plan = plan_of(30, "a", "b");
+    assert_eq!(next_checkpoint(&plan, plan.arrives_at), None);
+    let first = next_checkpoint(&plan, plan.departed_at).unwrap();
+    assert_eq!(first.at, GameTime(T0.0 + 600));
+    assert_eq!(
+        next_checkpoint(&plan, first.at).unwrap().elapsed_seconds,
+        1_200
+    );
+    // 판정 시각 한가운데에서 물어도 그 다음 판정을 준다.
+    assert_eq!(
+        next_checkpoint(&plan, GameTime(T0.0 + 601))
+            .unwrap()
+            .elapsed_seconds,
+        1_200
+    );
+}
+
+#[test]
+fn encounter_uses_route_danger_per_full_interval() {
+    let plan = plan_of(30, "a", "b"); // 경로 위험도 3 → 30%
+    let cp = next_checkpoint(&plan, T0).unwrap();
+    assert!(roll_encounter(&plan, &cp, &mut Fixed(0.29)).is_some());
+    assert!(roll_encounter(&plan, &cp, &mut Fixed(0.30)).is_none());
+}
+
+#[test]
+fn partial_piece_scales_the_chance_by_length() {
+    let plan = plan_of(5, "a", "b"); // 30% × 5/10 = 15%
+    let cp = next_checkpoint(&plan, T0).unwrap();
+    assert!(roll_encounter(&plan, &cp, &mut Fixed(0.149)).is_some());
+    assert!(roll_encounter(&plan, &cp, &mut Fixed(0.15)).is_none());
+}
+
+#[test]
+fn same_seed_gives_same_outcomes() {
+    let plan = plan_of(30, "a", "b");
+    let cp = next_checkpoint(&plan, T0).unwrap();
+    let run = |seed| {
+        let mut rng = SeededRandom::new(seed);
+        (0..32)
+            .map(|_| roll_encounter(&plan, &cp, &mut rng))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(run(7), run(7));
+    let hits = run(7).into_iter().flatten().count();
+    assert!(hits > 0 && hits < 32, "30% 는 적중과 빗나감이 섞인다");
+    assert!(
+        run(7)
+            .into_iter()
+            .flatten()
+            .all(|t| t == EncounterTableId::new("woods"))
+    );
+}
+
+#[test]
+fn no_encounter_table_means_no_encounter_and_no_roll() {
+    let plan = plan_of(30, "b", "a");
+    let cp = next_checkpoint(&plan, T0).unwrap();
+    let mut rng = SeededRandom::new(1);
+    assert_eq!(roll_encounter(&plan, &cp, &mut rng), None);
+    let mut untouched = SeededRandom::new(1);
+    assert_eq!(rng.next_unit(), untouched.next_unit());
+}
+
+#[test]
+fn encounter_stop_matches_a_cancel_at_the_checkpoint() {
+    let plan = plan_of(30, "a", "b");
+    let cp = next_checkpoint(&plan, T0).unwrap();
+    let stop = cancel(&plan, cp.at).unwrap();
+    assert_eq!(stop.elapsed_seconds, 600);
+    assert!((stop.stopped.fraction - 1.0 / 3.0).abs() < 1e-9);
+}
+
+#[test]
+fn resumed_move_does_not_reroll_the_checkpoint_it_stopped_on() {
+    let plan = plan_of(30, "a", "b");
+    let stop = cancel(&plan, GameTime(T0.0 + 600)).unwrap().position();
+    let now = GameTime(5_000);
+    let map = {
+        let mut map = line_map();
+        map.routes[0].duration_minutes = 30;
+        map
+    };
+    let character = Character {
+        position: stop,
+        ..character_at("a")
+    };
+    let resumed = plan_move(&map, &character, Engagement::Free, &loc("b"), now).unwrap();
+    let cp = next_checkpoint(&resumed, now).unwrap();
+    assert_eq!(cp.at, GameTime(now.0 + 600));
+}

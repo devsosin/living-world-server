@@ -1,0 +1,122 @@
+//! 이동 시험 공통 도구: 수동 시계 위의 월드 하나.
+
+use std::sync::Arc;
+
+use living_world_domain::ids::LocationId;
+use living_world_domain::time::{GameTime, Position};
+use living_world_protocol::{
+    ActionId, ActionRequest, EventBody, EventSeq, IdempotencyKey, StateVersion,
+};
+
+use crate::clock::{ManualTime, ScaledClock};
+use crate::world::errors::WorldError;
+use crate::world::repository::{WorldStore, builtin_state};
+use crate::world::usecase::{act, settle};
+
+pub(super) const START: u64 = 63_189_600;
+
+pub(super) struct Fixture {
+    pub(super) store: WorldStore,
+    pub(super) clock: Arc<ScaledClock>,
+    pub(super) time: Arc<ManualTime>,
+}
+
+impl Fixture {
+    pub(super) async fn act(&self, request: ActionRequest) -> Result<(), WorldError> {
+        act(&self.store, self.clock.clone(), request)
+            .await
+            .map(drop)
+    }
+
+    pub(super) async fn settle(&self) {
+        settle(&self.store, self.clock.clone()).await.unwrap();
+    }
+
+    pub(super) async fn position(&self) -> Position {
+        self.store
+            .run(|state| state.character.position.clone())
+            .await
+            .unwrap()
+    }
+
+    pub(super) async fn version(&self) -> StateVersion {
+        self.store.run(|state| state.state_version).await.unwrap()
+    }
+
+    pub(super) async fn kinds(&self) -> Vec<&'static str> {
+        let events = self
+            .store
+            .run(|state| state.events.since(EventSeq(0)))
+            .await
+            .unwrap();
+        events
+            .iter()
+            .map(|event| match event.body {
+                EventBody::MoveStarted { .. } => "started",
+                EventBody::MoveCompleted { .. } => "completed",
+                EventBody::MoveCancelled { .. } => "cancelled",
+                EventBody::EncounterStarted { .. } => "encounter",
+                _ => "other",
+            })
+            .collect()
+    }
+
+    /// 조우 확정(경로 위험도 10) 또는 도착지 조우 테이블 제거. 확정 쪽은 이동을 10분으로 줄여
+    /// 도착 시점의 한 번 판정이 곧 그 판정이 되게 한다.
+    pub(super) async fn set_encounter(&self, certain: bool) {
+        if certain {
+            self.set_route(10, 10).await;
+        } else {
+            self.store
+                .run(|state| {
+                    let id = LocationId::new("north_forest");
+                    let place = state.map.locations.iter_mut().find(|l| l.id == id).unwrap();
+                    place.encounter_table = None;
+                })
+                .await
+                .unwrap();
+        }
+    }
+
+    /// gate - north_forest 경로의 위험도와 소요 분을 바꾼다.
+    pub(super) async fn set_route(&self, danger: u8, minutes: u32) {
+        self.store
+            .run(move |state| {
+                let route = &mut state.map.routes[0];
+                assert_eq!(route.id.0, "gate_north_forest");
+                route.danger = danger;
+                route.duration_minutes = minutes;
+            })
+            .await
+            .unwrap();
+    }
+}
+
+pub(super) fn request(
+    action: ActionId,
+    target: Option<&str>,
+    version: u64,
+    key: &str,
+) -> ActionRequest {
+    ActionRequest {
+        action_id: action,
+        target_id: target.map(Into::into),
+        replace_target_id: None,
+        expected_state_version: StateVersion(version),
+        idempotency_key: IdempotencyKey(key.into()),
+    }
+}
+
+pub(super) fn fixture() -> Fixture {
+    let time = Arc::new(ManualTime::new());
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
+    Fixture {
+        store: WorldStore::spawn(builtin_state().unwrap()),
+        clock,
+        time,
+    }
+}
+
+pub(super) fn go(target: &str, version: u64, key: &str) -> ActionRequest {
+    request(ActionId::MoveToLocation, Some(target), version, key)
+}
