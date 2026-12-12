@@ -1,8 +1,8 @@
 //! 월드 한 개의 메모리 상태. 월드 액터(`WorldStore`)만 가진다.
 
-use living_world_domain::character::Character;
 use std::sync::Arc;
 
+use living_world_domain::character::Character;
 use living_world_domain::ids::LocationId;
 use living_world_domain::map::GameMap;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};

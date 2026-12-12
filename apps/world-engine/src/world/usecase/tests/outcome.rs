@@ -12,7 +12,7 @@ use living_world_rules::battle::{BattleCommand, Tick, Vec2, replay};
 use crate::battle::BattleReport;
 use crate::world::repository::builtin_state;
 use crate::world::types::WorldState;
-use crate::world::usecase::engage::prepare;
+use crate::world::usecase::engage::setup::prepare;
 use crate::world::usecase::outcome::apply;
 
 const ENEMY_BASE: u64 = 1_000_000;
