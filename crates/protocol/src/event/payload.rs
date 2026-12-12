@@ -78,6 +78,10 @@ pub enum StateChangeCause {
     TamedPending {
         unit_id: EntityId,
     },
+    /// 보류 목록이 상한(3)을 넘어 가장 오래된 개체가 자동 방생됐다. 수동 방생(`UnitReleased`)과 별개다.
+    PendingAutoReleased {
+        unit_id: EntityId,
+    },
     TacticSet {
         tactic: Tactic,
     },
