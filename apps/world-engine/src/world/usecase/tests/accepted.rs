@@ -5,10 +5,10 @@ use living_world_protocol::{
     ActionId, ActionRequest, ErrorCode, EventBody, EventSeq, IdempotencyKey, StateVersion,
 };
 
-use super::act;
 use crate::clock::FrozenClock;
 use crate::world::errors::WorldError;
 use crate::world::repository::{WorldStore, builtin_state};
+use crate::world::usecase::act;
 
 fn request(key: &str, version: u64) -> ActionRequest {
     ActionRequest {

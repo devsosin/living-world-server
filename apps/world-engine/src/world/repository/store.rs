@@ -1,6 +1,8 @@
 //! 월드 액터: 한 태스크가 상태를 소유하고 mailbox 의 작업을 도착 순서대로 하나씩 실행한다.
 
-use tokio::sync::{mpsc, oneshot};
+use std::sync::Arc;
+
+use tokio::sync::{Notify, mpsc, oneshot};
 
 use crate::world::constants::MAILBOX_CAPACITY;
 use crate::world::errors::WorldError;
@@ -12,6 +14,7 @@ type Job = Box<dyn FnOnce(&mut WorldState) + Send>;
 #[derive(Debug, Clone)]
 pub struct WorldStore {
     mailbox: mpsc::Sender<Job>,
+    wake: Arc<Notify>,
 }
 
 impl WorldStore {
@@ -23,7 +26,20 @@ impl WorldStore {
                 job(&mut state);
             }
         });
-        WorldStore { mailbox }
+        WorldStore {
+            mailbox,
+            wake: Arc::new(Notify::new()),
+        }
+    }
+
+    /// 예약 작업이 바뀌었음을 스케줄러에 알린다 (알림은 하나까지 쌓인다).
+    pub fn wake(&self) {
+        self.wake.notify_one();
+    }
+
+    /// 스케줄러가 `wake` 를 기다린다.
+    pub async fn woken(&self) {
+        self.wake.notified().await;
     }
 
     /// 상태를 바꿀 수 있는 작업을 순서대로 실행하고 결과를 받는다. 작업은 `await` 을 하지 않는다

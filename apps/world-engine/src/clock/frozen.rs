@@ -1,4 +1,4 @@
-//! 멈춰 있는 시계: 게임 시각을 직접 정한다. PHASE 0 의 시계(server#14) 전까지의 기본 구현이자 테스트용.
+//! 멈춰 있는 시계: 게임 시각을 직접 정한다. HTTP 테스트처럼 시간 경과가 필요 없는 곳의 고정 시계.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};

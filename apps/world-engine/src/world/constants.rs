@@ -17,3 +17,9 @@ pub const EVENT_CHANNEL_CAPACITY: usize = 256;
 
 /// 월드가 시작할 때의 `state_version`.
 pub const INITIAL_STATE_VERSION: u64 = 1;
+
+/// 조우 판정·종 선택 난수 시드 (서버 하나가 난수를 쥔다. 재현 가능한 시험용 고정값).
+pub const RNG_SEED: u64 = 0x4C57_0001;
+
+/// 조우 상대 개체 번호의 시작점 (플레이어 부대 개체 번호와 겹치지 않게 크게 둔다).
+pub const INITIAL_ENTITY_ID: u64 = 1_000_000;

@@ -2,7 +2,9 @@ use super::*;
 
 #[test]
 fn reads_bind_address() {
-    let config = Config::from_lookup(|_| Some("127.0.0.1:8080".into())).unwrap();
+    let config =
+        Config::from_lookup(|key| (key == "WORLD_ENGINE_ADDR").then(|| "127.0.0.1:8080".into()))
+            .unwrap();
     assert_eq!(config.bind_addr.port(), 8080);
 }
 
@@ -14,6 +16,37 @@ fn missing_key_fails_fast() {
 
 #[test]
 fn bad_address_is_rejected() {
-    let error = Config::from_lookup(|_| Some("nope".into())).unwrap_err();
+    let error =
+        Config::from_lookup(|key| (key == "WORLD_ENGINE_ADDR").then(|| "nope".into())).unwrap_err();
     assert!(matches!(error, ConfigError::Invalid { .. }));
+}
+
+fn lookup_with(scale: Option<&'static str>) -> impl Fn(&str) -> Option<String> {
+    move |key| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+        "WORLD_ENGINE_TIME_SCALE" => scale.map(Into::into),
+        _ => None,
+    }
+}
+
+#[test]
+fn time_scale_defaults_to_six() {
+    assert_eq!(
+        Config::from_lookup(lookup_with(None)).unwrap().time_scale,
+        6.0
+    );
+}
+
+#[test]
+fn time_scale_can_be_raised_by_env() {
+    let config = Config::from_lookup(lookup_with(Some("600"))).unwrap();
+    assert_eq!(config.time_scale, 600.0);
+}
+
+#[test]
+fn bad_time_scale_is_rejected() {
+    for value in ["0", "-3", "fast", "inf", "NaN"] {
+        let error = Config::from_lookup(lookup_with(Some(value))).unwrap_err();
+        assert!(matches!(error, ConfigError::Invalid { .. }), "{value}");
+    }
 }

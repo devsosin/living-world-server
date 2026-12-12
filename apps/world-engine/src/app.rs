@@ -10,7 +10,7 @@ use living_world_domain::world::{WorldError as StaticWorldError, static_world};
 use tokio::net::TcpListener;
 use tokio::signal;
 
-use crate::clock::{Clock, FrozenClock};
+use crate::clock::{Clock, ScaledClock};
 use crate::config::Config;
 use crate::health;
 use crate::world::{self, DEV_WORLD_ID, WorldError, WorldStore, builtin_state};
@@ -37,6 +37,7 @@ impl AppState {
     /// 내장 월드 데이터가 깨졌을 때 `StaticWorldError`.
     pub fn dev(clock: Arc<dyn Clock>) -> Result<AppState, StaticWorldError> {
         let store = WorldStore::spawn(builtin_state()?);
+        world::spawn_scheduler(store.clone(), Arc::clone(&clock));
         let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store)]);
         Ok(AppState::new(worlds, clock))
     }
@@ -65,7 +66,7 @@ pub fn router(state: AppState) -> Router {
 /// 월드 초기화, 바인드, 서버 실행 중 오류.
 pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
     let start = static_world()?.start_time;
-    let state = AppState::dev(Arc::new(FrozenClock::new(start)))?;
+    let state = AppState::dev(Arc::new(ScaledClock::system(start, config.time_scale)))?;
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "world-engine 대기 중");
     axum::serve(listener, router(state))

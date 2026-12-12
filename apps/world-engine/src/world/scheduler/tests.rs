@@ -1,0 +1,58 @@
+//! 스케줄러 태스크: tokio 가상 시간(`start_paused`)과 수동 시계로, 실제 대기 없이 돈다.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use living_world_domain::time::{GameTime, Position};
+use living_world_protocol::{ActionId, ActionRequest, IdempotencyKey, StateVersion};
+use tokio::time::sleep;
+
+use super::*;
+use crate::clock::{ManualTime, ScaledClock};
+use crate::world::repository::builtin_state;
+use crate::world::usecase;
+
+#[test]
+fn wait_is_game_seconds_over_scale() {
+    let now = ClockReading {
+        game_time: GameTime(100),
+        time_scale: 6.0,
+        server_time_ms: 0,
+    };
+    assert_eq!(real_wait(GameTime(1900), now), Duration::from_secs(300));
+    let stuck = ClockReading {
+        time_scale: 0.0,
+        ..now
+    };
+    assert_eq!(real_wait(GameTime(1900), stuck), IDLE_RECHECK);
+}
+
+#[tokio::test(start_paused = true)]
+async fn scheduler_submits_arrival_without_any_request() {
+    let time = Arc::new(ManualTime::new());
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(63_189_600), 6.0));
+    let store = WorldStore::spawn(builtin_state().unwrap());
+    spawn(store.clone(), clock.clone());
+    let request = ActionRequest {
+        action_id: ActionId::MoveToLocation,
+        target_id: None,
+        replace_target_id: None,
+        expected_state_version: StateVersion(1),
+        idempotency_key: IdempotencyKey("k".into()),
+    };
+    let request = ActionRequest {
+        target_id: Some("north_forest".into()),
+        ..request
+    };
+    usecase::act(&store, clock, request).await.unwrap();
+    time.advance_seconds(300);
+    // 가상 시간이 스케줄러의 만기(300 초)를 지나가게 한다.
+    sleep(Duration::from_secs(301)).await;
+    let position = store
+        .run(|state| state.character.position.clone())
+        .await
+        .unwrap();
+    assert!(matches!(position, Position::AtNode { .. }));
+    let version = store.run(|state| state.state_version).await.unwrap();
+    assert_eq!(version, StateVersion(3));
+}

@@ -6,10 +6,12 @@ use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, StateVersion,
 };
 
-use super::change::{Change, Rejection};
+use super::change::{Change, JobEffect, Rejection};
+use super::settle::settle_due;
 use super::{moves, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
+use crate::world::repository::JobKind;
 use crate::world::repository::{Lookup, WorldStore};
 use crate::world::types::WorldState;
 
@@ -19,9 +21,11 @@ pub(in crate::world) async fn act(
     clock: Arc<dyn Clock>,
     request: ActionRequest,
 ) -> Result<ActionAccepted, WorldError> {
-    store
+    let accepted = store
         .run(move |state| apply(state, clock.now(), &request))
-        .await?
+        .await?;
+    store.wake();
+    accepted
 }
 
 /// 본문을 읽지 못한 요청의 거절 (최신 `state_version` 을 함께 준다).
@@ -41,6 +45,7 @@ fn apply(
     now: ClockReading,
     request: &ActionRequest,
 ) -> Result<ActionAccepted, WorldError> {
+    settle_due(state, now.game_time);
     match state.idempotency.lookup(request) {
         Lookup::Replay(first) => return Ok(first),
         Lookup::Conflict => {
@@ -87,6 +92,13 @@ fn commit(
     change: Change,
 ) -> ActionAccepted {
     state.character.position = change.position;
+    match change.job {
+        JobEffect::ScheduleArrival(due) => {
+            state.encounter = None;
+            state.jobs.schedule(due, JobKind::MoveArrival);
+        }
+        JobEffect::CancelArrival => state.jobs.cancel(JobKind::MoveArrival),
+    }
     state.state_version = StateVersion(state.state_version.0 + 1);
     state.last_job += 1;
     state

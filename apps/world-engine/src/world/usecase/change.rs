@@ -19,11 +19,21 @@ impl Rejection {
     }
 }
 
-/// 적용할 변경: 새 위치, 확정 이벤트, 시간이 걸리는 행동이면 (시작, 끝) 게임 시각.
+/// 행동이 예약 작업에 미치는 영향.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum JobEffect {
+    /// 이 게임 시각에 이동 도착을 처리하도록 예약한다.
+    ScheduleArrival(GameTime),
+    /// 예약된 이동 도착을 지운다.
+    CancelArrival,
+}
+
+/// 적용할 변경: 새 위치, 확정 이벤트, 시간이 걸리는 행동이면 (시작, 끝) 게임 시각, 예약 작업 영향.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Change {
     pub position: Position,
     pub body: EventBody,
     pub text: String,
     pub timing: Option<(GameTime, GameTime)>,
+    pub job: JobEffect,
 }

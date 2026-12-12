@@ -1,9 +1,10 @@
 //! 상태를 응답 모양으로 읽는 도우미: 가능한 행동, 진행 중 이동.
 
+use living_world_domain::ids::LocationId;
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{ActionId, Movement};
 use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, available_actions};
-use living_world_rules::movement::current_move;
+use living_world_rules::movement::{current_move, position_at};
 use living_world_rules::state::Engagement;
 
 use crate::world::types::WorldState;
@@ -44,17 +45,28 @@ fn supported_id(option: &ActionOption) -> Option<ActionId> {
     }
 }
 
-/// 이동 중이면 그 이동, 아니면 (정지 포함) `None`.
-pub(super) fn movement_view(state: &WorldState) -> Option<Movement> {
+/// 이동 중이면 `now` 시점의 진행 지점을 담은 그 이동, 아니면 (정지 포함) `None`.
+pub(super) fn movement_view(state: &WorldState, now: GameTime) -> Option<Movement> {
     if !matches!(state.character.position, Position::OnRoute { .. }) {
         return None;
     }
     let plan = current_move(&state.map, &state.character.position).ok()?;
+    let progress = position_at(&plan, now);
     Some(Movement {
         route: plan.route,
         from: plan.from,
         to: plan.to,
         started_at_seconds: plan.departed_at,
         arrives_at_seconds: plan.arrives_at,
+        progress: progress.fraction,
+        point: progress.point,
     })
+}
+
+/// 장소 이름 (지도에 없으면 ID 그대로).
+pub(super) fn place_name(state: &WorldState, id: &LocationId) -> String {
+    state
+        .map
+        .location(id)
+        .map_or_else(|| id.0.clone(), |location| location.name.clone())
 }
