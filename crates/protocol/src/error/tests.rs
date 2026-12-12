@@ -1,3 +1,7 @@
+use living_world_domain::EntityId;
+use living_world_domain::stats::Stats;
+use living_world_domain::unit::{Army, Unit, UnitKind, UnitStatus};
+use living_world_rules::army::{ArmyCommandError, enlist};
 use serde_json::Value;
 
 use super::*;
@@ -28,4 +32,44 @@ fn codes_map_to_design_http_statuses() {
         assert_eq!(serde_json::to_value(code).unwrap(), Value::from(name));
         assert_eq!(code.http_status(), status);
     }
+}
+
+fn soldier(id: u64) -> Unit {
+    Unit {
+        id: EntityId(id),
+        name: "u".into(),
+        kind: UnitKind::Soldier,
+        stats: Stats {
+            max_hp: 1,
+            max_mp: 0,
+            attack: 1,
+            defense: 1,
+            accuracy: 1,
+            evasion: 1,
+        },
+        hp: 1,
+        status: UnitStatus::Ready,
+    }
+}
+
+#[test]
+fn army_errors_map_to_codes() {
+    use ArmyCommandError as E;
+    let id = EntityId(1);
+    assert_eq!(
+        ErrorCode::from(&E::DuplicateUnit(id)),
+        ErrorCode::InvalidAction
+    );
+    assert_eq!(
+        ErrorCode::from(&E::NotInArmy(id)),
+        ErrorCode::TargetNotFound
+    );
+    assert_eq!(
+        ErrorCode::from(&E::NotPending(id)),
+        ErrorCode::TargetNotFound
+    );
+    let full_army = (1..=8).fold(Army::empty(), |army, n| enlist(&army, soldier(n)).unwrap());
+    let full = enlist(&full_army, soldier(9)).unwrap_err();
+    assert_eq!(ErrorCode::from(&full), ErrorCode::SquadFull);
+    assert_eq!(ErrorCode::from(&full).http_status(), 422);
 }

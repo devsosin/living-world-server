@@ -3,7 +3,7 @@
 use living_world_domain::EntityId;
 use living_world_domain::stats::Stats;
 use living_world_domain::time::GameTime;
-use living_world_domain::unit::{Army, Tactic};
+use living_world_domain::unit::{Army, PendingTamed, Tactic};
 
 use crate::actions::*;
 use crate::battle::{
@@ -71,10 +71,12 @@ fn battle(distance: f64) -> BattleState {
 
 fn combat(battle: Option<&BattleState>) -> Vec<CombatOption> {
     let (map, army, character) = (line_map(), Army::empty(), character_at("a"));
+    let pending = PendingTamed::empty();
     let ctx = ActionContext {
         map: &map,
         character: &character,
         army: &army,
+        pending: &pending,
         engagement: Engagement::InCombat,
         battle,
         now: GameTime(0),

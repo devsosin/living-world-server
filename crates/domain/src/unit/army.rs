@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::constants::ARMY_SLOT_LIMIT;
 use super::errors::ArmyError;
 use super::types::Unit;
+use crate::EntityId;
 
 /// 부대. 용병·사병·포획 몬스터 모두 1칸을 쓰며, 시작은 0명이다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,6 +33,17 @@ impl Army {
     /// 슬롯 상한.
     pub fn capacity(&self) -> usize {
         ARMY_SLOT_LIMIT
+    }
+
+    /// 이 ID 의 유닛이 편성돼 있는가.
+    pub fn contains(&self, id: EntityId) -> bool {
+        self.units.iter().any(|unit| unit.id == id)
+    }
+
+    /// 유닛을 부대에서 뺀다 (방생·교체). 없으면 `None`.
+    pub fn remove(&mut self, id: EntityId) -> Option<Unit> {
+        let index = self.units.iter().position(|unit| unit.id == id)?;
+        Some(self.units.remove(index))
     }
 
     /// 유닛을 편입한다.

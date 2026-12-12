@@ -5,7 +5,7 @@ use living_world_domain::character::Character;
 use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::map::GameMap;
 use living_world_domain::time::GameTime;
-use living_world_domain::unit::Army;
+use living_world_domain::unit::{Army, PendingTamed};
 
 use crate::battle::{Ability, BattleState, CommandError};
 use crate::state::Engagement;
@@ -32,6 +32,8 @@ pub enum ActionOption {
     CancelMove,
     /// 시간을 쓰지 않는 열람.
     View(InfoView),
+    /// 부대 편입·방생·교체.
+    Army(ArmyOption),
     /// 전투 중 입력 (실시간 틱 전투).
     Combat(CombatOption),
 }
@@ -71,8 +73,26 @@ pub struct ActionContext<'a> {
     pub map: &'a GameMap,
     pub character: &'a Character,
     pub army: &'a Army,
+    /// 슬롯이 없어 편입을 기다리는 포획 개체.
+    pub pending: &'a PendingTamed,
     pub engagement: Engagement,
     /// 전투 중이면 진행 중인 전투 상태 (전투 후보의 근거).
     pub battle: Option<&'a BattleState>,
     pub now: GameTime,
+}
+
+/// 부대 관리 후보. 대상은 `EntityId` 이며 엔진이 `unit_enlisted`·`unit_released` 로 확정한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArmyOption {
+    /// 보류 개체를 부대에 편입 (자리가 있을 때만).
+    EnlistPending { unit: EntityId },
+    /// 보류 개체를 방생.
+    ReleasePending { unit: EntityId },
+    /// 부대 유닛을 방생하고 보류 개체를 그 자리에 편입 (부대가 가득 찼을 때만).
+    Replace {
+        pending: EntityId,
+        release: EntityId,
+    },
+    /// 부대 유닛을 방생.
+    ReleaseUnit { unit: EntityId },
 }

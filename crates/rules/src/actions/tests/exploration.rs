@@ -1,7 +1,7 @@
 use living_world_domain::character::Character;
 use living_world_domain::ids::RouteId;
 use living_world_domain::time::GameTime;
-use living_world_domain::unit::Army;
+use living_world_domain::unit::{Army, PendingTamed};
 
 use crate::actions::*;
 use crate::movement::{MoveError, plan_move};
@@ -13,10 +13,12 @@ const NOW: GameTime = GameTime(5_000);
 fn options_for(character: &Character, engagement: Engagement) -> Vec<ActionOption> {
     let map = line_map();
     let army = Army::empty();
+    let pending = PendingTamed::empty();
     available_actions(&ActionContext {
         map: &map,
         character,
         army: &army,
+        pending: &pending,
         engagement,
         battle: None,
         now: NOW,
