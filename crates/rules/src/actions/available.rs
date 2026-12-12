@@ -2,6 +2,7 @@
 
 use living_world_domain::time::Position;
 
+use super::army::army_options;
 use super::combat::combat_options;
 use super::exploration::{info_views, move_options, stopped_options};
 use super::types::{ActionContext, ActionOption};
@@ -14,6 +15,7 @@ use crate::state::Engagement;
 /// - 이동 중: `CancelMove` 와 열람만 (새 이동 거부).
 /// - 경로 위 정지: 경로 양 끝으로의 이동과 열람.
 /// - 그 외: 이동 가능한 인접 장소와 열람.
+/// - 전투 중이 아니면 부대 후보(`army.rs`)가 열람 앞에 붙는다.
 pub fn available_actions(ctx: &ActionContext<'_>) -> Vec<ActionOption> {
     if ctx.engagement == Engagement::InCombat {
         return combat_options(ctx);
@@ -28,6 +30,7 @@ pub fn available_actions(ctx: &ActionContext<'_>) -> Vec<ActionOption> {
         }
         Position::AtNode { location } => options.extend(move_options(ctx.map, location)),
     }
+    options.extend(army_options(ctx));
     options.extend(info_views());
     options
 }
