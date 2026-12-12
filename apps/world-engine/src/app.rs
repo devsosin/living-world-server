@@ -7,19 +7,23 @@ use std::sync::Arc;
 
 use axum::Router;
 use living_world_domain::world::{WorldError as StaticWorldError, static_world};
+use living_world_protocol::BattleMessage;
 use tokio::net::TcpListener;
 use tokio::signal;
+use tokio::sync::watch;
 
 use crate::clock::{Clock, ScaledClock};
 use crate::config::Config;
 use crate::health;
 use crate::world::{self, DEV_WORLD_ID, WorldError, WorldStore, builtin_state};
+use crate::ws;
 
 /// 핸들러가 공유하는 상태: 월드 손잡이 표와 시계.
 #[derive(Debug, Clone)]
 pub struct AppState {
     worlds: Arc<HashMap<String, WorldStore>>,
     clock: Arc<dyn Clock>,
+    shutdown: Arc<watch::Sender<bool>>,
 }
 
 impl AppState {
@@ -28,6 +32,7 @@ impl AppState {
         AppState {
             worlds: Arc::new(worlds),
             clock,
+            shutdown: Arc::new(watch::channel(false).0),
         }
     }
 
@@ -48,16 +53,37 @@ impl AppState {
             .ok_or_else(|| WorldError::NotFound(id.to_owned()))
     }
 
+    /// 월드의 구독자에게 전투 프레임·스냅샷을 보낸다 (`seq` 없음, 재전송 없음; 전투 런타임은 server#18).
+    ///
+    /// # Errors
+    /// 월드가 없으면 `WorldError::NotFound`.
+    pub fn publish_battle(&self, world_id: &str, message: BattleMessage) -> Result<(), WorldError> {
+        self.world(world_id)?.publish_battle(message);
+        Ok(())
+    }
+
+    /// 종료 시작을 알린다: 열린 WebSocket 은 close 프레임을 보내고 끝난다.
+    pub fn begin_shutdown(&self) {
+        self.shutdown.send_replace(true);
+    }
+
+    pub(crate) fn shutdown_signal(&self) -> watch::Receiver<bool> {
+        self.shutdown.subscribe()
+    }
+
     pub(crate) fn clock(&self) -> Arc<dyn Clock> {
         Arc::clone(&self.clock)
     }
 }
 
-/// 전체 라우터: 도메인별 라우터를 합친다.
+/// 전체 라우터: 도메인별 라우터를 합친다 (`/api` 접두 아래에도 같은 경로).
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let routes = Router::new()
         .merge(health::router())
-        .merge(world::router().with_state(state))
+        .merge(world::router().with_state(state.clone()))
+        .merge(ws::router().with_state(state));
+    // 클라이언트(Vite 프록시)는 `/api` 접두를 떼지 않고 보낸다: 같은 경로를 `/api` 아래에도 둔다.
+    routes.clone().nest("/api", routes)
 }
 
 /// 서버를 띄우고 종료 신호(Ctrl-C, SIGTERM)까지 돈다.
@@ -67,10 +93,14 @@ pub fn router(state: AppState) -> Router {
 pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
     let start = static_world()?.start_time;
     let state = AppState::dev(Arc::new(ScaledClock::system(start, config.time_scale)))?;
+    let shutdown = state.clone();
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "world-engine 대기 중");
     axum::serve(listener, router(state))
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            shutdown.begin_shutdown();
+        })
         .await?;
     Ok(())
 }

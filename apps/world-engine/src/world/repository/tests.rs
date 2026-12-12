@@ -7,7 +7,7 @@ use living_world_protocol::{
 
 use super::*;
 use crate::world::WorldState;
-use crate::world::constants::IDEMPOTENCY_LIMIT;
+use crate::world::constants::{IDEMPOTENCY_LIMIT, REPLAY_LIMIT};
 
 fn request(key: &str, target: &str) -> ActionRequest {
     ActionRequest {
@@ -104,4 +104,39 @@ fn cancel_removes_every_job_of_the_kind() {
     queue.cancel(JobKind::MoveArrival);
     assert!(queue.is_empty());
     assert_eq!(queue.next_due(), None);
+}
+
+fn log_with(count: u64) -> EventLog {
+    let mut log = EventLog::new();
+    for n in 0..count {
+        log.append(
+            StateVersion(n + 2),
+            "e".into(),
+            EventBody::MoveCompleted {
+                location: LocationId::new("gate"),
+            },
+        );
+    }
+    log
+}
+
+#[test]
+fn replay_after_returns_the_contiguous_tail() {
+    let log = log_with(5);
+    let seqs: Vec<u64> = log
+        .replay_after(EventSeq(2))
+        .unwrap()
+        .iter()
+        .map(|event| event.seq.0)
+        .collect();
+    assert_eq!(seqs, [3, 4, 5]);
+    assert_eq!(log.replay_after(EventSeq(5)), Some(Vec::new()));
+}
+
+#[test]
+fn replay_after_gives_up_when_the_client_is_ahead_or_the_gap_is_large() {
+    let log = log_with(REPLAY_LIMIT + 3);
+    assert_eq!(log.replay_after(EventSeq(REPLAY_LIMIT + 4)), None);
+    assert_eq!(log.replay_after(EventSeq(2)), None);
+    assert!(log.replay_after(EventSeq(3)).is_some());
 }

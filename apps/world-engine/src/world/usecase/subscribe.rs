@@ -1,0 +1,55 @@
+//! 이벤트 구독 시작: 놓친 이벤트 재전송 또는 스냅샷, 그리고 이어지는 실시간 수신기.
+
+use std::sync::Arc;
+
+use living_world_protocol::{BattleMessage, EventSeq, Snapshot, WorldEvent};
+use tokio::sync::broadcast;
+
+use super::settle::settle_due;
+use super::snapshot::build;
+use crate::clock::Clock;
+use crate::world::errors::WorldError;
+use crate::world::repository::WorldStore;
+
+/// 구독자가 가장 먼저 받는 것.
+#[derive(Debug)]
+pub enum Start {
+    /// `resume_from` 이후 이벤트 (빈 목록일 수 있다). 순번이 이어진다.
+    Replay(Vec<WorldEvent>),
+    /// 처음 연결했거나 간격이 너무 커서 이벤트 대신 주는 현재 상태.
+    Snapshot(Box<Snapshot>),
+}
+
+/// 시작 묶음과, 그 직후부터 끊김 없이 이어지는 수신기들.
+#[derive(Debug)]
+pub struct Subscription {
+    pub start: Start,
+    pub live: broadcast::Receiver<WorldEvent>,
+    pub battle: broadcast::Receiver<BattleMessage>,
+}
+
+/// 액터 안에서 한 번에 `start` 를 만들고 구독한다. 같은 작업 안이라 시작 묶음의 마지막 `seq` 다음
+/// 이벤트가 정확히 `live` 의 첫 이벤트다 (중복도 누락도 없다).
+pub async fn subscribe(
+    store: &WorldStore,
+    clock: Arc<dyn Clock>,
+    resume_from: Option<EventSeq>,
+) -> Result<Subscription, WorldError> {
+    let battle = store.subscribe_battle();
+    store
+        .run(move |state| {
+            let now = clock.now();
+            settle_due(state, now.game_time);
+            let replay = resume_from.and_then(|seq| state.events.replay_after(seq));
+            let start = match replay {
+                Some(events) => Start::Replay(events),
+                None => Start::Snapshot(Box::new(build(state, now))),
+            };
+            Subscription {
+                start,
+                live: state.events.subscribe(),
+                battle,
+            }
+        })
+        .await
+}

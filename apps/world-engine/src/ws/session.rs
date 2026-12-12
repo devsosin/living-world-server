@@ -1,0 +1,158 @@
+//! 연결 하나의 수명: 첫 메시지(resume) → 구독 시작 → 이벤트 팬아웃·하트비트 → 종료.
+
+use std::future::pending;
+use std::sync::Arc;
+
+use axum::extract::ws::{Message, WebSocket};
+use futures_util::StreamExt;
+use futures_util::stream::SplitStream;
+use living_world_protocol::{BattleMessage, EventSeq, WorldEvent};
+use tokio::sync::{broadcast, watch};
+use tokio::time::{Instant, interval, timeout};
+
+use super::constants::{CLOSE_GOING_AWAY, CLOSE_POLICY, PING_INTERVAL, PONG_TIMEOUT, RESUME_WAIT};
+use super::frame::{ClientMessage, encode_battle, encode_event, encode_snapshot};
+use super::outbound::{Outbound, Queued};
+use crate::clock::Clock;
+use crate::world::{self, Start, WorldStore};
+
+/// 연결이 끝난 이유 (close 코드를 정한다).
+enum Ending {
+    /// 클라이언트가 끊었거나 소켓 오류. close 프레임을 보내지 않는다.
+    Gone,
+    Shutdown,
+    Slow,
+    Silent,
+}
+
+/// 소켓 하나를 끝까지 돌린다. `resume` 은 쿼리로 받은 값이다.
+pub async fn run(
+    socket: WebSocket,
+    store: WorldStore,
+    clock: Arc<dyn Clock>,
+    mut shutdown: watch::Receiver<bool>,
+    resume: Option<EventSeq>,
+) {
+    let (sink, mut inbound) = socket.split();
+    let outbound = Outbound::spawn(sink);
+    let resume = match resume {
+        Some(seq) => Some(seq),
+        None => first_resume(&mut inbound).await,
+    };
+    let subscription = match world::subscribe(&store, clock, resume).await {
+        Ok(subscription) => subscription,
+        Err(_) => {
+            outbound.close(CLOSE_GOING_AWAY, "world unavailable").await;
+            return;
+        }
+    };
+    if !deliver_start(&outbound, subscription.start).await {
+        outbound.close(CLOSE_POLICY, "slow consumer").await;
+        return;
+    };
+    let ending = pump(
+        &outbound,
+        &mut inbound,
+        &mut shutdown,
+        subscription.live,
+        subscription.battle,
+    )
+    .await;
+    match ending {
+        Ending::Gone => outbound.close(CLOSE_GOING_AWAY, "closed").await,
+        Ending::Shutdown => outbound.close(CLOSE_GOING_AWAY, "server shutdown").await,
+        Ending::Slow => outbound.close(CLOSE_POLICY, "slow consumer").await,
+        Ending::Silent => outbound.close(CLOSE_POLICY, "ping timeout").await,
+    }
+}
+
+/// 연결 직후 `RESUME_WAIT` 안에 오는 `resume` 메시지. 없으면 새 연결이다.
+async fn first_resume(inbound: &mut SplitStream<WebSocket>) -> Option<EventSeq> {
+    let first = timeout(RESUME_WAIT, async {
+        loop {
+            match inbound.next().await {
+                Some(Ok(Message::Text(text))) => break Some(text),
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
+                _ => break None,
+            }
+        }
+    })
+    .await;
+    match first {
+        Ok(Some(text)) => ClientMessage::parse(text.as_str())
+            .map(|ClientMessage::Resume { resume_from }| resume_from),
+        _ => None,
+    }
+}
+
+/// 시작 묶음(재전송 이벤트 또는 스냅샷)을 순서대로 보낸다. 쓰기가 끊겼으면 `false`.
+async fn deliver_start(outbound: &Outbound, start: Start) -> bool {
+    let frames: Vec<String> = match start {
+        Start::Replay(events) => events.iter().filter_map(encode_event).collect(),
+        Start::Snapshot(snapshot) => encode_snapshot(&snapshot).into_iter().collect(),
+    };
+    for frame in frames {
+        if !outbound.push_wait(Message::text(frame)).await {
+            return false;
+        }
+    }
+    true
+}
+
+/// 실시간 이벤트·전투 메시지 팬아웃, 클라이언트 프레임, ping 을 한 루프에서 처리한다.
+async fn pump(
+    outbound: &Outbound,
+    inbound: &mut SplitStream<WebSocket>,
+    shutdown: &mut watch::Receiver<bool>,
+    mut live: broadcast::Receiver<WorldEvent>,
+    mut battle: broadcast::Receiver<BattleMessage>,
+) -> Ending {
+    let mut ping = interval(PING_INTERVAL);
+    let mut last_seen = Instant::now();
+    loop {
+        let queued = tokio::select! {
+            () = wait_shutdown(shutdown) => return Ending::Shutdown,
+            event = live.recv() => match event {
+                Ok(event) => push_text(outbound, encode_event(&event)),
+                Err(broadcast::error::RecvError::Lagged(_)) => return Ending::Slow,
+                Err(broadcast::error::RecvError::Closed) => return Ending::Shutdown,
+            },
+            message = battle.recv() => match message {
+                Ok(message) => push_text(outbound, encode_battle(&message)),
+                // 전투 프레임은 재전송 대상이 아니다: 놓치면 다음 프레임·스냅샷이 메운다.
+                Err(broadcast::error::RecvError::Lagged(_)) => Queued::Ok,
+                Err(broadcast::error::RecvError::Closed) => Queued::Ok,
+            },
+            frame = inbound.next() => match frame {
+                None | Some(Err(_) | Ok(Message::Close(_))) => return Ending::Gone,
+                Some(Ok(_)) => {
+                    last_seen = Instant::now();
+                    Queued::Ok
+                }
+            },
+            _ = ping.tick() => {
+                if last_seen.elapsed() > PING_INTERVAL + PONG_TIMEOUT {
+                    return Ending::Silent;
+                }
+                outbound.push(Message::Ping(Vec::new().into()))
+            }
+        };
+        match queued {
+            Queued::Ok => {}
+            Queued::Full => return Ending::Slow,
+            Queued::Closed => return Ending::Gone,
+        }
+    }
+}
+
+fn push_text(outbound: &Outbound, frame: Option<String>) -> Queued {
+    frame.map_or(Queued::Ok, |text| outbound.push(Message::text(text)))
+}
+
+async fn wait_shutdown(shutdown: &mut watch::Receiver<bool>) {
+    while !*shutdown.borrow() {
+        if shutdown.changed().await.is_err() {
+            pending::<()>().await;
+        }
+    }
+}

@@ -5,12 +5,14 @@ mod change;
 mod moves;
 mod settle;
 mod snapshot;
+mod subscribe;
 mod text;
 mod view;
 
 pub(super) use act::{act, malformed};
 pub(super) use settle::settle;
 pub(super) use snapshot::snapshot;
+pub use subscribe::{Start, Subscription, subscribe};
 
 #[cfg(test)]
 mod tests;
