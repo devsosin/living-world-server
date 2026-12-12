@@ -26,19 +26,17 @@ fn location(id: &str, x: f64, danger: u8, table: Option<&str>) -> Location {
     }
 }
 
-fn route(id: &str, a: &str, b: &str, minutes: u32, blocked: bool) -> Route {
+fn route(id: &str, a: &str, b: &str, blocked: bool) -> Route {
     Route {
         id: RouteId::new(id),
         a: loc(a),
         b: loc(b),
-        distance_km: 1,
-        duration_minutes: minutes,
         danger: 3,
         blocked,
     }
 }
 
-/// a(0) -30분- b(10, 위험 3) -30분(차단)- c(20).
+/// a(0) -2 km(걸어서 30분)- b(2, 위험 3) -2 km(차단)- c(4). 좌표가 거리의 기준이다.
 pub fn line_map() -> GameMap {
     GameMap {
         regions: vec![Region {
@@ -50,13 +48,10 @@ pub fn line_map() -> GameMap {
         }],
         locations: vec![
             location("a", 0.0, 1, None),
-            location("b", 10.0, 3, Some("woods")),
-            location("c", 20.0, 2, None),
+            location("b", 2.0, 3, Some("woods")),
+            location("c", 4.0, 2, None),
         ],
-        routes: vec![
-            route("ab", "a", "b", 30, false),
-            route("bc", "b", "c", 30, true),
-        ],
+        routes: vec![route("ab", "a", "b", false), route("bc", "b", "c", true)],
         terrain: TerrainGrid::plain(),
     }
 }

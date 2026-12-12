@@ -9,8 +9,9 @@ use living_world_domain::map::{GameMap, Route};
 use living_world_domain::time::{GameTime, Position, SECONDS_PER_MINUTE};
 
 use super::errors::MoveError;
-use super::plan::build_plan;
-use super::types::MovePlan;
+use super::pathing::route_seconds;
+use super::plan::route_travel;
+use super::travel::Travel;
 
 /// `Position::StoppedOnRoute` 의 필드를 빌린 보기.
 #[derive(Debug, Clone, Copy)]
@@ -59,17 +60,17 @@ pub(super) fn resume_plan(
     stop: &Stop<'_>,
     target: &LocationId,
     now: GameTime,
-) -> Result<MovePlan, MoveError> {
+) -> Result<Travel, MoveError> {
     let route = stop.route(map)?;
     if route.blocked {
         return Err(MoveError::RouteBlocked(route.id.clone()));
     }
-    let total = u64::from(route.duration_minutes) * SECONDS_PER_MINUTE;
+    let total = route_seconds(map, route).ok_or(MoveError::InconsistentPosition)?;
     let traveled = stop.traveled_seconds.min(total);
-    let (start, end, already) = if target == stop.to {
-        (stop.from, stop.to, traveled)
+    let (start, already) = if target == stop.to {
+        (stop.from, traveled)
     } else if target == stop.from {
-        (stop.to, stop.from, total - traveled)
+        (stop.to, total - traveled)
     } else {
         return Err(MoveError::NotAdjacent {
             from: stop.from.clone(),
@@ -81,7 +82,7 @@ pub(super) fn resume_plan(
         .checked_sub(already)
         .map(GameTime)
         .ok_or(MoveError::InconsistentPosition)?;
-    build_plan(map, &route.id, start, end, departed_at)
+    route_travel(map, &route.id, start, departed_at)
 }
 
 /// 정지 지점에서 갈 수 있는 끝과 남은 게임 분(올림): `to` 쪽, `from` 쪽 순서.
@@ -93,7 +94,9 @@ pub fn resume_options(map: &GameMap, stop: &Stop<'_>) -> Vec<(LocationId, u32)> 
     if route.blocked {
         return Vec::new();
     }
-    let total = u64::from(route.duration_minutes) * SECONDS_PER_MINUTE;
+    let Some(total) = route_seconds(map, route) else {
+        return Vec::new();
+    };
     let traveled = stop.traveled_seconds.min(total);
     [(stop.to, total - traveled), (stop.from, traveled)]
         .into_iter()

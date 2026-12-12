@@ -44,18 +44,24 @@ fn start_time_is_year_3_day_12_morning() {
 }
 
 #[test]
-fn map_is_phase0_sized_with_gate_to_north_forest_in_30_minutes() {
+fn map_is_phase0_sized_with_every_location_10_to_20_km_from_the_start() {
     let world = world();
     assert!((3..=5).contains(&world.map.regions.len()));
     assert!((5..=6).contains(&world.map.locations.len()));
-    let from = LocationId::new("gate");
-    let to = LocationId::new("north_forest");
-    let (route, _) = world
+    let start = world.map.location(&world.start_location).unwrap().point;
+    for location in world
         .map
-        .neighbors(&from)
-        .find(|(_, end)| **end == to)
-        .unwrap();
-    assert_eq!(route.duration_minutes, 30);
+        .locations
+        .iter()
+        .filter(|l| l.id != world.start_location)
+    {
+        let km = start.distance(location.point);
+        assert!(
+            (10.0..=20.0).contains(&km),
+            "{} 는 시작에서 {km:.1} km",
+            location.id.0
+        );
+    }
     assert!(world.map.regions.iter().any(|r| r.contested), "분쟁 지역");
 }
 

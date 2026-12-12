@@ -25,8 +25,8 @@ pub enum MapError {
     },
     #[error("경로 {0:?} 의 양 끝이 같다")]
     RouteLoop(RouteId),
-    #[error("경로 {0:?} 의 소요 시간이 0 이다")]
-    ZeroDuration(RouteId),
+    #[error("경로 {0:?} 의 양 끝 좌표가 같아 길이가 0 이다")]
+    ZeroLength(RouteId),
     #[error("시작 위치 {0:?} 가 지도에 없다")]
     UnknownStart(LocationId),
     #[error("장소 {0:?} 에 시작 위치에서 도달할 수 없다")]

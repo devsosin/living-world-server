@@ -28,6 +28,9 @@ pub enum ActionOption {
         to: LocationId,
         duration_minutes: u32,
     },
+    /// 지도 위 임의 지점으로 이동 (`move_to_point`). 좌표는 후보로 나열할 수 없으므로 일반 능력만
+    /// 노출한다: 목적지는 요청 때 받고 서버가 길찾기·도달 가능 여부를 검증한다.
+    MovePoint,
     /// 이동 중 취소 (`cancel_move`).
     CancelMove,
     /// 시간을 쓰지 않는 열람.

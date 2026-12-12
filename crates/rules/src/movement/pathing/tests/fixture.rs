@@ -49,8 +49,6 @@ impl MapBuilder {
             id: RouteId::new(format!("road_{id}")),
             a: LocationId::new(&id),
             b: LocationId::new(&other),
-            distance_km: 1,
-            duration_minutes: 1,
             danger: 1,
             blocked,
         });

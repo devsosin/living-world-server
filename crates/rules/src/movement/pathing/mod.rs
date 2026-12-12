@@ -8,6 +8,7 @@ mod find;
 mod mode;
 mod path;
 mod progress;
+mod road;
 mod smooth;
 
 pub use constants::{BASE_ROAD_SPEED_KMH, ROAD_MULTIPLIER};
@@ -16,6 +17,7 @@ pub use find::{find_path, find_path_with};
 pub use mode::{ModeProfile, MovementMode};
 pub use path::{TravelPath, TravelSegment};
 pub use progress::PathSample;
+pub use road::{road_route_at, road_seconds, route_path, route_seconds};
 
 #[cfg(test)]
 mod tests;

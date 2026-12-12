@@ -1,17 +1,19 @@
-//! 이동 가능 여부 판정과 계획 생성.
+//! 이동 가능 여부 판정과 계획 생성: 인접 장소(노선)와 지도 위 지점(길찾기) 둘 다 `Travel` 을 만든다.
 
 use living_world_domain::character::Character;
 use living_world_domain::ids::{LocationId, RouteId};
-use living_world_domain::map::GameMap;
+use living_world_domain::map::{GameMap, MapPoint};
 use living_world_domain::time::{GameTime, Position};
 
 use super::errors::MoveError;
+use super::locate::resting_point;
+use super::pathing::{MovementMode, PathError, find_path, route_path};
 use super::resume::{Stop, resume_plan};
-use super::types::MovePlan;
+use super::travel::{Travel, TravelKind};
 use crate::state::Engagement;
 
 /// 인접한 장소로 가는 이동 계획을 만든다 (목적지 = 노드). 경로 위 정지 지점에서는 그 경로의
-/// 양 끝 노드로만 갈 수 있다.
+/// 양 끝 노드로만 갈 수 있다. 거리·시간은 양 끝 장소 좌표에서 파생한다.
 ///
 /// # Errors
 /// 전투 중·이동 중·같은 장소·비인접·차단 경로·지도에 없는 장소면 `MoveError`.
@@ -21,12 +23,13 @@ pub fn plan_move(
     engagement: Engagement,
     target: &LocationId,
     now: GameTime,
-) -> Result<MovePlan, MoveError> {
+) -> Result<Travel, MoveError> {
     if engagement == Engagement::InCombat {
         return Err(MoveError::InCombat);
     }
     let from = match &character.position {
-        Position::OnRoute { .. } => return Err(MoveError::AlreadyMoving),
+        Position::OnRoute { .. } | Position::OnPath { .. } => return Err(MoveError::AlreadyMoving),
+        Position::AtPoint { .. } => return Err(MoveError::NotAtNode),
         Position::StoppedOnRoute { .. } => {
             return resume_from_stop(map, &character.position, target, now);
         }
@@ -49,49 +52,69 @@ pub fn plan_move(
     if route.blocked {
         return Err(MoveError::RouteBlocked(route.id.clone()));
     }
-    build_plan(map, &route.id, from, target, now)
+    route_travel(map, &route.id, from, now)
 }
 
-/// 위치가 이동 중이면 그 계획을 지도에서 다시 만든다 (`Character.position` 만으로 복구).
+/// 지도 위 지점으로 가는 이동 계획을 만든다: 현재 위치(노드·지점·경로 위 정지)에서 길찾기로 꺾은선
+/// 경로를 계산한다. 클라이언트가 경로를 정하지 않는다. 미리보기(읽기 전용 조회)도 같은 함수를 쓴다.
 ///
 /// # Errors
-/// 이동 중이 아니면 `NotMoving`, 경로·끝점이 지도와 안 맞으면 `InconsistentPosition`.
-pub fn current_move(map: &GameMap, position: &Position) -> Result<MovePlan, MoveError> {
-    match position {
-        Position::AtNode { .. } | Position::StoppedOnRoute { .. } => Err(MoveError::NotMoving),
-        Position::OnRoute {
-            route,
-            from,
-            to,
-            departed_at,
-        } => build_plan(map, route, from, to, *departed_at),
+/// 전투 중·이동 중이면 `InCombat`/`AlreadyMoving`, 범위 밖이면 `OutOfBounds`, 서 있을 수 없는 곳이거나
+/// 길이 없으면 `Unreachable`, 이미 그 자리면 `AlreadyThere`.
+pub fn plan_free_move(
+    map: &GameMap,
+    character: &Character,
+    engagement: Engagement,
+    target: MapPoint,
+    mode: MovementMode,
+    now: GameTime,
+) -> Result<Travel, MoveError> {
+    if engagement == Engagement::InCombat {
+        return Err(MoveError::InCombat);
     }
+    if matches!(
+        character.position,
+        Position::OnRoute { .. } | Position::OnPath { .. }
+    ) {
+        return Err(MoveError::AlreadyMoving);
+    }
+    let start = resting_point(map, &character.position).ok_or(MoveError::InconsistentPosition)?;
+    let path = find_path(map, mode, start, target).map_err(|error| match error {
+        PathError::OutOfBounds(_) => MoveError::OutOfBounds,
+        PathError::Impassable(_) | PathError::Unreachable => MoveError::Unreachable,
+    })?;
+    if path.total_seconds() == 0 {
+        return Err(MoveError::AlreadyThere);
+    }
+    Ok(Travel {
+        kind: TravelKind::Free,
+        path,
+        departed_at: now,
+    })
 }
 
-pub(super) fn build_plan(
+/// `route` 위를 `from` 에서 반대편으로 가는 이동 (`departed_at` 출발).
+pub(super) fn route_travel(
     map: &GameMap,
     route_id: &RouteId,
     from: &LocationId,
-    to: &LocationId,
     departed_at: GameTime,
-) -> Result<MovePlan, MoveError> {
-    let route = map
-        .route(route_id)
-        .filter(|route| route.other_end(from) == Some(to))
-        .ok_or(MoveError::InconsistentPosition)?;
-    let start = map.location(from).ok_or(MoveError::InconsistentPosition)?;
-    let end = map.location(to).ok_or(MoveError::InconsistentPosition)?;
-    Ok(MovePlan {
-        route: route.id.clone(),
-        from: from.clone(),
-        to: to.clone(),
+) -> Result<Travel, MoveError> {
+    let route = map.route(route_id).ok_or(MoveError::InconsistentPosition)?;
+    let to = route
+        .other_end(from)
+        .ok_or(MoveError::InconsistentPosition)?
+        .clone();
+    let path =
+        route_path(map, MovementMode::Walk, route, from).ok_or(MoveError::InconsistentPosition)?;
+    Ok(Travel {
+        kind: TravelKind::Route {
+            route: route.id.clone(),
+            from: from.clone(),
+            to,
+        },
+        path,
         departed_at,
-        arrives_at: departed_at.plus_minutes(u64::from(route.duration_minutes)),
-        duration_minutes: route.duration_minutes,
-        from_point: start.point,
-        to_point: end.point,
-        danger: route.danger,
-        arrival_encounter_table: end.encounter_table.clone(),
     })
 }
 
@@ -101,7 +124,7 @@ fn resume_from_stop(
     position: &Position,
     target: &LocationId,
     now: GameTime,
-) -> Result<MovePlan, MoveError> {
+) -> Result<Travel, MoveError> {
     let stop = Stop::of(position).ok_or(MoveError::InconsistentPosition)?;
     if map.location(target).is_none() {
         return Err(MoveError::UnknownLocation(target.clone()));
