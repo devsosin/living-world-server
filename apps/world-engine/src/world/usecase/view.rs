@@ -28,21 +28,23 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
             ids.push(id);
         }
     }
+    // 전술 프리셋은 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용).
+    ids.push(ActionId::SetTactic);
     ids
 }
 
-/// 후보 → 행동 ID. 열람·전투·부대 관리는 아직 이 엔진이 받지 않으므로 `None`.
+/// 후보 → 행동 ID. 열람·전투 입력은 이 경로가 받지 않으므로 `None`.
 fn supported_id(option: &ActionOption) -> Option<ActionId> {
     match option {
         ActionOption::Move { .. } => Some(ActionId::MoveToLocation),
         ActionOption::MovePoint => Some(ActionId::MoveToPoint),
         ActionOption::CancelMove => Some(ActionId::CancelMove),
-        ActionOption::Army(ArmyOption::EnlistPending { .. })
-        | ActionOption::Army(ArmyOption::ReleasePending { .. })
-        | ActionOption::Army(ArmyOption::Replace { .. })
-        | ActionOption::Army(ArmyOption::ReleaseUnit { .. })
-        | ActionOption::View(_)
-        | ActionOption::Combat(_) => None,
+        ActionOption::Army(ArmyOption::EnlistPending { .. }) => Some(ActionId::EnlistUnit),
+        ActionOption::Army(ArmyOption::ReleasePending { .. } | ArmyOption::ReleaseUnit { .. }) => {
+            Some(ActionId::ReleaseUnit)
+        }
+        ActionOption::Army(ArmyOption::Replace { .. }) => Some(ActionId::ReplaceUnit),
+        ActionOption::View(_) | ActionOption::Combat(_) => None,
     }
 }
 

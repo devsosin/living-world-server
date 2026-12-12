@@ -9,7 +9,7 @@ use living_world_protocol::{Encounter, EventBody, StateVersion};
 use living_world_rules::movement::{TravelKind, cancel, next_checkpoint, roll_encounter};
 use living_world_rules::random::RandomSource;
 
-use super::text;
+use super::{engage, text};
 use crate::world::repository::JobKind;
 use crate::world::types::WorldState;
 
@@ -81,6 +81,7 @@ fn record(
             point,
         },
     );
+    engage::request(state);
 }
 
 /// 테이블에서 가중치대로 종 하나를 뽑아 조우 상대를 만든다 (테이블·종이 목록에 없으면 `None`).

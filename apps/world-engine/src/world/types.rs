@@ -1,11 +1,17 @@
 //! 월드 한 개의 메모리 상태. 월드 액터(`WorldStore`)만 가진다.
 
 use living_world_domain::character::Character;
+use std::sync::Arc;
+
+use living_world_domain::ids::LocationId;
 use living_world_domain::map::GameMap;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use living_world_protocol::{BattleId, Encounter, StateVersion};
+use living_world_rules::battle::RewardLedger;
+use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::Travel;
 use living_world_rules::random::SeededRandom;
+use tokio::sync::Notify;
 
 use super::repository::{Catalog, EventLog, IdempotencyLog, JobQueue};
 
@@ -36,4 +42,16 @@ pub struct WorldState {
     pub catalog: Catalog,
     /// 마지막으로 발급한 조우 상대 개체 번호.
     pub last_entity: u64,
+    /// 마지막으로 발급한 전투 번호.
+    pub last_battle: u64,
+    /// 패배 후송지 (시작 거점).
+    pub home: LocationId,
+    /// 승리 보상을 이미 준 전투 (전투 ID 당 한 번).
+    pub rewards: RewardLedger,
+    /// 이미 지급한 포획 개체.
+    pub tames: TameLedger,
+    /// 조우를 전투로 잇는 출발점: 있으면 조우가 생길 때 알리고 `engaging` 을 켠다 (없으면 조우만 남는다).
+    pub engage: Option<Arc<Notify>>,
+    /// 조우에서 전투 시작까지의 사이. 켜져 있는 동안 월드 행동을 거절한다.
+    pub engaging: bool,
 }

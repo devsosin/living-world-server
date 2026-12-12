@@ -10,7 +10,7 @@ mod store;
 pub use catalog::Catalog;
 pub use events::EventLog;
 pub use idempotency::{IdempotencyLog, Lookup};
-pub use initial::{builtin_state, initial_state};
+pub use initial::{builtin_state, initial_state, playable_state};
 pub use jobs::{JobKind, JobQueue};
 pub use store::WorldStore;
 

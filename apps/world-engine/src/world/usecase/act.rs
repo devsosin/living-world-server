@@ -8,7 +8,7 @@ use living_world_protocol::{
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{encounter, moves, view};
+use super::{army, encounter, moves, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::JobKind;
@@ -59,7 +59,7 @@ fn apply(
         }
         Lookup::Miss => {}
     }
-    if state.battle.is_some() {
+    if state.battle.is_some() || state.engaging {
         return Err(reject(
             state,
             Rejection::new(
@@ -81,6 +81,10 @@ fn apply(
         ActionId::MoveToLocation => moves::move_to(state, now.game_time, request),
         ActionId::MoveToPoint => moves::move_to_point(state, now.game_time, request),
         ActionId::CancelMove => moves::cancel_move(state, now.game_time),
+        ActionId::EnlistUnit => army::enlist(state, request),
+        ActionId::ReleaseUnit => army::release_unit(state, request),
+        ActionId::ReplaceUnit => army::replace_unit(state, request),
+        ActionId::SetTactic => army::set_tactic(state, request),
         other => Err(Rejection::new(
             ErrorCode::InvalidAction,
             format!("아직 지원하지 않는 행동이다: {other:?}"),
@@ -102,6 +106,13 @@ fn commit(
     change: Change,
 ) -> ActionAccepted {
     state.character.position = change.position;
+    if let Some(roster) = change.roster {
+        state.army = roster.army;
+        state.pending = roster.pending;
+    }
+    if let Some(tactic) = change.tactic {
+        state.tactic = tactic;
+    }
     match change.job {
         JobEffect::StartTravel(travel) => {
             state.encounter = None;
@@ -116,12 +127,16 @@ fn commit(
             state.jobs.cancel(JobKind::MoveArrival);
             state.jobs.cancel(JobKind::EncounterCheck);
         }
+        JobEffect::None => {}
     }
     state.state_version = StateVersion(state.state_version.0 + 1);
     state.last_job += 1;
     state
         .events
         .append(state.state_version, change.text, change.body);
+    for (text, body) in change.after {
+        state.events.append(state.state_version, text, body);
+    }
     let accepted = ActionAccepted {
         action_job_id: ActionJobId(format!("job_{}", state.last_job)),
         game_start_seconds: change.timing.map(|(start, _)| start),

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use living_world_domain::world::{WorldError as StaticWorldError, static_world};
-use living_world_protocol::{BattleMessage, BattleStartInfo};
+use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
@@ -16,7 +16,10 @@ use crate::battle::{self, BattleRegistry, StartBattle};
 use crate::clock::{Clock, ScaledClock};
 use crate::config::Config;
 use crate::health;
-use crate::world::{self, DEV_WORLD_ID, WorldError, WorldStore, builtin_state};
+use crate::world::{
+    self, DEV_WORLD_ID, Subscription, WorldError, WorldState, WorldStore, builtin_state,
+    playable_state,
+};
 use crate::ws;
 
 /// 핸들러가 공유하는 상태: 월드 손잡이 표와 시계.
@@ -48,6 +51,44 @@ impl AppState {
         world::spawn_scheduler(store.clone(), Arc::clone(&clock));
         let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store)]);
         Ok(AppState::new(worlds, clock))
+    }
+
+    /// 조우가 전투로 이어지는 내장 월드 하나(`dev`)로 시작하는 상태. `seed` 가 있으면 조우·전투 난수가 그 시드를 따른다
+    /// (tokio 런타임 안에서 부른다). 조우가 생기면 전투가 자동으로 시작되고 결과가 월드에 반영된다.
+    ///
+    /// # Errors
+    /// 내장 월드 데이터가 깨졌을 때 `StaticWorldError`.
+    pub fn playable(
+        clock: Arc<dyn Clock>,
+        seed: Option<u64>,
+    ) -> Result<AppState, StaticWorldError> {
+        Ok(AppState::playable_from(clock, playable_state(seed)?))
+    }
+
+    /// 만들어 둔 월드 상태(`playable_state` 로 만들어 고친 것)로 시작한다. `engage` 가 켜져 있으면 조우가 전투로 이어진다
+    /// (tokio 런타임 안에서 부른다).
+    pub fn playable_from(clock: Arc<dyn Clock>, state: WorldState) -> AppState {
+        let engage = state.engage.clone();
+        let store = WorldStore::spawn(state);
+        world::spawn_scheduler(store.clone(), Arc::clone(&clock));
+        let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store.clone())]);
+        let app = AppState::new(worlds, clock);
+        if let Some(notify) = engage {
+            world::spawn_launcher(app.clone(), DEV_WORLD_ID.to_owned(), store, notify);
+        }
+        app
+    }
+
+    /// 월드의 이벤트·전투 메시지를 구독한다 (`resume_from` 이후 이벤트 재전송 또는 스냅샷으로 시작).
+    ///
+    /// # Errors
+    /// 월드가 없거나 액터가 멈췄을 때 `WorldError`.
+    pub async fn subscribe(
+        &self,
+        world_id: &str,
+        resume_from: Option<EventSeq>,
+    ) -> Result<Subscription, WorldError> {
+        world::subscribe(self.world(world_id)?, self.clock(), resume_from).await
     }
 
     pub(crate) fn world(&self, id: &str) -> Result<&WorldStore, WorldError> {
@@ -137,7 +178,10 @@ pub fn router(state: AppState) -> Router {
 /// 월드 초기화, 바인드, 서버 실행 중 오류.
 pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
     let start = static_world()?.start_time;
-    let state = AppState::dev(Arc::new(ScaledClock::system(start, config.time_scale)))?;
+    let state = AppState::playable(
+        Arc::new(ScaledClock::system(start, config.time_scale)),
+        config.seed,
+    )?;
     let shutdown = state.clone();
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "world-engine 대기 중");

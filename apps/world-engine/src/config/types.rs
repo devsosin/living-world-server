@@ -13,12 +13,17 @@ pub const BIND_ADDR_KEY: &str = "WORLD_ENGINE_ADDR";
 /// 시간 배율 환경변수 키 (선택). 실제 1초당 게임 초이며 기본은 6 (실제 10초 = 게임 1분).
 pub const TIME_SCALE_KEY: &str = "WORLD_ENGINE_TIME_SCALE";
 
+/// 난수 시드 환경변수 키 (선택, 개발용). 정수 하나. 정하면 조우 판정·전투 시드가 모두 같은 수열을 따른다.
+pub const SEED_KEY: &str = "WORLD_ENGINE_SEED";
+
 /// 실행 설정.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub bind_addr: SocketAddr,
     /// 실제 1초당 게임 초.
     pub time_scale: f64,
+    /// 고정 시드 (없으면 서버 기본 시드).
+    pub seed: Option<u64>,
 }
 
 impl Config {
@@ -44,9 +49,11 @@ impl Config {
             None => DEFAULT_TIME_SCALE,
             Some(value) => parse_scale(value)?,
         };
+        let seed = lookup(SEED_KEY).map(parse_seed).transpose()?;
         Ok(Config {
             bind_addr,
             time_scale,
+            seed,
         })
     }
 }
@@ -59,6 +66,13 @@ fn parse_scale(value: String) -> Result<f64, ConfigError> {
             value,
         }),
     }
+}
+
+fn parse_seed(value: String) -> Result<u64, ConfigError> {
+    value.parse::<u64>().map_err(|_| ConfigError::Invalid {
+        key: SEED_KEY,
+        value,
+    })
 }
 
 /// 설정 오류.

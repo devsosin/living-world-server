@@ -143,7 +143,10 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
         "도로 밖 6 km 는 도로(1.5 시간)보다 느리다"
     );
     assert_eq!(accepted["real_duration_seconds"], total.div_ceil(6));
-    assert_eq!(accepted["available_actions"], json!(["cancel_move"]));
+    assert_eq!(
+        accepted["available_actions"],
+        json!(["cancel_move", "set_tactic"])
+    );
 
     w.time.advance_seconds(100);
     let snap = snapshot(&w.app).await;
@@ -166,7 +169,10 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
     );
     assert_eq!(done["state_version"], 3);
     // 멈춘 지점에서 다시 출발할 수 있다 (지점 이동만, 후보에도 있다).
-    assert_eq!(done["available_actions"], json!(["move_to_point"]),);
+    assert_eq!(
+        done["available_actions"],
+        json!(["move_to_point", "set_tactic"]),
+    );
     let (status, _) = act(&w.app, to_point(30.0, 70.0, 3, "k2")).await;
     assert_eq!(status, StatusCode::OK);
 }

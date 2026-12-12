@@ -1,0 +1,26 @@
+//! 전투 결과를 월드에 반영한다 (`battle_ended` 와 같은 액터 작업 안): 유닛 상태, 승리 보상,
+//! 패배 처리, 포획 개체 편입. 같은 전투 ID 의 보상·같은 개체의 지급은 장부가 한 번만 낸다.
+
+mod defeat;
+mod reward;
+mod roster;
+mod tamed;
+
+use living_world_rules::battle::BattleOutcome;
+
+use crate::battle::BattleReport;
+use crate::world::types::WorldState;
+
+/// 종료 훅: 조우를 비우고, 전투 중 입은 피해를 반영한 뒤 결과별로 처리한다.
+/// 위치는 전투 전 그대로다 (도주·무승부·승리), 패배만 성문으로 후송된다.
+pub(super) fn apply(state: &mut WorldState, report: &BattleReport) {
+    state.encounter = None;
+    roster::sync(state, report);
+    // 규칙이 판정을 내지 못하고 끝난 전투(`outcome` 없음)는 보상 없는 무승부다.
+    match &report.state.outcome {
+        Some(outcome @ BattleOutcome::Victory(_)) => reward::claim(state, report, outcome),
+        Some(BattleOutcome::Defeat(penalty)) => defeat::apply(state, penalty),
+        Some(BattleOutcome::Fled | BattleOutcome::Draw) | None => {}
+    }
+    tamed::settle(state, report);
+}

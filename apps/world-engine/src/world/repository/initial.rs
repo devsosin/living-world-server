@@ -1,9 +1,14 @@
 //! 시작 상태: 정적 월드 데이터에서 만든다.
 
+use std::sync::Arc;
+
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::{StaticWorld, WorldError, static_world};
 use living_world_protocol::StateVersion;
+use living_world_rules::battle::RewardLedger;
+use living_world_rules::capture::TameLedger;
 use living_world_rules::random::SeededRandom;
+use tokio::sync::Notify;
 
 use super::catalog::Catalog;
 use super::events::EventLog;
@@ -13,6 +18,7 @@ use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED
 use crate::world::types::WorldState;
 
 /// 정적 월드 한 벌에서 새 월드 상태를 만든다 (복제·변형한 월드도 같은 길로 시작한다).
+/// 조우는 상태로만 남는다 (`WorldState::engage` 를 켜야 전투로 이어진다).
 pub fn initial_state(world: StaticWorld) -> WorldState {
     WorldState {
         map: world.map,
@@ -32,8 +38,15 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         catalog: Catalog {
             species: world.species,
             tables: world.encounter_tables,
+            skills: world.skills,
         },
         last_entity: INITIAL_ENTITY_ID,
+        last_battle: 0,
+        home: world.start_location,
+        rewards: RewardLedger::default(),
+        tames: TameLedger::default(),
+        engage: None,
+        engaging: false,
     }
 }
 
@@ -43,4 +56,17 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
 /// 내장 데이터가 깨졌을 때 `WorldError`.
 pub fn builtin_state() -> Result<WorldState, WorldError> {
     static_world().map(initial_state)
+}
+
+/// 조우가 전투로 이어지는 내장 월드: 난수 시드를 고르고(없으면 기본값) 전투 시작 알림을 켠다.
+///
+/// # Errors
+/// 내장 데이터가 깨졌을 때 `WorldError`.
+pub fn playable_state(seed: Option<u64>) -> Result<WorldState, WorldError> {
+    let mut state = builtin_state()?;
+    if let Some(seed) = seed {
+        state.rng = SeededRandom::new(seed);
+    }
+    state.engage = Some(Arc::new(Notify::new()));
+    Ok(state)
 }

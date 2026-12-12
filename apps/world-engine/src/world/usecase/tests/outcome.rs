@@ -1,0 +1,221 @@
+//! 전투 결과의 월드 반영: 보상은 전투 ID 당 한 번, 패배 처리, 도주, 포획 편입·보류·자동 방생.
+
+use living_world_domain::EntityId;
+use living_world_domain::ids::{LocationId, MonsterSpeciesId};
+use living_world_domain::stats::Stats;
+use living_world_domain::time::Position;
+use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
+use living_world_protocol::StateChangeCause;
+use living_world_protocol::{BattleEndInfo, BattleResult, Encounter, EventBody, EventSeq};
+use living_world_rules::battle::{BattleCommand, Tick, Vec2, replay};
+
+use crate::battle::BattleReport;
+use crate::world::repository::builtin_state;
+use crate::world::types::WorldState;
+use crate::world::usecase::engage::prepare;
+use crate::world::usecase::outcome::apply;
+
+const ENEMY_BASE: u64 = 1_000_000;
+
+/// 조우 상대(`species`)를 세워 둔 월드. 시험이 결과를 가늠할 수 있게 상대 체력을 줄이고 포획률을 올린다.
+fn world(species: &str) -> WorldState {
+    let mut state = builtin_state().unwrap();
+    for def in &mut state.catalog.species {
+        def.stats.max_hp = 20;
+        def.base_capture_rate = 0.95;
+        def.capture_resistance = 0.0;
+    }
+    meet(&mut state, species, ENEMY_BASE + 1);
+    state
+}
+
+fn meet(state: &mut WorldState, species: &str, id: u64) {
+    state.encounter = Some(Encounter {
+        id: EntityId(id),
+        species: MonsterSpeciesId::new(species),
+        name: species.to_owned(),
+        tameable: true,
+    });
+}
+
+/// 전투를 헤드리스로 끝까지 돌려 기록을 만든다 (`log` 는 `(틱, 명령)`).
+fn fight(state: &mut WorldState, log: &[(Tick, BattleCommand)]) -> BattleReport {
+    let request = prepare(state).unwrap();
+    let (battle, ticks) = replay(request.setup, log).unwrap();
+    let last = ticks.last().unwrap();
+    let end = BattleEndInfo::from_tick(battle.battle_id, last, battle.tamed()).unwrap();
+    BattleReport { end, state: battle }
+}
+
+/// 첫 틱부터 계속 테이밍을 시도하는 입력 (사거리 밖이면 거부되고, 성공하면 대상이 사라져 거부된다).
+fn tame_log(target: u64) -> Vec<(Tick, BattleCommand)> {
+    (1..=60)
+        .map(|tick| {
+            let target = EntityId(target);
+            (tick, BattleCommand::Tame { target })
+        })
+        .collect()
+}
+
+/// 부대가 먼저 쓰러뜨리지 못하게 상대를 단단하게 만든다 (테이밍 시험).
+fn sturdy(state: &mut WorldState) {
+    for def in &mut state.catalog.species {
+        def.stats.max_hp = 400;
+    }
+}
+
+fn soldier(id: u64) -> Unit {
+    Unit {
+        id: EntityId(id),
+        name: format!("병사{id}"),
+        kind: UnitKind::Soldier,
+        stats: Stats {
+            max_hp: 30,
+            max_mp: 0,
+            attack: 4,
+            defense: 2,
+            accuracy: 5,
+            evasion: 2,
+        },
+        hp: 30,
+        status: UnitStatus::Ready,
+    }
+}
+
+#[test]
+fn victory_pays_the_bounty_once_per_battle() {
+    let mut state = world("orc_scout");
+    let (exp, gold) = (state.character.exp, state.character.gold);
+    let report = fight(&mut state, &[]);
+    assert!(matches!(report.end.result, BattleResult::Victory { .. }));
+    apply(&mut state, &report);
+    assert_eq!(state.character.exp, exp + 60);
+    assert_eq!(state.character.gold, gold + 15);
+    assert!(state.encounter.is_none());
+    // 같은 전투를 다시 반영해도 보상은 한 번뿐이다.
+    apply(&mut state, &report);
+    assert_eq!(state.character.exp, exp + 60);
+    assert_eq!(state.character.gold, gold + 15);
+}
+
+#[test]
+fn defeat_evacuates_recovers_some_hp_and_loses_exp_without_losing_a_level() {
+    let mut state = world("orc_scout");
+    state.army.try_add(soldier(501)).unwrap();
+    state.character.hp = 1;
+    state.tactic = Tactic::Attack;
+    state.character.exp = 460;
+    state.character.position = Position::AtNode {
+        location: LocationId::new("north_forest"),
+    };
+    let level = state.character.level;
+    let report = fight(&mut state, &[]);
+    assert!(
+        matches!(report.end.result, BattleResult::Defeat { .. }),
+        "{:?}",
+        report.end
+    );
+    apply(&mut state, &report);
+    assert_eq!(
+        state.character.position,
+        Position::AtNode {
+            location: state.home.clone()
+        }
+    );
+    assert_eq!(state.character.hp, 30, "최대 HP 100 의 30%");
+    assert_eq!(
+        state.character.exp, 450,
+        "감소는 현재 레벨 시작 경험치에서 멈춘다"
+    );
+    assert_eq!(state.character.level, level);
+    assert!(
+        state
+            .army
+            .units()
+            .iter()
+            .all(|u| u.status == UnitStatus::Injured)
+    );
+}
+
+#[test]
+fn fleeing_keeps_the_place_and_pays_nothing() {
+    let mut state = world("orc_scout");
+    state.character.position = Position::AtNode {
+        location: LocationId::new("north_forest"),
+    };
+    let before = state.character.clone();
+    let run = [(
+        1,
+        BattleCommand::MoveUnit {
+            to: Vec2::new(0.0, 8.0),
+        },
+    )];
+    let report = fight(&mut state, &run);
+    assert_eq!(report.end.result, BattleResult::Fled);
+    apply(&mut state, &report);
+    assert_eq!(state.character.position, before.position);
+    assert_eq!(
+        (state.character.exp, state.character.gold),
+        (before.exp, before.gold)
+    );
+    assert!(state.encounter.is_none());
+}
+
+#[test]
+fn a_tamed_monster_joins_the_army_once_even_if_the_result_is_applied_twice() {
+    let mut state = world("wolf");
+    let report = fight(&mut state, &tame_log(ENEMY_BASE + 1));
+    assert_eq!(report.end.tamed.len(), 1, "{:?}", report.end);
+    apply(&mut state, &report);
+    apply(&mut state, &report);
+    assert_eq!(state.army.used_slots(), 1);
+    assert!(state.army.contains(EntityId(ENEMY_BASE + 1)));
+    let events = state.events.since(EventSeq(0));
+    let enlisted = events
+        .iter()
+        .filter(|e| matches!(e.body, EventBody::UnitEnlisted { .. }))
+        .count();
+    assert_eq!(enlisted, 1);
+}
+
+#[test]
+fn with_a_full_army_tamed_monsters_wait_and_the_fourth_pushes_out_the_oldest() {
+    let mut state = world("wolf");
+    sturdy(&mut state);
+    for id in 501..=508 {
+        state.army.try_add(soldier(id)).unwrap();
+    }
+    for round in 1..=4 {
+        let id = ENEMY_BASE + round;
+        meet(&mut state, "wolf", id);
+        let report = fight(&mut state, &tame_log(id));
+        assert_eq!(report.end.tamed.len(), 1, "{round}: {:?}", report.end);
+        apply(&mut state, &report);
+    }
+    assert_eq!(state.army.used_slots(), 8);
+    let waiting: Vec<u64> = state.pending.units().iter().map(|u| u.id.0).collect();
+    assert_eq!(waiting, [ENEMY_BASE + 2, ENEMY_BASE + 3, ENEMY_BASE + 4]);
+    let causes: Vec<_> = state
+        .events
+        .since(EventSeq(0))
+        .into_iter()
+        .filter_map(|e| match e.body {
+            EventBody::StateChanged { cause } => Some(cause),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        causes.last(),
+        Some(&StateChangeCause::PendingAutoReleased {
+            unit_id: EntityId(ENEMY_BASE + 1)
+        })
+    );
+    let held = causes
+        .iter()
+        .filter(|c| matches!(c, StateChangeCause::TamedPending { .. }))
+        .count();
+    assert_eq!(
+        held, 4,
+        "네 마리 모두 보류로 들어가고 가장 오래된 한 마리가 밀려난다"
+    );
+}
