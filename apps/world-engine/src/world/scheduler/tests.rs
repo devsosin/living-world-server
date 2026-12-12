@@ -51,9 +51,9 @@ async fn scheduler_submits_arrival_without_any_request() {
         ..request
     };
     usecase::act(&store, clock, request).await.unwrap();
-    time.advance_seconds(300);
-    // 가상 시간이 스케줄러의 만기(300 초)를 지나가게 한다.
-    sleep(Duration::from_secs(301)).await;
+    time.advance_seconds(1500);
+    // 가상 시간이 스케줄러의 만기(1500 초)를 지나가게 한다.
+    sleep(Duration::from_secs(1501)).await;
     let position = store
         .run(|state| state.character.position.clone())
         .await

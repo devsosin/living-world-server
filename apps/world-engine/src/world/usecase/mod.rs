@@ -4,6 +4,7 @@ mod act;
 mod change;
 mod encounter;
 mod moves;
+mod preview;
 mod settle;
 mod snapshot;
 mod subscribe;
@@ -11,6 +12,7 @@ mod text;
 mod view;
 
 pub(super) use act::{act, malformed};
+pub(super) use preview::path_preview;
 pub(super) use settle::settle;
 pub(super) use snapshot::snapshot;
 pub use subscribe::{Start, Subscription, subscribe};

@@ -20,8 +20,16 @@ pub enum MoveError {
     UnknownLocation(LocationId),
     #[error("{from:?} 에서 {to:?} 로 바로 이어진 경로가 없다")]
     NotAdjacent { from: LocationId, to: LocationId },
+    #[error("지도 위 지점에서는 장소로 바로 갈 수 없다 (move_to_point 를 쓴다)")]
+    NotAtNode,
     #[error("경로 {0:?} 가 차단됐다")]
     RouteBlocked(RouteId),
     #[error("위치 데이터가 지도와 맞지 않는다")]
     InconsistentPosition,
+    #[error("목적지가 지도 범위 밖이다")]
+    OutOfBounds,
+    #[error("목적지에 갈 수 없다: 이 이동 수단으로 설 수 없는 곳이거나 길이 없다")]
+    Unreachable,
+    #[error("이미 목적지에 있다")]
+    AlreadyThere,
 }

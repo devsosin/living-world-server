@@ -8,7 +8,7 @@ use crate::tests::{character_at, line_map, loc};
 
 const T0: GameTime = GameTime(1_000);
 
-fn plan_ab() -> MovePlan {
+fn plan_ab() -> Travel {
     let map = line_map();
     plan_move(&map, &character_at("a"), Engagement::Free, &loc("b"), T0).unwrap()
 }
@@ -16,9 +16,10 @@ fn plan_ab() -> MovePlan {
 #[test]
 fn adjacent_move_has_duration_and_arrival_time() {
     let plan = plan_ab();
-    assert_eq!(plan.duration_minutes, 30);
-    assert_eq!(plan.arrives_at, GameTime(1_000 + 30 * 60));
-    assert_eq!(plan.danger, 3);
+    // 좌표 a(0)-b(2): 2 km ÷ 4 km/h = 30분, 시간은 좌표에서 파생한다.
+    assert_eq!(plan.total_seconds(), 30 * 60);
+    assert_eq!(plan.arrives_at(), GameTime(1_000 + 30 * 60));
+    assert_eq!(plan.path.total_distance_km(), 2.0);
     assert_eq!(
         plan.position(),
         Position::OnRoute {
@@ -34,7 +35,7 @@ fn adjacent_move_has_duration_and_arrival_time() {
 fn route_is_adjacent_in_both_directions() {
     let map = line_map();
     let plan = plan_move(&map, &character_at("b"), Engagement::Free, &loc("a"), T0).unwrap();
-    assert_eq!(plan.route, RouteId::new("ab"));
+    assert!(matches!(&plan.kind, TravelKind::Route { route, .. } if *route == RouteId::new("ab")));
 }
 
 #[test]
@@ -80,18 +81,28 @@ fn new_move_while_moving_is_rejected() {
 #[test]
 fn progress_interpolates_start_middle_and_arrival() {
     let plan = plan_ab();
-    let start = position_at(&plan, T0);
+    let start = plan.sample(T0);
     assert_eq!(
-        (start.fraction, start.point.x, start.arrived),
+        (plan.fraction(T0), start.point.x, start.arrived),
         (0.0, 0.0, false)
     );
-    let mid = position_at(&plan, GameTime(1_000 + 15 * 60));
-    assert_eq!((mid.fraction, mid.point.x, mid.arrived), (0.5, 5.0, false));
-    let end = position_at(&plan, plan.arrives_at);
-    assert_eq!((end.fraction, end.point.x, end.arrived), (1.0, 10.0, true));
-    let late = position_at(&plan, GameTime(999_999));
-    assert_eq!((late.fraction, late.arrived), (1.0, true));
-    assert_eq!(position_at(&plan, GameTime(0)).fraction, 0.0);
+    let half = GameTime(1_000 + 15 * 60);
+    let mid = plan.sample(half);
+    assert_eq!(
+        (plan.fraction(half), mid.point.x, mid.arrived),
+        (0.5, 1.0, false)
+    );
+    let end = plan.sample(plan.arrives_at());
+    assert_eq!(
+        (plan.fraction(plan.arrives_at()), end.point.x, end.arrived),
+        (1.0, 2.0, true)
+    );
+    let late = GameTime(999_999);
+    assert_eq!(
+        (plan.fraction(late), plan.sample(late).arrived),
+        (1.0, true)
+    );
+    assert_eq!(plan.fraction(GameTime(0)), 0.0);
 }
 
 #[test]
@@ -99,11 +110,16 @@ fn cancel_stops_at_interpolated_point_on_the_route() {
     let plan = plan_ab();
     let outcome = cancel(&plan, GameTime(1_000 + 10 * 60)).unwrap();
     assert_eq!(outcome.elapsed_seconds, 600);
-    assert!((outcome.stopped.fraction - 1.0 / 3.0).abs() < 1e-9);
-    assert!((outcome.stopped.point.x - 10.0 / 3.0).abs() < 1e-9);
+    assert!((outcome.fraction - 1.0 / 3.0).abs() < 1e-9);
+    assert!((outcome.point.x - 2.0 / 3.0).abs() < 1e-9);
     assert_eq!(
-        (outcome.route, outcome.from, outcome.to),
-        (RouteId::new("ab"), loc("a"), loc("b"))
+        outcome.position,
+        Position::StoppedOnRoute {
+            route: RouteId::new("ab"),
+            from: loc("a"),
+            to: loc("b"),
+            traveled_seconds: 600,
+        }
     );
 }
 
@@ -111,36 +127,14 @@ fn cancel_stops_at_interpolated_point_on_the_route() {
 fn cancel_after_arrival_time_is_rejected() {
     let plan = plan_ab();
     assert_eq!(
-        cancel(&plan, plan.arrives_at).unwrap_err(),
+        cancel(&plan, plan.arrives_at()).unwrap_err(),
         MoveError::AlreadyArrived
-    );
-}
-
-#[test]
-fn current_move_rebuilds_plan_from_position() {
-    let map = line_map();
-    let plan = plan_ab();
-    assert_eq!(current_move(&map, &plan.position()).unwrap(), plan);
-    let at_node = Position::AtNode { location: loc("a") };
-    assert_eq!(
-        current_move(&map, &at_node).unwrap_err(),
-        MoveError::NotMoving
-    );
-    let broken = Position::OnRoute {
-        route: RouteId::new("ab"),
-        from: loc("a"),
-        to: loc("c"),
-        departed_at: T0,
-    };
-    assert_eq!(
-        current_move(&map, &broken).unwrap_err(),
-        MoveError::InconsistentPosition
     );
 }
 
 fn stopped_after(seconds: u64) -> Position {
     let plan = plan_ab();
-    cancel(&plan, GameTime(T0.0 + seconds)).unwrap().position()
+    cancel(&plan, GameTime(T0.0 + seconds)).unwrap().position
 }
 
 fn character_stopped(position: Position) -> Character {
@@ -168,12 +162,13 @@ fn resume_toward_the_far_end_keeps_the_original_arrival_shape() {
     let character = character_stopped(stopped_after(600));
     let now = GameTime(50_000);
     let plan = plan_move(&map, &character, Engagement::Free, &loc("b"), now).unwrap();
-    assert_eq!((plan.from.clone(), plan.to.clone()), (loc("a"), loc("b")));
+    assert!(
+        matches!(&plan.kind, TravelKind::Route { from, to, .. } if (from, to) == (&loc("a"), &loc("b")))
+    );
     assert_eq!(plan.departed_at, GameTime(50_000 - 600));
-    assert_eq!(plan.arrives_at, GameTime(50_000 + 20 * 60));
-    // 가상 출발이라 지금 진행률은 취소 때와 같고, 위치만으로 계획이 복구된다.
-    assert!((position_at(&plan, now).fraction - 1.0 / 3.0).abs() < 1e-9);
-    assert_eq!(current_move(&map, &plan.position()).unwrap(), plan);
+    assert_eq!(plan.arrives_at(), GameTime(50_000 + 20 * 60));
+    // 가상 출발이라 지금 진행률은 취소 때와 같다.
+    assert!((plan.fraction(now) - 1.0 / 3.0).abs() < 1e-9);
 }
 
 #[test]
@@ -182,12 +177,14 @@ fn resume_toward_the_near_end_walks_back_the_traveled_part() {
     let character = character_stopped(stopped_after(600));
     let now = GameTime(50_000);
     let plan = plan_move(&map, &character, Engagement::Free, &loc("a"), now).unwrap();
-    assert_eq!((plan.from.clone(), plan.to.clone()), (loc("b"), loc("a")));
-    assert_eq!(plan.arrives_at, GameTime(50_000 + 10 * 60));
-    assert!((position_at(&plan, now).fraction - 2.0 / 3.0).abs() < 1e-9);
+    assert!(
+        matches!(&plan.kind, TravelKind::Route { from, to, .. } if (from, to) == (&loc("b"), &loc("a")))
+    );
+    assert_eq!(plan.arrives_at(), GameTime(50_000 + 10 * 60));
+    assert!((plan.fraction(now) - 2.0 / 3.0).abs() < 1e-9);
     // 보간 좌표가 정지 지점과 이어진다.
-    let stopped_point = map.point_at(&character.position, now).unwrap();
-    assert!((position_at(&plan, now).point.x - stopped_point.x).abs() < 1e-9);
+    let stopped_point = resting_point(&map, &character.position).unwrap();
+    assert!((plan.sample(now).point.x - stopped_point.x).abs() < 1e-9);
 }
 
 #[test]
@@ -248,13 +245,5 @@ fn resume_rejects_other_nodes_blocked_routes_and_bad_data() {
     assert_eq!(
         plan_move(&map, &character, Engagement::Free, &loc("b"), GameTime(10)).unwrap_err(),
         MoveError::InconsistentPosition
-    );
-}
-
-#[test]
-fn stopped_position_is_not_a_move_in_progress() {
-    assert_eq!(
-        current_move(&line_map(), &stopped_after(600)).unwrap_err(),
-        MoveError::NotMoving
     );
 }

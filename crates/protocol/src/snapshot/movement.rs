@@ -10,9 +10,8 @@ use crate::path::PathView;
 /// 진행 중인 이동. 도착 판정은 서버가 한다. `progress`·`point` 는 스냅샷을 만든 시각의 값이고,
 /// 클라이언트는 그 뒤를 `clock` 과 두 시각으로 보간해 그린다.
 ///
-/// 지점 이동(`move_to_point`)은 `path` 에 꺾은선 경로가 있고 `route`·`from`·`to` 는 없다.
-/// 노선 이동(`move_to_location`)은 당분간 `route`·`from`·`to` 를 채우고 `path` 는 없다
-/// (노드 이동도 `path` 로 통일하는 것은 SRV-24).
+/// `path` 는 항상 있다. 지점 이동(`move_to_point`)은 `route`·`from`·`to` 가 없고, 노선 이동
+/// (`move_to_location`)은 한 구간짜리 `path` 와 함께 `route`·`from`·`to` 도 채운다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Movement {
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -68,15 +68,13 @@ pub struct Location {
     pub point: MapPoint,
 }
 
-/// 그래프의 간선. 양방향이다.
+/// 그래프의 간선(도로). 양방향이다. 거리·소요 시간은 양 끝 장소의 좌표에서 파생한다
+/// (좌표가 거리의 단일 기준이다, `GameMap::route_length_km`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Route {
     pub id: RouteId,
     pub a: LocationId,
     pub b: LocationId,
-    pub distance_km: u32,
-    /// 소요 게임 분.
-    pub duration_minutes: u32,
     pub danger: u8,
     /// 차단 여부 (런타임에 사건이 바꾼다).
     pub blocked: bool,

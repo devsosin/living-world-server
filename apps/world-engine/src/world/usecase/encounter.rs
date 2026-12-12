@@ -3,9 +3,10 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::EncounterTableId;
-use living_world_domain::time::GameTime;
+use living_world_domain::map::MapPoint;
+use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{Encounter, EventBody, StateVersion};
-use living_world_rules::movement::{cancel, current_move, next_checkpoint, roll_encounter};
+use living_world_rules::movement::{TravelKind, cancel, next_checkpoint, roll_encounter};
 use living_world_rules::random::RandomSource;
 
 use super::text;
@@ -15,10 +16,10 @@ use crate::world::types::WorldState;
 /// 이동 중인 계획의 `after` 뒤 첫 판정을 예약한다. 마지막 조각(도착 시점)은 도착 작업이 굴리므로
 /// 예약하지 않는다. 이동 중이 아니면 아무것도 하지 않는다.
 pub(super) fn schedule_next_check(state: &mut WorldState, after: GameTime) {
-    let Ok(plan) = current_move(&state.map, &state.character.position) else {
+    let Some(travel) = &state.travel else {
         return;
     };
-    if let Some(checkpoint) = next_checkpoint(&plan, after).filter(|cp| !cp.is_final) {
+    if let Some(checkpoint) = next_checkpoint(travel, after).filter(|cp| !cp.is_final) {
         state.jobs.schedule(checkpoint.at, JobKind::EncounterCheck);
     }
 }
@@ -26,40 +27,50 @@ pub(super) fn schedule_next_check(state: &mut WorldState, after: GameTime) {
 /// 판정 작업 처리: 조우하면 판정 시각의 경로 위 지점에서 멈추고 도착·남은 판정 작업을 지운다.
 /// 아니면 다음 판정을 예약한다. 낡은 예약(이미 취소·도착한 이동)은 무시한다.
 pub(super) fn check(state: &mut WorldState, due: GameTime) {
-    let Ok(plan) = current_move(&state.map, &state.character.position) else {
+    let Some(travel) = state.travel.clone() else {
         return;
     };
-    let Some(checkpoint) = next_checkpoint(&plan, GameTime(due.0.saturating_sub(1)))
+    let Some(checkpoint) = next_checkpoint(&travel, GameTime(due.0.saturating_sub(1)))
         .filter(|cp| !cp.is_final && cp.at == due)
     else {
         return;
     };
-    let table = roll_encounter(&plan, &checkpoint, &mut state.rng);
+    let table = roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng);
     let Some(encounter) = table.and_then(|table| draw_encounter(state, &table)) else {
         schedule_next_check(state, due);
         return;
     };
-    let Ok(stop) = cancel(&plan, checkpoint.at) else {
+    let Ok(stop) = cancel(&travel, checkpoint.at) else {
         return;
     };
     state.jobs.cancel(JobKind::MoveArrival);
     state.jobs.cancel(JobKind::EncounterCheck);
-    state.character.position = stop.position();
+    state.travel = None;
+    state.character.position = stop.position;
     state.state_version = StateVersion(state.state_version.0 + 1);
-    record(state, encounter, true);
+    // 노선 위에서 멈추면 `position`(경로 위 정지), 지점 이동이면 `point`(멈춘 좌표).
+    let stopped = match travel.kind {
+        TravelKind::Route { .. } => (Some(state.character.position.clone()), None),
+        TravelKind::Free => (None, Some(stop.point)),
+    };
+    record(state, encounter, Some(stopped));
 }
 
 /// 도착 지점의 마지막 판정으로 조우가 나왔을 때 조우를 기록한다 (위치는 이미 도착지다).
 pub(super) fn start_at_arrival(state: &mut WorldState, table: &EncounterTableId) {
     if let Some(encounter) = draw_encounter(state, table) {
-        record(state, encounter, false);
+        record(state, encounter, None);
     }
 }
 
 /// 조우를 상태에 올리고 `encounter_started` 를 남긴다. 이동 중 조우면 멈춘 위치를 함께 싣는다.
-fn record(state: &mut WorldState, encounter: Encounter, stopped: bool) {
+fn record(
+    state: &mut WorldState,
+    encounter: Encounter,
+    stopped: Option<(Option<Position>, Option<MapPoint>)>,
+) {
     let text = text::encounter_started(&encounter.name);
-    let position = stopped.then(|| state.character.position.clone());
+    let (position, point) = stopped.unwrap_or((None, None));
     state.encounter = Some(encounter.clone());
     state.events.append(
         state.state_version,
@@ -67,7 +78,7 @@ fn record(state: &mut WorldState, encounter: Encounter, stopped: bool) {
         EventBody::EncounterStarted {
             encounter,
             position,
-            point: None,
+            point,
         },
     );
 }

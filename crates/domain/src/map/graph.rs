@@ -28,6 +28,13 @@ impl GameMap {
         self.routes.iter().find(|route| &route.id == id)
     }
 
+    /// 경로(도로)의 길이 (km): 양 끝 장소 좌표 사이 직선 거리. 끝 장소가 지도에 없으면 `None`.
+    pub fn route_length_km(&self, route: &Route) -> Option<f64> {
+        let a = self.location(&route.a)?;
+        let b = self.location(&route.b)?;
+        Some(a.point.distance(b.point))
+    }
+
     /// `from` 에 이어진 (경로, 반대편 장소) 목록. 차단 여부는 거르지 않는다.
     pub fn neighbors<'a>(
         &'a self,

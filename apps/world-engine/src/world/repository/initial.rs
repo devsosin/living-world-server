@@ -25,6 +25,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         events: EventLog::new(),
         idempotency: IdempotencyLog::new(),
         jobs: JobQueue::new(),
+        travel: None,
         encounter: None,
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {

@@ -46,11 +46,12 @@ fn idle_lists_unblocked_neighbors_then_views() {
         to: loc("b"),
         duration_minutes: 30,
     }];
+    expected.push(ActionOption::MovePoint);
     expected.extend(views());
     assert_eq!(from_a, expected);
 
     let from_b = options_for(&character_at("b"), Engagement::Free);
-    assert_eq!(from_b.len(), 1 + 4);
+    assert_eq!(from_b.len(), 1 + 1 + 4);
     assert!(matches!(&from_b[0], ActionOption::Move { to, .. } if *to == loc("a")));
 }
 
@@ -125,13 +126,14 @@ fn stopped_on_route_offers_both_ends_then_views() {
             to: loc("a"),
             duration_minutes: 11,
         },
+        ActionOption::MovePoint,
     ];
     expected.extend(views());
     assert_eq!(options, expected);
 }
 
 #[test]
-fn stopped_on_blocked_route_offers_only_views() {
+fn stopped_on_blocked_route_offers_point_move_and_views() {
     use living_world_domain::time::Position;
     let mut character = character_at("a");
     character.position = Position::StoppedOnRoute {
@@ -140,5 +142,7 @@ fn stopped_on_blocked_route_offers_only_views() {
         to: loc("c"),
         traveled_seconds: 60,
     };
-    assert_eq!(options_for(&character, Engagement::Free), views());
+    let mut expected = vec![ActionOption::MovePoint];
+    expected.extend(views());
+    assert_eq!(options_for(&character, Engagement::Free), expected);
 }

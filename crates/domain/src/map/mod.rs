@@ -2,7 +2,6 @@
 
 mod errors;
 mod graph;
-mod interpolate;
 mod region_at;
 mod terrain;
 mod types;

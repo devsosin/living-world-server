@@ -2,6 +2,7 @@
 
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{ErrorCode, EventBody};
+use living_world_rules::movement::Travel;
 
 /// 거절 사유 (최신 `state_version` 은 거절을 만드는 쪽이 붙인다).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,10 +21,10 @@ impl Rejection {
 }
 
 /// 행동이 예약 작업에 미치는 영향.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) enum JobEffect {
-    /// 이 게임 시각에 이동 도착을 처리하도록 예약하고 첫 조우 판정도 예약한다.
-    ScheduleArrival(GameTime),
+    /// 이 이동을 진행 상태로 올리고 도착 작업과 첫 조우 판정을 예약한다.
+    StartTravel(Travel),
     /// 예약된 이동 도착과 조우 판정을 지운다.
     CancelArrival,
 }

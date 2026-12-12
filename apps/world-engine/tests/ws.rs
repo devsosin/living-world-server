@@ -259,3 +259,41 @@ async fn shutdown_closes_connections_with_going_away() {
         }
     }
 }
+
+#[tokio::test]
+async fn point_move_events_carry_the_path_and_the_stopped_point() {
+    let server = Server::start().await;
+    let mut client = server.connect("/worlds/dev/ws").await;
+    assert_eq!(recv(&mut client).await["kind"], "snapshot");
+
+    let post = |body: Value| {
+        let request = Request::post("/worlds/dev/actions")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        server.app.clone().oneshot(request)
+    };
+    let started = post(
+        json!({"action_id": "move_to_point", "target": {"x": 36.0, "y": 70.0},
+        "expected_state_version": 1, "idempotency_key": "p1"}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(started.status(), StatusCode::OK);
+    let event = recv(&mut client).await;
+    assert_eq!(event["kind"], "move_started");
+    let path = &event["payload"]["path"];
+    assert_eq!(path["mode"], "walk");
+    assert_eq!(path["points"].as_array().unwrap().len(), 2);
+    assert!(event["payload"].get("route").is_none());
+
+    let cancelled = post(json!({"action_id": "cancel_move",
+        "expected_state_version": 2, "idempotency_key": "p2"}))
+    .await
+    .unwrap();
+    assert_eq!(cancelled.status(), StatusCode::OK);
+    let event = recv(&mut client).await;
+    assert_eq!(event["kind"], "move_cancelled");
+    assert!(event["payload"]["point"]["x"].is_number());
+    assert!(event["payload"].get("position").is_none());
+}

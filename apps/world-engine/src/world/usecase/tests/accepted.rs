@@ -32,7 +32,8 @@ async fn accepted_move_appends_event_with_seq_and_version() {
     let clock = Arc::new(FrozenClock::new(GameTime(1000)));
     let accepted = act(&store, clock, request("a", 1)).await.unwrap();
     assert_eq!(accepted.state_version, StateVersion(2));
-    assert_eq!(accepted.real_duration_seconds, 300);
+    // 성문-숲 10 km: 도로 4 km/h 로 게임 2.5 시간 = 실제 25 분 (6배속).
+    assert_eq!(accepted.real_duration_seconds, 1500);
     let events = store
         .run(|state| state.events.since(EventSeq(0)))
         .await

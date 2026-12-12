@@ -68,9 +68,6 @@ impl GameMap {
             if route.a == route.b {
                 return Err(MapError::RouteLoop(route.id.clone()));
             }
-            if route.duration_minutes == 0 {
-                return Err(MapError::ZeroDuration(route.id.clone()));
-            }
             for end in [&route.a, &route.b] {
                 if self.location(end).is_none() {
                     return Err(MapError::UnknownRouteEnd {
@@ -78,6 +75,12 @@ impl GameMap {
                         location: end.clone(),
                     });
                 }
+            }
+            if self
+                .route_length_km(route)
+                .is_none_or(|length| length <= 0.0)
+            {
+                return Err(MapError::ZeroLength(route.id.clone()));
             }
         }
         Ok(())

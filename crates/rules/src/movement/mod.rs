@@ -6,24 +6,27 @@ mod checkpoint;
 mod constants;
 mod encounter;
 mod errors;
+mod hazard;
+mod locate;
 mod pathing;
 mod plan;
-mod progress;
 mod resume;
-mod types;
+mod travel;
 
-pub use cancel::cancel;
+pub use cancel::{CancelOutcome, cancel};
 pub use checkpoint::{Checkpoint, arrival_checkpoint, next_checkpoint};
 pub use encounter::roll_encounter;
 pub use errors::MoveError;
+pub use hazard::{danger_at, encounter_table_at};
+pub use locate::resting_point;
 pub use pathing::{
     BASE_ROAD_SPEED_KMH, ModeProfile, MovementMode, PathError, PathSample, ROAD_MULTIPLIER,
-    TravelPath, TravelSegment, find_path, find_path_with,
+    TravelPath, TravelSegment, find_path, find_path_with, road_route_at, road_seconds, route_path,
+    route_seconds,
 };
-pub use plan::{current_move, plan_move};
-pub use progress::position_at;
+pub use plan::{plan_free_move, plan_move};
 pub use resume::{Stop, resume_options};
-pub use types::{CancelOutcome, MovePlan, RoutePoint};
+pub use travel::{Travel, TravelKind};
 
 #[cfg(test)]
 mod tests;

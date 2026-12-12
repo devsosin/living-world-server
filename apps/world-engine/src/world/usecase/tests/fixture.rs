@@ -69,23 +69,31 @@ impl Fixture {
         } else {
             self.store
                 .run(|state| {
-                    let id = LocationId::new("north_forest");
-                    let place = state.map.locations.iter_mut().find(|l| l.id == id).unwrap();
-                    place.encounter_table = None;
+                    for place in &mut state.map.locations {
+                        place.encounter_table = None;
+                    }
                 })
                 .await
                 .unwrap();
         }
     }
 
-    /// gate - north_forest 경로의 위험도와 소요 분을 바꾼다.
+    /// gate - north_forest 경로의 위험도와 소요 분을 바꾼다 (좌표가 거리의 기준이라 숲을 옮긴다:
+    /// 걸어서 도로 4 km/h = 15 분당 1 km).
     pub(super) async fn set_route(&self, danger: u8, minutes: u32) {
         self.store
             .run(move |state| {
                 let route = &mut state.map.routes[0];
                 assert_eq!(route.id.0, "gate_north_forest");
                 route.danger = danger;
-                route.duration_minutes = minutes;
+                let gate = state.map.location(&LocationId::new("gate")).unwrap().point;
+                let forest = state
+                    .map
+                    .locations
+                    .iter_mut()
+                    .find(|l| l.id.0 == "north_forest")
+                    .unwrap();
+                forest.point.y = gate.y - f64::from(minutes) / 15.0;
             })
             .await
             .unwrap();
@@ -112,8 +120,11 @@ pub(super) fn request(
 pub(super) fn fixture() -> Fixture {
     let time = Arc::new(ManualTime::new());
     let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
+    // 실제 지도의 성문-숲은 10 km(2.5 시간)다. 시험은 30 분(2 km)으로 줄여 쓴다.
+    let mut state = builtin_state().unwrap();
+    state.map.locations[1].point.y = 68.0;
     Fixture {
-        store: WorldStore::spawn(builtin_state().unwrap()),
+        store: WorldStore::spawn(state),
         clock,
         time,
     }

@@ -25,4 +25,8 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/worlds/{world_id}/snapshot", get(handler::snapshot))
         .route("/worlds/{world_id}/actions", post(handler::actions))
+        .route(
+            "/worlds/{world_id}/path_preview",
+            get(handler::path_preview),
+        )
 }
