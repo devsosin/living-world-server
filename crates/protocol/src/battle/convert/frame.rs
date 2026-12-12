@@ -1,0 +1,133 @@
+//! 틱 결과 → 프레임·이벤트 변환.
+
+use living_world_rules::battle as rules;
+
+use super::super::frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
+
+/// 좌표를 소수 둘째 자리로 반올림하는 배수.
+const POSITION_SCALE: f64 = 100.0;
+
+impl FrameEvent {
+    /// 프레임에 실을 이벤트.
+    pub fn from_rules(event: &rules::BattleEvent) -> FrameEvent {
+        match *event {
+            rules::BattleEvent::Attacked {
+                attacker,
+                target,
+                hit,
+                damage,
+                target_hp,
+            } => FrameEvent::Attacked {
+                attacker,
+                target,
+                hit,
+                damage,
+                target_hp,
+            },
+            rules::BattleEvent::Defeated { unit } => FrameEvent::Defeated { unit },
+            rules::BattleEvent::SkillUsed {
+                unit,
+                skill,
+                target,
+                ..
+            } => FrameEvent::SkillUsed {
+                unit,
+                skill: skill.id().to_owned(),
+                target,
+            },
+            rules::BattleEvent::TameAttempted {
+                unit,
+                target,
+                success,
+            } => FrameEvent::TameAttempted {
+                unit,
+                target,
+                success,
+            },
+        }
+    }
+}
+
+impl BattleFrame {
+    /// 틱 결과를 프레임으로 바꾼다. `previous` 는 직전 틱의 유닛 상태(첫 틱은 `None`)로,
+    /// 위치가 달라졌으면 `moving` 으로 표시하는 데 쓴다.
+    pub fn from_tick(
+        battle_id: rules::BattleId,
+        result: &rules::TickResult,
+        previous: Option<&[rules::UnitFrame]>,
+    ) -> BattleFrame {
+        let acting = |wanted_cast: bool| -> Vec<_> {
+            result
+                .events
+                .iter()
+                .filter_map(|e| match e {
+                    rules::BattleEvent::Attacked { attacker, .. } if !wanted_cast => {
+                        Some(*attacker)
+                    }
+                    rules::BattleEvent::SkillUsed { unit, .. } if wanted_cast => Some(*unit),
+                    _ => None,
+                })
+                .collect()
+        };
+        let (attackers, casters) = (acting(false), acting(true));
+        let units = result
+            .units
+            .iter()
+            .map(|u| {
+                let moved = previous
+                    .and_then(|prev| prev.iter().find(|p| p.id == u.id))
+                    .is_some_and(|p| p.position != u.position);
+                let state = if u.hp == 0 {
+                    UnitState::Defeated
+                } else if casters.contains(&u.id) {
+                    UnitState::Casting
+                } else if attackers.contains(&u.id) {
+                    UnitState::Attacking
+                } else if moved {
+                    UnitState::Moving
+                } else {
+                    UnitState::Idle
+                };
+                frame_unit(u.id, u.position, u.hp, u.mp, cooldowns(&u.cooldowns), state)
+            })
+            .collect();
+        BattleFrame {
+            battle_id: battle_id.into(),
+            tick: result.tick,
+            units,
+            events: result.events.iter().map(FrameEvent::from_rules).collect(),
+        }
+    }
+}
+
+pub(super) fn cooldowns(active: &[rules::AbilityCooldown]) -> Vec<Cooldown> {
+    active
+        .iter()
+        .map(|c| Cooldown {
+            skill: c.ability.id().to_owned(),
+            ticks: c.ticks,
+        })
+        .collect()
+}
+
+pub(super) fn frame_unit(
+    id: living_world_domain::EntityId,
+    position: rules::Vec2,
+    hp: u32,
+    mp: u32,
+    cd: Vec<Cooldown>,
+    state: UnitState,
+) -> FrameUnit {
+    FrameUnit {
+        id,
+        pos: [round_position(position.x), round_position(position.y)],
+        hp,
+        mp,
+        cd,
+        state,
+    }
+}
+
+fn round_position(value: f64) -> f64 {
+    (value * POSITION_SCALE).round() / POSITION_SCALE
+}

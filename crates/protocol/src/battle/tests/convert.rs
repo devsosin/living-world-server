@@ -1,7 +1,9 @@
 use living_world_domain::EntityId;
+use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 use living_world_rules::battle as rules;
+use living_world_rules::capture::TameProfile;
 
 use crate::battle::*;
 
@@ -22,7 +24,8 @@ fn participant(id: u64, side: rules::Side, player: bool) -> rules::BattlePartici
         hp: stats.max_hp,
         mp: stats.max_mp,
         tactic: Tactic::default(),
-        tameable: false,
+        tame: None,
+        taming_skill: 0,
         bounty: rules::Bounty {
             experience: 5,
             gold: 3,
@@ -73,13 +76,13 @@ fn frames_follow_ticks_and_end_with_result() {
     assert_eq!(frames[1].units[0].state, UnitState::Moving);
     assert!(frames.iter().any(|f| !f.events.is_empty()));
     let last = ticks.last().unwrap();
-    let end = BattleEndInfo::from_tick(id, last).expect("끝난 틱");
+    let end = BattleEndInfo::from_tick(id, last, &[]).expect("끝난 틱");
     assert_eq!(end.tick, last.tick);
     assert_eq!(
         end.result,
         BattleResult::from(last.outcome.as_ref().unwrap())
     );
-    assert!(BattleEndInfo::from_tick(id, &ticks[0]).is_none());
+    assert!(BattleEndInfo::from_tick(id, &ticks[0], &[]).is_none());
 }
 
 #[test]
@@ -141,10 +144,54 @@ fn skill_use_and_cooldowns_reach_the_frame() {
 }
 
 #[test]
-fn tame_requests_are_not_framed_until_the_outcome_exists() {
-    let event = rules::BattleEvent::TameRequested {
+fn tame_attempts_are_framed_with_their_result() {
+    let event = rules::BattleEvent::TameAttempted {
         unit: EntityId(1),
         target: EntityId(2),
+        success: true,
     };
-    assert_eq!(FrameEvent::from_rules(&event), None);
+    assert_eq!(
+        FrameEvent::from_rules(&event),
+        FrameEvent::TameAttempted {
+            unit: EntityId(1),
+            target: EntityId(2),
+            success: true,
+        }
+    );
+}
+
+#[test]
+fn a_tamed_monster_is_carried_into_the_end_info() {
+    let tame = rules::BattleCommand::Tame {
+        target: EntityId(2),
+    };
+    // 성공률 상한이 95% 라서 시드를 바꿔 가며 성공하는 전투를 찾는다.
+    let (state, tick) = (0..50)
+        .find_map(|seed| {
+            let mut p = setup();
+            p.seed = seed;
+            p.participants[1].tame = Some(TameProfile {
+                species: Some(MonsterSpeciesId::new("wolf")),
+                base_rate: 5.0,
+                resistance: 0.0,
+            });
+            let mut state = rules::start_battle(p).unwrap();
+            let player = state.units[0].position;
+            state.units[1].position = rules::Vec2::new(player.x + 1.0, player.y);
+            let tick = rules::step(&mut state, &[(1, tame)]).unwrap();
+            (!state.tamed().is_empty()).then_some((state, tick))
+        })
+        .expect("some seed tames");
+    let frame = BattleFrame::from_tick(rules::BattleId(7), &tick, None);
+    assert!(
+        frame
+            .events
+            .iter()
+            .any(|e| matches!(e, FrameEvent::TameAttempted { success: true, .. }))
+    );
+    let end = BattleEndInfo::from_tick(rules::BattleId(7), &tick, state.tamed()).expect("끝난 틱");
+    assert_eq!(end.tamed.len(), 1);
+    assert_eq!((end.tamed[0].id, end.tamed[0].hp), (EntityId(2), 30));
+    let json = serde_json::to_value(&end).unwrap();
+    assert_eq!(json["tamed"][0]["species"], "wolf");
 }

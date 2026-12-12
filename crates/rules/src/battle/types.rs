@@ -6,6 +6,7 @@ use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 
 use super::config::BattleConfig;
+use crate::capture::TameProfile;
 
 /// 전투 시작 후 지난 틱 번호 (첫 틱은 1).
 pub type Tick = u32;
@@ -41,8 +42,11 @@ pub struct BattleParticipant {
     pub hp: u32,
     pub mp: u32,
     pub tactic: Tactic,
-    /// 포획 가능 종인지 (테이밍 버튼 활성 조건, 06 문서). 적 참가자에만 뜻이 있다.
-    pub tameable: bool,
+    /// 포획 가능 종의 성공률 입력 (`TameProfile::from_species`). `None` 이면 포획 불가 (06 문서).
+    /// 적 참가자에만 뜻이 있다.
+    pub tame: Option<TameProfile>,
+    /// 조련 스킬 수치 (캐릭터의 `taming`). 플레이어 캐릭터에만 뜻이 있다.
+    pub taming_skill: u32,
     pub bounty: Bounty,
 }
 

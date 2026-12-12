@@ -17,7 +17,7 @@ pub enum BattleCommand {
         skill: Ability,
         target: Option<EntityId>,
     },
-    /// 테이밍 시도. 성공 판정은 server#8, 여기서는 조건·비용만 다룬다.
+    /// 테이밍 시도. 조건·비용은 여기서 검증하고 판정은 `tame` 모듈이 한다.
     Tame { target: EntityId },
     /// 직접 입력을 끝내고 자동 행동으로 돌아간다.
     ResumeAuto,
@@ -85,7 +85,7 @@ pub fn validate_command(
         BattleCommand::UseSkill { skill, target } => use_skill(battle, player, skill, target),
         BattleCommand::Tame { target } => {
             let foe = hostile(battle, target)?;
-            if !foe.tameable {
+            if !foe.is_tameable() {
                 return Err(CommandError::NotTameable);
             }
             check_ability(battle, player, Ability::Tame, Some(foe))?;

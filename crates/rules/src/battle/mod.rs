@@ -1,6 +1,6 @@
 //! 실시간 틱 전투 시뮬레이션 코어 (헤드리스). 서버 권위·결정적: 시드와 `(틱, 명령)` 로그가 같으면
 //! 결과가 같다. 전투 시간은 월드 시계에 반영하지 않으며 틱 번호로만 센다.
-//! 플레이어 입력은 `input`(검증)·`direct`(적용), 테이밍 판정은 server#8, 실행(엔진·워커)은 server#18 이 이 코어를 호출한다.
+//! 플레이어 입력은 `input`(검증)·`direct`(적용), 테이밍 판정은 `tame`, 실행(엔진·워커)은 server#18 이 이 코어를 호출한다.
 
 mod ai;
 mod attack;
@@ -16,6 +16,7 @@ mod replay;
 mod skills;
 mod state;
 mod step;
+mod tame;
 mod types;
 
 pub use attack::{damage, hit_chance};

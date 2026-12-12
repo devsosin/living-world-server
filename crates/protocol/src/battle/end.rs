@@ -1,7 +1,7 @@
 //! 전투 종료 정보: `battle_ended` 이벤트 본문.
 
 use living_world_domain::EntityId;
-use living_world_domain::ids::ItemId;
+use living_world_domain::ids::{ItemId, MonsterSpeciesId};
 use serde::{Deserialize, Serialize};
 
 use super::id::BattleId;
@@ -27,6 +27,18 @@ pub enum BattleResult {
     Draw,
 }
 
+/// 전투 중 포획에 성공한 개체. 편입(슬롯 8 · 방생·교체 선택)은 별도 흐름(server#9)이다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TamedInfo {
+    /// 포획 개체의 고유 ID (대상 몬스터의 전투 참가자 ID).
+    pub id: EntityId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub species: Option<MonsterSpeciesId>,
+    /// 포획 시점의 HP.
+    pub hp: u32,
+    pub max_hp: u32,
+}
+
 /// `battle_ended` 본문. 월드 이벤트라 `state_version` 이 오른다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BattleEndInfo {
@@ -34,4 +46,7 @@ pub struct BattleEndInfo {
     /// 마지막으로 진행된 전투 틱.
     pub tick: u32,
     pub result: BattleResult,
+    /// 이 전투에서 포획한 개체. 결과가 승리가 아니어도 남는다. 없으면 생략한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tamed: Vec<TamedInfo>,
 }

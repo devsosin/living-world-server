@@ -14,6 +14,7 @@ use super::input::BattleCommand;
 use super::outcome::BattleOutcome;
 use super::skills::Cooldowns;
 use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
+use crate::capture::{TameProfile, TamedMonster};
 use crate::random::SeededRandom;
 
 /// 전투 중인 유닛 하나.
@@ -35,7 +36,8 @@ pub struct Combatant {
     pub guard_ticks: u32,
     /// 이동 입력의 목표. 있으면 도착 전까지 자동 이동을 대체한다.
     pub move_target: Option<Vec2>,
-    pub tameable: bool,
+    pub tame: Option<TameProfile>,
+    pub taming_skill: u32,
     pub bounty: Bounty,
 }
 
@@ -47,6 +49,11 @@ impl Combatant {
             stats.defense = stats.defense.saturating_add(GUARD_DEFENSE_BONUS);
         }
         stats
+    }
+
+    /// 포획 가능 종인지.
+    pub fn is_tameable(&self) -> bool {
+        self.tame.is_some()
     }
 
     pub fn is_alive(&self) -> bool {
@@ -70,6 +77,7 @@ pub struct BattleState {
     pub tick: Tick,
     pub units: Vec<Combatant>,
     pub outcome: Option<BattleOutcome>,
+    pub(super) tamed: Vec<TamedMonster>,
     pub(super) rule_version: u32,
     pub(super) seed: u64,
     pub(super) rng: SeededRandom,
@@ -92,6 +100,11 @@ impl BattleState {
         &self.command_log
     }
 
+    /// 이 전투에서 포획한 개체 (전투에서는 빠진 상태). 전투가 끝나도 남는다.
+    pub fn tamed(&self) -> &[TamedMonster] {
+        &self.tamed
+    }
+
     pub fn is_finished(&self) -> bool {
         self.outcome.is_some()
     }
@@ -107,6 +120,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         tick: 0,
         units,
         outcome: None,
+        tamed: Vec::new(),
         rule_version: RULE_VERSION,
         seed: setup.seed,
         rng: SeededRandom::new(setup.seed),
@@ -164,7 +178,8 @@ fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Com
                 cooldowns: Cooldowns::default(),
                 guard_ticks: 0,
                 move_target: None,
-                tameable: p.tameable,
+                tame: p.tame,
+                taming_skill: p.taming_skill,
                 bounty: p.bounty,
             }
         })

@@ -8,6 +8,7 @@ use super::events::BattleEvent;
 use super::input::Accepted;
 use super::skills::{Ability, fireball_damage};
 use super::state::BattleState;
+use super::tame;
 
 /// 검증된 명령을 플레이어 캐릭터(`player`)에게 적용한다. 스킬·테이밍은 이번 틱의 행동 슬롯을 쓴다.
 pub(super) fn apply(
@@ -32,10 +33,7 @@ pub(super) fn apply(
         }
         Accepted::Tame { target } => {
             pay(state, player, Ability::Tame);
-            events.push(BattleEvent::TameRequested {
-                unit: state.units[player].id,
-                target,
-            });
+            tame::attempt(state, player, target, events);
         }
     }
 }
