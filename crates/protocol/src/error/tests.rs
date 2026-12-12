@@ -74,3 +74,30 @@ fn army_errors_map_to_codes() {
     assert_eq!(ErrorCode::from(&full), ErrorCode::SquadFull);
     assert_eq!(ErrorCode::from(&full).http_status(), 422);
 }
+
+#[test]
+fn move_errors_map_to_codes() {
+    use living_world_domain::ids::{LocationId, RouteId};
+    use living_world_rules::movement::MoveError as E;
+    let place = || LocationId::new("gate");
+    let table = [
+        (E::AlreadyMoving, ErrorCode::AlreadyMoving),
+        (E::NotMoving, ErrorCode::NotMoving),
+        (
+            E::NotAdjacent {
+                from: place(),
+                to: place(),
+            },
+            ErrorCode::NotAdjacent,
+        ),
+        (E::UnknownLocation(place()), ErrorCode::TargetNotFound),
+        (E::InCombat, ErrorCode::InvalidAction),
+        (E::AlreadyArrived, ErrorCode::InvalidAction),
+        (E::SameLocation(place()), ErrorCode::InvalidAction),
+        (E::RouteBlocked(RouteId::new("r")), ErrorCode::InvalidAction),
+        (E::InconsistentPosition, ErrorCode::InvalidAction),
+    ];
+    for (error, code) in table {
+        assert_eq!(ErrorCode::from(&error), code);
+    }
+}

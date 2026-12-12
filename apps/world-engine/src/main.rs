@@ -1,9 +1,26 @@
-//! world-engine: 인증, 월드 액터, 전투 판정, 상태 변경, 구독
+//! world-engine 실행 파일: 설정 읽기, 로깅, 서버 기동, 종료 신호 처리만 한다.
+
+use std::process::ExitCode;
 
 use tracing_subscriber::fmt;
+use world_engine::config::Config;
+use world_engine::run;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> ExitCode {
     fmt::init();
-    tracing::info!("world-engine 시작 (골격 단계: 아직 아무 작업도 하지 않습니다)");
+    let config = match Config::from_env() {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::error!(%error, "설정 오류");
+            return ExitCode::FAILURE;
+        }
+    };
+    match run(config).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tracing::error!(%error, "world-engine 종료");
+            ExitCode::FAILURE
+        }
+    }
 }

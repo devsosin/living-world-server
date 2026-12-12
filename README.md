@@ -38,10 +38,12 @@ cargo build --workspace
 cargo test --workspace
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p world-engine
+WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
 ```
 
 로그 수준은 `RUST_LOG` 환경 변수로 조절합니다. 예: `RUST_LOG=debug cargo run -p world-engine`
+
+`world-engine` 은 `WORLD_ENGINE_ADDR`(바인드 주소, 필수)만 읽습니다. PHASE 0 은 DB 없이 메모리 월드 `dev` 한 개를 들고 있어 재시작하면 초기 상태로 돌아갑니다. 엔드포인트: `GET /health`, `GET /worlds/dev/snapshot`, `POST /worlds/dev/actions`.
 
 ## 라이선스
 

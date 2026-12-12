@@ -1,0 +1,67 @@
+//! 이동 행동: `rules::movement` 로 검증해 적용할 변경을 만든다 (상태는 건드리지 않는다).
+
+use living_world_domain::ids::LocationId;
+use living_world_domain::time::GameTime;
+use living_world_protocol::{ActionRequest, ErrorCode, EventBody};
+use living_world_rules::movement::{self, MoveError};
+use living_world_rules::state::Engagement;
+
+use super::change::{Change, Rejection};
+use super::text;
+use crate::world::types::WorldState;
+
+impl From<&MoveError> for Rejection {
+    fn from(error: &MoveError) -> Rejection {
+        Rejection::new(ErrorCode::from(error), error.to_string())
+    }
+}
+
+/// `move_to_location`: 인접 장소로 출발한다. 도착 확정은 시계(server#14)가 한다.
+pub(super) fn move_to(
+    state: &WorldState,
+    now: GameTime,
+    request: &ActionRequest,
+) -> Result<Change, Rejection> {
+    let target = request
+        .target_id
+        .as_deref()
+        .map(LocationId::new)
+        .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id(장소)가 필요하다"))?;
+    let plan = movement::plan_move(&state.map, &state.character, Engagement::Free, &target, now)
+        .map_err(|error| Rejection::from(&error))?;
+    let text = text::move_started(&place_name(state, &plan.from), &place_name(state, &plan.to));
+    Ok(Change {
+        position: plan.position(),
+        body: EventBody::MoveStarted {
+            route: plan.route.clone(),
+            from: plan.from.clone(),
+            to: plan.to.clone(),
+            started_at_seconds: plan.departed_at,
+            arrives_at_seconds: plan.arrives_at,
+        },
+        text,
+        timing: Some((plan.departed_at, plan.arrives_at)),
+    })
+}
+
+/// `cancel_move`: 지금 보간 지점에서 경로 위에 멈춘다 (`StoppedOnRoute`).
+pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, Rejection> {
+    let plan = movement::current_move(&state.map, &state.character.position)
+        .map_err(|error| Rejection::from(&error))?;
+    let outcome = movement::cancel(&plan, now).map_err(|error| Rejection::from(&error))?;
+    let text = text::move_stopped(&place_name(state, &plan.from), &place_name(state, &plan.to));
+    let position = outcome.position();
+    Ok(Change {
+        position: position.clone(),
+        body: EventBody::MoveCancelled { position },
+        text,
+        timing: None,
+    })
+}
+
+fn place_name(state: &WorldState, id: &LocationId) -> String {
+    state
+        .map
+        .location(id)
+        .map_or_else(|| id.0.clone(), |location| location.name.clone())
+}

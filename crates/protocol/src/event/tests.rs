@@ -1,6 +1,6 @@
 use living_world_domain::EntityId;
 use living_world_domain::ids::{LocationId, MonsterSpeciesId, RouteId};
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::Tactic;
 use serde_json::{Value, json};
 
@@ -64,7 +64,12 @@ fn every_kind_roundtrips_and_matches_body() {
         ),
         (
             EventBody::MoveCancelled {
-                returned_to: LocationId::new("gate"),
+                position: Position::StoppedOnRoute {
+                    route: RouteId::new("gate_forest"),
+                    from: LocationId::new("gate"),
+                    to: LocationId::new("north_forest"),
+                    traveled_seconds: 600,
+                },
             },
             EventKind::MoveCancelled,
             "move_cancelled",
@@ -152,4 +157,28 @@ fn tamed_pending_is_a_state_change_cause() {
     let value = roundtrip(&event);
     assert_eq!(value["payload"]["cause"]["type"], "tamed_pending");
     assert_eq!(value["payload"]["cause"]["unit_id"], 50);
+}
+
+#[test]
+fn move_cancelled_carries_the_stopped_position() {
+    let event = envelope(EventBody::MoveCancelled {
+        position: Position::StoppedOnRoute {
+            route: RouteId::new("gate_forest"),
+            from: LocationId::new("gate"),
+            to: LocationId::new("north_forest"),
+            traveled_seconds: 600,
+        },
+    });
+    assert_eq!(
+        roundtrip(&event)["payload"],
+        json!({
+            "position": {
+                "type": "stopped_on_route",
+                "route": "gate_forest",
+                "from": "gate",
+                "to": "north_forest",
+                "traveled_seconds": 600
+            }
+        })
+    );
 }
