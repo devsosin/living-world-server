@@ -1,0 +1,238 @@
+//! HTTP 통합 테스트: 실제 라우터를 프로세스 안에서 `oneshot` 으로 호출한다 (소켓 없음).
+#![allow(clippy::unwrap_used)]
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use http_body_util::BodyExt;
+use living_world_domain::time::GameTime;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use world_engine::AppState;
+use world_engine::clock::FrozenClock;
+
+const START: u64 = 63_189_600;
+
+fn app() -> (Router, Arc<FrozenClock>) {
+    let clock = Arc::new(FrozenClock::new(GameTime(START)));
+    let state = AppState::dev(clock.clone()).unwrap();
+    (world_engine::router(state), clock)
+}
+
+async fn call(app: &Router, request: Request<Body>) -> (StatusCode, Value) {
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn get(app: &Router, path: &str) -> (StatusCode, Value) {
+    call(app, Request::get(path).body(Body::empty()).unwrap()).await
+}
+
+async fn post_raw(app: &Router, path: &str, body: String) -> (StatusCode, Value) {
+    let request = Request::post(path)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body))
+        .unwrap();
+    call(app, request).await
+}
+
+async fn act(app: &Router, body: Value) -> (StatusCode, Value) {
+    post_raw(app, "/worlds/dev/actions", body.to_string()).await
+}
+
+fn mv(target: &str, version: u64, key: &str) -> Value {
+    json!({"action_id": "move_to_location", "target_id": target,
+           "expected_state_version": version, "idempotency_key": key})
+}
+
+fn cancel(version: u64, key: &str) -> Value {
+    json!({"action_id": "cancel_move", "expected_state_version": version, "idempotency_key": key})
+}
+
+async fn snapshot(app: &Router) -> Value {
+    get(app, "/worlds/dev/snapshot").await.1
+}
+
+#[tokio::test]
+async fn health_is_ok() {
+    let (app, _) = app();
+    let response = app
+        .oneshot(Request::get("/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn snapshot_shows_initial_state() {
+    let (app, _) = app();
+    let (status, body) = get(&app, "/worlds/dev/snapshot").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["state_version"], 1);
+    assert_eq!(body["seq"], 0);
+    assert_eq!(body["character"]["position"]["location"], "gate");
+    assert_eq!(body["movement"], Value::Null);
+    assert_eq!(body["clock"]["game_time_seconds"], START);
+    assert_eq!(body["available_actions"], json!(["move_to_location"]));
+}
+
+#[tokio::test]
+async fn move_is_accepted_and_goes_on_route() {
+    let (app, _) = app();
+    let (status, body) = act(&app, mv("north_forest", 1, "k1")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], "accepted");
+    assert_eq!(body["state_version"], 2);
+    assert_eq!(body["game_start_seconds"], START);
+    assert_eq!(body["game_end_seconds"], START + 1800);
+    assert_eq!(body["real_duration_seconds"], 300);
+    assert_eq!(body["available_actions"], json!(["cancel_move"]));
+    let snap = snapshot(&app).await;
+    assert_eq!(snap["state_version"], 2);
+    assert_eq!(snap["seq"], 1);
+    assert_eq!(snap["movement"]["to"], "north_forest");
+    assert_eq!(snap["character"]["position"]["type"], "on_route");
+    assert_eq!(snap["available_actions"], json!(["cancel_move"]));
+}
+
+#[tokio::test]
+async fn stale_version_is_409_and_changes_nothing() {
+    let (app, _) = app();
+    let (status, body) = act(&app, mv("north_forest", 7, "k1")).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["status"], "rejected");
+    assert_eq!(body["code"], "STALE_STATE_VERSION");
+    assert_eq!(body["state_version"], 1);
+    assert_eq!(snapshot(&app).await["state_version"], 1);
+}
+
+#[tokio::test]
+async fn same_key_same_request_applies_once() {
+    let (app, _) = app();
+    let first = act(&app, mv("north_forest", 1, "k1")).await;
+    let second = act(&app, mv("north_forest", 1, "k1")).await;
+    assert_eq!(first, second);
+    let snap = snapshot(&app).await;
+    assert_eq!(snap["state_version"], 2);
+    assert_eq!(snap["seq"], 1);
+}
+
+#[tokio::test]
+async fn same_key_different_request_is_422() {
+    let (app, _) = app();
+    act(&app, mv("north_forest", 1, "k1")).await;
+    let (status, body) = act(&app, mv("east_trade_road", 1, "k1")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["code"], "IDEMPOTENCY_KEY_CONFLICT");
+}
+
+#[tokio::test]
+async fn rule_violations_map_to_codes_without_changing_state() {
+    let (app, _) = app();
+    let cases = [
+        (mv("gray_gorge", 1, "a"), 422, "NOT_ADJACENT"),
+        (mv("nowhere", 1, "b"), 404, "TARGET_NOT_FOUND"),
+        (mv("gate", 1, "c"), 422, "INVALID_ACTION"),
+        (cancel(1, "d"), 422, "NOT_MOVING"),
+        (
+            json!({"action_id": "rest", "expected_state_version": 1, "idempotency_key": "e"}),
+            422,
+            "INVALID_ACTION",
+        ),
+        (
+            json!({"action_id": "move_to_location", "expected_state_version": 1, "idempotency_key": "f"}),
+            422,
+            "INVALID_ACTION",
+        ),
+    ];
+    for (request, http, code) in cases {
+        let (status, body) = act(&app, request).await;
+        assert_eq!(status.as_u16(), http, "{code}");
+        assert_eq!(body["code"], code);
+        assert_eq!(body["state_version"], 1);
+    }
+    let snap = snapshot(&app).await;
+    assert_eq!(
+        (snap["state_version"].clone(), snap["seq"].clone()),
+        (json!(1), json!(0))
+    );
+}
+
+#[tokio::test]
+async fn second_move_while_moving_is_already_moving() {
+    let (app, _) = app();
+    act(&app, mv("north_forest", 1, "k1")).await;
+    let (status, body) = act(&app, mv("east_trade_road", 2, "k2")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["code"], "ALREADY_MOVING");
+}
+
+#[tokio::test]
+async fn malformed_body_and_unknown_world_are_rejected_shapes() {
+    let (app, _) = app();
+    let (status, body) = post_raw(
+        &app,
+        "/worlds/dev/actions",
+        "{\"action_id\":\"fly\"}".into(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        (body["status"].clone(), body["code"].clone()),
+        (json!("rejected"), json!("INVALID_ACTION"))
+    );
+    let (status, body) = get(&app, "/worlds/other/snapshot").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["code"], "TARGET_NOT_FOUND");
+    let (status, _) = act_other(&app).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+async fn act_other(app: &Router) -> (StatusCode, Value) {
+    post_raw(
+        app,
+        "/worlds/other/actions",
+        mv("north_forest", 1, "k").to_string(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn cancel_stops_on_route_and_allows_either_end() {
+    let (app, clock) = app();
+    act(&app, mv("north_forest", 1, "k1")).await;
+    clock.set(GameTime(START + 600));
+    let (status, body) = act(&app, cancel(2, "k2")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["game_start_seconds"], Value::Null);
+    assert_eq!(body["real_duration_seconds"], 0);
+    let snap = snapshot(&app).await;
+    assert_eq!(snap["character"]["position"]["type"], "stopped_on_route");
+    assert_eq!(snap["character"]["position"]["traveled_seconds"], 600);
+    assert_eq!(snap["movement"], Value::Null);
+    assert_eq!(snap["state_version"], 3);
+    let back = act(&app, mv("gate", 3, "k3")).await;
+    assert_eq!(back.1["status"], "accepted");
+    assert_eq!(back.1["game_end_seconds"], START + 600 + 600);
+}
+
+#[tokio::test]
+async fn request_cannot_inject_state() {
+    let (app, _) = app();
+    let mut body = mv("north_forest", 1, "k1");
+    body["character"] = json!({"hp": 1});
+    body["state_version"] = json!(99);
+    body["position"] = json!({"type": "at_node", "location": "gray_gorge"});
+    act(&app, body).await;
+    let snap = snapshot(&app).await;
+    assert_eq!(snap["state_version"], 2);
+    assert_eq!(snap["character"]["hp"], 82);
+    assert_eq!(snap["character"]["position"]["to"], "north_forest");
+}
