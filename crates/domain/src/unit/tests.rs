@@ -64,3 +64,16 @@ fn army_roundtrips_through_json() {
     let json = serde_json::to_string(&army).unwrap();
     assert_eq!(serde_json::from_str::<Army>(&json).unwrap(), army);
 }
+
+#[test]
+fn pending_holds_three_and_releases_the_oldest_on_the_fourth() {
+    let mut pending = PendingTamed::empty();
+    for id in 1..=3 {
+        assert_eq!(pending.hold(unit(id)), Ok(None));
+    }
+    let evicted = pending.hold(unit(4)).unwrap().unwrap();
+    assert_eq!(evicted.id, EntityId(1));
+    let ids: Vec<_> = pending.units().iter().map(|u| u.id.0).collect();
+    assert_eq!(ids, vec![2, 3, 4]);
+    assert!(pending.hold(unit(4)).is_err());
+}

@@ -165,6 +165,18 @@ fn tamed_pending_is_a_state_change_cause() {
 }
 
 #[test]
+fn pending_auto_released_is_its_own_cause() {
+    let event = envelope(EventBody::StateChanged {
+        cause: StateChangeCause::PendingAutoReleased {
+            unit_id: EntityId(51),
+        },
+    });
+    let value = roundtrip(&event);
+    assert_eq!(value["payload"]["cause"]["type"], "pending_auto_released");
+    assert_eq!(value["payload"]["cause"]["unit_id"], 51);
+}
+
+#[test]
 fn move_cancelled_carries_the_stopped_position() {
     let event = envelope(EventBody::MoveCancelled {
         position: Some(Position::StoppedOnRoute {
