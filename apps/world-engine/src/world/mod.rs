@@ -1,0 +1,25 @@
+//! 월드 기능: 스냅샷 조회와 행동 요청. handler → usecase → repository 한 방향.
+
+mod constants;
+mod errors;
+mod handler;
+mod repository;
+mod types;
+mod usecase;
+
+use axum::Router;
+use axum::routing::{get, post};
+
+use crate::app::AppState;
+
+pub use constants::DEV_WORLD_ID;
+pub use errors::WorldError;
+pub use repository::{EventLog, WorldStore, builtin_state, initial_state};
+pub use types::WorldState;
+
+/// 경로 표.
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/worlds/{world_id}/snapshot", get(handler::snapshot))
+        .route("/worlds/{world_id}/actions", post(handler::actions))
+}

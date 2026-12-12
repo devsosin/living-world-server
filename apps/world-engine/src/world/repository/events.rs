@@ -1,0 +1,75 @@
+//! 확정 이벤트 로그. WebSocket(server#12)은 `since` 로 놓친 이벤트를 받고 `subscribe` 로 새 이벤트를 받는다.
+
+use std::collections::VecDeque;
+
+use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
+use tokio::sync::broadcast;
+
+use crate::world::constants::{EVENT_CHANNEL_CAPACITY, EVENT_LOG_LIMIT};
+
+/// 순번이 붙은 이벤트의 추가 전용 기록.
+#[derive(Debug)]
+pub struct EventLog {
+    events: VecDeque<WorldEvent>,
+    last_seq: EventSeq,
+    channel: broadcast::Sender<WorldEvent>,
+}
+
+impl EventLog {
+    pub fn new() -> EventLog {
+        let (channel, _) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
+        EventLog {
+            events: VecDeque::new(),
+            last_seq: EventSeq(0),
+            channel,
+        }
+    }
+
+    /// 확정된 상태 변경의 이벤트를 다음 순번으로 기록하고 구독자에게 알린다.
+    pub fn append(
+        &mut self,
+        state_version: StateVersion,
+        text: String,
+        body: EventBody,
+    ) -> &WorldEvent {
+        self.last_seq = EventSeq(self.last_seq.0 + 1);
+        let event = WorldEvent {
+            seq: self.last_seq,
+            state_version,
+            text,
+            body,
+        };
+        // 구독자가 없으면 보낼 곳이 없을 뿐이다.
+        let _ = self.channel.send(event.clone());
+        if self.events.len() == EVENT_LOG_LIMIT {
+            self.events.pop_front();
+        }
+        self.events.push_back(event);
+        &self.events[self.events.len() - 1]
+    }
+
+    /// 마지막 이벤트 순번 (이벤트가 없으면 0).
+    pub fn last_seq(&self) -> EventSeq {
+        self.last_seq
+    }
+
+    /// `after` 보다 큰 순번의 이벤트들 (오래된 것이 잘려 나갔을 수 있다).
+    pub fn since(&self, after: EventSeq) -> Vec<WorldEvent> {
+        self.events
+            .iter()
+            .filter(|event| event.seq > after)
+            .cloned()
+            .collect()
+    }
+
+    /// 앞으로 기록될 이벤트의 구독.
+    pub fn subscribe(&self) -> broadcast::Receiver<WorldEvent> {
+        self.channel.subscribe()
+    }
+}
+
+impl Default for EventLog {
+    fn default() -> EventLog {
+        EventLog::new()
+    }
+}

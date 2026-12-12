@@ -1,0 +1,112 @@
+//! 행동 요청 처리: 멱등 키 → 상태 버전 → 규칙 검증 → 상태 변경 → 이벤트 기록 → 응답.
+
+use std::sync::Arc;
+
+use living_world_protocol::{
+    ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, StateVersion,
+};
+
+use super::change::{Change, Rejection};
+use super::{moves, view};
+use crate::clock::{Clock, ClockReading};
+use crate::world::errors::WorldError;
+use crate::world::repository::{Lookup, WorldStore};
+use crate::world::types::WorldState;
+
+/// 행동 하나를 액터에서 처리한다. 상태가 바뀌는 길은 여기뿐이다.
+pub(in crate::world) async fn act(
+    store: &WorldStore,
+    clock: Arc<dyn Clock>,
+    request: ActionRequest,
+) -> Result<ActionAccepted, WorldError> {
+    store
+        .run(move |state| apply(state, clock.now(), &request))
+        .await?
+}
+
+/// 본문을 읽지 못한 요청의 거절 (최신 `state_version` 을 함께 준다).
+pub(in crate::world) async fn malformed(store: &WorldStore, detail: String) -> WorldError {
+    let message = format!("요청 본문이 올바르지 않다: {detail}");
+    match store.run(|state| state.state_version).await {
+        Ok(version) => WorldError::rejected(ErrorCode::InvalidAction, message, version),
+        Err(error) => error,
+    }
+}
+
+/// 검증 순서: 멱등 키(재전송이면 첫 응답) → `expected_state_version` → 규칙.
+/// 키를 먼저 보는 이유: 수락된 요청을 다시 보내면 버전이 이미 올라 있어, 버전을 먼저 보면
+/// 재전송이 항상 409 가 되어 "첫 응답 반환"이 불가능하기 때문이다.
+fn apply(
+    state: &mut WorldState,
+    now: ClockReading,
+    request: &ActionRequest,
+) -> Result<ActionAccepted, WorldError> {
+    match state.idempotency.lookup(request) {
+        Lookup::Replay(first) => return Ok(first),
+        Lookup::Conflict => {
+            return Err(reject(
+                state,
+                Rejection::new(
+                    ErrorCode::IdempotencyKeyConflict,
+                    "같은 멱등 키로 다른 요청이 이미 처리됐다",
+                ),
+            ));
+        }
+        Lookup::Miss => {}
+    }
+    if request.expected_state_version != state.state_version {
+        return Err(reject(
+            state,
+            Rejection::new(
+                ErrorCode::StaleStateVersion,
+                "상태가 바뀌었다. 최신 스냅샷을 다시 받아야 한다",
+            ),
+        ));
+    }
+    let change = match request.action_id {
+        ActionId::MoveToLocation => moves::move_to(state, now.game_time, request),
+        ActionId::CancelMove => moves::cancel_move(state, now.game_time),
+        other => Err(Rejection::new(
+            ErrorCode::InvalidAction,
+            format!("아직 지원하지 않는 행동이다: {other:?}"),
+        )),
+    }
+    .map_err(|rejection| reject(state, rejection))?;
+    Ok(commit(state, now, request, change))
+}
+
+fn reject(state: &WorldState, rejection: Rejection) -> WorldError {
+    WorldError::rejected(rejection.code, rejection.message, state.state_version)
+}
+
+/// 변경을 적용한다: 위치, `state_version` + 1, 이벤트, 멱등 기록, 응답.
+fn commit(
+    state: &mut WorldState,
+    now: ClockReading,
+    request: &ActionRequest,
+    change: Change,
+) -> ActionAccepted {
+    state.character.position = change.position;
+    state.state_version = StateVersion(state.state_version.0 + 1);
+    state.last_job += 1;
+    state
+        .events
+        .append(state.state_version, change.text, change.body);
+    let accepted = ActionAccepted {
+        action_job_id: ActionJobId(format!("job_{}", state.last_job)),
+        game_start_seconds: change.timing.map(|(start, _)| start),
+        game_end_seconds: change.timing.map(|(_, end)| end),
+        real_duration_seconds: change.timing.map_or(0, |(start, end)| {
+            real_seconds(end.seconds_since(start), now)
+        }),
+        state_version: state.state_version,
+        available_actions: view::available_ids(state, now.game_time),
+    };
+    state.idempotency.record(request.clone(), accepted.clone());
+    accepted
+}
+
+/// 게임 초 → 실제 초 (배속으로 나눠 올림).
+fn real_seconds(game_seconds: u64, now: ClockReading) -> u64 {
+    (game_seconds as f64 / now.time_scale).ceil() as u64
+}
