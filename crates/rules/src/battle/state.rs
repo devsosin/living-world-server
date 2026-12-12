@@ -12,6 +12,7 @@ use super::errors::BattleError;
 use super::geometry::Vec2;
 use super::input::BattleCommand;
 use super::outcome::BattleOutcome;
+use super::policy::AutoPolicy;
 use super::skills::Cooldowns;
 use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
 use crate::capture::{TameProfile, TamedMonster};
@@ -27,6 +28,8 @@ pub struct Combatant {
     pub hp: u32,
     pub mp: u32,
     pub tactic: Tactic,
+    /// 입력이 없을 때의 자동 행동 정책 (시작 시 프리셋에서 채운다).
+    pub policy: AutoPolicy,
     pub position: Vec2,
     /// 다음 일반 공격까지 남은 틱.
     pub attack_cooldown: u32,
@@ -173,6 +176,7 @@ fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Com
                 hp: p.hp.min(p.stats.max_hp),
                 mp: p.mp.min(p.stats.max_mp),
                 tactic: p.tactic,
+                policy: AutoPolicy::preset(p.tactic),
                 position: Vec2::new(x, y),
                 attack_cooldown: 0,
                 cooldowns: Cooldowns::default(),

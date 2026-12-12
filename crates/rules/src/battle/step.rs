@@ -1,12 +1,12 @@
 //! 고정 틱 진행.
 
-use super::ai::{Action, decide};
 use super::attack::{damage, hit_chance};
 use super::direct;
 use super::errors::BattleError;
 use super::events::{BattleEvent, TickResult, UnitFrame};
 use super::input::{BattleCommand, validate_command};
 use super::outcome::judge;
+use super::policy::{Action, decide};
 use super::state::BattleState;
 use super::types::Tick;
 use crate::random::RandomSource;

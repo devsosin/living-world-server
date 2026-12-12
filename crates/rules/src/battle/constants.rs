@@ -1,7 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-pub const RULE_VERSION: u32 = 3;
+pub const RULE_VERSION: u32 = 4;
 
 /// 초당 틱 수 (200ms).
 pub const TICKS_PER_SECOND: u32 = 5;
@@ -32,10 +32,16 @@ pub const MAX_HIT_CHANCE: f64 = 0.95;
 /// 피해 = max(최소 피해, 공격 − 방어).
 pub const MIN_DAMAGE: u32 = 1;
 
-/// 프리셋별 후퇴 임계: 남은 HP 비율이 이 값 미만이면 적에게서 멀어진다.
+/// 프리셋별 후퇴 임계: 남은 HP 비율이 이 값 미만이면 가장 가까운 맵 가장자리로 물러난다.
 pub const RETREAT_BELOW_ATTACK: f64 = 0.0;
 pub const RETREAT_BELOW_BALANCED: f64 = 0.2;
 pub const RETREAT_BELOW_RETREAT: f64 = 0.5;
+/// 프리셋별 플레이어 보호: 플레이어 캐릭터 HP 비율이 이 값 미만이면 그를 위협하는 적을 노린다.
+pub const ATTACK_PROTECT_PLAYER_BELOW: Option<f64> = None;
+pub const BALANCED_PROTECT_PLAYER_BELOW: Option<f64> = Some(0.5);
+pub const RETREAT_PROTECT_PLAYER_BELOW: Option<f64> = Some(0.7);
+/// 후퇴 프리셋은 대상이 이 거리 안에 들어올 때만 다가간다 (단위).
+pub const RETREAT_ENGAGE_DISTANCE: f64 = 5.0;
 
 /// 패배 시 HP 회복 비율 (최대 HP 대비).
 pub const DEFEAT_HP_RECOVERY_RATIO: f64 = 0.3;
