@@ -10,7 +10,11 @@ use living_world_rules::state::Engagement;
 use crate::world::types::WorldState;
 
 /// 이 엔진이 지금 처리하는 행동 중, 지금 요청할 수 있는 것 (중복 없이 후보 순서대로).
+/// 조우 뒤 전투가 시작되기 전(`engaging`)과 전투 중에는 월드 행동을 모두 거절하므로 비워 둔다.
 pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> {
+    if state.battle.is_some() || state.engaging {
+        return Vec::new();
+    }
     let context = ActionContext {
         map: &state.map,
         character: &state.character,
