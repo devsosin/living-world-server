@@ -51,7 +51,10 @@ fn arrive(state: &mut WorldState) {
     state.events.append(
         state.state_version,
         text,
-        EventBody::MoveCompleted { location: plan.to },
+        EventBody::MoveCompleted {
+            location: Some(plan.to),
+            point: None,
+        },
     );
     if let Some(table) = table {
         encounter::start_at_arrival(state, &table);

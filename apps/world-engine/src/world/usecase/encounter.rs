@@ -67,6 +67,7 @@ fn record(state: &mut WorldState, encounter: Encounter, stopped: bool) {
         EventBody::EncounterStarted {
             encounter,
             position,
+            point: None,
         },
     );
 }

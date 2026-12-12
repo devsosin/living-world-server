@@ -34,6 +34,8 @@ pub enum ErrorCode {
     NotPlayerUnit,
     /// 포획할 수 없는 종을 테이밍하려 함 (422).
     NotTameable,
+    /// 목적지에 갈 수 없음: 물·산지로 고립됐거나 설 수 없는 지점 (422).
+    Unreachable,
     /// 이미 끝난 전투 (409).
     BattleEnded,
 }
@@ -54,7 +56,8 @@ impl ErrorCode {
             | ErrorCode::OnCooldown
             | ErrorCode::NotEnoughMp
             | ErrorCode::NotPlayerUnit
-            | ErrorCode::NotTameable => 422,
+            | ErrorCode::NotTameable
+            | ErrorCode::Unreachable => 422,
         }
     }
 }

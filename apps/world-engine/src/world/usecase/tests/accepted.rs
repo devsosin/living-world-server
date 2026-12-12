@@ -15,6 +15,8 @@ fn request(key: &str, version: u64) -> ActionRequest {
         action_id: ActionId::MoveToLocation,
         target_id: Some("north_forest".into()),
         replace_target_id: None,
+        target: None,
+        mode: None,
         expected_state_version: StateVersion(version),
         idempotency_key: IdempotencyKey(key.into()),
     }

@@ -41,6 +41,8 @@ async fn scheduler_submits_arrival_without_any_request() {
         action_id: ActionId::MoveToLocation,
         target_id: None,
         replace_target_id: None,
+        target: None,
+        mode: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey("k".into()),
     };
@@ -75,6 +77,8 @@ async fn scheduler_stops_the_move_at_a_checkpoint_without_any_request() {
         action_id: ActionId::MoveToLocation,
         target_id: Some("north_forest".into()),
         replace_target_id: None,
+        target: None,
+        mode: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey("k".into()),
     };

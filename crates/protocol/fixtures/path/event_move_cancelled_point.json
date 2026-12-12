@@ -1,0 +1,7 @@
+{
+  "seq": 22,
+  "state_version": 1251,
+  "text": "서술",
+  "kind": "move_cancelled",
+  "payload": { "point": { "x": 53.0, "y": 50.0 } }
+}

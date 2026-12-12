@@ -28,9 +28,10 @@ fn roundtrip(event: &WorldEvent) -> Value {
 #[test]
 fn envelope_has_seq_kind_payload_state_version() {
     let event = envelope(EventBody::MoveStarted {
-        route: RouteId::new("gate_forest"),
-        from: LocationId::new("gate"),
-        to: LocationId::new("north_forest"),
+        route: Some(RouteId::new("gate_forest")),
+        from: Some(LocationId::new("gate")),
+        to: Some(LocationId::new("north_forest")),
+        path: None,
         started_at_seconds: GameTime(100),
         arrives_at_seconds: GameTime(1900),
     });
@@ -57,19 +58,21 @@ fn every_kind_roundtrips_and_matches_body() {
     let bodies = [
         (
             EventBody::MoveCompleted {
-                location: LocationId::new("north_forest"),
+                location: Some(LocationId::new("north_forest")),
+                point: None,
             },
             EventKind::MoveCompleted,
             "move_completed",
         ),
         (
             EventBody::MoveCancelled {
-                position: Position::StoppedOnRoute {
+                position: Some(Position::StoppedOnRoute {
                     route: RouteId::new("gate_forest"),
                     from: LocationId::new("gate"),
                     to: LocationId::new("north_forest"),
                     traveled_seconds: 600,
-                },
+                }),
+                point: None,
             },
             EventKind::MoveCancelled,
             "move_cancelled",
@@ -83,6 +86,7 @@ fn every_kind_roundtrips_and_matches_body() {
                     tameable: true,
                 },
                 position: None,
+                point: None,
             },
             EventKind::EncounterStarted,
             "encounter_started",
@@ -163,12 +167,13 @@ fn tamed_pending_is_a_state_change_cause() {
 #[test]
 fn move_cancelled_carries_the_stopped_position() {
     let event = envelope(EventBody::MoveCancelled {
-        position: Position::StoppedOnRoute {
+        position: Some(Position::StoppedOnRoute {
             route: RouteId::new("gate_forest"),
             from: LocationId::new("gate"),
             to: LocationId::new("north_forest"),
             traveled_seconds: 600,
-        },
+        }),
+        point: None,
     });
     assert_eq!(
         roundtrip(&event)["payload"],

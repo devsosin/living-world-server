@@ -1,0 +1,17 @@
+{
+  "seq": 21,
+  "state_version": 1250,
+  "text": "서술",
+  "kind": "move_started",
+  "payload": {
+    "path": {
+      "mode": "walk",
+      "points": [{ "x": 50.0, "y": 50.0 }, { "x": 56.0, "y": 50.0 }],
+      "segments": [{ "distance_km": 6.0, "seconds": 5400 }],
+      "total_seconds": 5400,
+      "total_distance_km": 6.0
+    },
+    "started_at_seconds": 1000,
+    "arrives_at_seconds": 6400
+  }
+}
