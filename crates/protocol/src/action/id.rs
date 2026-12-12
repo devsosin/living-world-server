@@ -10,7 +10,7 @@ pub enum ActionId {
     MoveToLocation,
     /// `target` = 목적지 좌표 `{x, y}`(0~100). 서버가 길찾기로 경로를 정한다. 도달 불가면 `UNREACHABLE`.
     MoveToPoint,
-    /// 대상 없음. 출발 지점으로 돌아간다.
+    /// 대상 없음. 그 자리에서 멈춘다 (노선 위면 `stopped_on_route`, 지점 이동이면 `at_point`).
     CancelMove,
     /// `target_id` = 보류 중인 포획 개체(`pending_tamed`)의 개체 ID(문자열). 부대가 가득 차면 `SQUAD_FULL`.
     EnlistUnit,

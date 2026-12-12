@@ -90,7 +90,10 @@ async fn snapshot_shows_initial_state() {
     assert_eq!(body["character"]["position"]["location"], "gate");
     assert_eq!(body["movement"], Value::Null);
     assert_eq!(body["clock"]["game_time_seconds"], START);
-    assert_eq!(body["available_actions"], json!(["move_to_location"]));
+    assert_eq!(
+        body["available_actions"],
+        json!(["move_to_location", "move_to_point"])
+    );
 }
 
 #[tokio::test]
@@ -101,8 +104,9 @@ async fn move_is_accepted_and_goes_on_route() {
     assert_eq!(body["status"], "accepted");
     assert_eq!(body["state_version"], 2);
     assert_eq!(body["game_start_seconds"], START);
-    assert_eq!(body["game_end_seconds"], START + 1800);
-    assert_eq!(body["real_duration_seconds"], 300);
+    // 성문-숲 10 km: 도로 4 km/h → 게임 2.5 시간 = 실제 25 분 (6배속).
+    assert_eq!(body["game_end_seconds"], START + 9000);
+    assert_eq!(body["real_duration_seconds"], 1500);
     assert_eq!(body["available_actions"], json!(["cancel_move"]));
     let snap = snapshot(&app).await;
     assert_eq!(snap["state_version"], 2);
@@ -260,7 +264,7 @@ async fn snapshot_progress_follows_the_clock_and_arrival_confirms_position() {
     assert_eq!(snap["clock"]["game_time_seconds"], START + 600);
     assert_eq!(snap["clock"]["time_scale"], 6.0);
     let first = snap["movement"]["progress"].as_f64().unwrap();
-    assert!((first - 600.0 / 1800.0).abs() < 1e-9);
+    assert!((first - 600.0 / 9000.0).abs() < 1e-9);
 
     time.advance_seconds(100);
     let later = snapshot(&app).await["movement"]["progress"]
@@ -268,7 +272,7 @@ async fn snapshot_progress_follows_the_clock_and_arrival_confirms_position() {
         .unwrap();
     assert!(later > first);
 
-    time.advance_seconds(100);
+    time.advance_seconds(1400);
     let done = snapshot(&app).await;
     assert_eq!(done["movement"], Value::Null);
     assert_eq!(done["character"]["position"]["location"], "north_forest");

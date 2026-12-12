@@ -1,5 +1,6 @@
 use super::*;
 use crate::ids::{LocationId, RouteId};
+use crate::map::MapPoint;
 
 fn calendar(year: u64, day: u64, hour: u64, minute: u64, second: u64) -> CalendarTime {
     CalendarTime {
@@ -65,4 +66,25 @@ fn stopped_on_route_serializes_with_type_tag() {
         r#"{"type":"stopped_on_route","route":"ab","from":"a","to":"b","traveled_seconds":600}"#
     );
     assert_eq!(serde_json::from_str::<Position>(&json).unwrap(), stopped);
+}
+
+#[test]
+fn point_positions_serialize_with_type_tag() {
+    let at_point = Position::AtPoint {
+        point: MapPoint { x: 36.0, y: 70.5 },
+    };
+    let json = serde_json::to_string(&at_point).unwrap();
+    assert_eq!(json, r#"{"type":"at_point","point":{"x":36.0,"y":70.5}}"#);
+    assert_eq!(serde_json::from_str::<Position>(&json).unwrap(), at_point);
+
+    let on_path = Position::OnPath {
+        departed_at: GameTime(1000),
+        to: MapPoint { x: 1.0, y: 2.0 },
+    };
+    let json = serde_json::to_string(&on_path).unwrap();
+    assert_eq!(
+        json,
+        r#"{"type":"on_path","departed_at":1000,"to":{"x":1.0,"y":2.0}}"#
+    );
+    assert_eq!(serde_json::from_str::<Position>(&json).unwrap(), on_path);
 }
