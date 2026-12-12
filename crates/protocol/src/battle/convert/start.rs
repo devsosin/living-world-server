@@ -65,6 +65,7 @@ impl From<&rules::BattleState> for BattleSnapshot {
                 tick: state.tick,
                 units,
                 events: Vec::new(),
+                available_actions: Vec::new(),
             },
         }
     }

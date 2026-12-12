@@ -96,7 +96,7 @@ fn command_errors_map_to_the_contract_codes() {
             rules::CommandError::InvalidTarget,
             ErrorCode::TargetNotFound,
         ),
-        (rules::CommandError::NotTameable, ErrorCode::InvalidAction),
+        (rules::CommandError::NotTameable, ErrorCode::NotTameable),
     ];
     for (error, code) in pairs {
         assert_eq!(ErrorCode::from(error), code);

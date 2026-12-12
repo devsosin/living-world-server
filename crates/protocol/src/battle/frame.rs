@@ -3,6 +3,7 @@
 use living_world_domain::EntityId;
 use serde::{Deserialize, Serialize};
 
+use super::candidate::BattleActionCandidate;
 use super::id::BattleId;
 
 /// 유닛의 이번 틱 행동 상태.
@@ -77,4 +78,8 @@ pub struct BattleFrame {
     /// 이벤트가 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<FrameEvent>,
+    /// 플레이어 캐릭터의 전투 중 스킬·포획 후보. 서버가 매 틱 계산하고 클라이언트는 따르기만 한다.
+    /// 전투가 끝났거나 플레이어가 쓰러졌으면 비어 생략한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub available_actions: Vec<BattleActionCandidate>,
 }

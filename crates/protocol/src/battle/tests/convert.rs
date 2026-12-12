@@ -34,7 +34,7 @@ fn participant(id: u64, side: rules::Side, player: bool) -> rules::BattlePartici
     }
 }
 
-fn setup() -> rules::BattleSetup {
+pub(super) fn setup() -> rules::BattleSetup {
     rules::BattleSetup::new(
         rules::BattleId(7),
         11,
