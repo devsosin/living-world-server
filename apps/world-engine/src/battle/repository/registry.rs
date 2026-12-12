@@ -1,0 +1,74 @@
+//! 월드마다 진행 중인 전투 하나의 손잡이. 틱 루프 태스크가 상태를 소유하고, 밖은 메시지만 보낸다.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use living_world_protocol::{
+    BattleActionAccepted, BattleActionRequest, BattleId, BattleMessage, ErrorCode,
+};
+use tokio::sync::{mpsc, oneshot};
+
+/// 틱 루프 태스크에 보내는 메시지.
+#[derive(Debug)]
+pub(in crate::battle) enum Message {
+    /// 검증 뒤 다음 틱에 적용할 입력.
+    Input {
+        request: BattleActionRequest,
+        reply: oneshot::Sender<Result<BattleActionAccepted, ErrorCode>>,
+    },
+    /// 재접속용 현재 스냅샷.
+    Snapshot {
+        reply: oneshot::Sender<BattleMessage>,
+    },
+}
+
+/// 진행 중 전투 하나에 메시지를 보내는 손잡이.
+#[derive(Debug, Clone)]
+pub(in crate::battle) struct BattleHandle {
+    pub battle_id: BattleId,
+    pub inbox: mpsc::Sender<Message>,
+}
+
+/// 월드 ID → 진행 중 전투. 복제해도 같은 표를 가리킨다.
+#[derive(Debug, Clone, Default)]
+pub struct BattleRegistry {
+    active: Arc<Mutex<HashMap<String, BattleHandle>>>,
+}
+
+impl BattleRegistry {
+    pub fn new() -> BattleRegistry {
+        BattleRegistry::default()
+    }
+
+    pub(in crate::battle) fn get(&self, world_id: &str) -> Option<BattleHandle> {
+        self.lock().get(world_id).cloned()
+    }
+
+    /// 월드에 전투가 없을 때만 등록한다.
+    pub(in crate::battle) fn insert(&self, world_id: &str, handle: BattleHandle) -> bool {
+        let mut active = self.lock();
+        if active.contains_key(world_id) {
+            return false;
+        }
+        active.insert(world_id.to_owned(), handle);
+        true
+    }
+
+    /// 끝난 전투를 지운다 (다른 전투가 이미 들어와 있으면 건드리지 않는다).
+    pub(in crate::battle) fn remove(&self, world_id: &str, battle_id: BattleId) {
+        let mut active = self.lock();
+        if active
+            .get(world_id)
+            .is_some_and(|h| h.battle_id == battle_id)
+        {
+            active.remove(world_id);
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, BattleHandle>> {
+        // 표 조작이 짧은 복사뿐이라 poison 이어도 그대로 쓸 수 있다.
+        self.active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
