@@ -32,6 +32,8 @@ pub enum ErrorCode {
     NotEnoughMp,
     /// 플레이어 캐릭터가 아닌 유닛을 직접 조작하려 함 (422).
     NotPlayerUnit,
+    /// 포획할 수 없는 종을 테이밍하려 함 (422).
+    NotTameable,
     /// 이미 끝난 전투 (409).
     BattleEnded,
 }
@@ -51,7 +53,8 @@ impl ErrorCode {
             | ErrorCode::OutOfRange
             | ErrorCode::OnCooldown
             | ErrorCode::NotEnoughMp
-            | ErrorCode::NotPlayerUnit => 422,
+            | ErrorCode::NotPlayerUnit
+            | ErrorCode::NotTameable => 422,
         }
     }
 }

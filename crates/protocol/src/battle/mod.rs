@@ -10,6 +10,7 @@
 //! 프레임 크기를 줄이려고 유닛은 ID 로만 가리키고, 정적 정보(진영·최대 HP/MP·맵 크기)는 시작 정보와
 //! 스냅샷에만 담는다. 좌표는 소수 둘째 자리로 반올림한 수다.
 
+mod candidate;
 mod command;
 mod convert;
 mod end;
@@ -20,6 +21,7 @@ mod message;
 mod response;
 mod start;
 
+pub use candidate::{BattleActionCandidate, CandidateAction};
 pub use end::{BattleEndInfo, BattleResult, TamedInfo};
 pub use frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
 pub use id::{BattleId, BattleSide};

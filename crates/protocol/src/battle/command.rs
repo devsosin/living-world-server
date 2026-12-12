@@ -37,7 +37,8 @@ impl From<CommandError> for ErrorCode {
             CommandError::OnCooldown => ErrorCode::OnCooldown,
             CommandError::OutOfRange => ErrorCode::OutOfRange,
             CommandError::InvalidTarget => ErrorCode::TargetNotFound,
-            CommandError::InvalidSkill | CommandError::NotTameable => ErrorCode::InvalidAction,
+            CommandError::InvalidSkill => ErrorCode::InvalidAction,
+            CommandError::NotTameable => ErrorCode::NotTameable,
         }
     }
 }

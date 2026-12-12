@@ -26,6 +26,7 @@ fn codes_map_to_design_http_statuses() {
         (ErrorCode::OnCooldown, "ON_COOLDOWN", 422),
         (ErrorCode::NotEnoughMp, "NOT_ENOUGH_MP", 422),
         (ErrorCode::NotPlayerUnit, "NOT_PLAYER_UNIT", 422),
+        (ErrorCode::NotTameable, "NOT_TAMEABLE", 422),
         (ErrorCode::BattleEnded, "BATTLE_ENDED", 409),
     ];
     for (code, name, status) in table {
