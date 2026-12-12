@@ -3,11 +3,13 @@
 mod army;
 mod constants;
 mod errors;
+mod pending;
 mod tactic;
 mod types;
 
 pub use army::Army;
 pub use errors::ArmyError;
+pub use pending::PendingTamed;
 pub use tactic::Tactic;
 pub use types::{Unit, UnitKind, UnitStatus};
 
