@@ -1,4 +1,5 @@
 use living_world_domain::ids::{LocationId, RouteId};
+use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::static_world;
@@ -29,6 +30,8 @@ fn sample() -> Snapshot {
             to: LocationId::new("north_forest"),
             started_at_seconds: GameTime(100),
             arrives_at_seconds: GameTime(1900),
+            progress: 0.0,
+            point: MapPoint { x: 10.0, y: 20.0 },
         }),
         encounter: None,
         available_actions: vec![ActionId::CancelMove],
@@ -52,7 +55,8 @@ fn snapshot_exposes_clock_and_movement_fields() {
         value["movement"],
         json!({
             "route": "r1", "from": "gate", "to": "north_forest",
-            "started_at_seconds": 100, "arrives_at_seconds": 1900
+            "started_at_seconds": 100, "arrives_at_seconds": 1900,
+            "progress": 0.0, "point": {"x": 10.0, "y": 20.0}
         })
     );
     assert_eq!(value["encounter"], json!(null));

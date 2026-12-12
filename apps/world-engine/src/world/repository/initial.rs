@@ -3,10 +3,13 @@
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::{StaticWorld, WorldError, static_world};
 use living_world_protocol::StateVersion;
+use living_world_rules::random::SeededRandom;
 
+use super::catalog::Catalog;
 use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
-use crate::world::constants::INITIAL_STATE_VERSION;
+use super::jobs::JobQueue;
+use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::types::WorldState;
 
 /// 정적 월드 한 벌에서 새 월드 상태를 만든다 (복제·변형한 월드도 같은 길로 시작한다).
@@ -21,6 +24,14 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         last_job: 0,
         events: EventLog::new(),
         idempotency: IdempotencyLog::new(),
+        jobs: JobQueue::new(),
+        encounter: None,
+        rng: SeededRandom::new(RNG_SEED),
+        catalog: Catalog {
+            species: world.species,
+            tables: world.encounter_tables,
+        },
+        last_entity: INITIAL_ENTITY_ID,
     }
 }
 

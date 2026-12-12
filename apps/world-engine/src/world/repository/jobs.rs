@@ -1,0 +1,59 @@
+//! 예약 작업 큐: 게임 시각이 되면 처리할 작업을 완료 시각 순으로 든다 (메모리, 영속은 PHASE 1).
+
+use std::collections::BTreeMap;
+
+use living_world_domain::time::GameTime;
+
+/// 예약할 수 있는 작업의 종류. 처리는 액터 안에서 일반 행동과 같은 확정 경로로 한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobKind {
+    /// 이동 도착: 위치 확정, 도착 이벤트, 조우 판정.
+    MoveArrival,
+}
+
+/// 완료 시각 순 작업 큐. 같은 시각이면 등록 순서다.
+#[derive(Debug, Default)]
+pub struct JobQueue {
+    jobs: BTreeMap<(GameTime, u64), JobKind>,
+    registered: u64,
+}
+
+impl JobQueue {
+    pub fn new() -> JobQueue {
+        JobQueue::default()
+    }
+
+    /// `due` 에 처리할 작업을 등록한다.
+    pub fn schedule(&mut self, due: GameTime, kind: JobKind) {
+        self.registered += 1;
+        self.jobs.insert((due, self.registered), kind);
+    }
+
+    /// 해당 종류의 예약을 모두 지운다 (이동 취소).
+    pub fn cancel(&mut self, kind: JobKind) {
+        self.jobs.retain(|_, queued| *queued != kind);
+    }
+
+    /// 완료 시각이 `now` 이하인 가장 이른 작업을 꺼낸다.
+    pub fn pop_due(&mut self, now: GameTime) -> Option<JobKind> {
+        let (&key, _) = self.jobs.first_key_value()?;
+        if key.0 > now {
+            return None;
+        }
+        self.jobs.remove(&key)
+    }
+
+    /// 다음 완료 시각.
+    pub fn next_due(&self) -> Option<GameTime> {
+        self.jobs.first_key_value().map(|((due, _), _)| *due)
+    }
+
+    /// 대기 중인 작업 수.
+    pub fn len(&self) -> usize {
+        self.jobs.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.jobs.is_empty()
+    }
+}

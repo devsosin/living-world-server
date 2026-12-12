@@ -6,8 +6,8 @@ use living_world_protocol::{ActionRequest, ErrorCode, EventBody};
 use living_world_rules::movement::{self, MoveError};
 use living_world_rules::state::Engagement;
 
-use super::change::{Change, Rejection};
-use super::text;
+use super::change::{Change, JobEffect, Rejection};
+use super::{text, view};
 use crate::world::types::WorldState;
 
 impl From<&MoveError> for Rejection {
@@ -16,7 +16,7 @@ impl From<&MoveError> for Rejection {
     }
 }
 
-/// `move_to_location`: 인접 장소로 출발한다. 도착 확정은 시계(server#14)가 한다.
+/// `move_to_location`: 인접 장소로 출발한다. 도착 확정은 예약 작업(`settle`)이 한다.
 pub(super) fn move_to(
     state: &WorldState,
     now: GameTime,
@@ -29,7 +29,10 @@ pub(super) fn move_to(
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id(장소)가 필요하다"))?;
     let plan = movement::plan_move(&state.map, &state.character, Engagement::Free, &target, now)
         .map_err(|error| Rejection::from(&error))?;
-    let text = text::move_started(&place_name(state, &plan.from), &place_name(state, &plan.to));
+    let text = text::move_started(
+        &view::place_name(state, &plan.from),
+        &view::place_name(state, &plan.to),
+    );
     Ok(Change {
         position: plan.position(),
         body: EventBody::MoveStarted {
@@ -41,6 +44,7 @@ pub(super) fn move_to(
         },
         text,
         timing: Some((plan.departed_at, plan.arrives_at)),
+        job: JobEffect::ScheduleArrival(plan.arrives_at),
     })
 }
 
@@ -49,19 +53,16 @@ pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, R
     let plan = movement::current_move(&state.map, &state.character.position)
         .map_err(|error| Rejection::from(&error))?;
     let outcome = movement::cancel(&plan, now).map_err(|error| Rejection::from(&error))?;
-    let text = text::move_stopped(&place_name(state, &plan.from), &place_name(state, &plan.to));
+    let text = text::move_stopped(
+        &view::place_name(state, &plan.from),
+        &view::place_name(state, &plan.to),
+    );
     let position = outcome.position();
     Ok(Change {
         position: position.clone(),
         body: EventBody::MoveCancelled { position },
         text,
         timing: None,
+        job: JobEffect::CancelArrival,
     })
-}
-
-fn place_name(state: &WorldState, id: &LocationId) -> String {
-    state
-        .map
-        .location(id)
-        .map_or_else(|| id.0.clone(), |location| location.name.clone())
 }

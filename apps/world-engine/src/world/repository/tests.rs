@@ -1,4 +1,5 @@
 use living_world_domain::ids::LocationId;
+use living_world_domain::time::GameTime;
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, EventBody, EventSeq, IdempotencyKey,
     StateVersion,
@@ -82,4 +83,25 @@ async fn actor_runs_jobs_in_order() {
 
 fn builtin_state_for_test() -> WorldState {
     super::initial::builtin_state().unwrap()
+}
+
+#[test]
+fn jobs_come_out_in_due_order_and_only_when_due() {
+    let mut queue = JobQueue::new();
+    queue.schedule(GameTime(300), JobKind::MoveArrival);
+    queue.schedule(GameTime(100), JobKind::MoveArrival);
+    assert_eq!(queue.next_due(), Some(GameTime(100)));
+    assert_eq!(queue.pop_due(GameTime(99)), None);
+    assert_eq!(queue.pop_due(GameTime(100)), Some(JobKind::MoveArrival));
+    assert_eq!(queue.pop_due(GameTime(100)), None);
+    assert_eq!(queue.next_due(), Some(GameTime(300)));
+}
+
+#[test]
+fn cancel_removes_every_job_of_the_kind() {
+    let mut queue = JobQueue::new();
+    queue.schedule(GameTime(100), JobKind::MoveArrival);
+    queue.cancel(JobKind::MoveArrival);
+    assert!(queue.is_empty());
+    assert_eq!(queue.next_due(), None);
 }

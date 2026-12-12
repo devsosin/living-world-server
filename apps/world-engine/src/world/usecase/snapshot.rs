@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use living_world_protocol::{Snapshot, WorldClock};
 
+use super::settle::settle_due;
 use super::view;
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
@@ -17,6 +18,7 @@ pub(in crate::world) async fn snapshot(
     store
         .run(move |state| {
             let now = clock.now();
+            settle_due(state, now.game_time);
             Snapshot {
                 seq: state.events.last_seq(),
                 state_version: state.state_version,
@@ -30,8 +32,8 @@ pub(in crate::world) async fn snapshot(
                 army: state.army.clone(),
                 pending_tamed: state.pending.clone(),
                 tactic: state.tactic,
-                movement: view::movement_view(state),
-                encounter: None,
+                movement: view::movement_view(state, now.game_time),
+                encounter: state.encounter.clone(),
                 available_actions: view::available_ids(state, now.game_time),
             }
         })

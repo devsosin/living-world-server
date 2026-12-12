@@ -11,7 +11,7 @@ use living_world_domain::time::GameTime;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use world_engine::AppState;
-use world_engine::clock::FrozenClock;
+use world_engine::clock::{FrozenClock, ManualTime, ScaledClock};
 
 const START: u64 = 63_189_600;
 
@@ -235,4 +235,42 @@ async fn request_cannot_inject_state() {
     assert_eq!(snap["state_version"], 2);
     assert_eq!(snap["character"]["hp"], 82);
     assert_eq!(snap["character"]["position"]["to"], "north_forest");
+}
+
+#[tokio::test]
+async fn snapshot_progress_follows_the_clock_and_arrival_confirms_position() {
+    let time = Arc::new(ManualTime::new());
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
+    let app = world_engine::router(AppState::dev(clock).unwrap());
+    act(&app, mv("north_forest", 1, "k1")).await;
+
+    time.advance_seconds(100);
+    let snap = snapshot(&app).await;
+    assert_eq!(snap["clock"]["game_time_seconds"], START + 600);
+    assert_eq!(snap["clock"]["time_scale"], 6.0);
+    let first = snap["movement"]["progress"].as_f64().unwrap();
+    assert!((first - 600.0 / 1800.0).abs() < 1e-9);
+
+    time.advance_seconds(100);
+    let later = snapshot(&app).await["movement"]["progress"]
+        .as_f64()
+        .unwrap();
+    assert!(later > first);
+
+    time.advance_seconds(100);
+    let done = snapshot(&app).await;
+    assert_eq!(done["movement"], Value::Null);
+    assert_eq!(done["character"]["position"]["location"], "north_forest");
+    assert_eq!(done["state_version"], 3);
+    assert!(done["seq"].as_u64().unwrap() >= 2);
+}
+
+#[tokio::test]
+async fn client_sent_time_cannot_move_the_clock() {
+    let (app, _) = app();
+    let mut body = mv("north_forest", 1, "k1");
+    body["clock"] = json!({"game_time_seconds": 1});
+    body["game_time_seconds"] = json!(1);
+    act(&app, body).await;
+    assert_eq!(snapshot(&app).await["clock"]["game_time_seconds"], START);
 }

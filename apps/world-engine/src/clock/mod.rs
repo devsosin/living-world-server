@@ -1,12 +1,16 @@
-//! 월드 시계 접점. 실제 시계(배속·시간 진행·도착 확정)는 server#14 가 이 trait 을 구현한다.
+//! 월드 시계 접점: 서버 시간 하나. 게임 시각은 저장하지 않고 실제 시각에서 계산한다.
 
 mod frozen;
+mod scaled;
+mod source;
 
 use std::fmt::Debug;
 
 use living_world_domain::time::GameTime;
 
-pub use frozen::FrozenClock;
+pub use frozen::{DEFAULT_TIME_SCALE, FrozenClock};
+pub use scaled::ScaledClock;
+pub use source::{ManualTime, RealTime, SystemTime};
 
 /// 한 시점에 읽은 시계 값.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,3 +27,6 @@ pub struct ClockReading {
 pub trait Clock: Send + Sync + Debug {
     fn now(&self) -> ClockReading;
 }
+
+#[cfg(test)]
+mod tests;

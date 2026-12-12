@@ -4,6 +4,7 @@ mod constants;
 mod errors;
 mod handler;
 mod repository;
+mod scheduler;
 mod types;
 mod usecase;
 
@@ -15,6 +16,7 @@ use crate::app::AppState;
 pub use constants::DEV_WORLD_ID;
 pub use errors::WorldError;
 pub use repository::{EventLog, WorldStore, builtin_state, initial_state};
+pub use scheduler::spawn as spawn_scheduler;
 pub use types::WorldState;
 
 /// 경로 표.

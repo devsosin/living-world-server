@@ -3,11 +3,13 @@
 mod act;
 mod change;
 mod moves;
+mod settle;
 mod snapshot;
 mod text;
 mod view;
 
 pub(super) use act::{act, malformed};
+pub(super) use settle::settle;
 pub(super) use snapshot::snapshot;
 
 #[cfg(test)]

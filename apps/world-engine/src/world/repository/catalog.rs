@@ -1,0 +1,21 @@
+//! 월드 규칙이 읽는 정적 목록: 몬스터 종과 조우 테이블.
+
+use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
+use living_world_domain::monster::{EncounterTable, MonsterSpecies};
+
+/// 시작 때 정해지고 바뀌지 않는 목록.
+#[derive(Debug, Clone, Default)]
+pub struct Catalog {
+    pub species: Vec<MonsterSpecies>,
+    pub tables: Vec<EncounterTable>,
+}
+
+impl Catalog {
+    pub fn table(&self, id: &EncounterTableId) -> Option<&EncounterTable> {
+        self.tables.iter().find(|table| &table.id == id)
+    }
+
+    pub fn species(&self, id: &MonsterSpeciesId) -> Option<&MonsterSpecies> {
+        self.species.iter().find(|species| &species.id == id)
+    }
+}

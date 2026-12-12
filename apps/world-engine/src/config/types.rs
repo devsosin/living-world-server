@@ -5,13 +5,20 @@ use std::net::SocketAddr;
 
 use thiserror::Error;
 
+use crate::clock::DEFAULT_TIME_SCALE;
+
 /// 바인드 주소 환경변수 키 (예: `127.0.0.1:8080`).
 pub const BIND_ADDR_KEY: &str = "WORLD_ENGINE_ADDR";
 
+/// 시간 배율 환경변수 키 (선택). 실제 1초당 게임 초이며 기본은 6 (실제 10초 = 게임 1분).
+pub const TIME_SCALE_KEY: &str = "WORLD_ENGINE_TIME_SCALE";
+
 /// 실행 설정.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub bind_addr: SocketAddr,
+    /// 실제 1초당 게임 초.
+    pub time_scale: f64,
 }
 
 impl Config {
@@ -33,7 +40,24 @@ impl Config {
             key: BIND_ADDR_KEY,
             value,
         })?;
-        Ok(Config { bind_addr })
+        let time_scale = match lookup(TIME_SCALE_KEY) {
+            None => DEFAULT_TIME_SCALE,
+            Some(value) => parse_scale(value)?,
+        };
+        Ok(Config {
+            bind_addr,
+            time_scale,
+        })
+    }
+}
+
+fn parse_scale(value: String) -> Result<f64, ConfigError> {
+    match value.parse::<f64>() {
+        Ok(scale) if scale.is_finite() && scale > 0.0 => Ok(scale),
+        _ => Err(ConfigError::Invalid {
+            key: TIME_SCALE_KEY,
+            value,
+        }),
     }
 }
 
@@ -42,6 +66,6 @@ impl Config {
 pub enum ConfigError {
     #[error("필수 환경변수 {0} 가 없다")]
     Missing(&'static str),
-    #[error("환경변수 {key} 값이 주소 형식이 아니다: {value}")]
+    #[error("환경변수 {key} 값이 올바르지 않다: {value}")]
     Invalid { key: &'static str, value: String },
 }
