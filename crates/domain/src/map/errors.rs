@@ -31,4 +31,12 @@ pub enum MapError {
     UnknownStart(LocationId),
     #[error("장소 {0:?} 에 시작 위치에서 도달할 수 없다")]
     Unreachable(LocationId),
+    #[error("지형 격자 크기 {0} 이 허용 범위(1~MAX_GRID_SIZE)를 벗어났다")]
+    TerrainSize(u32),
+    #[error("지형 사각형 #{0} 이 격자 밖이거나 순서가 틀렸다")]
+    TerrainRect(usize),
+    #[error("장소 {0:?} 가 지도 범위 밖이다")]
+    LocationOutOfBounds(LocationId),
+    #[error("장소 {0:?} 가 통행 불가 지형(물) 위에 있다")]
+    LocationOnWater(LocationId),
 }

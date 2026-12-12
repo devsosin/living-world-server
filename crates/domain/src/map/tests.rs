@@ -8,6 +8,7 @@ fn region(id: &str) -> Region {
         name: id.to_string(),
         danger: 1,
         contested: false,
+        area: vec![],
     }
 }
 
@@ -40,6 +41,7 @@ fn line_map() -> GameMap {
         regions: vec![region("r")],
         locations: vec![location("a", 0.0), location("b", 10.0), location("c", 20.0)],
         routes: vec![route("ab", "a", "b", 30), route("bc", "b", "c", 30)],
+        terrain: TerrainGrid::plain(),
     }
 }
 
@@ -216,4 +218,27 @@ fn stopped_on_route_point_uses_traveled_seconds() {
         traveled_seconds: 0,
     };
     assert_eq!(map.point_at(&wrong, GameTime(0)), None);
+}
+
+#[test]
+fn locations_must_be_in_bounds_and_off_water() {
+    let mut map = line_map();
+    map.locations[1].point = MapPoint { x: 101.0, y: 0.0 };
+    assert_eq!(
+        map.validate(&start()),
+        Err(MapError::LocationOutOfBounds(LocationId::new("b")))
+    );
+    let mut map = line_map();
+    map.terrain.set(20, 0, Terrain::Water);
+    assert_eq!(
+        map.validate(&start()),
+        Err(MapError::LocationOnWater(LocationId::new("c")))
+    );
+}
+
+#[test]
+fn region_at_falls_back_to_nearest_location_without_areas() {
+    let map = line_map();
+    let region = map.region_at(MapPoint { x: 7.0, y: 3.0 }).expect("region");
+    assert_eq!(region.id, RegionId::new("r"));
 }

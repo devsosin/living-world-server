@@ -1,13 +1,18 @@
-//! 지도: 지역·장소·경로와 노드·간선 그래프. 이동 판정은 그래프로, 좌표는 표시용 보간에 쓴다.
+//! 지도: 지역·장소·경로(도로)와 노드·간선 그래프, 지형 격자. 노선 이동은 그래프로, 자유 이동은 좌표·지형으로 판정한다.
 
 mod errors;
 mod graph;
 mod interpolate;
+mod region_at;
+mod terrain;
 mod types;
 mod validate;
 
 pub use errors::MapError;
 pub use graph::GameMap;
+pub use terrain::{
+    CellRect, MAP_SIZE, MAX_GRID_SIZE, Terrain, TerrainGrid, TerrainRect, TerrainSpec,
+};
 pub use types::{Location, LocationKind, MapPoint, Region, Route};
 
 #[cfg(test)]

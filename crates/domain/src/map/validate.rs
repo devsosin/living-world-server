@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use super::errors::MapError;
 use super::graph::GameMap;
+use super::terrain::Terrain;
 use crate::ids::LocationId;
 
 impl GameMap {
@@ -45,6 +46,13 @@ impl GameMap {
 
     fn validate_references(&self) -> Result<(), MapError> {
         for location in &self.locations {
+            match self.terrain.terrain_at(location.point) {
+                None => return Err(MapError::LocationOutOfBounds(location.id.clone())),
+                Some(Terrain::Water) => {
+                    return Err(MapError::LocationOnWater(location.id.clone()));
+                }
+                Some(_) => {}
+            }
             if !self
                 .regions
                 .iter()
