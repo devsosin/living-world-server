@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::constants::PENDING_LIMIT;
 use super::types::Unit;
 use crate::EntityId;
 
@@ -34,13 +35,17 @@ impl PendingTamed {
         self.units.iter().find(|unit| unit.id == id)
     }
 
-    /// 개체를 보류한다. 같은 ID 가 이미 있으면 돌려준다.
-    pub fn hold(&mut self, unit: Unit) -> Result<(), Box<Unit>> {
+    /// 개체를 보류한다. 같은 ID 가 이미 있으면 돌려준다. 상한(`PENDING_LIMIT`)을 넘으면
+    /// 가장 오래된 개체를 목록에서 빼 `Ok(Some(..))` 로 돌려준다 (자동 방생 대상).
+    pub fn hold(&mut self, unit: Unit) -> Result<Option<Unit>, Box<Unit>> {
         if self.contains(unit.id) {
             return Err(Box::new(unit));
         }
         self.units.push(unit);
-        Ok(())
+        if self.units.len() > PENDING_LIMIT {
+            return Ok(Some(self.units.remove(0)));
+        }
+        Ok(None)
     }
 
     /// 개체를 꺼낸다.

@@ -8,6 +8,7 @@ mod tactic;
 mod types;
 
 pub use army::Army;
+pub use constants::PENDING_LIMIT;
 pub use errors::ArmyError;
 pub use pending::PendingTamed;
 pub use tactic::Tactic;
