@@ -46,7 +46,18 @@ pub enum EventBody {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum StateChangeCause {
-    Rested { hp: u32, mp: u32 },
-    UnitReleased { unit_id: EntityId },
-    TacticSet { tactic: Tactic },
+    Rested {
+        hp: u32,
+        mp: u32,
+    },
+    UnitReleased {
+        unit_id: EntityId,
+    },
+    /// 전투에서 포획했지만 부대가 가득 차 편입하지 못하고 보류됐다 (방생·교체 선택 대기).
+    TamedPending {
+        unit_id: EntityId,
+    },
+    TacticSet {
+        tactic: Tactic,
+    },
 }

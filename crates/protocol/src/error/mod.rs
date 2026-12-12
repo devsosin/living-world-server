@@ -1,6 +1,7 @@
 //! 오류 응답과 코드.
 
 mod api_error;
+mod army;
 mod code;
 
 pub use api_error::ApiError;

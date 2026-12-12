@@ -1,6 +1,6 @@
 use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::time::{GameTime, Position};
-use living_world_domain::unit::Tactic;
+use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::static_world;
 use serde_json::json;
 
@@ -21,6 +21,7 @@ fn sample() -> Snapshot {
         map: world.map,
         character: world.character,
         army: world.army,
+        pending_tamed: PendingTamed::default(),
         tactic: Tactic::default(),
         movement: Some(Movement {
             route: RouteId::new("r1"),
@@ -79,4 +80,12 @@ fn stopped_on_route_position_is_serialized_in_the_character_and_movement_is_null
     );
     let text = serde_json::to_string(&snap).unwrap();
     assert_eq!(serde_json::from_str::<Snapshot>(&text).unwrap(), snap);
+}
+
+#[test]
+fn snapshot_without_pending_tamed_defaults_to_empty() {
+    let mut value = serde_json::to_value(sample()).unwrap();
+    value.as_object_mut().unwrap().remove("pending_tamed");
+    let snap: Snapshot = serde_json::from_value(value).unwrap();
+    assert!(snap.pending_tamed.is_empty());
 }

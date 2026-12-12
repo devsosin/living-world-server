@@ -10,12 +10,14 @@ pub enum ActionId {
     MoveToLocation,
     /// 대상 없음. 출발 지점으로 돌아간다.
     CancelMove,
-    /// `target_id` = 조우 중인 유닛(포획·고용 대상)의 개체 ID(문자열).
+    /// `target_id` = 보류 중인 포획 개체(`pending_tamed`)의 개체 ID(문자열). 부대가 가득 차면 `SQUAD_FULL`.
     EnlistUnit,
-    /// `target_id` = 부대 유닛의 개체 ID(문자열).
+    /// `target_id` = 부대 유닛 또는 보류 중인 포획 개체의 개체 ID(문자열).
     ReleaseUnit,
     /// `target_id` = `attack` | `balanced` | `retreat`.
     SetTactic,
+    /// `target_id` = 보류 중인 포획 개체, `replace_target_id` = 방생할 부대 유닛. 부대가 가득 찼을 때 교체한다.
+    ReplaceUnit,
     /// 대상 없음. 휴식하며 HP·MP 를 회복한다.
     Rest,
 }

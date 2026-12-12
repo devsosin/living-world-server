@@ -39,6 +39,7 @@ fn every_action_id_has_snake_case_name() {
         (ActionId::CancelMove, "cancel_move"),
         (ActionId::EnlistUnit, "enlist_unit"),
         (ActionId::ReleaseUnit, "release_unit"),
+        (ActionId::ReplaceUnit, "replace_unit"),
         (ActionId::SetTactic, "set_tactic"),
         (ActionId::Rest, "rest"),
     ];
@@ -108,4 +109,19 @@ fn rejected_response_roundtrips() {
         })
     );
     assert_eq!(serde_json::to_value(&res).unwrap(), json);
+}
+
+#[test]
+fn replace_request_carries_both_targets() {
+    let json = json!({
+        "action_id": "replace_unit",
+        "target_id": "50",
+        "replace_target_id": "3",
+        "expected_state_version": 9,
+        "idempotency_key": "k"
+    });
+    let req: ActionRequest = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(req.action_id, ActionId::ReplaceUnit);
+    assert_eq!(req.replace_target_id.as_deref(), Some("3"));
+    assert_eq!(serde_json::to_value(&req).unwrap(), json);
 }

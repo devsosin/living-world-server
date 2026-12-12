@@ -2,7 +2,7 @@
 
 use living_world_domain::character::Character;
 use living_world_domain::map::GameMap;
-use living_world_domain::unit::{Army, Tactic};
+use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use serde::{Deserialize, Serialize};
 
 use super::clock::WorldClock;
@@ -21,6 +21,9 @@ pub struct Snapshot {
     pub map: GameMap,
     pub character: Character,
     pub army: Army,
+    /// 슬롯이 없어 편입을 기다리는 포획 개체. 없으면 빈 목록.
+    #[serde(default)]
+    pub pending_tamed: PendingTamed,
     pub tactic: Tactic,
     /// 이동 중이 아니면 `null` (경로 위에서 멈춰 있어도 `null` — `character.position` 의
     /// `stopped_on_route` 로 알 수 있다).

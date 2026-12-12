@@ -141,3 +141,15 @@ fn unit_enlisted_carries_the_unit() {
     assert_eq!(event.body.kind(), EventKind::UnitEnlisted);
     assert_eq!(roundtrip(&event)["payload"]["unit"]["id"], 4);
 }
+
+#[test]
+fn tamed_pending_is_a_state_change_cause() {
+    let event = envelope(EventBody::StateChanged {
+        cause: StateChangeCause::TamedPending {
+            unit_id: EntityId(50),
+        },
+    });
+    let value = roundtrip(&event);
+    assert_eq!(value["payload"]["cause"]["type"], "tamed_pending");
+    assert_eq!(value["payload"]["cause"]["unit_id"], 50);
+}
