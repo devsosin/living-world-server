@@ -2,10 +2,10 @@
 
 use living_world_domain::EntityId;
 
-use super::ai::{Action, nearest_enemy};
 use super::constants::{GUARD_DURATION_TICKS, RANGE_EPSILON};
 use super::events::BattleEvent;
 use super::input::Accepted;
+use super::policy::{Action, nearest_enemy};
 use super::skills::{Ability, fireball_damage};
 use super::state::BattleState;
 use super::tame;
