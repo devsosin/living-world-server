@@ -42,6 +42,12 @@ pub struct Combatant {
     pub tame: Option<TameProfile>,
     pub taming_skill: u32,
     pub bounty: Bounty,
+    /// 지금까지 준 피해 합.
+    pub damage_dealt: u32,
+    /// 지금까지 받은 피해 합.
+    pub damage_taken: u32,
+    /// 가장자리로 이탈한 틱. 있으면 전투를 떠난 유닛이다 (HP 는 그 시점 그대로).
+    pub withdrawn_at: Option<Tick>,
 }
 
 impl Combatant {
@@ -61,6 +67,16 @@ impl Combatant {
 
     pub fn is_alive(&self) -> bool {
         self.hp > 0
+    }
+
+    /// 살아 있고 전투에 남아 있는지. 이탈한 유닛은 이동·공격·표적·판정에서 빠진다.
+    pub fn is_active(&self) -> bool {
+        self.is_alive() && self.withdrawn_at.is_none()
+    }
+
+    /// 이탈했는지.
+    pub fn is_withdrawn(&self) -> bool {
+        self.withdrawn_at.is_some()
     }
 
     /// 남은 HP 비율 (0.0..=1.0).
@@ -185,6 +201,9 @@ fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Com
                 tame: p.tame,
                 taming_skill: p.taming_skill,
                 bounty: p.bounty,
+                damage_dealt: 0,
+                damage_taken: 0,
+                withdrawn_at: None,
             }
         })
         .collect()

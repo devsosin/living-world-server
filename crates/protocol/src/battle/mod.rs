@@ -22,7 +22,7 @@ mod response;
 mod start;
 
 pub use candidate::{BattleActionCandidate, CandidateAction};
-pub use end::{BattleEndInfo, BattleResult, TamedInfo};
+pub use end::{BattleEndInfo, BattleResult, TamedInfo, UnitRecordInfo};
 pub use frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
 pub use id::{BattleId, BattleSide};
 pub use input::{BattleActionRequest, BattleInput, Point};

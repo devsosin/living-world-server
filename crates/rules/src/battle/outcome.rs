@@ -22,7 +22,7 @@ pub struct BattleReward {
 pub struct DefeatPenalty {
     pub hp_recovery_ratio: f64,
     pub experience_loss_ratio: f64,
-    /// 부상 상태가 되는 부대 유닛 (플레이어 캐릭터 제외).
+    /// 부상 상태가 되는 부대 유닛 (플레이어 캐릭터와 이탈한 유닛 제외).
     pub injured_units: Vec<EntityId>,
 }
 
@@ -62,7 +62,7 @@ pub(super) fn judge(state: &BattleState) -> Option<BattleOutcome> {
     if !state
         .units
         .iter()
-        .any(|u| u.side == Side::Hostile && u.is_alive())
+        .any(|u| u.side == Side::Hostile && u.is_active())
     {
         return Some(victory(state));
     }
@@ -88,15 +88,19 @@ fn judge_at_cap(state: &BattleState) -> BattleOutcome {
 fn hp_ratio_sum(units: &[Combatant], side: Side) -> f64 {
     units
         .iter()
-        .filter(|u| u.side == side)
+        .filter(|u| u.side == side && !u.is_withdrawn())
         .map(Combatant::hp_ratio)
         .sum()
 }
 
-/// 적 전원의 보상 합 (쓰러뜨린 적만이 아니라 전투에 나온 적 전체).
+/// 적의 보상 합: 쓰러뜨린 적만 낸다. 이탈한 적과 틱 상한에서 살아 있는 적은 제외.
 fn victory(state: &BattleState) -> BattleOutcome {
     let mut reward = BattleReward::default();
-    for unit in state.units.iter().filter(|u| u.side == Side::Hostile) {
+    for unit in state
+        .units
+        .iter()
+        .filter(|u| u.side == Side::Hostile && !u.is_alive() && !u.is_withdrawn())
+    {
         reward.experience += unit.bounty.experience;
         reward.gold += unit.bounty.gold;
         reward.drops.extend(unit.bounty.drops.iter().cloned());
@@ -108,7 +112,7 @@ fn defeat(state: &BattleState) -> BattleOutcome {
     let injured_units = state
         .units
         .iter()
-        .filter(|u| u.side == Side::Allied && !u.is_player_character)
+        .filter(|u| u.side == Side::Allied && !u.is_player_character && !u.is_withdrawn())
         .map(|u| u.id)
         .collect();
     BattleOutcome::Defeat(DefeatPenalty {

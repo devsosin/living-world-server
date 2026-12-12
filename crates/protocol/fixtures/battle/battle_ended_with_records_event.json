@@ -1,0 +1,16 @@
+{
+  "seq": 53,
+  "state_version": 1252,
+  "text": "전투에서 승리했다.",
+  "kind": "battle_ended",
+  "payload": {
+    "battle_id": 7,
+    "tick": 42,
+    "result": { "type": "victory", "experience": 30, "gold": 12, "drops": [] },
+    "unit_records": [
+      { "id": 1, "side": "allied", "damage_dealt": 48, "damage_taken": 12, "injured": false, "withdrawn": false },
+      { "id": 3, "side": "allied", "damage_dealt": 6, "damage_taken": 20, "injured": false, "withdrawn": true, "withdrawn_tick": 17 },
+      { "id": 2, "side": "hostile", "damage_dealt": 32, "damage_taken": 54, "injured": false, "withdrawn": false }
+    ]
+  }
+}

@@ -12,12 +12,14 @@ mod geometry;
 mod input;
 mod outcome;
 mod policy;
+mod record;
 mod replay;
 mod skills;
 mod state;
 mod step;
 mod tame;
 mod types;
+mod withdraw;
 
 pub use attack::{damage, hit_chance};
 pub use config::BattleConfig;
@@ -29,6 +31,7 @@ pub use outcome::{
     BattleOutcome, BattleReward, DefeatPenalty, RewardLedger, experience_after_defeat,
 };
 pub use policy::{AutoPolicy, TargetRule};
+pub use record::UnitRecord;
 pub use replay::replay;
 pub use skills::{Ability, AbilityCooldown, AbilitySpec, Cooldowns, fireball_damage};
 pub use state::{BattleState, Combatant, start_battle};
