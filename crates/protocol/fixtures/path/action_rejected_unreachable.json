@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "UNREACHABLE",
+  "message": "목적지에 갈 수 없다",
+  "state_version": 1248
+}

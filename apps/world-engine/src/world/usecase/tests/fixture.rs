@@ -102,6 +102,8 @@ pub(super) fn request(
         action_id: action,
         target_id: target.map(Into::into),
         replace_target_id: None,
+        target: None,
+        mode: None,
         expected_state_version: StateVersion(version),
         idempotency_key: IdempotencyKey(key.into()),
     }

@@ -14,6 +14,8 @@ fn request(key: &str, target: &str) -> ActionRequest {
         action_id: ActionId::MoveToLocation,
         target_id: Some(target.into()),
         replace_target_id: None,
+        target: None,
+        mode: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey(key.into()),
     }
@@ -63,7 +65,8 @@ fn events_get_increasing_seq_and_reach_subscribers() {
     let mut log = EventLog::new();
     let mut inbox = log.subscribe();
     let body = || EventBody::MoveCompleted {
-        location: LocationId::new("gate"),
+        location: Some(LocationId::new("gate")),
+        point: None,
     };
     log.append(StateVersion(2), "a".into(), body());
     log.append(StateVersion(3), "b".into(), body());
@@ -116,7 +119,8 @@ fn log_with(count: u64) -> EventLog {
             StateVersion(n + 2),
             "e".into(),
             EventBody::MoveCompleted {
-                location: LocationId::new("gate"),
+                location: Some(LocationId::new("gate")),
+                point: None,
             },
         );
     }

@@ -1,0 +1,10 @@
+{
+  "seq": 24,
+  "state_version": 1253,
+  "text": "서술",
+  "kind": "encounter_started",
+  "payload": {
+    "encounter": { "id": 9, "species": "wolf", "name": "늑대", "tameable": true },
+    "point": { "x": 53.0, "y": 50.0 }
+  }
+}

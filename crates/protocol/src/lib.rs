@@ -12,6 +12,7 @@ pub mod battle;
 pub mod error;
 pub mod event;
 pub mod job;
+pub mod path;
 pub mod snapshot;
 mod version;
 
@@ -24,5 +25,8 @@ pub use battle::{
 pub use error::{ApiError, ErrorCode};
 pub use event::{EventBody, EventKind, StateChangeCause, WorldEvent};
 pub use job::{JobId, JobTarget};
+pub use path::{
+    MoveMode, PathPreview, PathPreviewQuery, PathPreviewResponse, PathSegment, PathView,
+};
 pub use snapshot::{Encounter, Movement, Snapshot, WorldClock};
 pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};

@@ -1,0 +1,6 @@
+{
+  "action_id": "move_to_point",
+  "target": { "x": 62.5, "y": 41.0 },
+  "expected_state_version": 1248,
+  "idempotency_key": "unique-request-id"
+}

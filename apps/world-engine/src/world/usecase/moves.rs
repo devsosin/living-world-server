@@ -36,9 +36,10 @@ pub(super) fn move_to(
     Ok(Change {
         position: plan.position(),
         body: EventBody::MoveStarted {
-            route: plan.route.clone(),
-            from: plan.from.clone(),
-            to: plan.to.clone(),
+            route: Some(plan.route.clone()),
+            from: Some(plan.from.clone()),
+            to: Some(plan.to.clone()),
+            path: None,
             started_at_seconds: plan.departed_at,
             arrives_at_seconds: plan.arrives_at,
         },
@@ -60,7 +61,10 @@ pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, R
     let position = outcome.position();
     Ok(Change {
         position: position.clone(),
-        body: EventBody::MoveCancelled { position },
+        body: EventBody::MoveCancelled {
+            position: Some(position),
+            point: None,
+        },
         text,
         timing: None,
         job: JobEffect::CancelArrival,

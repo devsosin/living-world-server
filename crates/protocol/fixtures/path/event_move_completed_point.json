@@ -1,0 +1,7 @@
+{
+  "seq": 23,
+  "state_version": 1252,
+  "text": "서술",
+  "kind": "move_completed",
+  "payload": { "point": { "x": 56.0, "y": 50.0 } }
+}

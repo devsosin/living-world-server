@@ -25,9 +25,10 @@ fn sample() -> Snapshot {
         pending_tamed: PendingTamed::default(),
         tactic: Tactic::default(),
         movement: Some(Movement {
-            route: RouteId::new("r1"),
-            from: LocationId::new("gate"),
-            to: LocationId::new("north_forest"),
+            route: Some(RouteId::new("r1")),
+            from: Some(LocationId::new("gate")),
+            to: Some(LocationId::new("north_forest")),
+            path: None,
             started_at_seconds: GameTime(100),
             arrives_at_seconds: GameTime(1900),
             progress: 0.0,

@@ -53,9 +53,10 @@ pub(super) fn movement_view(state: &WorldState, now: GameTime) -> Option<Movemen
     let plan = current_move(&state.map, &state.character.position).ok()?;
     let progress = position_at(&plan, now);
     Some(Movement {
-        route: plan.route,
-        from: plan.from,
-        to: plan.to,
+        route: Some(plan.route),
+        from: Some(plan.from),
+        to: Some(plan.to),
+        path: None,
         started_at_seconds: plan.departed_at,
         arrives_at_seconds: plan.arrives_at,
         progress: progress.fraction,
