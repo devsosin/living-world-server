@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use tokio::sync::broadcast;
 
-use crate::world::constants::{EVENT_CHANNEL_CAPACITY, EVENT_LOG_LIMIT};
+use crate::world::constants::{EVENT_CHANNEL_CAPACITY, EVENT_LOG_LIMIT, REPLAY_LIMIT};
 
 /// 순번이 붙은 이벤트의 추가 전용 기록.
 #[derive(Debug)]
@@ -60,6 +60,19 @@ impl EventLog {
             .filter(|event| event.seq > after)
             .cloned()
             .collect()
+    }
+
+    /// `after` 이후 이벤트를 빠짐없이 (순번이 이어지게) 돌려준다. 클라이언트가 서버보다 앞서 있거나,
+    /// 놓친 이벤트가 `REPLAY_LIMIT` 보다 많거나 이미 잘려 나갔으면 `None` (스냅샷으로 복구).
+    pub fn replay_after(&self, after: EventSeq) -> Option<Vec<WorldEvent>> {
+        if after > self.last_seq || self.last_seq.0 - after.0 > REPLAY_LIMIT {
+            return None;
+        }
+        let missed = self.since(after);
+        let contiguous = missed
+            .first()
+            .is_none_or(|first| first.seq.0 == after.0 + 1);
+        contiguous.then_some(missed)
     }
 
     /// 앞으로 기록될 이벤트의 구독.

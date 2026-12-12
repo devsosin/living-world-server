@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use tokio::sync::{Notify, mpsc, oneshot};
+use living_world_protocol::BattleMessage;
+use tokio::sync::{Notify, broadcast, mpsc, oneshot};
 
-use crate::world::constants::MAILBOX_CAPACITY;
+use crate::world::constants::{BATTLE_CHANNEL_CAPACITY, MAILBOX_CAPACITY};
 use crate::world::errors::WorldError;
 use crate::world::types::WorldState;
 
@@ -15,6 +16,7 @@ type Job = Box<dyn FnOnce(&mut WorldState) + Send>;
 pub struct WorldStore {
     mailbox: mpsc::Sender<Job>,
     wake: Arc<Notify>,
+    battle: broadcast::Sender<BattleMessage>,
 }
 
 impl WorldStore {
@@ -29,7 +31,19 @@ impl WorldStore {
         WorldStore {
             mailbox,
             wake: Arc::new(Notify::new()),
+            battle: broadcast::channel(BATTLE_CHANNEL_CAPACITY).0,
         }
+    }
+
+    /// 전투 프레임·스냅샷을 연결된 구독자에게 보낸다 (`seq` 없음, 재전송 없음; 전투 런타임은 server#18).
+    pub fn publish_battle(&self, message: BattleMessage) {
+        // 구독자가 없으면 보낼 곳이 없을 뿐이다.
+        let _ = self.battle.send(message);
+    }
+
+    /// 앞으로 나오는 전투 메시지의 구독.
+    pub fn subscribe_battle(&self) -> broadcast::Receiver<BattleMessage> {
+        self.battle.subscribe()
     }
 
     /// 예약 작업이 바뀌었음을 스케줄러에 알린다 (알림은 하나까지 쌓인다).

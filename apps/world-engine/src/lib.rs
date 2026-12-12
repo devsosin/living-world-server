@@ -7,5 +7,6 @@ pub mod config;
 mod errors;
 mod health;
 pub mod world;
+mod ws;
 
 pub use app::{AppState, router, run};

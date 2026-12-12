@@ -23,3 +23,9 @@ pub const RNG_SEED: u64 = 0x4C57_0001;
 
 /// 조우 상대 개체 번호의 시작점 (플레이어 부대 개체 번호와 겹치지 않게 크게 둔다).
 pub const INITIAL_ENTITY_ID: u64 = 1_000_000;
+
+/// 재접속 때 한 번에 다시 보내는 이벤트 수의 상한 (이보다 많이 놓쳤으면 스냅샷으로 복구한다).
+pub const REPLAY_LIMIT: u64 = 500;
+
+/// 전투 메시지 구독 채널 크기 (프레임은 재전송 대상이 아니므로 느린 구독자는 놓친다).
+pub const BATTLE_CHANNEL_CAPACITY: usize = 64;
