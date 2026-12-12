@@ -51,9 +51,9 @@ fn combatants_start_with_their_preset_policy() {
 #[test]
 fn attack_preset_targets_the_weakest_but_balanced_the_nearest() {
     let mut balanced = squad(Tactic::Balanced);
-    balanced.participants[2].hp = 10; // 적 2 는 약하지만 늑대에게 멀다
+    balanced.participants[2].hp = 50; // 적 2 는 약하지만 늑대에게 멀다 (후퇴 임계 0.2 위)
     let mut attack = squad(Tactic::Attack);
-    attack.participants[2].hp = 10;
+    attack.participants[2].hp = 50;
     assert_eq!(first_target_of(balanced, 3), Some(EntityId(4)));
     assert_eq!(first_target_of(attack, 3), Some(EntityId(2)));
 }

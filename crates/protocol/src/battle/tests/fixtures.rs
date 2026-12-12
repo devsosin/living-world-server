@@ -82,3 +82,16 @@ fn defeat_fled_and_draw_results_roundtrip() {
         let _: BattleResult = roundtrip(json);
     }
 }
+
+#[test]
+fn ended_event_with_unit_records_roundtrips() {
+    let ended: WorldEvent = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_ended_with_records_event.json"
+    ));
+    let EventBody::BattleEnded(info) = ended.body else {
+        panic!("battle_ended expected");
+    };
+    assert_eq!(info.unit_records.len(), 3);
+    assert_eq!(info.unit_records[1].withdrawn_tick, Some(17));
+    assert_eq!(info.unit_records[0].withdrawn_tick, None);
+}

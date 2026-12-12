@@ -4,7 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::ids::{ItemId, MonsterSpeciesId};
 use serde::{Deserialize, Serialize};
 
-use super::id::BattleId;
+use super::id::{BattleId, BattleSide};
 
 /// 전투 결과. `type` 으로 구분한다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,6 +39,24 @@ pub struct TamedInfo {
     pub max_hp: u32,
 }
 
+/// 유닛 한 명의 전투 기록. 전투가 끝날 때 `battle_ended` 와 함께 낸다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UnitRecordInfo {
+    pub id: EntityId,
+    pub side: BattleSide,
+    /// 전투 중 준 피해 합.
+    pub damage_dealt: u32,
+    /// 전투 중 받은 피해 합.
+    pub damage_taken: u32,
+    /// 부상 여부. 패배하면 이탈하지 않은 부대 유닛이 `injured_units` 와 같이 부상이다.
+    pub injured: bool,
+    /// 가장자리로 이탈해 전투를 떠났는지.
+    pub withdrawn: bool,
+    /// 이탈한 전투 틱. 이탈하지 않았으면 생략한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withdrawn_tick: Option<u32>,
+}
+
 /// `battle_ended` 본문. 월드 이벤트라 `state_version` 이 오른다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BattleEndInfo {
@@ -49,4 +67,7 @@ pub struct BattleEndInfo {
     /// 이 전투에서 포획한 개체. 결과가 승리가 아니어도 남는다. 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tamed: Vec<TamedInfo>,
+    /// 유닛별 전투 기록 (포획으로 빠진 유닛은 없다). 없으면 생략한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unit_records: Vec<UnitRecordInfo>,
 }

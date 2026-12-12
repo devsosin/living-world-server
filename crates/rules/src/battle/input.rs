@@ -72,7 +72,7 @@ pub fn validate_command(
     let player = battle
         .units
         .iter()
-        .find(|u| u.id == actor && u.is_player_character && u.is_alive())
+        .find(|u| u.id == actor && u.is_player_character && u.is_active())
         .ok_or(CommandError::NotPlayerUnit)?;
     match *command {
         BattleCommand::ResumeAuto => Ok(Accepted::Auto),
@@ -119,7 +119,7 @@ fn hostile(battle: &BattleState, id: EntityId) -> Result<&Combatant, CommandErro
     battle
         .units
         .iter()
-        .find(|u| u.id == id && u.is_alive() && u.side == super::types::Side::Hostile)
+        .find(|u| u.id == id && u.is_active() && u.side == super::types::Side::Hostile)
         .ok_or(CommandError::InvalidTarget)
 }
 

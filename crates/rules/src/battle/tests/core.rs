@@ -139,6 +139,24 @@ fn tick_cap_compares_hp_ratio_sums() {
 }
 
 #[test]
+fn tick_cap_victory_pays_only_defeated_enemies() {
+    let mut p = duel(stats(100, 1, 0), stats(100, 1, 0));
+    p[0].hp = 100;
+    p[1].hp = 10;
+    p[1].bounty.gold = 50;
+    let mut dead = participant(3, Side::Hostile, false, stats(100, 1, 0));
+    dead.hp = 0;
+    dead.bounty.gold = 7;
+    p.push(dead);
+    let mut setup = BattleSetup::new(BattleId(1), 1, p);
+    setup.config.max_ticks = 1;
+    let Some(BattleOutcome::Victory(reward)) = run(setup).0.outcome else {
+        panic!("victory expected");
+    };
+    assert_eq!(reward.gold, 7);
+}
+
+#[test]
 fn finished_battle_rejects_step() {
     let (mut state, _) = run(BattleSetup::new(
         BattleId(1),
