@@ -11,18 +11,18 @@ pub enum ClientMessage {
     Resume { resume_from: EventSeq },
 }
 
-/// 서버 → 클라이언트 `{"kind":"snapshot","payload":…}`.
-#[derive(Debug, Serialize)]
-struct SnapshotFrame<'a> {
-    kind: &'static str,
-    payload: &'a Snapshot,
-}
-
 impl ClientMessage {
     /// 텍스트 프레임을 읽는다. 모르는 메시지는 `None`.
     pub fn parse(text: &str) -> Option<ClientMessage> {
         serde_json::from_str(text).ok()
     }
+}
+
+/// 서버 → 클라이언트 `{"kind":"snapshot","payload":…}`.
+#[derive(Debug, Serialize)]
+struct SnapshotFrame<'a> {
+    kind: &'static str,
+    payload: &'a Snapshot,
 }
 
 /// `{seq, kind, payload, state_version, text}`.

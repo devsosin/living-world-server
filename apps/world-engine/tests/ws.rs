@@ -20,10 +20,10 @@ use tower::ServiceExt;
 use world_engine::AppState;
 use world_engine::clock::FrozenClock;
 
-type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
-
 const START: u64 = 63_189_600;
 const WAIT: Duration = Duration::from_secs(5);
+
+type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 struct Server {
     state: AppState,
