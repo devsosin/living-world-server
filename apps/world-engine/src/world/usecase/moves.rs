@@ -50,11 +50,10 @@ pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, R
         .map_err(|error| Rejection::from(&error))?;
     let outcome = movement::cancel(&plan, now).map_err(|error| Rejection::from(&error))?;
     let text = text::move_stopped(&place_name(state, &plan.from), &place_name(state, &plan.to));
+    let position = outcome.position();
     Ok(Change {
-        position: outcome.position(),
-        body: EventBody::MoveCancelled {
-            returned_to: plan.from,
-        },
+        position: position.clone(),
+        body: EventBody::MoveCancelled { position },
         text,
         timing: None,
     })

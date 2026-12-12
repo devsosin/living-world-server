@@ -2,7 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::{LocationId, RouteId};
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
 use serde::{Deserialize, Serialize};
 
@@ -23,9 +23,9 @@ pub enum EventBody {
     MoveCompleted {
         location: LocationId,
     },
-    /// 출발 지점으로 되돌아갔다.
+    /// 이동을 취소해 경로 위에서 멈췄다. `position` 은 멈춘 지점(`stopped_on_route`).
     MoveCancelled {
-        returned_to: LocationId,
+        position: Position,
     },
     EncounterStarted {
         encounter: Encounter,
