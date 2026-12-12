@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::terrain::TerrainGrid;
 use super::types::{Location, Region, Route};
 use crate::ids::{LocationId, RouteId};
 
@@ -11,6 +12,9 @@ pub struct GameMap {
     pub regions: Vec<Region>,
     pub locations: Vec<Location>,
     pub routes: Vec<Route>,
+    /// 지형 격자. 경로(Route)는 그 위에 놓인 도로다.
+    #[serde(default)]
+    pub terrain: TerrainGrid,
 }
 
 impl GameMap {

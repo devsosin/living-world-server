@@ -2,9 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::terrain::CellRect;
 use crate::ids::{EncounterTableId, LocationId, RegionId, RouteId};
 
-/// 지도 위 표시 좌표 (0~100 상대 좌표). 이동 진행 지점 보간에 쓰는 필수 값.
+/// 지도 위 좌표 (0~100, 1 단위 = 1 km). 이동 판정·진행 지점 보간에 쓴다.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct MapPoint {
     pub x: f64,
@@ -12,6 +13,11 @@ pub struct MapPoint {
 }
 
 impl MapPoint {
+    /// 두 지점 사이 직선 거리 (km).
+    pub fn distance(self, other: MapPoint) -> f64 {
+        (self.x - other.x).hypot(self.y - other.y)
+    }
+
     /// `self` 에서 `other` 로 `fraction`(0~1) 만큼 간 지점.
     pub fn lerp(self, other: MapPoint, fraction: f64) -> MapPoint {
         MapPoint {
@@ -44,6 +50,9 @@ pub struct Region {
     pub danger: u8,
     /// 분쟁 지역 여부 (설계상 세력 영향력 표시용).
     pub contested: bool,
+    /// 지역이 차지하는 칸 사각형 (없으면 가장 가까운 장소의 지역으로 본다).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub area: Vec<CellRect>,
 }
 
 /// 그래프의 노드.

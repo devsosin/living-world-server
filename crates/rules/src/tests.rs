@@ -4,7 +4,9 @@ use living_world_domain::EntityId;
 use living_world_domain::character::{Character, Job};
 use living_world_domain::ids::{EncounterTableId, LocationId, RegionId, RouteId};
 use living_world_domain::item::Inventory;
-use living_world_domain::map::{GameMap, Location, LocationKind, MapPoint, Region, Route};
+use living_world_domain::map::{
+    GameMap, Location, LocationKind, MapPoint, Region, Route, TerrainGrid,
+};
 use living_world_domain::stats::Stats;
 use living_world_domain::time::Position;
 
@@ -44,6 +46,7 @@ pub fn line_map() -> GameMap {
             name: "r".to_string(),
             danger: 1,
             contested: false,
+            area: vec![],
         }],
         locations: vec![
             location("a", 0.0, 1, None),
@@ -54,6 +57,7 @@ pub fn line_map() -> GameMap {
             route("ab", "a", "b", 30, false),
             route("bc", "b", "c", 30, true),
         ],
+        terrain: TerrainGrid::plain(),
     }
 }
 
