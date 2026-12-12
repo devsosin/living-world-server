@@ -31,7 +31,3 @@ pub(super) fn encounter_started(name: &str) -> String {
 pub(super) fn battle_started() -> String {
     "전투가 시작됐다.".to_owned()
 }
-
-pub(super) fn battle_ended() -> String {
-    "전투가 끝났다.".to_owned()
-}

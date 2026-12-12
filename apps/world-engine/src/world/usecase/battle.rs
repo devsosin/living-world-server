@@ -3,14 +3,19 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{BattleEndInfo, BattleStartInfo, ErrorCode, EventBody, StateVersion};
+use living_world_protocol::{BattleEndInfo, BattleStartInfo, ErrorCode, EventBody};
 
+use super::emit::emit;
+use super::narration;
 use super::settle::settle_due;
 use super::text;
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::repository::WorldStore;
 use crate::world::types::WorldState;
+
+/// 조우 상대 이름을 알 수 없을 때(조우 없이 시작한 헤드리스 전투) 문장에 쓰는 이름.
+const UNKNOWN_FOE: &str = "상대";
 
 /// 전투 시작을 확정한다: `battle_started` 이벤트, 월드 시계 정지. 이미 전투 중이면 거절한다.
 /// 시계를 멈추기 전에 이미 만기된 예약 작업을 먼저 처리해, 멈춘 시각에 밀린 일이 없게 한다.
@@ -30,9 +35,9 @@ pub async fn begin_battle(
                 ));
             }
             state.battle = Some(start.battle_id);
-            bump(state);
-            state.events.append(
-                state.state_version,
+            state.engaging = false;
+            emit(
+                state,
                 text::battle_started(),
                 EventBody::BattleStarted(start),
             );
@@ -42,8 +47,14 @@ pub async fn begin_battle(
         .await?
 }
 
-/// 전투 종료를 확정한다: 호출자가 준 결과 반영(`apply`, server#13 의 보상·위치 복귀 자리),
-/// `battle_ended` 이벤트, 월드 시계 재개 (멈춘 게임 시각에서). 한 액터 작업이라 중간 상태가 보이지 않는다.
+/// 전투 시작 요청이 실패했을 때 조우에서 전투로 가던 잠금을 푼다.
+pub async fn abort_engaging(store: &WorldStore) -> Result<(), WorldError> {
+    store.run(|state| state.engaging = false).await
+}
+
+/// 전투 종료를 확정한다: `battle_ended` 이벤트, 호출자가 준 결과 반영(`apply`: 보상·위치 복귀·편입),
+/// 월드 시계 재개 (멈춘 게임 시각에서). 한 액터 작업이라 중간 상태가 보이지 않는다.
+/// 이벤트 순서는 `battle_ended` 가 먼저, 결과 반영으로 생긴 이벤트(편입 등)가 그 뒤다.
 pub async fn finish_battle<F>(
     store: &WorldStore,
     clock: Arc<dyn Clock>,
@@ -56,20 +67,16 @@ where
     store
         .run(move |state| {
             state.battle = None;
+            let foe = state
+                .encounter
+                .as_ref()
+                .map_or(UNKNOWN_FOE, |encounter| encounter.name.as_str());
+            let text = narration::battle_ended(&end, foe);
+            emit(state, text, EventBody::BattleEnded(end));
             apply(state);
-            bump(state);
-            state.events.append(
-                state.state_version,
-                text::battle_ended(),
-                EventBody::BattleEnded(end),
-            );
             clock.resume();
         })
         .await?;
     store.wake();
     Ok(())
-}
-
-fn bump(state: &mut WorldState) {
-    state.state_version = StateVersion(state.state_version.0 + 1);
 }

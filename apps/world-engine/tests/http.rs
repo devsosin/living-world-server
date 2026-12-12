@@ -92,7 +92,7 @@ async fn snapshot_shows_initial_state() {
     assert_eq!(body["clock"]["game_time_seconds"], START);
     assert_eq!(
         body["available_actions"],
-        json!(["move_to_location", "move_to_point"])
+        json!(["move_to_location", "move_to_point", "set_tactic"])
     );
 }
 
@@ -107,13 +107,19 @@ async fn move_is_accepted_and_goes_on_route() {
     // 성문-숲 10 km: 도로 4 km/h → 게임 2.5 시간 = 실제 25 분 (6배속).
     assert_eq!(body["game_end_seconds"], START + 9000);
     assert_eq!(body["real_duration_seconds"], 1500);
-    assert_eq!(body["available_actions"], json!(["cancel_move"]));
+    assert_eq!(
+        body["available_actions"],
+        json!(["cancel_move", "set_tactic"])
+    );
     let snap = snapshot(&app).await;
     assert_eq!(snap["state_version"], 2);
     assert_eq!(snap["seq"], 1);
     assert_eq!(snap["movement"]["to"], "north_forest");
     assert_eq!(snap["character"]["position"]["type"], "on_route");
-    assert_eq!(snap["available_actions"], json!(["cancel_move"]));
+    assert_eq!(
+        snap["available_actions"],
+        json!(["cancel_move", "set_tactic"])
+    );
 }
 
 #[tokio::test]

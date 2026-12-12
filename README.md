@@ -43,7 +43,15 @@ WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
 
 로그 수준은 `RUST_LOG` 환경 변수로 조절합니다. 예: `RUST_LOG=debug cargo run -p world-engine`
 
-`world-engine` 은 `WORLD_ENGINE_ADDR`(바인드 주소, 필수)만 읽습니다. PHASE 0 은 DB 없이 메모리 월드 `dev` 한 개를 들고 있어 재시작하면 초기 상태로 돌아갑니다. 엔드포인트: `GET /health`, `GET /worlds/dev/snapshot`, `POST /worlds/dev/actions`.
+`world-engine` 은 환경변수를 읽습니다.
+
+| 키 | 필수 | 뜻 |
+|---|---|---|
+| `WORLD_ENGINE_ADDR` | 예 | 바인드 주소 (예: `127.0.0.1:8080`) |
+| `WORLD_ENGINE_TIME_SCALE` | 아니오 | 실제 1초당 게임 초 (기본 6). 클라이언트 e2e·수동 시험은 600 정도로 올립니다 |
+| `WORLD_ENGINE_SEED` | 아니오 | 개발용 고정 난수 시드(정수). 정하면 조우 판정·상대 종·전투 시드가 모두 같은 수열을 따르므로 같은 입력이면 같은 판이 나옵니다. 없으면 서버 기본 시드를 씁니다 |
+
+이동이 끝나거나 이동 중 조우가 나면 같은 월드에서 전투가 자동으로 시작되고, 끝나면 결과(보상·후송·편입)가 월드에 반영됩니다. PHASE 0 은 DB 없이 메모리 월드 `dev` 한 개를 들고 있어 재시작하면 초기 상태로 돌아갑니다. 엔드포인트: `GET /health`, `GET /worlds/dev/snapshot`, `POST /worlds/dev/actions`.
 
 ## 라이선스
 

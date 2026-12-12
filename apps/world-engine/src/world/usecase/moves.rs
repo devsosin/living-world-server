@@ -88,6 +88,9 @@ fn started(state: &WorldState, travel: Travel) -> Change {
         text,
         timing: Some((travel.departed_at, travel.arrives_at())),
         job: JobEffect::StartTravel(travel),
+        roster: None,
+        tactic: None,
+        after: Vec::new(),
     }
 }
 
@@ -120,5 +123,8 @@ pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, R
         text,
         timing: None,
         job: JobEffect::CancelArrival,
+        roster: None,
+        tactic: None,
+        after: Vec::new(),
     })
 }

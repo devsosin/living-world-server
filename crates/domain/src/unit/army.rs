@@ -40,6 +40,16 @@ impl Army {
         self.units.iter().any(|unit| unit.id == id)
     }
 
+    /// 편성된 유닛 하나 (없으면 `None`).
+    pub fn get(&self, id: EntityId) -> Option<&Unit> {
+        self.units.iter().find(|unit| unit.id == id)
+    }
+
+    /// 편성된 유닛의 HP·상태를 바꾸려고 빌린다. 식별자(ID)는 바꿀 수 없다고 약속한다: 호출자는 `id` 를 건드리지 않는다.
+    pub fn get_mut(&mut self, id: EntityId) -> Option<&mut Unit> {
+        self.units.iter_mut().find(|unit| unit.id == id)
+    }
+
     /// 유닛을 부대에서 뺀다 (방생·교체). 없으면 `None`.
     pub fn remove(&mut self, id: EntityId) -> Option<Unit> {
         let index = self.units.iter().position(|unit| unit.id == id)?;

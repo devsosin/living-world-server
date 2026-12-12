@@ -1,5 +1,6 @@
 //! 월드 규칙이 읽는 정적 목록: 몬스터 종과 조우 테이블.
 
+use living_world_domain::character::Skill;
 use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
 use living_world_domain::monster::{EncounterTable, MonsterSpecies};
 
@@ -8,6 +9,8 @@ use living_world_domain::monster::{EncounterTable, MonsterSpecies};
 pub struct Catalog {
     pub species: Vec<MonsterSpecies>,
     pub tables: Vec<EncounterTable>,
+    /// 레벨업으로 풀리는 스킬 정의.
+    pub skills: Vec<Skill>,
 }
 
 impl Catalog {

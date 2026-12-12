@@ -50,3 +50,26 @@ fn bad_time_scale_is_rejected() {
         assert!(matches!(error, ConfigError::Invalid { .. }), "{value}");
     }
 }
+
+fn lookup_with_seed(seed: &'static str) -> impl Fn(&str) -> Option<String> {
+    move |key| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+        "WORLD_ENGINE_SEED" => Some(seed.into()),
+        _ => None,
+    }
+}
+
+#[test]
+fn seed_is_optional_and_fixed_by_env() {
+    assert_eq!(Config::from_lookup(lookup_with(None)).unwrap().seed, None);
+    let config = Config::from_lookup(lookup_with_seed("42")).unwrap();
+    assert_eq!(config.seed, Some(42));
+}
+
+#[test]
+fn bad_seed_is_rejected() {
+    for value in ["-1", "seed", "1.5", ""] {
+        let error = Config::from_lookup(lookup_with_seed(value)).unwrap_err();
+        assert!(matches!(error, ConfigError::Invalid { .. }), "{value}");
+    }
+}
