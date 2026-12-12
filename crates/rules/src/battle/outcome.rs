@@ -93,13 +93,13 @@ fn hp_ratio_sum(units: &[Combatant], side: Side) -> f64 {
         .sum()
 }
 
-/// 적의 보상 합 (전투에 나온 적 전체, 이탈한 적은 제외).
+/// 적의 보상 합: 쓰러뜨린 적만 낸다. 이탈한 적과 틱 상한에서 살아 있는 적은 제외.
 fn victory(state: &BattleState) -> BattleOutcome {
     let mut reward = BattleReward::default();
     for unit in state
         .units
         .iter()
-        .filter(|u| u.side == Side::Hostile && !u.is_withdrawn())
+        .filter(|u| u.side == Side::Hostile && !u.is_alive() && !u.is_withdrawn())
     {
         reward.experience += unit.bounty.experience;
         reward.gold += unit.bounty.gold;
