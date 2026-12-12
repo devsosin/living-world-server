@@ -1,9 +1,10 @@
 //! 이동 행동: `rules::movement` 로 검증해 적용할 변경을 만든다 (상태는 건드리지 않는다).
+//! 노선 이동(`move_to_location`)과 지점 이동(`move_to_point`)은 같은 `Travel` 을 낳는다.
 
 use living_world_domain::ids::LocationId;
 use living_world_domain::time::GameTime;
-use living_world_protocol::{ActionRequest, ErrorCode, EventBody};
-use living_world_rules::movement::{self, MoveError};
+use living_world_protocol::{ActionRequest, ErrorCode, EventBody, PathView};
+use living_world_rules::movement::{self, MoveError, Travel, TravelKind};
 use living_world_rules::state::Engagement;
 
 use super::change::{Change, JobEffect, Rejection};
@@ -27,44 +28,95 @@ pub(super) fn move_to(
         .as_deref()
         .map(LocationId::new)
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id(장소)가 필요하다"))?;
-    let plan = movement::plan_move(&state.map, &state.character, Engagement::Free, &target, now)
+    let travel = movement::plan_move(&state.map, &state.character, Engagement::Free, &target, now)
         .map_err(|error| Rejection::from(&error))?;
-    let text = text::move_started(
-        &view::place_name(state, &plan.from),
-        &view::place_name(state, &plan.to),
-    );
-    Ok(Change {
-        position: plan.position(),
-        body: EventBody::MoveStarted {
-            route: Some(plan.route.clone()),
-            from: Some(plan.from.clone()),
-            to: Some(plan.to.clone()),
-            path: None,
-            started_at_seconds: plan.departed_at,
-            arrives_at_seconds: plan.arrives_at,
-        },
-        text,
-        timing: Some((plan.departed_at, plan.arrives_at)),
-        job: JobEffect::ScheduleArrival(plan.arrives_at),
-    })
+    Ok(started(state, travel))
 }
 
-/// `cancel_move`: 지금 보간 지점에서 경로 위에 멈춘다 (`StoppedOnRoute`).
-pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, Rejection> {
-    let plan = movement::current_move(&state.map, &state.character.position)
-        .map_err(|error| Rejection::from(&error))?;
-    let outcome = movement::cancel(&plan, now).map_err(|error| Rejection::from(&error))?;
-    let text = text::move_stopped(
-        &view::place_name(state, &plan.from),
-        &view::place_name(state, &plan.to),
-    );
-    let position = outcome.position();
-    Ok(Change {
-        position: position.clone(),
-        body: EventBody::MoveCancelled {
-            position: Some(position),
-            point: None,
+/// `move_to_point`: 서버가 길찾기로 꺾은선 경로를 계산해 출발한다 (클라이언트 경로는 받지 않는다).
+pub(super) fn move_to_point(
+    state: &WorldState,
+    now: GameTime,
+    request: &ActionRequest,
+) -> Result<Change, Rejection> {
+    let target = request
+        .target
+        .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target(좌표)이 필요하다"))?;
+    let mode = request.mode.unwrap_or_default().into();
+    let travel = movement::plan_free_move(
+        &state.map,
+        &state.character,
+        Engagement::Free,
+        target,
+        mode,
+        now,
+    )
+    .map_err(|error| Rejection::from(&error))?;
+    Ok(started(state, travel))
+}
+
+/// 출발 변경: 새 위치, `move_started`, 이동 시간, 이동 시작 작업.
+fn started(state: &WorldState, travel: Travel) -> Change {
+    let path = Some(PathView::from(&travel.path));
+    let (text, route, from, to) = match &travel.kind {
+        TravelKind::Route { route, from, to } => (
+            text::move_started(&view::place_name(state, from), &view::place_name(state, to)),
+            Some(route.clone()),
+            Some(from.clone()),
+            Some(to.clone()),
+        ),
+        TravelKind::Free => {
+            let target = travel.destination();
+            (
+                text::point_move_started(target.x, target.y),
+                None,
+                None,
+                None,
+            )
+        }
+    };
+    Change {
+        position: travel.position(),
+        body: EventBody::MoveStarted {
+            route,
+            from,
+            to,
+            path,
+            started_at_seconds: travel.departed_at,
+            arrives_at_seconds: travel.arrives_at(),
         },
+        text,
+        timing: Some((travel.departed_at, travel.arrives_at())),
+        job: JobEffect::StartTravel(travel),
+    }
+}
+
+/// `cancel_move`: 지금 보간 지점에서 멈춘다 (노선이면 `StoppedOnRoute`, 지점 이동이면 `AtPoint`).
+pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, Rejection> {
+    let travel = state
+        .travel
+        .as_ref()
+        .ok_or_else(|| Rejection::from(&MoveError::NotMoving))?;
+    let outcome = movement::cancel(travel, now).map_err(|error| Rejection::from(&error))?;
+    let (text, body) = match &travel.kind {
+        TravelKind::Route { from, to, .. } => (
+            text::move_stopped(&view::place_name(state, from), &view::place_name(state, to)),
+            EventBody::MoveCancelled {
+                position: Some(outcome.position.clone()),
+                point: None,
+            },
+        ),
+        TravelKind::Free => (
+            text::point_move_stopped(outcome.point.x, outcome.point.y),
+            EventBody::MoveCancelled {
+                position: None,
+                point: Some(outcome.point),
+            },
+        ),
+    };
+    Ok(Change {
+        position: outcome.position,
+        body,
         text,
         timing: None,
         job: JobEffect::CancelArrival,

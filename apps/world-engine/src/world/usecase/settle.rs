@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{EventBody, StateVersion};
-use living_world_rules::movement::{arrival_checkpoint, current_move, roll_encounter};
+use living_world_rules::movement::{TravelKind, arrival_checkpoint, roll_encounter};
 
 use super::{encounter, text, view};
 use crate::clock::Clock;
@@ -36,25 +36,57 @@ pub(super) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTi
 
 /// 도착 확정: 위치를 목적지로, `state_version` + 1, `move_completed`, 조우가 나오면 `encounter_started`.
 fn arrive(state: &mut WorldState) {
-    let Ok(plan) = current_move(&state.map, &state.character.position) else {
-        // 취소·갱신된 이동의 낡은 예약: 할 일이 없다.
+    let Some(travel) = state.travel.take() else {
+        // 취소·조우로 이미 멈춘 이동의 낡은 예약: 할 일이 없다.
         return;
     };
-    let table = arrival_checkpoint(&plan)
-        .and_then(|checkpoint| roll_encounter(&plan, &checkpoint, &mut state.rng));
+    let table = arrival_checkpoint(&travel)
+        .and_then(|checkpoint| roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng));
     state.jobs.cancel(JobKind::EncounterCheck);
-    state.character.position = Position::AtNode {
-        location: plan.to.clone(),
+    let (position, location, point, text) = match &travel.kind {
+        TravelKind::Route { to, .. } => (
+            Position::AtNode {
+                location: to.clone(),
+            },
+            Some(to.clone()),
+            None,
+            text::move_completed(&view::place_name(state, to)),
+        ),
+        TravelKind::Free => {
+            let target = travel.destination();
+            // 장소 좌표에 정확히 닿으면 그 장소에 도착한 것이다 (이후 장소 이동을 이어 갈 수 있다).
+            match state
+                .map
+                .locations
+                .iter()
+                .find(|place| place.point == target)
+            {
+                Some(place) => (
+                    Position::AtNode {
+                        location: place.id.clone(),
+                    },
+                    Some(place.id.clone()),
+                    None,
+                    text::move_completed(&place.name),
+                ),
+                None => {
+                    let text = text::point_move_completed(target.x, target.y);
+                    (
+                        Position::AtPoint { point: target },
+                        None,
+                        Some(target),
+                        text,
+                    )
+                }
+            }
+        }
     };
+    state.character.position = position;
     state.state_version = StateVersion(state.state_version.0 + 1);
-    let text = text::move_completed(&view::place_name(state, &plan.to));
     state.events.append(
         state.state_version,
         text,
-        EventBody::MoveCompleted {
-            location: Some(plan.to),
-            point: None,
-        },
+        EventBody::MoveCompleted { location, point },
     );
     if let Some(table) = table {
         encounter::start_at_arrival(state, &table);

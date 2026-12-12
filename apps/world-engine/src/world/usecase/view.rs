@@ -1,10 +1,10 @@
 //! 상태를 응답 모양으로 읽는 도우미: 가능한 행동, 진행 중 이동.
 
 use living_world_domain::ids::LocationId;
-use living_world_domain::time::{GameTime, Position};
-use living_world_protocol::{ActionId, Movement};
+use living_world_domain::time::GameTime;
+use living_world_protocol::{ActionId, Movement, PathView};
 use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, available_actions};
-use living_world_rules::movement::{current_move, position_at};
+use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
 use crate::world::types::WorldState;
@@ -35,6 +35,7 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
 fn supported_id(option: &ActionOption) -> Option<ActionId> {
     match option {
         ActionOption::Move { .. } => Some(ActionId::MoveToLocation),
+        ActionOption::MovePoint => Some(ActionId::MoveToPoint),
         ActionOption::CancelMove => Some(ActionId::CancelMove),
         ActionOption::Army(ArmyOption::EnlistPending { .. })
         | ActionOption::Army(ArmyOption::ReleasePending { .. })
@@ -46,21 +47,24 @@ fn supported_id(option: &ActionOption) -> Option<ActionId> {
 }
 
 /// 이동 중이면 `now` 시점의 진행 지점을 담은 그 이동, 아니면 (정지 포함) `None`.
+/// 경로(`path`)는 노선 이동에도 한 구간짜리로 싣고, 노선 이동은 `route`·`from`·`to` 도 채운다.
 pub(super) fn movement_view(state: &WorldState, now: GameTime) -> Option<Movement> {
-    if !matches!(state.character.position, Position::OnRoute { .. }) {
-        return None;
-    }
-    let plan = current_move(&state.map, &state.character.position).ok()?;
-    let progress = position_at(&plan, now);
+    let travel = state.travel.as_ref()?;
+    let (route, from, to) = match &travel.kind {
+        TravelKind::Route { route, from, to } => {
+            (Some(route.clone()), Some(from.clone()), Some(to.clone()))
+        }
+        TravelKind::Free => (None, None, None),
+    };
     Some(Movement {
-        route: Some(plan.route),
-        from: Some(plan.from),
-        to: Some(plan.to),
-        path: None,
-        started_at_seconds: plan.departed_at,
-        arrives_at_seconds: plan.arrives_at,
-        progress: progress.fraction,
-        point: progress.point,
+        route,
+        from,
+        to,
+        path: Some(PathView::from(&travel.path)),
+        started_at_seconds: travel.departed_at,
+        arrives_at_seconds: travel.arrives_at(),
+        progress: travel.fraction(now),
+        point: travel.sample(now).point,
     })
 }
 

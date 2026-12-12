@@ -70,6 +70,7 @@ fn apply(
     }
     let change = match request.action_id {
         ActionId::MoveToLocation => moves::move_to(state, now.game_time, request),
+        ActionId::MoveToPoint => moves::move_to_point(state, now.game_time, request),
         ActionId::CancelMove => moves::cancel_move(state, now.game_time),
         other => Err(Rejection::new(
             ErrorCode::InvalidAction,
@@ -93,12 +94,16 @@ fn commit(
 ) -> ActionAccepted {
     state.character.position = change.position;
     match change.job {
-        JobEffect::ScheduleArrival(due) => {
+        JobEffect::StartTravel(travel) => {
             state.encounter = None;
-            state.jobs.schedule(due, JobKind::MoveArrival);
+            state
+                .jobs
+                .schedule(travel.arrives_at(), JobKind::MoveArrival);
+            state.travel = Some(travel);
             encounter::schedule_next_check(state, now.game_time);
         }
         JobEffect::CancelArrival => {
+            state.travel = None;
             state.jobs.cancel(JobKind::MoveArrival);
             state.jobs.cancel(JobKind::EncounterCheck);
         }

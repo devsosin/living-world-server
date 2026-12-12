@@ -8,6 +8,10 @@ impl From<&MoveError> for ErrorCode {
     fn from(error: &MoveError) -> ErrorCode {
         match error {
             MoveError::AlreadyMoving => ErrorCode::AlreadyMoving,
+            MoveError::Unreachable => ErrorCode::Unreachable,
+            MoveError::OutOfBounds | MoveError::AlreadyThere | MoveError::NotAtNode => {
+                ErrorCode::InvalidAction
+            }
             MoveError::NotMoving => ErrorCode::NotMoving,
             MoveError::NotAdjacent { .. } => ErrorCode::NotAdjacent,
             MoveError::UnknownLocation(_) => ErrorCode::TargetNotFound,

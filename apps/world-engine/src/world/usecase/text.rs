@@ -4,6 +4,18 @@ pub(super) fn move_started(from: &str, to: &str) -> String {
     format!("{from} 을(를) 떠나 {to} (으)로 향한다.")
 }
 
+pub(super) fn point_move_started(x: f64, y: f64) -> String {
+    format!("지도 위 ({x:.1}, {y:.1}) 지점으로 향한다.")
+}
+
+pub(super) fn point_move_stopped(x: f64, y: f64) -> String {
+    format!("({x:.1}, {y:.1}) 지점에서 걸음을 멈췄다.")
+}
+
+pub(super) fn point_move_completed(x: f64, y: f64) -> String {
+    format!("({x:.1}, {y:.1}) 지점에 도착했다.")
+}
+
 pub(super) fn move_stopped(from: &str, to: &str) -> String {
     format!("{from} 에서 {to} 로 가던 길 위에서 걸음을 멈췄다.")
 }
