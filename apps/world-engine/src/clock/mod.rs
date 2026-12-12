@@ -26,6 +26,12 @@ pub struct ClockReading {
 /// 월드 시계. 상태를 바꾸는 코드는 시각을 이 trait 으로만 얻는다.
 pub trait Clock: Send + Sync + Debug {
     fn now(&self) -> ClockReading;
+
+    /// 게임 시각을 멈춘다 (전투 중). 멈출 수 없는 시계는 아무것도 하지 않는다.
+    fn pause(&self) {}
+
+    /// 멈춘 자리의 게임 시각에서 다시 흐르게 한다.
+    fn resume(&self) {}
 }
 
 #[cfg(test)]

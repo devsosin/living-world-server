@@ -6,7 +6,7 @@ use axum::response::Response;
 use living_world_protocol::EventSeq;
 use serde::Deserialize;
 
-use super::session;
+use super::session::{self, Joined};
 use crate::app::AppState;
 use crate::world::WorldError;
 
@@ -24,7 +24,20 @@ pub(super) async fn subscribe(
 ) -> Result<Response, WorldError> {
     let store = app.world(&world_id)?.clone();
     let clock = app.clock();
+    let battles = app.battles().clone();
     let shutdown = app.shutdown_signal();
     let resume = query.resume_from.map(EventSeq);
-    Ok(upgrade.on_upgrade(move |socket| session::run(socket, store, clock, shutdown, resume)))
+    Ok(upgrade.on_upgrade(move |socket| {
+        session::run(
+            socket,
+            Joined {
+                world_id,
+                store,
+                clock,
+                battles,
+            },
+            shutdown,
+            resume,
+        )
+    }))
 }

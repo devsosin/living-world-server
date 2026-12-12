@@ -7,11 +7,12 @@ use std::sync::Arc;
 
 use axum::Router;
 use living_world_domain::world::{WorldError as StaticWorldError, static_world};
-use living_world_protocol::BattleMessage;
+use living_world_protocol::{BattleMessage, BattleStartInfo};
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
 
+use crate::battle::{self, BattleRegistry, StartBattle};
 use crate::clock::{Clock, ScaledClock};
 use crate::config::Config;
 use crate::health;
@@ -23,6 +24,7 @@ use crate::ws;
 pub struct AppState {
     worlds: Arc<HashMap<String, WorldStore>>,
     clock: Arc<dyn Clock>,
+    battles: BattleRegistry,
     shutdown: Arc<watch::Sender<bool>>,
 }
 
@@ -32,6 +34,7 @@ impl AppState {
         AppState {
             worlds: Arc::new(worlds),
             clock,
+            battles: BattleRegistry::new(),
             shutdown: Arc::new(watch::channel(false).0),
         }
     }
@@ -53,13 +56,32 @@ impl AppState {
             .ok_or_else(|| WorldError::NotFound(id.to_owned()))
     }
 
-    /// 월드의 구독자에게 전투 프레임·스냅샷을 보낸다 (`seq` 없음, 재전송 없음; 전투 런타임은 server#18).
+    /// 월드의 구독자에게 전투 프레임·스냅샷을 보낸다 (`seq` 없음, 재전송 없음; 틱 루프는 `battle` 모듈이 낸다).
     ///
     /// # Errors
     /// 월드가 없으면 `WorldError::NotFound`.
     pub fn publish_battle(&self, world_id: &str, message: BattleMessage) -> Result<(), WorldError> {
         self.world(world_id)?.publish_battle(message);
         Ok(())
+    }
+
+    /// 월드에서 전투를 시작한다: `battle_started` 이벤트, 월드 시계 정지, 틱 루프 기동.
+    /// 끝나면 `battle_ended` 이벤트와 함께 시계가 재개되고 `StartBattle::on_end` 훅이 불린다
+    /// (조우 연결·보상 반영은 server#13). tokio 런타임 안에서 부른다.
+    ///
+    /// # Errors
+    /// 월드가 없거나, 이미 전투 중이거나, 참가자가 올바르지 않으면 `WorldError`.
+    pub async fn start_battle(
+        &self,
+        world_id: &str,
+        request: StartBattle,
+    ) -> Result<BattleStartInfo, WorldError> {
+        let store = self.world(world_id)?;
+        battle::start(world_id, store, self.clock(), &self.battles, request).await
+    }
+
+    pub(crate) fn battles(&self) -> &BattleRegistry {
+        &self.battles
     }
 
     /// 종료 시작을 알린다: 열린 WebSocket 은 close 프레임을 보내고 끝난다.

@@ -76,6 +76,14 @@ impl ScaledClock {
 }
 
 impl Clock for ScaledClock {
+    fn pause(&self) {
+        ScaledClock::pause(self);
+    }
+
+    fn resume(&self) {
+        ScaledClock::resume(self);
+    }
+
     fn now(&self) -> ClockReading {
         let anchor = *self.lock();
         ClockReading {
