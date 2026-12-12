@@ -32,19 +32,6 @@ impl Vec2 {
             self.y + (target.y - self.y) * k,
         )
     }
-
-    /// `threat` 에서 멀어지는 쪽으로 `step` 만큼. 겹쳐 있으면 `fallback_dx` 방향(±1)으로 간다.
-    pub fn step_away(self, threat: Vec2, step: f64, fallback_dx: f64) -> Vec2 {
-        let dist = self.distance(threat);
-        if dist <= RANGE_EPSILON {
-            return Vec2::new(self.x + fallback_dx * step, self.y);
-        }
-        let k = step / dist;
-        Vec2::new(
-            self.x + (self.x - threat.x) * k,
-            self.y + (self.y - threat.y) * k,
-        )
-    }
 }
 
 impl BattleConfig {
@@ -54,6 +41,20 @@ impl BattleConfig {
             p.x.clamp(0.0, self.map_width),
             p.y.clamp(0.0, self.map_height),
         )
+    }
+
+    /// 점에서 가장 가까운 맵 경계 위의 점 (후퇴 방향). 같으면 왼쪽·오른쪽·위·아래 순.
+    pub fn nearest_edge_point(&self, p: Vec2) -> Vec2 {
+        let candidates = [
+            (p.x, Vec2::new(0.0, p.y)),
+            (self.map_width - p.x, Vec2::new(self.map_width, p.y)),
+            (p.y, Vec2::new(p.x, 0.0)),
+            (self.map_height - p.y, Vec2::new(p.x, self.map_height)),
+        ];
+        candidates
+            .into_iter()
+            .fold(candidates[0], |best, c| if c.0 < best.0 { c } else { best })
+            .1
     }
 
     /// 맵 경계에서 도주 구역 폭 안쪽(경계 포함)인지.

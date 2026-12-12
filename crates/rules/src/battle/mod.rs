@@ -2,7 +2,6 @@
 //! 결과가 같다. 전투 시간은 월드 시계에 반영하지 않으며 틱 번호로만 센다.
 //! 플레이어 입력은 `input`(검증)·`direct`(적용), 테이밍 판정은 `tame`, 실행(엔진·워커)은 server#18 이 이 코어를 호출한다.
 
-mod ai;
 mod attack;
 mod config;
 pub mod constants;
@@ -12,6 +11,7 @@ mod events;
 mod geometry;
 mod input;
 mod outcome;
+mod policy;
 mod replay;
 mod skills;
 mod state;
@@ -28,6 +28,7 @@ pub use input::{Accepted, BattleCommand, CommandError, validate_command};
 pub use outcome::{
     BattleOutcome, BattleReward, DefeatPenalty, RewardLedger, experience_after_defeat,
 };
+pub use policy::{AutoPolicy, TargetRule};
 pub use replay::replay;
 pub use skills::{Ability, AbilityCooldown, AbilitySpec, Cooldowns, fireball_damage};
 pub use state::{BattleState, Combatant, start_battle};
