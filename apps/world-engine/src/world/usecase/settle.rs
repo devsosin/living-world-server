@@ -70,7 +70,7 @@ fn arrive(state: &mut WorldState) {
                     text::move_completed(&place.name),
                 ),
                 None => {
-                    let text = text::point_move_completed(target.x, target.y);
+                    let text = text::point_move_completed(&view::point_phrase(state, target));
                     (
                         Position::AtPoint { point: target },
                         None,

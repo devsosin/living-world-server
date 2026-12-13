@@ -2,6 +2,9 @@
 //! 전투 요약은 두 줄이다: 한 줄 요약, 그리고 판정 수치 한 줄.
 
 use living_world_protocol::{BattleEndInfo, BattleResult, BattleSide};
+use living_world_rules::battle::constants::TICKS_PER_SECOND;
+
+use super::josa::{attach, eul_reul, euro, i_ga, wa_gwa};
 
 /// 전투 종료 이벤트 문장. `enemy` 는 조우 상대의 이름이다.
 pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str) -> String {
@@ -10,7 +13,7 @@ pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str) -> String {
 
 fn summary(end: &BattleEndInfo, enemy: &str) -> String {
     if !end.tamed.is_empty() {
-        return format!("{enemy} 을(를) 길들였다.");
+        return format!("{} 길들였다.", attach(enemy, eul_reul));
     }
     match &end.result {
         BattleResult::Victory {
@@ -20,16 +23,19 @@ fn summary(end: &BattleEndInfo, enemy: &str) -> String {
         } => {
             if *experience == 0 && *gold == 0 && drops.is_empty() {
                 // 상대가 달아났거나 틱 상한에서 살아 있었다: 쓰러뜨린 적이 없으면 보상도 없다.
-                format!("{enemy} 을(를) 물리쳤지만 얻은 것은 없다.")
+                format!("{} 물리쳤지만 얻은 것은 없다.", attach(enemy, eul_reul))
             } else {
-                format!("{enemy} 을(를) 쓰러뜨렸다. 경험치 +{experience}, 골드 +{gold}.")
+                format!(
+                    "{} 쓰러뜨렸다. 경험치 +{experience}, 골드 +{gold}.",
+                    attach(enemy, eul_reul)
+                )
             }
         }
         BattleResult::Defeat { .. } => {
-            format!("{enemy} 에게 쓰러져 성문으로 후송됐다.")
+            format!("{enemy}에게 쓰러져 성문으로 후송됐다.")
         }
-        BattleResult::Fled => format!("{enemy} 에게서 달아났다. 얻은 것은 없다."),
-        BattleResult::Draw => format!("{enemy} 와(과) 결판을 내지 못하고 물러섰다."),
+        BattleResult::Fled => format!("{enemy}에게서 달아났다. 얻은 것은 없다."),
+        BattleResult::Draw => format!("{} 결판을 내지 못하고 물러섰다.", attach(enemy, wa_gwa)),
     }
 }
 
@@ -42,7 +48,10 @@ fn numbers(end: &BattleEndInfo) -> String {
     let (dealt, taken) = allied.fold((0, 0), |(dealt, taken), record| {
         (dealt + record.damage_dealt, taken + record.damage_taken)
     });
-    let base = format!("{}틱 · 준 피해 {dealt} · 받은 피해 {taken}", end.tick);
+    let base = format!(
+        "{} · 준 피해 {dealt} · 받은 피해 {taken}",
+        seconds(end.tick)
+    );
     match &end.result {
         BattleResult::Defeat {
             hp_recovery_ratio,
@@ -58,29 +67,43 @@ fn numbers(end: &BattleEndInfo) -> String {
     }
 }
 
+/// 틱을 초로 환산한다 (소수 첫째 자리 반올림, 예 "7.0초").
+fn seconds(tick: u32) -> String {
+    format!("{:.1}초", f64::from(tick) / f64::from(TICKS_PER_SECOND))
+}
+
 fn percent(ratio: f64) -> u32 {
     (ratio * 100.0).round() as u32
 }
 
 /// 편입 문장 (부대 사용 슬롯 수 포함).
 pub(super) fn unit_enlisted(name: &str, used: usize, capacity: usize) -> String {
-    format!("{name} 이(가) 부대에 합류했다.\n부대 {used}/{capacity}")
+    format!(
+        "{} 부대에 합류했다.\n부대 {used}/{capacity}",
+        attach(name, i_ga)
+    )
 }
 
 pub(super) fn tamed_pending(name: &str, held: usize, limit: usize) -> String {
-    format!("{name} 을(를) 길들였지만 부대가 가득 차 보류했다.\n보류 {held}/{limit}")
+    format!(
+        "{} 길들였지만 부대가 가득 차 보류했다.\n보류 {held}/{limit}",
+        attach(name, eul_reul)
+    )
 }
 
 pub(super) fn pending_auto_released(name: &str, limit: usize) -> String {
-    format!("보류가 가득 차 {name} 을(를) 자연으로 돌려보냈다.\n보류 상한 {limit}")
+    format!(
+        "보류가 가득 차 {} 자연으로 돌려보냈다.\n보류 상한 {limit}",
+        attach(name, eul_reul)
+    )
 }
 
 pub(super) fn unit_released(name: &str) -> String {
-    format!("{name} 을(를) 방생했다.")
+    format!("{} 방생했다.", attach(name, eul_reul))
 }
 
 pub(super) fn tactic_set(label: &str) -> String {
-    format!("부대 전술을 {label} (으)로 정했다.")
+    format!("부대 전술을 {} 정했다.", attach(label, euro))
 }
 
 #[cfg(test)]
@@ -117,7 +140,7 @@ mod tests {
         };
         assert_eq!(
             battle_ended(&end(victory), "늑대"),
-            "늑대 을(를) 쓰러뜨렸다. 경험치 +30, 골드 +5.\n35틱 · 준 피해 33 · 받은 피해 4"
+            "늑대를 쓰러뜨렸다. 경험치 +30, 골드 +5.\n7.0초 · 준 피해 33 · 받은 피해 4"
         );
     }
 

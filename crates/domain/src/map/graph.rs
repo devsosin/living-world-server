@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::terrain::TerrainGrid;
-use super::types::{Location, Region, Route};
+use super::types::{Location, MapPoint, Region, Route};
 use crate::ids::{LocationId, RouteId};
 
 /// 노드·간선 그래프로 된 정적 지도.
@@ -21,6 +21,14 @@ impl GameMap {
     /// ID 로 장소를 찾는다.
     pub fn location(&self, id: &LocationId) -> Option<&Location> {
         self.locations.iter().find(|location| &location.id == id)
+    }
+
+    /// `point` 에서 가장 가까운 장소와 그 직선 거리 (km). 장소가 없으면 `None`.
+    pub fn nearest_location(&self, point: MapPoint) -> Option<(&Location, f64)> {
+        self.locations
+            .iter()
+            .map(|location| (location, location.point.distance(point)))
+            .min_by(|(_, a), (_, b)| a.total_cmp(b))
     }
 
     /// ID 로 경로를 찾는다.
