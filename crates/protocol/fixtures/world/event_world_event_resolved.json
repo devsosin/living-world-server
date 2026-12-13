@@ -1,0 +1,12 @@
+{
+  "seq": 40,
+  "state_version": 1270,
+  "text": "오크의 식량난이 해소되었다.",
+  "kind": "world_event_resolved",
+  "payload": {
+    "event": { "id": "evt_1", "template": "orc_food_shortage", "state": "resolved", "region_id": "gray_borderlands",
+      "factions": ["redfang_orcs"], "title": "오크 식량난",
+      "deadline_game_seconds": 63500000, "progress": 1.0, "my_contribution": { "amount": 30 } },
+    "outcome": "success"
+  }
+}

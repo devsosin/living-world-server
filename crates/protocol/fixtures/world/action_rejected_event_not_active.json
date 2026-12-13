@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "EVENT_NOT_ACTIVE",
+  "message": "진행 중인 사건이 아니다",
+  "state_version": 1270
+}

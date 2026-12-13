@@ -1,0 +1,11 @@
+{
+  "seq": 30,
+  "state_version": 1260,
+  "text": "회색 협곡에서 오크의 식량난이 시작되었다.",
+  "kind": "world_event_started",
+  "payload": {
+    "event": { "id": "evt_1", "template": "orc_food_shortage", "state": "active", "region_id": "gray_borderlands",
+      "factions": ["redfang_orcs"], "title": "오크 식량난",
+      "deadline_game_seconds": 63500000, "progress": 0.0, "my_contribution": null }
+  }
+}

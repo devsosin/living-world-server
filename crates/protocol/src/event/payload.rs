@@ -1,7 +1,7 @@
 //! 이벤트 본문: `kind` 와 `payload` 가 한 열거형으로 묶인다.
 
 use living_world_domain::EntityId;
-use living_world_domain::ids::{LocationId, RouteId};
+use living_world_domain::ids::{FactionId, LocationId, RegionId, RouteId};
 use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::path::PathView;
 use crate::snapshot::Encounter;
+use crate::world::{
+    WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome, WorldEventSummary,
+};
 
 /// `{"kind": "...", "payload": {...}}` 로 직렬화된다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -61,6 +64,39 @@ pub enum EventBody {
     /// 전투 시작. 이후 프레임은 이벤트가 아니다 (`BattleMessage`).
     BattleStarted(BattleStartInfo),
     BattleEnded(BattleEndInfo),
+    /// 사건 시작.
+    WorldEventStarted {
+        event: WorldEventSummary,
+    },
+    /// 사건 진행도·상태 갱신.
+    WorldEventUpdated {
+        event: WorldEventSummary,
+    },
+    /// 사건 종료.
+    WorldEventResolved {
+        event: WorldEventSummary,
+        outcome: WorldEventOutcome,
+    },
+    /// 지역 통제권이 바뀌었다. `cause` 는 원인 사건 ID.
+    TerritoryChanged {
+        region_id: RegionId,
+        from: FactionId,
+        to: FactionId,
+        cause: Option<WorldEventId>,
+    },
+    /// 국경전 단계 보고. `text` 는 서버 템플릿 문장이다.
+    WarReport {
+        event_id: WorldEventId,
+        /// 단계 번호.
+        phase: u32,
+        sides: Vec<WarSide>,
+        /// 전선 위치 0~1.
+        front: f64,
+        status: WarStatus,
+        /// `status: ended` 일 때만.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outcome: Option<WarOutcome>,
+    },
 }
 
 /// `StateChanged` 의 원인.

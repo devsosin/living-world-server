@@ -4,7 +4,7 @@ mod mode;
 mod preview;
 mod view;
 
-pub use mode::MoveMode;
+pub use mode::{MoveMode, UnsupportedMode};
 pub use preview::{PathPreview, PathPreviewQuery, PathPreviewResponse};
 pub use view::{PathSegment, PathView};
 

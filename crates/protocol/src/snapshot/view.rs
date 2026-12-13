@@ -10,6 +10,7 @@ use super::encounter::Encounter;
 use super::movement::Movement;
 use crate::action::ActionId;
 use crate::version::{EventSeq, StateVersion};
+use crate::world::WorldView;
 
 /// 이 플레이어가 보는 확정 상태 전체.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,4 +33,7 @@ pub struct Snapshot {
     pub encounter: Option<Encounter>,
     /// 지금 요청할 수 있는 행동.
     pub available_actions: Vec<ActionId>,
+    /// PHASE 1 세계 소식. 없으면 생략(PHASE 0 서버).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world: Option<WorldView>,
 }

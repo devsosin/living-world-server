@@ -4,7 +4,7 @@
 use living_world_domain::ids::LocationId;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{ActionRequest, ErrorCode, EventBody, PathView};
-use living_world_rules::movement::{self, MoveError, Travel, TravelKind};
+use living_world_rules::movement::{self, MoveError, MovementMode, Travel, TravelKind};
 use living_world_rules::state::Engagement;
 
 use super::change::{Change, JobEffect, Rejection};
@@ -42,7 +42,8 @@ pub(super) fn move_to_point(
     let target = request
         .target
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target(좌표)이 필요하다"))?;
-    let mode = request.mode.unwrap_or_default().into();
+    let mode = MovementMode::try_from(request.mode.unwrap_or_default())
+        .map_err(|_| Rejection::new(ErrorCode::InvalidAction, "달리기는 아직 지원하지 않는다"))?;
     let travel = movement::plan_free_move(
         &state.map,
         &state.character,

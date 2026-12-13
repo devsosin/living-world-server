@@ -15,6 +15,7 @@ pub mod job;
 pub mod path;
 pub mod snapshot;
 mod version;
+pub mod world;
 
 pub use action::{ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse};
 pub use battle::{
@@ -30,3 +31,7 @@ pub use path::{
 };
 pub use snapshot::{Encounter, Movement, Snapshot, WorldClock};
 pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};
+pub use world::{
+    ContributionKind, ContributionView, FactionView, TerritoryView, WarOutcome, WarSide, WarStatus,
+    WorldEventId, WorldEventOutcome, WorldEventState, WorldEventSummary, WorldView,
+};

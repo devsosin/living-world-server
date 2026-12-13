@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::id::ActionId;
 use crate::path::MoveMode;
 use crate::version::{IdempotencyKey, StateVersion};
+use crate::world::ContributionKind;
 
 /// `POST /worlds/{world_id}/actions` 본문.
 ///
@@ -25,6 +26,12 @@ pub struct ActionRequest {
     /// `move_to_point` 만 쓴다: 이동 수단. 생략하면 `walk`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<MoveMode>,
+    /// `contribute_event` 만 쓴다: 기여 종류. 생략하면 서버가 사건 템플릿 기본값을 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ContributionKind>,
+    /// `contribute_event` 만 쓴다: 기여량.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount: Option<u32>,
     pub expected_state_version: StateVersion,
     pub idempotency_key: IdempotencyKey,
 }

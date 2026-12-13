@@ -1,0 +1,17 @@
+{
+  "seq": 49,
+  "state_version": 1279,
+  "text": "국경전이 끝났다. 왕국이 협곡을 점령했다.",
+  "kind": "war_report",
+  "payload": {
+    "event_id": "evt_3",
+    "phase": 4,
+    "sides": [
+      { "faction": "arden_kingdom", "troops": 480, "morale": 65, "losses": 120 },
+      { "faction": "redfang_orcs", "troops": 210, "morale": 20, "losses": 190 }
+    ],
+    "front": 0.9,
+    "status": "ended",
+    "outcome": "occupied"
+  }
+}

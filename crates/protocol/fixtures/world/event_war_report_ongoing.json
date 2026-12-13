@@ -1,0 +1,16 @@
+{
+  "seq": 45,
+  "state_version": 1275,
+  "text": "국경전 2단계: 전선이 협곡 쪽으로 밀렸다.",
+  "kind": "war_report",
+  "payload": {
+    "event_id": "evt_3",
+    "phase": 2,
+    "sides": [
+      { "faction": "arden_kingdom", "troops": 540, "morale": 70, "losses": 60 },
+      { "faction": "redfang_orcs", "troops": 350, "morale": 55, "losses": 50 }
+    ],
+    "front": 0.4,
+    "status": "ongoing"
+  }
+}
