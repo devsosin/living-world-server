@@ -18,6 +18,9 @@ mod settle;
 mod snapshot;
 mod subscribe;
 mod text;
+mod travel_log;
+mod travel_text;
+mod travel_triggers;
 mod view;
 
 pub(super) use act::{act, malformed};

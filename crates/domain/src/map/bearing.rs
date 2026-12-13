@@ -38,6 +38,13 @@ impl Bearing {
         Bearing::CLOCKWISE[sector % Bearing::CLOCKWISE.len()]
     }
 
+    /// 두 방위 사이의 45° 단위 차이 (0 같은 방향 ~ 4 정반대).
+    pub fn turns_between(self, other: Bearing) -> u8 {
+        let index = |b: Bearing| Bearing::CLOCKWISE.iter().position(|c| *c == b).unwrap_or(0) as i8;
+        let diff = (index(self) - index(other)).rem_euclid(8);
+        diff.min(8 - diff) as u8
+    }
+
     /// 서술에 쓰는 한글 이름 ("북동").
     pub fn korean(self) -> &'static str {
         match self {
@@ -70,5 +77,8 @@ mod tests {
         assert_eq!(at(20.0, 30.0), Bearing::W);
         assert_eq!(at(20.0, 20.0), Bearing::Nw);
         assert_eq!(Bearing::Ne.korean(), "북동");
+        assert_eq!(Bearing::N.turns_between(Bearing::Nw), 1);
+        assert_eq!(Bearing::N.turns_between(Bearing::S), 4);
+        assert_eq!(Bearing::E.turns_between(Bearing::E), 0);
     }
 }

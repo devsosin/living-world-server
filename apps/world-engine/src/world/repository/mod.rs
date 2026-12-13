@@ -7,6 +7,7 @@ mod initial;
 mod jobs;
 mod nearby;
 mod store;
+mod travel_log;
 
 pub use catalog::Catalog;
 pub use events::EventLog;
@@ -15,6 +16,7 @@ pub use initial::{builtin_state, initial_state, playable_state};
 pub use jobs::{JobKind, JobQueue};
 pub use nearby::NearbyBus;
 pub use store::WorldStore;
+pub use travel_log::TravelLog;
 
 #[cfg(test)]
 mod tests;

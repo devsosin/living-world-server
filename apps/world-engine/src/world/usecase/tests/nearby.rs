@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use living_world_domain::time::GameTime;
-use living_world_protocol::{EventSeq, NearbyMessage, NearbyView, Snapshot};
+use living_world_protocol::{EventBody, EventSeq, NearbyMessage, NearbyView, Snapshot};
 use tokio::sync::broadcast::Receiver;
 
 use super::fixture::{Fixture, START, fixture, go};
@@ -62,7 +62,7 @@ async fn starting_a_move_publishes_once_with_the_snapshot_content() {
 }
 
 #[tokio::test]
-async fn publishing_changes_neither_version_nor_seq_nor_the_log() {
+async fn publishing_changes_neither_version_nor_the_state_log() {
     let f = fixture();
     let mut rx = listen(&f).await;
     start_long_walk(&f).await;
@@ -71,8 +71,11 @@ async fn publishing_changes_neither_version_nor_seq_nor_the_log() {
         .run(|s| {
             (
                 s.state_version,
-                s.events.last_seq(),
-                s.events.since(EventSeq(0)).len(),
+                s.events
+                    .since(EventSeq(0))
+                    .iter()
+                    .filter(|e| !matches!(e.body, EventBody::Narration(_)))
+                    .count(),
             )
         })
         .await
@@ -85,8 +88,11 @@ async fn publishing_changes_neither_version_nor_seq_nor_the_log() {
         .run(|s| {
             (
                 s.state_version,
-                s.events.last_seq(),
-                s.events.since(EventSeq(0)).len(),
+                s.events
+                    .since(EventSeq(0))
+                    .iter()
+                    .filter(|e| !matches!(e.body, EventBody::Narration(_)))
+                    .count(),
             )
         })
         .await

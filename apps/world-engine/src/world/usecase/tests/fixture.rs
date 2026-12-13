@@ -49,8 +49,10 @@ impl Fixture {
             .run(|state| state.events.since(EventSeq(0)))
             .await
             .unwrap();
+        // 서술(`narration`)은 상태 변경이 아니라 따로 시험한다 (`travel`).
         events
             .iter()
+            .filter(|event| !matches!(event.body, EventBody::Narration(_)))
             .map(|event| match event.body {
                 EventBody::MoveStarted { .. } => "started",
                 EventBody::MoveCompleted { .. } => "completed",
