@@ -1,6 +1,7 @@
 //! 상태를 응답 모양으로 읽는 도우미: 가능한 행동, 진행 중 이동.
 
 use living_world_domain::ids::LocationId;
+use living_world_domain::map::MapPoint;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{ActionId, Movement, PathView};
 use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, available_actions};
@@ -8,6 +9,9 @@ use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
 use crate::world::types::WorldState;
+
+/// 이 거리(km) 안이면 "근처" 라고만 말한다.
+const NEAR_KM: f64 = 1.0;
 
 /// 이 엔진이 지금 처리하는 행동 중, 지금 요청할 수 있는 것 (중복 없이 후보 순서대로).
 /// 조우 뒤 전투가 시작되기 전(`engaging`)과 전투 중에는 월드 행동을 모두 거절하므로 비워 둔다.
@@ -80,4 +84,60 @@ pub(super) fn place_name(state: &WorldState, id: &LocationId) -> String {
         .map
         .location(id)
         .map_or_else(|| id.0.clone(), |location| location.name.clone())
+}
+
+/// 지도 위 지점을 말로 옮긴다: 가장 가까운 장소 이름 + 8방위 + 반올림한 km 거리.
+/// 1 km 미만이면 "<장소> 근처", 장소가 없는 지도면 "지도 위 한 지점".
+pub(super) fn point_phrase(state: &WorldState, point: MapPoint) -> String {
+    let Some((place, distance)) = state.map.nearest_location(point) else {
+        return "지도 위 한 지점".to_owned();
+    };
+    if distance < NEAR_KM {
+        return format!("{} 근처", place.name);
+    }
+    let direction = compass(place.point, point);
+    format!("{} {direction}쪽 {}km 지점", place.name, distance.round())
+}
+
+/// `from` 에서 본 `to` 의 방위. 지도는 화면 좌표라 y 가 작은 쪽이 북쪽이다.
+fn compass(from: MapPoint, to: MapPoint) -> &'static str {
+    const NAMES: [&str; 8] = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+    let degrees = (to.x - from.x).atan2(from.y - to.y).to_degrees();
+    let sector = (degrees / 45.0).round().rem_euclid(8.0) as usize;
+    NAMES[sector % NAMES.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::repository::builtin_state;
+
+    #[test]
+    fn compass_points_north_toward_smaller_y() {
+        let origin = MapPoint { x: 30.0, y: 30.0 };
+        let at = |x: f64, y: f64| compass(origin, MapPoint { x, y });
+        assert_eq!(at(30.0, 20.0), "북");
+        assert_eq!(at(40.0, 20.0), "북동");
+        assert_eq!(at(40.0, 30.0), "동");
+        assert_eq!(at(40.0, 40.0), "남동");
+        assert_eq!(at(30.0, 40.0), "남");
+        assert_eq!(at(20.0, 40.0), "남서");
+        assert_eq!(at(20.0, 30.0), "서");
+        assert_eq!(at(20.0, 20.0), "북서");
+    }
+
+    #[test]
+    fn a_point_is_phrased_relative_to_the_nearest_place_without_coordinates() {
+        let state = builtin_state().unwrap();
+        let place = state.map.locations[0].clone();
+        let near = point_phrase(&state, place.point);
+        assert_eq!(near, format!("{} 근처", place.name));
+        let far = MapPoint {
+            x: place.point.x + 5.0,
+            y: place.point.y,
+        };
+        let text = point_phrase(&state, far);
+        assert!(text.ends_with("km 지점"), "{text}");
+        assert!(!text.contains('(') && !text.contains(','), "{text}");
+    }
 }

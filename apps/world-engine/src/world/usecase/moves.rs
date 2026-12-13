@@ -68,7 +68,7 @@ fn started(state: &WorldState, travel: Travel) -> Change {
         TravelKind::Free => {
             let target = travel.destination();
             (
-                text::point_move_started(target.x, target.y),
+                text::point_move_started(&view::point_phrase(state, target)),
                 None,
                 None,
                 None,
@@ -110,7 +110,7 @@ pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, R
             },
         ),
         TravelKind::Free => (
-            text::point_move_stopped(outcome.point.x, outcome.point.y),
+            text::point_move_stopped(&view::point_phrase(state, outcome.point)),
             EventBody::MoveCancelled {
                 position: None,
                 point: Some(outcome.point),

@@ -162,3 +162,18 @@ fn region_at_falls_back_to_nearest_location_without_areas() {
     let region = map.region_at(MapPoint { x: 7.0, y: 3.0 }).expect("region");
     assert_eq!(region.id, RegionId::new("r"));
 }
+
+#[test]
+fn nearest_location_gives_the_closest_place_and_its_distance() {
+    let map = line_map();
+    let (place, distance) = map.nearest_location(MapPoint { x: 13.0, y: 4.0 }).unwrap();
+    assert_eq!(place.id, LocationId::new("b"));
+    assert!((distance - 5.0).abs() < 1e-9);
+}
+
+#[test]
+fn nearest_location_of_an_empty_map_is_none() {
+    let mut map = line_map();
+    map.locations.clear();
+    assert!(map.nearest_location(MapPoint { x: 1.0, y: 1.0 }).is_none());
+}

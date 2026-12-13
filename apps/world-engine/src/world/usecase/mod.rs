@@ -7,6 +7,7 @@ mod change;
 mod emit;
 mod encounter;
 mod engage;
+mod josa;
 mod moves;
 mod narration;
 mod outcome;
