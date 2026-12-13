@@ -5,6 +5,7 @@ mod events;
 mod idempotency;
 mod initial;
 mod jobs;
+mod nearby;
 mod store;
 
 pub use catalog::Catalog;
@@ -12,6 +13,7 @@ pub use events::EventLog;
 pub use idempotency::{IdempotencyLog, Lookup};
 pub use initial::{builtin_state, initial_state, playable_state};
 pub use jobs::{JobKind, JobQueue};
+pub use nearby::NearbyBus;
 pub use store::WorldStore;
 
 #[cfg(test)]

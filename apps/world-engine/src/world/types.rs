@@ -5,6 +5,7 @@ use std::sync::Arc;
 use living_world_domain::character::Character;
 use living_world_domain::ids::LocationId;
 use living_world_domain::map::GameMap;
+use living_world_domain::roamer::Roamer;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use living_world_protocol::{BattleId, Encounter, StateVersion};
@@ -14,7 +15,7 @@ use living_world_rules::movement::Travel;
 use living_world_rules::random::SeededRandom;
 use tokio::sync::Notify;
 
-use super::repository::{Catalog, EventLog, IdempotencyLog, JobQueue};
+use super::repository::{Catalog, EventLog, IdempotencyLog, JobQueue, NearbyBus};
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
@@ -57,4 +58,10 @@ pub struct WorldState {
     pub engaging: bool,
     /// 전투 뒤 조우 쿨다운이 풀리는 게임 시각 (D-006). 그 전까지 이동 중 조우 판정을 건너뛴다.
     pub encounter_cooldown_until: Option<GameTime>,
+    /// 배회 개체 (D-010): 정의와 생존 상태(`respawn_at`)만 든다. 위치는 `world_seed` 와 게임 시각에서 계산한다.
+    pub roamers: Vec<Roamer>,
+    /// 개체 위치·지각 계산용 월드 시드 (같은 시드·같은 시각이면 같은 주변).
+    pub world_seed: u64,
+    /// 주변 갱신 발행 장부 (비버전 메시지).
+    pub nearby: NearbyBus,
 }

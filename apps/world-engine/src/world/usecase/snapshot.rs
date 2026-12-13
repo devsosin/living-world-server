@@ -5,7 +5,7 @@ use std::sync::Arc;
 use living_world_protocol::{Snapshot, WorldClock};
 
 use super::settle::settle_due;
-use super::view;
+use super::{nearby, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::WorldStore;
@@ -44,6 +44,6 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         encounter: state.encounter.clone(),
         available_actions: view::available_ids(state, now.game_time),
         world: None,
-        nearby: None,
+        nearby: nearby::view(state, now.game_time),
     }
 }

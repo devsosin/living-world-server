@@ -6,12 +6,12 @@ use std::sync::Arc;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
-use living_world_protocol::{BattleMessage, EventSeq, WorldEvent};
+use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, WorldEvent};
 use tokio::sync::{broadcast, watch};
 use tokio::time::{Instant, interval, timeout};
 
 use super::constants::{CLOSE_GOING_AWAY, CLOSE_POLICY, PING_INTERVAL, PONG_TIMEOUT, RESUME_WAIT};
-use super::frame::{ClientMessage, encode_battle, encode_event, encode_snapshot};
+use super::frame::{ClientMessage, encode_battle, encode_event, encode_nearby, encode_snapshot};
 use super::outbound::{Outbound, Queued};
 use crate::battle::{self, BattleRegistry};
 use crate::clock::Clock;
@@ -64,6 +64,12 @@ pub async fn run(
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
     };
+    if let Some(text) = subscription.nearby_now.as_ref().and_then(encode_nearby)
+        && !outbound.push_wait(Message::text(text)).await
+    {
+        outbound.close(CLOSE_POLICY, "slow consumer").await;
+        return;
+    }
     if !deliver_battle_snapshot(&outbound, &battles, &world_id).await {
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
@@ -74,6 +80,7 @@ pub async fn run(
         &mut shutdown,
         subscription.live,
         subscription.battle,
+        subscription.nearby,
     )
     .await;
     match ending {
@@ -141,6 +148,7 @@ async fn pump(
     shutdown: &mut watch::Receiver<bool>,
     mut live: broadcast::Receiver<WorldEvent>,
     mut battle: broadcast::Receiver<BattleMessage>,
+    mut nearby: broadcast::Receiver<NearbyMessage>,
 ) -> Ending {
     let mut ping = interval(PING_INTERVAL);
     let mut last_seen = Instant::now();
@@ -157,6 +165,12 @@ async fn pump(
                 // 전투 프레임은 재전송 대상이 아니다: 놓치면 다음 프레임·스냅샷이 메운다.
                 Err(broadcast::error::RecvError::Lagged(_)) => Queued::Ok,
                 Err(broadcast::error::RecvError::Closed) => Queued::Ok,
+            },
+            message = nearby.recv() => match message {
+                Ok(message) => push_text(outbound, encode_nearby(&message)),
+                // 놓친 갱신은 다음 갱신·스냅샷이 메운다 (재전송 대상이 아니다).
+                Err(broadcast::error::RecvError::Lagged(_)) => Queued::Ok,
+                Err(broadcast::error::RecvError::Closed) => return Ending::Shutdown,
             },
             frame = inbound.next() => match frame {
                 None | Some(Err(_) | Ok(Message::Close(_))) => return Ending::Gone,

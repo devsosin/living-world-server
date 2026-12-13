@@ -6,7 +6,7 @@ use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{EventBody, StateVersion};
 use living_world_rules::movement::{TravelKind, arrival_checkpoint, in_cooldown, roll_encounter};
 
-use super::{encounter, text, view};
+use super::{encounter, nearby, text, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::repository::{JobKind, WorldStore};
@@ -31,6 +31,8 @@ pub(super) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTi
             JobKind::EncounterCheck => encounter::check(state, due),
         }
     }
+    // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.
+    nearby::flush(state, now);
     state.jobs.next_due()
 }
 
@@ -40,6 +42,7 @@ fn arrive(state: &mut WorldState) {
         // 취소·조우로 이미 멈춘 이동의 낡은 예약: 할 일이 없다.
         return;
     };
+    nearby::request(state, true);
     let table = arrival_checkpoint(&travel)
         .filter(|checkpoint| !in_cooldown(state.encounter_cooldown_until, checkpoint.at))
         .and_then(|checkpoint| roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng));
