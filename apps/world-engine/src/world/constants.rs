@@ -35,3 +35,9 @@ pub const REPLAY_LIMIT: u64 = 500;
 
 /// 전투 메시지 구독 채널 크기 (프레임은 재전송 대상이 아니므로 느린 구독자는 놓친다).
 pub const BATTLE_CHANNEL_CAPACITY: usize = 64;
+
+/// 주변 갱신(`nearby_updated`) 구독 채널 크기 (느린 구독자는 놓친다: 다음 갱신·스냅샷이 메운다).
+pub const NEARBY_CHANNEL_CAPACITY: usize = 16;
+
+/// 캐릭터당 주변 갱신 간격 (게임 분, 배속과 무관). 이동 시작·정지·접촉 종료는 즉시 1회 더 보낸다.
+pub const NEARBY_INTERVAL_MINUTES: u64 = 10;

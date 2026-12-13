@@ -8,7 +8,7 @@ use living_world_protocol::{
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{army, encounter, moves, view};
+use super::{army, encounter, moves, nearby, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::JobKind;
@@ -113,6 +113,7 @@ fn commit(
     if let Some(tactic) = change.tactic {
         state.tactic = tactic;
     }
+    let moves = !matches!(change.job, JobEffect::None);
     match change.job {
         JobEffect::StartTravel(travel) => {
             state.encounter = None;
@@ -128,6 +129,9 @@ fn commit(
             state.jobs.cancel(JobKind::EncounterCheck);
         }
         JobEffect::None => {}
+    }
+    if moves {
+        nearby::request(state, true);
     }
     state.state_version = StateVersion(state.state_version.0 + 1);
     state.last_job += 1;
@@ -148,6 +152,7 @@ fn commit(
         available_actions: view::available_ids(state, now.game_time),
     };
     state.idempotency.record(request.clone(), accepted.clone());
+    nearby::flush(state, now.game_time);
     accepted
 }
 

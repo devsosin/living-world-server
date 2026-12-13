@@ -7,9 +7,9 @@ use living_world_protocol::{BattleEndInfo, BattleStartInfo, ErrorCode, EventBody
 use living_world_rules::movement::cooldown_until;
 
 use super::emit::emit;
-use super::narration;
 use super::settle::settle_due;
 use super::text;
+use super::{narration, nearby};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::repository::WorldStore;
@@ -76,6 +76,9 @@ where
             let text = narration::battle_ended(&end, foe);
             emit(state, text, EventBody::BattleEnded(end));
             apply(state);
+            // 접촉 종료: 주변을 즉시 1회 갱신한다 (멈춘 게임 시각 기준).
+            nearby::request(state, true);
+            nearby::flush(state, clock.now().game_time);
             clock.resume();
         })
         .await?;

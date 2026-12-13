@@ -75,7 +75,17 @@ impl Server {
     }
 }
 
+/// 다음 프레임. 주변 갱신(`nearby_updated`, `seq` 없음)은 건너뛴다 (그것을 보는 시험은 `recv_any`).
 async fn recv(client: &mut Client) -> Value {
+    loop {
+        let frame = recv_any(client).await;
+        if frame["kind"] != "nearby_updated" {
+            return frame;
+        }
+    }
+}
+
+async fn recv_any(client: &mut Client) -> Value {
     loop {
         let message = timeout(WAIT, client.next())
             .await
@@ -296,4 +306,40 @@ async fn point_move_events_carry_the_path_and_the_stopped_point() {
     assert_eq!(event["kind"], "move_cancelled");
     assert!(event["payload"]["point"]["x"].is_number());
     assert!(event["payload"].get("position").is_none());
+}
+
+#[tokio::test]
+async fn nearby_updates_share_the_socket_without_seq_or_state_version() {
+    let mut server = Server::start().await;
+    let mut client = server.connect("/worlds/dev/ws?resume_from=0").await;
+    // 재전송으로 시작하면 현재 주변 목록이 먼저 온다.
+    assert_eq!(recv_any(&mut client).await["kind"], "nearby_updated");
+    server.step().await; // 이동 시작: 이벤트 하나와 주변 갱신 하나
+    let mut kinds = Vec::new();
+    let mut nearby = Value::Null;
+    for _ in 0..2 {
+        let frame = recv_any(&mut client).await;
+        kinds.push(frame["kind"].as_str().unwrap().to_owned());
+        if frame["kind"] == "nearby_updated" {
+            nearby = frame;
+        }
+    }
+    kinds.sort();
+    assert_eq!(kinds, ["move_started", "nearby_updated"]);
+    assert!(nearby.get("seq").is_none());
+    assert!(nearby.get("state_version").is_none());
+    assert!(nearby["payload"]["radius_km"].is_number());
+    assert!(nearby["payload"]["entries"].is_array());
+}
+
+#[tokio::test]
+async fn a_resuming_client_gets_the_current_nearby_list_after_the_replay() {
+    let mut server = Server::start().await;
+    server.step().await;
+    let mut client = server.connect("/worlds/dev/ws").await;
+    send_resume(&mut client, 0).await;
+    assert_eq!(seq(&recv(&mut client).await), 1);
+    let frame = recv_any(&mut client).await;
+    assert_eq!(frame["kind"], "nearby_updated");
+    assert!(frame.get("seq").is_none());
 }

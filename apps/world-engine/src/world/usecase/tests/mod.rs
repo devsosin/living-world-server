@@ -5,4 +5,5 @@ mod army;
 mod arrival;
 mod checkpoints;
 mod fixture;
+mod nearby;
 mod outcome;

@@ -11,7 +11,7 @@ use living_world_rules::movement::{
 };
 use living_world_rules::random::RandomSource;
 
-use super::{engage, text};
+use super::{engage, nearby, text};
 use crate::world::repository::JobKind;
 use crate::world::types::WorldState;
 
@@ -42,6 +42,7 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
         .then(|| roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng))
         .flatten();
     let Some(encounter) = table.and_then(|table| draw_encounter(state, &table)) else {
+        nearby::request(state, false);
         schedule_next_check(state, due);
         return;
     };
@@ -52,6 +53,7 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     state.jobs.cancel(JobKind::EncounterCheck);
     state.travel = None;
     state.character.position = stop.position;
+    nearby::request(state, true);
     state.state_version = StateVersion(state.state_version.0 + 1);
     // 노선 위에서 멈추면 `position`(경로 위 정지), 지점 이동이면 `point`(멈춘 좌표).
     let stopped = match travel.kind {

@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{BattleMessage, EventSeq, Snapshot, WorldEvent};
+use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, Snapshot, WorldEvent};
 use tokio::sync::broadcast;
 
+use super::nearby;
 use super::settle::settle_due;
 use super::snapshot::build;
 use crate::clock::Clock;
@@ -26,6 +27,10 @@ pub struct Subscription {
     pub start: Start,
     pub live: broadcast::Receiver<WorldEvent>,
     pub battle: broadcast::Receiver<BattleMessage>,
+    /// 주변 갱신 (비버전, 재전송 없음).
+    pub nearby: broadcast::Receiver<NearbyMessage>,
+    /// 이벤트 재전송으로 시작할 때 함께 주는 현재 주변 목록 (스냅샷으로 시작하면 스냅샷에 들어 있다).
+    pub nearby_now: Option<NearbyMessage>,
 }
 
 /// 액터 안에서 한 번에 `start` 를 만들고 구독한다. 같은 작업 안이라 시작 묶음의 마지막 `seq` 다음
@@ -41,14 +46,21 @@ pub async fn subscribe(
             let now = clock.now();
             settle_due(state, now.game_time);
             let replay = resume_from.and_then(|seq| state.events.replay_after(seq));
+            let replayed = replay.is_some();
             let start = match replay {
                 Some(events) => Start::Replay(events),
                 None => Start::Snapshot(Box::new(build(state, now))),
             };
+            let nearby_now = replayed
+                .then(|| nearby::view(state, now.game_time))
+                .flatten()
+                .map(NearbyMessage::NearbyUpdated);
             Subscription {
                 start,
                 live: state.events.subscribe(),
                 battle,
+                nearby: state.nearby.subscribe(),
+                nearby_now,
             }
         })
         .await

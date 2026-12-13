@@ -14,6 +14,7 @@ use super::catalog::Catalog;
 use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
 use super::jobs::JobQueue;
+use super::nearby::NearbyBus;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::types::WorldState;
 
@@ -48,6 +49,9 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         engage: None,
         engaging: false,
         encounter_cooldown_until: None,
+        roamers: world.roamers,
+        world_seed: RNG_SEED,
+        nearby: NearbyBus::new(),
     }
 }
 
@@ -67,6 +71,7 @@ pub fn playable_state(seed: Option<u64>) -> Result<WorldState, WorldError> {
     let mut state = builtin_state()?;
     if let Some(seed) = seed {
         state.rng = SeededRandom::new(seed);
+        state.world_seed = seed;
     }
     state.engage = Some(Arc::new(Notify::new()));
     Ok(state)

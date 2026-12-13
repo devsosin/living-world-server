@@ -10,6 +10,7 @@ mod engage;
 mod josa;
 mod moves;
 mod narration;
+mod nearby;
 mod outcome;
 mod preview;
 mod recent;
