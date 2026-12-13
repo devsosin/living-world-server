@@ -1,0 +1,7 @@
+{
+  "seq": 60,
+  "state_version": 1290,
+  "text": "길이 숲으로 접어들었다.",
+  "kind": "narration",
+  "payload": { "trigger": "terrain_change", "terrain": "forest", "text": "길이 숲으로 접어들었다." }
+}

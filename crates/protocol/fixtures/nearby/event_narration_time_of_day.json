@@ -1,0 +1,7 @@
+{
+  "seq": 64,
+  "state_version": 1290,
+  "text": "해가 기울기 시작했다.",
+  "kind": "narration",
+  "payload": { "trigger": "time_of_day", "text": "해가 기울기 시작했다." }
+}

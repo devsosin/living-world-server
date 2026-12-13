@@ -38,6 +38,7 @@ fn sample() -> Snapshot {
         encounter: None,
         available_actions: vec![ActionId::CancelMove],
         world: None,
+        nearby: None,
     }
 }
 
@@ -122,4 +123,16 @@ fn snapshot_with_world_roundtrips() {
 #[test]
 fn protocol_version_stays_1_because_every_new_field_is_optional() {
     assert_eq!(PROTOCOL_VERSION, 1);
+}
+
+#[test]
+fn snapshot_nearby_is_optional_and_roundtrips() {
+    let value = serde_json::to_value(sample()).unwrap();
+    assert!(value.get("nearby").is_none());
+    let mut snap = sample();
+    snap.nearby =
+        Some(serde_json::from_str(include_str!("../../fixtures/nearby/nearby_view.json")).unwrap());
+    let value = serde_json::to_value(&snap).unwrap();
+    assert_eq!(value["nearby"]["entries"][0]["id"], "rm_12");
+    assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
 }

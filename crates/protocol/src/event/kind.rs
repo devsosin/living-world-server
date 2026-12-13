@@ -21,6 +21,7 @@ pub enum EventKind {
     WorldEventResolved,
     TerritoryChanged,
     WarReport,
+    Narration,
 }
 
 impl EventBody {
@@ -40,6 +41,7 @@ impl EventBody {
             EventBody::WorldEventResolved { .. } => EventKind::WorldEventResolved,
             EventBody::TerritoryChanged { .. } => EventKind::TerritoryChanged,
             EventBody::WarReport { .. } => EventKind::WarReport,
+            EventBody::Narration(_) => EventKind::Narration,
         }
     }
 }

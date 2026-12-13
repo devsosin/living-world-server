@@ -7,9 +7,10 @@ use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
 use serde::{Deserialize, Serialize};
 
+use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::path::PathView;
-use crate::snapshot::Encounter;
+use crate::snapshot::{Encounter, NearbyId};
 use crate::world::{
     WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome, WorldEventSummary,
 };
@@ -49,6 +50,12 @@ pub enum EventBody {
     /// (도착 때 조우면 둘 다 생략).
     EncounterStarted {
         encounter: Encounter,
+        /// 조우가 열린 경위. 주변 모델이 없던 서버는 생략한다.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<EncounterSource>,
+        /// 개체와의 접촉(`noticed`·`approach`)일 때 그 개체 ID.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        roamer_id: Option<NearbyId>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         position: Option<Position>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -97,6 +104,8 @@ pub enum EventBody {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outcome: Option<WarOutcome>,
     },
+    /// 이동 서술. `seq` 는 오르지만 `state_version` 은 오르지 않는다. 이벤트 조회로 복원된다.
+    Narration(Narration),
 }
 
 /// `StateChanged` 의 원인.
