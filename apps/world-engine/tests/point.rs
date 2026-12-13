@@ -171,7 +171,7 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
     // 멈춘 지점에서 다시 출발할 수 있다 (지점 이동만, 후보에도 있다).
     assert_eq!(
         done["available_actions"],
-        json!(["move_to_point", "set_tactic"]),
+        json!(["move_to_point", "approach_nearby", "set_tactic"]),
     );
     let (status, _) = act(&w.app, to_point(30.0, 70.0, 3, "k2")).await;
     assert_eq!(status, StatusCode::OK);

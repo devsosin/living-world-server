@@ -36,3 +36,13 @@ pub const ORBIT_PERIOD_SPREAD_HOURS: f64 = 4.0;
 
 /// 개체 시드를 월드 시드와 섞는 상수 (황금비 기반).
 pub const ROAMER_SEED_MIX: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// 먼저 발견 (D-010·D-015): 적대 개체가 이 거리(km) 안이면 판정 주기마다 `NOTICE_PERCENT` % 로 조우가 열린다.
+pub const NOTICE_RADIUS_KM: f64 = 1.5;
+pub const NOTICE_PERCENT: f64 = 40.0;
+
+/// 접근 확정: `approach_nearby` 로 다가가 이 거리(km) 안이 되면 접촉이 확정된다.
+pub const APPROACH_CONTACT_KM: f64 = 0.5;
+
+/// 쓰러뜨린 무리가 다시 나타나기까지 (게임 시간).
+pub const RESPAWN_HOURS: u64 = 6;

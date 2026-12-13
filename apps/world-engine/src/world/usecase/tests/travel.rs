@@ -18,10 +18,12 @@ use crate::world::usecase::travel_log::evaluate;
 
 const TEN_GAME_MINUTES: u64 = 600;
 
-/// 조우가 없는 월드: 모든 경로 위험도 0.
+/// 조우가 없는 월드: 모든 경로 위험도 0, 먼저 발견도 쿨다운으로 막는다.
 fn calm_world(seed: u64) -> WorldState {
     let mut state = builtin_state().unwrap();
     state.world_seed = seed;
+    // 개체가 먼저 발견하는 조우도 막는다 (쿨다운이 영원히 풀리지 않는 월드).
+    state.encounter_cooldown_until = Some(GameTime(u64::MAX));
     for route in &mut state.map.routes {
         route.danger = 0;
     }

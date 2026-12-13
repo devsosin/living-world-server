@@ -58,6 +58,8 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         world_seed: RNG_SEED,
         nearby: NearbyBus::new(),
         travel_log: TravelLog::default(),
+        approach: None,
+        contact: None,
     }
 }
 
