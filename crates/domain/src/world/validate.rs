@@ -19,6 +19,7 @@ impl StaticWorld {
         self.validate_catalogs()?;
         self.validate_references()?;
         self.validate_politics()?;
+        self.validate_roamers()?;
         self.validate_character()
     }
 
@@ -76,7 +77,7 @@ impl StaticWorld {
         Ok(())
     }
 
-    fn require_species(&self, id: &MonsterSpeciesId) -> Result<(), WorldError> {
+    pub(super) fn require_species(&self, id: &MonsterSpeciesId) -> Result<(), WorldError> {
         if self.species.iter().any(|s| &s.id == id) {
             Ok(())
         } else {

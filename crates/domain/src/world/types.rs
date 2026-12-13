@@ -8,6 +8,7 @@ use crate::ids::LocationId;
 use crate::item::Item;
 use crate::map::GameMap;
 use crate::monster::{EncounterTable, MonsterSpecies};
+use crate::roamer::Roamer;
 use crate::territory::Territory;
 use crate::time::GameTime;
 use crate::unit::Army;
@@ -31,4 +32,6 @@ pub struct StaticWorld {
     pub factions: Vec<Faction>,
     /// 지역별 초기 통제 상태. 지역마다 정확히 하나.
     pub territories: Vec<Territory>,
+    /// 배회 개체 (D-010): 앵커별 정의와 시작 상태.
+    pub roamers: Vec<Roamer>,
 }

@@ -5,8 +5,14 @@
 //! 그 항목을 무시하거나 `label` 만 보여 준다 (서버가 값을 추가해도 `PROTOCOL_VERSION` 은 오르지 않는다).
 
 use living_world_domain::ids::LocationId;
+use living_world_domain::map::Bearing;
+use living_world_domain::roamer::{Attitude, RoamerSize, Tier, Trend};
 use living_world_domain::time::GameTime;
 use serde::{Deserialize, Serialize};
+
+/// 규모·표시 단계의 선로 이름 (정의는 `domain::roamer`, 서버가 쓰는 같은 타입이다).
+pub type NearbySize = RoamerSize;
+pub type NearbyTier = Tier;
 
 /// 주변 개체 ID (예: `"rm_12"`). 보이는 동안만 안정적이다.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -25,67 +31,16 @@ pub enum NearbyKind {
     Sign,
 }
 
-/// 표시 단계: 가까움·먼 곳·흔적.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum NearbyTier {
-    Near,
-    Far,
-    Sign,
-}
-
-/// 규모.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum NearbySize {
-    One,
-    Few,
-    Many,
-}
-
-/// 태도.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Attitude {
-    Hostile,
-    Neutral,
-    Friendly,
-    Unknown,
-}
-
-/// 8방위.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Bearing {
-    N,
-    Ne,
-    E,
-    Se,
-    S,
-    Sw,
-    W,
-    Nw,
-}
-
-/// 직전 판정과 비교한 변화 추이.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Trend {
-    Approaching,
-    Receding,
-    Steady,
-}
-
 /// 주변 목록의 항목 하나.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NearbyEntry {
     pub id: NearbyId,
     pub kind: NearbyKind,
-    pub tier: NearbyTier,
+    pub tier: Tier,
     /// 표시 이름. 먼 곳·흔적은 분류 이름("무리", "발자국")이다.
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size: Option<NearbySize>,
+    pub size: Option<RoamerSize>,
     pub attitude: Attitude,
     pub bearing: Bearing,
     /// 가까움은 0.5 km 단위, 그 밖은 1 km 단위로 반올림한 거리.
