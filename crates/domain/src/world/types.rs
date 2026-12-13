@@ -3,10 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::character::{Character, Skill};
+use crate::faction::Faction;
 use crate::ids::LocationId;
 use crate::item::Item;
 use crate::map::GameMap;
 use crate::monster::{EncounterTable, MonsterSpecies};
+use crate::territory::Territory;
 use crate::time::GameTime;
 use crate::unit::Army;
 
@@ -25,4 +27,8 @@ pub struct StaticWorld {
     pub encounter_tables: Vec<EncounterTable>,
     pub skills: Vec<Skill>,
     pub items: Vec<Item>,
+    /// 세력 (식량·병력·외교, D-008).
+    pub factions: Vec<Faction>,
+    /// 지역별 초기 통제 상태. 지역마다 정확히 하나.
+    pub territories: Vec<Territory>,
 }
