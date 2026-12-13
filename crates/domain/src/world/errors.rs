@@ -31,6 +31,8 @@ pub enum WorldError {
     },
     #[error("지역 {0} 의 영토가 없다")]
     MissingTerritory(String),
+    #[error("배회 개체가 올바르지 않다: {0}")]
+    InvalidRoamer(&'static str),
     #[error("외교 데이터가 올바르지 않다: {0}")]
     InvalidDiplomacy(String),
 }
