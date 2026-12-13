@@ -41,3 +41,30 @@ pub const NEARBY_CHANNEL_CAPACITY: usize = 16;
 
 /// 캐릭터당 주변 갱신 간격 (게임 분, 배속과 무관). 이동 시작·정지·접촉 종료는 즉시 1회 더 보낸다.
 pub const NEARBY_INTERVAL_MINUTES: u64 = 10;
+
+/// 이동 서술 빈도 제한 (게임 분, 배속과 무관, D-013): 한 캐릭터 전체 한 줄 간격.
+pub const TRAVEL_LINE_GAP_MINUTES: u64 = 8;
+
+/// 종류별 최소 간격 (게임 분): 지형 바뀜·몬스터 흔적·같은 여행자 개체.
+pub const TERRAIN_LINE_GAP_MINUTES: u64 = 20;
+pub const SIGN_LINE_GAP_MINUTES: u64 = 30;
+pub const TRAVELLER_LINE_GAP_MINUTES: u64 = 120;
+
+/// 서술 계기를 살피는 간격 (게임 분). 조우 판정(10분)보다 촘촘해 지형·장소 경계를 놓치지 않는다.
+pub const TRAVEL_SAMPLE_MINUTES: u64 = 2;
+
+/// 장소를 "지났다" 고 서술하는 거리 (km).
+pub const LANDMARK_PASS_KM: f64 = 1.5;
+
+/// 여행자를 "만났다" 고 서술하는 거리 (km, 가까움 단계 안).
+pub const TRAVELLER_MEET_KM: f64 = 1.5;
+
+/// 진행 서술은 이동 거리가 이 이상(km)일 때만 하고, 이동당 최대 2회(절반·남은 약 1/4).
+pub const PROGRESS_MIN_TOTAL_KM: f64 = 3.0;
+pub const PROGRESS_STEPS: u8 = 2;
+
+/// 몬스터 흔적이 "진행 방향 앞쪽" 인 방위 차이 한도 (45° 단위).
+pub const SIGN_AHEAD_TURNS: u8 = 1;
+
+/// 문장 변형을 고를 때 시드·캐릭터·분을 섞는 상수.
+pub const VARIANT_MIX: u64 = 0xD6E8_FEB8_6659_FD93;

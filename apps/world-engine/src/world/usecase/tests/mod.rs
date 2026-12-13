@@ -7,3 +7,4 @@ mod checkpoints;
 mod fixture;
 mod nearby;
 mod outcome;
+mod travel;

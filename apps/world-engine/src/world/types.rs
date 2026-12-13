@@ -15,7 +15,7 @@ use living_world_rules::movement::Travel;
 use living_world_rules::random::SeededRandom;
 use tokio::sync::Notify;
 
-use super::repository::{Catalog, EventLog, IdempotencyLog, JobQueue, NearbyBus};
+use super::repository::{Catalog, EventLog, IdempotencyLog, JobQueue, NearbyBus, TravelLog};
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
@@ -64,4 +64,6 @@ pub struct WorldState {
     pub world_seed: u64,
     /// 주변 갱신 발행 장부 (비버전 메시지).
     pub nearby: NearbyBus,
+    /// 이동 서술 기록 (빈도 제한·이미 말한 것).
+    pub travel_log: TravelLog,
 }

@@ -8,7 +8,7 @@ use living_world_protocol::{
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{army, encounter, moves, nearby, view};
+use super::{army, encounter, moves, nearby, travel_log, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::JobKind;
@@ -121,9 +121,11 @@ fn commit(
                 .jobs
                 .schedule(travel.arrives_at(), JobKind::MoveArrival);
             state.travel = Some(travel);
+            travel_log::begin(state, now.game_time);
             encounter::schedule_next_check(state, now.game_time);
         }
         JobEffect::CancelArrival => {
+            travel_log::evaluate(state, now.game_time);
             state.travel = None;
             state.jobs.cancel(JobKind::MoveArrival);
             state.jobs.cancel(JobKind::EncounterCheck);

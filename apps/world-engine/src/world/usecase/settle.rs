@@ -4,9 +4,11 @@ use std::sync::Arc;
 
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{EventBody, StateVersion};
-use living_world_rules::movement::{TravelKind, arrival_checkpoint, in_cooldown, roll_encounter};
+use living_world_rules::movement::{
+    Travel, TravelKind, arrival_checkpoint, in_cooldown, roll_encounter,
+};
 
-use super::{encounter, nearby, text, view};
+use super::{encounter, nearby, text, travel_log, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::repository::{JobKind, WorldStore};
@@ -38,6 +40,10 @@ pub(super) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTi
 
 /// 도착 확정: 위치를 목적지로, `state_version` + 1, `move_completed`, 조우가 나오면 `encounter_started`.
 fn arrive(state: &mut WorldState) {
+    // 도착 직전까지 지나온 길의 서술을 도착 이벤트보다 먼저 남긴다.
+    if let Some(arrives_at) = state.travel.as_ref().map(Travel::arrives_at) {
+        travel_log::evaluate(state, arrives_at);
+    }
     let Some(travel) = state.travel.take() else {
         // 취소·조우로 이미 멈춘 이동의 낡은 예약: 할 일이 없다.
         return;

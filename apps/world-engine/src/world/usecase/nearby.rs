@@ -17,20 +17,24 @@ pub(super) fn view(state: &WorldState, now: GameTime) -> Option<NearbyView> {
     if state.battle.is_some() || state.engaging {
         return None;
     }
+    Some(to_view(perceive_at(state, now)?, now))
+}
+
+/// `now` 에 캐릭터가 지각하는 것 (전투 여부는 보지 않는다). 이동 서술도 같은 계산을 쓴다.
+pub(super) fn perceive_at(state: &WorldState, now: GameTime) -> Option<Perception> {
     let viewpoint = viewpoint(state, now)?;
     let terrain = state
         .map
         .terrain
         .terrain_at(viewpoint.point)
         .unwrap_or(Terrain::Plain);
-    let perception = perceive(
+    Some(perceive(
         &state.map,
         &state.roamers,
         state.world_seed,
         viewpoint,
         terrain,
-    );
-    Some(to_view(perception, now))
+    ))
 }
 
 /// 갱신을 요청한다. `immediate`: 이동 시작·정지·접촉 종료 (간격과 상관없이 즉시 1회).

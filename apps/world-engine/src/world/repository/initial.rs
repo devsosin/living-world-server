@@ -15,6 +15,7 @@ use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
 use super::jobs::JobQueue;
 use super::nearby::NearbyBus;
+use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::types::WorldState;
 
@@ -52,6 +53,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         roamers: world.roamers,
         world_seed: RNG_SEED,
         nearby: NearbyBus::new(),
+        travel_log: TravelLog::default(),
     }
 }
 

@@ -11,7 +11,7 @@ use living_world_rules::movement::{
 };
 use living_world_rules::random::RandomSource;
 
-use super::{engage, nearby, text};
+use super::{engage, nearby, text, travel_log};
 use crate::world::repository::JobKind;
 use crate::world::types::WorldState;
 
@@ -37,6 +37,8 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     else {
         return;
     };
+    // 판정 시각까지 지나온 길의 서술을 먼저 남긴다 (조우로 멈춰도 거기까지는 지나왔다).
+    travel_log::evaluate(state, checkpoint.at);
     // 전투 직후 쿨다운 중이면 굴리지 않고(난수도 쓰지 않는다) 다음 판정으로 넘어간다.
     let table = (!in_cooldown(state.encounter_cooldown_until, checkpoint.at))
         .then(|| roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng))
