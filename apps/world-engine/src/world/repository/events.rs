@@ -75,6 +75,23 @@ impl EventLog {
         contiguous.then_some(missed)
     }
 
+    /// 최신순 한 쪽: `before` 보다 작은 순번 중 가장 큰 `limit` 개. 두 번째 값은 더 오래된 이벤트가
+    /// 남아 있을 때 다음 쪽 `before_seq`(이 쪽의 가장 오래된 순번)다. 로그를 바꾸지 않는다.
+    pub fn page(
+        &self,
+        before: Option<EventSeq>,
+        limit: usize,
+    ) -> (Vec<WorldEvent>, Option<EventSeq>) {
+        let mut older = self
+            .events
+            .iter()
+            .rev()
+            .filter(|event| before.is_none_or(|before| event.seq < before));
+        let events: Vec<WorldEvent> = older.by_ref().take(limit).cloned().collect();
+        let next = older.next().and(events.last().map(|event| event.seq));
+        (events, next)
+    }
+
     /// 앞으로 기록될 이벤트의 구독.
     pub fn subscribe(&self) -> broadcast::Receiver<WorldEvent> {
         self.channel.subscribe()

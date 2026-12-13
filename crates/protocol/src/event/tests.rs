@@ -2,6 +2,8 @@ use living_world_domain::EntityId;
 use living_world_domain::ids::{LocationId, MonsterSpeciesId, RouteId};
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::Tactic;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::*;
@@ -198,5 +200,39 @@ fn move_cancelled_carries_the_stopped_position() {
                 "traveled_seconds": 600
             }
         })
+    );
+}
+
+fn roundtrip_raw<T: Serialize + DeserializeOwned>(raw: &str) -> T {
+    let json: Value = serde_json::from_str(raw).unwrap();
+    let parsed: T = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&parsed).unwrap(), json);
+    parsed
+}
+
+#[test]
+fn events_page_fixture_roundtrips_newest_first() {
+    let page: EventsPage = roundtrip_raw(include_str!("../../fixtures/events/events_page.json"));
+    assert_eq!(page.events.len(), 2);
+    assert!(page.events[0].seq > page.events[1].seq);
+    assert_eq!(page.next_before_seq, Some(crate::EventSeq(22)));
+}
+
+#[test]
+fn empty_events_page_has_a_null_cursor() {
+    let page: EventsPage =
+        roundtrip_raw(include_str!("../../fixtures/events/events_page_empty.json"));
+    assert!(page.events.is_empty());
+    assert_eq!(page.next_before_seq, None);
+}
+
+#[test]
+fn events_query_parses_from_a_query_string_shaped_value() {
+    let query: EventsQuery = serde_json::from_value(json!({"limit": 20, "before_seq": 7})).unwrap();
+    assert_eq!(query.limit, Some(20));
+    assert_eq!(query.before_seq, Some(crate::EventSeq(7)));
+    assert_eq!(
+        serde_json::from_value::<EventsQuery>(json!({})).unwrap(),
+        EventsQuery::default()
     );
 }

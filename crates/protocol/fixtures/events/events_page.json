@@ -1,0 +1,20 @@
+{
+  "events": [
+    {
+      "seq": 23,
+      "state_version": 1252,
+      "text": "서술",
+      "kind": "move_completed",
+      "payload": { "point": { "x": 56.0, "y": 50.0 } }
+    },
+    {
+      "seq": 22,
+      "state_version": 1251,
+      "text": "전투가 시작됐다.",
+      "kind": "move_cancelled",
+      "payload": { "point": { "x": 55.0, "y": 49.0 } }
+    }
+  ],
+  "next_before_seq": 22,
+  "state_version": 1252
+}
