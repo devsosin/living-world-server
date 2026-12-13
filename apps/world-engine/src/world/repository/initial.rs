@@ -47,6 +47,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         tames: TameLedger::default(),
         engage: None,
         engaging: false,
+        encounter_cooldown_until: None,
     }
 }
 
