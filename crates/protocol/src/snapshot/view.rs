@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::clock::WorldClock;
 use super::encounter::Encounter;
 use super::movement::Movement;
+use super::nearby::NearbyView;
 use crate::action::ActionId;
 use crate::version::{EventSeq, StateVersion};
 use crate::world::WorldView;
@@ -36,4 +37,7 @@ pub struct Snapshot {
     /// PHASE 1 세계 소식. 없으면 생략(PHASE 0 서버).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world: Option<WorldView>,
+    /// PHASE 1 주변 상황. 없으면 생략(주변 모델이 없는 서버).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nearby: Option<NearbyView>,
 }

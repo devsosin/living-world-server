@@ -82,6 +82,8 @@ fn record(
         text,
         EventBody::EncounterStarted {
             encounter,
+            source: None,
+            roamer_id: None,
             position,
             point,
         },

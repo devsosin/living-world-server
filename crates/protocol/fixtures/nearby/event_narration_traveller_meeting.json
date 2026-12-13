@@ -1,0 +1,7 @@
+{
+  "seq": 63,
+  "state_version": 1290,
+  "text": "길가에서 행상인과 인사를 나누었다.",
+  "kind": "narration",
+  "payload": { "trigger": "traveller_seen", "variant": "meeting", "text": "길가에서 행상인과 인사를 나누었다." }
+}

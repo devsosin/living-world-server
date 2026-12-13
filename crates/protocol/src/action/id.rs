@@ -24,4 +24,6 @@ pub enum ActionId {
     Rest,
     /// `target_id` = 사건 ID(`world.events[].id`), 선택 `kind`·`amount`. 사건이 활성이 아니면 `EVENT_NOT_ACTIVE`.
     ContributeEvent,
+    /// `target_id` = 주변 항목 ID(`nearby.entries[].id`). 서버가 그 개체의 현재 위치로 길찾기해 이동을 시작한다(응답은 `move_to_point` 와 같다). 더는 보이지 않으면 `TARGET_NOT_FOUND`.
+    ApproachNearby,
 }

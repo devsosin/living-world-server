@@ -87,6 +87,8 @@ fn every_kind_roundtrips_and_matches_body() {
                     name: "늑대".into(),
                     tameable: true,
                 },
+                source: None,
+                roamer_id: None,
                 position: None,
                 point: None,
             },
@@ -212,7 +214,7 @@ fn roundtrip_raw<T: Serialize + DeserializeOwned>(raw: &str) -> T {
 
 #[test]
 fn events_page_fixture_roundtrips_newest_first() {
-    let page: EventsPage = roundtrip_raw(include_str!("../../fixtures/events/events_page.json"));
+    let page: EventsPage = roundtrip_raw(include_str!("../../../fixtures/events/events_page.json"));
     assert_eq!(page.events.len(), 2);
     assert!(page.events[0].seq > page.events[1].seq);
     assert_eq!(page.next_before_seq, Some(crate::EventSeq(22)));
@@ -220,8 +222,9 @@ fn events_page_fixture_roundtrips_newest_first() {
 
 #[test]
 fn empty_events_page_has_a_null_cursor() {
-    let page: EventsPage =
-        roundtrip_raw(include_str!("../../fixtures/events/events_page_empty.json"));
+    let page: EventsPage = roundtrip_raw(include_str!(
+        "../../../fixtures/events/events_page_empty.json"
+    ));
     assert!(page.events.is_empty());
     assert_eq!(page.next_before_seq, None);
 }

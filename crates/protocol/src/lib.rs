@@ -24,12 +24,18 @@ pub use battle::{
     BattleStartInfo, TamedInfo, UnitRecordInfo,
 };
 pub use error::{ApiError, ErrorCode};
-pub use event::{EventBody, EventKind, EventsPage, EventsQuery, StateChangeCause, WorldEvent};
+pub use event::{
+    EncounterSource, EventBody, EventKind, EventsPage, EventsQuery, Narration, NarrationTrigger,
+    NearbyMessage, StateChangeCause, WorldEvent,
+};
 pub use job::{JobId, JobTarget};
 pub use path::{
     MoveMode, PathPreview, PathPreviewQuery, PathPreviewResponse, PathSegment, PathView,
 };
-pub use snapshot::{Encounter, Movement, Snapshot, WorldClock};
+pub use snapshot::{
+    Attitude, Bearing, Encounter, Movement, NearbyEntry, NearbyId, NearbyKind, NearbySize,
+    NearbyTier, NearbyView, Snapshot, Trend, WorldClock,
+};
 pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};
 pub use world::{
     ContributionKind, ContributionView, FactionView, TerritoryView, WarOutcome, WarSide, WarStatus,

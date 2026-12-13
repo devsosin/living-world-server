@@ -1,0 +1,11 @@
+{
+  "kind": "nearby_updated",
+  "payload": {
+    "radius_km": 3.5,
+    "entries": [
+      { "id": "rm_12", "kind": "monster_group", "tier": "near", "label": "고블린 무리", "size": "few",
+        "attitude": "hostile", "bearing": "ne", "distance_km": 0.5, "trend": "approaching" }
+    ],
+    "as_of_seconds": 63190200
+  }
+}

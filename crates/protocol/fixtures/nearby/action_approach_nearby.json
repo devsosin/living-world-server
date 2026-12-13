@@ -1,0 +1,6 @@
+{
+  "action_id": "approach_nearby",
+  "target_id": "rm_7",
+  "expected_state_version": 1290,
+  "idempotency_key": "approach-1"
+}

@@ -1,0 +1,7 @@
+{
+  "seq": 62,
+  "state_version": 1290,
+  "text": "절반쯤 왔다. 남은 길은 약 4km 다.",
+  "kind": "narration",
+  "payload": { "trigger": "progress", "remaining_km": 4.0, "text": "절반쯤 왔다. 남은 길은 약 4km 다." }
+}

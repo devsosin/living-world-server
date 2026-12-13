@@ -2,11 +2,15 @@
 
 mod envelope;
 mod kind;
+mod narration;
+mod nearby;
 mod page;
 mod payload;
 
 pub use envelope::WorldEvent;
 pub use kind::EventKind;
+pub use narration::{EncounterSource, Narration, NarrationTrigger};
+pub use nearby::NearbyMessage;
 pub use page::{EventsPage, EventsQuery};
 pub use payload::{EventBody, StateChangeCause};
 
