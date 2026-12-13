@@ -25,6 +25,11 @@ string_id! {
 }
 
 string_id! {
+    /// 세력 식별자 (예: `arden_kingdom`).
+    FactionId
+}
+
+string_id! {
     /// 장소(노드) 식별자 (예: `gate`).
     LocationId
 }

@@ -18,6 +18,7 @@ impl StaticWorld {
         self.map.validate(&self.start_location)?;
         self.validate_catalogs()?;
         self.validate_references()?;
+        self.validate_politics()?;
         self.validate_character()
     }
 
@@ -100,7 +101,7 @@ impl StaticWorld {
     }
 }
 
-fn ensure_unique<'a>(
+pub(super) fn ensure_unique<'a>(
     kind: &'static str,
     ids: impl Iterator<Item = &'a String>,
 ) -> Result<(), WorldError> {
@@ -116,7 +117,7 @@ fn ensure_unique<'a>(
     Ok(())
 }
 
-fn unknown(kind: &'static str, id: &str) -> WorldError {
+pub(super) fn unknown(kind: &'static str, id: &str) -> WorldError {
     WorldError::UnknownReference {
         kind,
         id: id.to_string(),

@@ -44,10 +44,10 @@ fn start_time_is_year_3_day_12_morning() {
 }
 
 #[test]
-fn map_is_phase0_sized_with_every_location_10_to_20_km_from_the_start() {
+fn map_is_phase1_sized_with_every_location_10_to_20_km_from_the_start() {
     let world = world();
-    assert!((3..=5).contains(&world.map.regions.len()));
-    assert!((5..=6).contains(&world.map.locations.len()));
+    assert!(world.map.regions.len() == 5);
+    assert!((9..=11).contains(&world.map.locations.len()));
     let start = world.map.location(&world.start_location).unwrap().point;
     for location in world
         .map

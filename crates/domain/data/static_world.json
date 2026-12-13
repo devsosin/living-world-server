@@ -5,7 +5,8 @@
       { "id": "arden_kingdom", "name": "아르덴 왕국", "danger": 1, "contested": false, "area": [{ "x": [0, 30], "y": [64, 99] }] },
       { "id": "north_woods", "name": "북쪽 숲 지대", "danger": 2, "contested": false, "area": [{ "x": [0, 30], "y": [0, 63] }] },
       { "id": "gray_borderlands", "name": "회색 협곡 지대", "danger": 4, "contested": true, "area": [{ "x": [31, 99], "y": [0, 58] }] },
-      { "id": "east_trade_region", "name": "동부 교역로 지대", "danger": 2, "contested": false, "area": [{ "x": [31, 99], "y": [59, 99] }] }
+      { "id": "east_trade_region", "name": "동부 교역로 지대", "danger": 2, "contested": false, "area": [{ "x": [31, 99], "y": [59, 79] }] },
+      { "id": "south_marsh", "name": "남부 늪지", "danger": 3, "contested": false, "area": [{ "x": [31, 99], "y": [80, 99] }] }
     ],
     "locations": [
       { "id": "gate", "name": "아르덴 성문", "region": "arden_kingdom", "kind": "settlement", "danger": 1, "encounter_table": null, "point": { "x": 30.0, "y": 70.0 } },
@@ -13,7 +14,11 @@
       { "id": "ruined_watchtower", "name": "무너진 망루", "region": "north_woods", "kind": "wilderness", "danger": 2, "encounter_table": "north_forest_table", "point": { "x": 24.0, "y": 53.0 } },
       { "id": "gray_gorge", "name": "회색 협곡", "region": "gray_borderlands", "kind": "wilderness", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 32.0, "y": 55.0 } },
       { "id": "redfang_camp", "name": "붉은엄니 야영지", "region": "gray_borderlands", "kind": "stronghold", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 34.0, "y": 52.0 } },
-      { "id": "east_trade_road", "name": "동부 교역로", "region": "east_trade_region", "kind": "trade_road", "danger": 2, "encounter_table": "east_road_table", "point": { "x": 40.0, "y": 66.0 } }
+      { "id": "east_trade_road", "name": "동부 교역로", "region": "east_trade_region", "kind": "trade_road", "danger": 2, "encounter_table": "east_road_table", "point": { "x": 40.0, "y": 66.0 } },
+      { "id": "arden_farm", "name": "아르덴 농장", "region": "arden_kingdom", "kind": "settlement", "danger": 1, "encounter_table": null, "point": { "x": 22.0, "y": 78.0 } },
+      { "id": "gray_pass", "name": "회색 고개", "region": "gray_borderlands", "kind": "wilderness", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 37.0, "y": 53.0 } },
+      { "id": "merchant_post", "name": "상인 연합 교역소", "region": "east_trade_region", "kind": "settlement", "danger": 2, "encounter_table": null, "point": { "x": 44.0, "y": 74.0 } },
+      { "id": "marsh_hamlet", "name": "늪가 마을", "region": "south_marsh", "kind": "wilderness", "danger": 3, "encounter_table": "east_road_table", "point": { "x": 40.0, "y": 82.0 } }
     ],
     "routes": [
       { "id": "gate_north_forest", "a": "gate", "b": "north_forest", "danger": 2, "blocked": false },
@@ -21,7 +26,11 @@
       { "id": "north_forest_watchtower", "a": "north_forest", "b": "ruined_watchtower", "danger": 2, "blocked": false },
       { "id": "north_forest_gorge", "a": "north_forest", "b": "gray_gorge", "danger": 4, "blocked": false },
       { "id": "east_road_gorge", "a": "east_trade_road", "b": "gray_gorge", "danger": 4, "blocked": false },
-      { "id": "gorge_redfang_camp", "a": "gray_gorge", "b": "redfang_camp", "danger": 4, "blocked": false }
+      { "id": "gorge_redfang_camp", "a": "gray_gorge", "b": "redfang_camp", "danger": 4, "blocked": false },
+      { "id": "gate_arden_farm", "a": "gate", "b": "arden_farm", "danger": 1, "blocked": false },
+      { "id": "gorge_gray_pass", "a": "gray_gorge", "b": "gray_pass", "danger": 4, "blocked": false },
+      { "id": "east_road_merchant_post", "a": "east_trade_road", "b": "merchant_post", "danger": 2, "blocked": false },
+      { "id": "merchant_post_marsh_hamlet", "a": "merchant_post", "b": "marsh_hamlet", "danger": 3, "blocked": false }
     ],
     "terrain": {
       "size": 100,
@@ -76,5 +85,20 @@
   "items": [
     { "id": "healing_herb", "name": "약초", "kind": "consumable" },
     { "id": "wolf_pelt", "name": "늑대 가죽", "kind": "material" }
+  ],
+  "factions": [
+    { "id": "arden_kingdom", "name": "아르덴 왕국", "resources": { "food": 800, "troops": 600 }, "troops_cap": 1000,
+      "diplomacy": [{ "with": "redfang_orcs", "state": "tension" }, { "with": "merchant_league", "state": "peace" }] },
+    { "id": "redfang_orcs", "name": "붉은엄니 부족", "resources": { "food": 150, "troops": 400 }, "troops_cap": 600,
+      "diplomacy": [{ "with": "arden_kingdom", "state": "tension" }, { "with": "merchant_league", "state": "tension" }] },
+    { "id": "merchant_league", "name": "상인 연합", "resources": { "food": 500, "troops": 120 }, "troops_cap": 300,
+      "diplomacy": [{ "with": "arden_kingdom", "state": "peace" }, { "with": "redfang_orcs", "state": "tension" }] }
+  ],
+  "territories": [
+    { "region": "arden_kingdom", "controller": "arden_kingdom", "stability": 80, "contested": false, "garrison": 120 },
+    { "region": "north_woods", "controller": "arden_kingdom", "stability": 55, "contested": false, "garrison": 20 },
+    { "region": "gray_borderlands", "controller": "redfang_orcs", "stability": 45, "contested": true, "garrison": 150 },
+    { "region": "east_trade_region", "controller": "merchant_league", "stability": 70, "contested": false, "garrison": 40 },
+    { "region": "south_marsh", "controller": "merchant_league", "stability": 50, "contested": false, "garrison": 0 }
   ]
 }

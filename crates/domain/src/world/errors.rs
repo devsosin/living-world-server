@@ -2,7 +2,9 @@
 
 use thiserror::Error;
 
+use crate::faction::FactionError;
 use crate::map::MapError;
+use crate::territory::TerritoryError;
 
 /// 정적 월드 로딩·검증 실패.
 #[derive(Debug, Error)]
@@ -17,4 +19,18 @@ pub enum WorldError {
     UnknownReference { kind: &'static str, id: String },
     #[error("시작 캐릭터가 올바르지 않다: {0}")]
     InvalidCharacter(&'static str),
+    #[error("세력 자원이 올바르지 않다 ({faction}): {source}")]
+    Faction {
+        faction: String,
+        source: FactionError,
+    },
+    #[error("영토가 올바르지 않다 ({region}): {source}")]
+    Territory {
+        region: String,
+        source: TerritoryError,
+    },
+    #[error("지역 {0} 의 영토가 없다")]
+    MissingTerritory(String),
+    #[error("외교 데이터가 올바르지 않다: {0}")]
+    InvalidDiplomacy(String),
 }
