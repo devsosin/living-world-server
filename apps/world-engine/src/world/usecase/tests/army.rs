@@ -3,10 +3,11 @@
 use living_world_domain::EntityId;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
-use living_world_protocol::{ActionId, ErrorCode, EventBody, EventSeq, StateChangeCause};
+use living_world_protocol::{ActionId, BattleId, ErrorCode, EventBody, EventSeq, StateChangeCause};
 
 use super::fixture::{Fixture, fixture, request};
 use crate::world::errors::WorldError;
+use crate::world::usecase::snapshot;
 
 const STATS: Stats = Stats {
     max_hp: 30,
@@ -184,4 +185,27 @@ async fn world_actions_are_refused_while_a_battle_is_being_set_up() {
         .await
         .unwrap_err();
     assert_eq!(rejection(error).0, ErrorCode::InvalidAction);
+}
+
+#[tokio::test]
+async fn no_actions_are_offered_while_a_battle_is_pending_or_running() {
+    let world = world(0, 1).await;
+    let offered = |world: &Fixture| {
+        let (store, clock) = (world.store.clone(), world.clock.clone());
+        async move { snapshot(&store, clock).await.unwrap().available_actions }
+    };
+    assert!(!offered(&world).await.is_empty());
+
+    world.store.run(|s| s.engaging = true).await.unwrap();
+    assert!(offered(&world).await.is_empty());
+
+    world
+        .store
+        .run(|s| {
+            s.engaging = false;
+            s.battle = Some(BattleId(1));
+        })
+        .await
+        .unwrap();
+    assert!(offered(&world).await.is_empty());
 }
