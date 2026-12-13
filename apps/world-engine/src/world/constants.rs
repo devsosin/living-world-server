@@ -12,6 +12,12 @@ pub const IDEMPOTENCY_LIMIT: usize = 1_000;
 /// 메모리에 보관하는 이벤트 수 (재접속 재전송용).
 pub const EVENT_LOG_LIMIT: usize = 10_000;
 
+/// 최근 이벤트 조회(`GET …/events`)의 기본 개수.
+pub const EVENTS_DEFAULT_LIMIT: usize = 50;
+
+/// 최근 이벤트 조회 한 번의 최대 개수 (더 크게 달라 해도 이만큼만 준다).
+pub const EVENTS_MAX_LIMIT: usize = 200;
+
 /// 이벤트 구독 채널 크기 (느린 구독자는 놓친 만큼 `since` 로 따라잡는다).
 pub const EVENT_CHANNEL_CAPACITY: usize = 256;
 

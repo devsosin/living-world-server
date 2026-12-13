@@ -23,7 +23,7 @@ pub use battle::{
     BattleStartInfo, TamedInfo, UnitRecordInfo,
 };
 pub use error::{ApiError, ErrorCode};
-pub use event::{EventBody, EventKind, StateChangeCause, WorldEvent};
+pub use event::{EventBody, EventKind, EventsPage, EventsQuery, StateChangeCause, WorldEvent};
 pub use job::{JobId, JobTarget};
 pub use path::{
     MoveMode, PathPreview, PathPreviewQuery, PathPreviewResponse, PathSegment, PathView,

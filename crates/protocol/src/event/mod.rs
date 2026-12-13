@@ -2,10 +2,12 @@
 
 mod envelope;
 mod kind;
+mod page;
 mod payload;
 
 pub use envelope::WorldEvent;
 pub use kind::EventKind;
+pub use page::{EventsPage, EventsQuery};
 pub use payload::{EventBody, StateChangeCause};
 
 #[cfg(test)]
