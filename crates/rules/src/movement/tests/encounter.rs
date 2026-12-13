@@ -163,7 +163,7 @@ fn resumed_move_does_not_reroll_the_checkpoint_it_stopped_on() {
 #[test]
 fn cooldown_skips_checks_before_the_end_time_only() {
     let until = cooldown_until(GameTime(1_000));
-    assert_eq!(until, GameTime(1_000 + 30 * 60));
+    assert_eq!(until, GameTime(1_000 + 20 * 60));
     assert!(in_cooldown(Some(until), GameTime(until.0 - 1)));
     assert!(!in_cooldown(Some(until), until));
     assert!(!in_cooldown(None, GameTime(0)));

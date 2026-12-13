@@ -7,4 +7,4 @@ pub const ENCOUNTER_PERCENT_PER_DANGER: u32 = 10;
 pub const ENCOUNTER_INTERVAL_MINUTES: u32 = 10;
 
 /// 전투가 끝난 뒤 조우 판정을 건너뛰는 시간 (게임 분, D-006).
-pub const ENCOUNTER_COOLDOWN_MINUTES: u32 = 30;
+pub const ENCOUNTER_COOLDOWN_MINUTES: u32 = 20;
