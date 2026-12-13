@@ -1,0 +1,8 @@
+{
+  "action_id": "contribute_event",
+  "target_id": "evt_1",
+  "kind": "supply",
+  "amount": 10,
+  "expected_state_version": 1260,
+  "idempotency_key": "contrib-1"
+}

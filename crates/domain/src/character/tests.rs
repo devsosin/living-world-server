@@ -23,6 +23,7 @@ fn hero(level: u32) -> Character {
         },
         skills: Vec::new(),
         inventory: Inventory::default(),
+        stamina: None,
     }
 }
 

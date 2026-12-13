@@ -38,6 +38,8 @@ pub enum ErrorCode {
     Unreachable,
     /// 이미 끝난 전투 (409).
     BattleEnded,
+    /// 활성 상태가 아닌 사건에 기여하려 함 (422, 가설).
+    EventNotActive,
 }
 
 impl ErrorCode {
@@ -57,7 +59,8 @@ impl ErrorCode {
             | ErrorCode::NotEnoughMp
             | ErrorCode::NotPlayerUnit
             | ErrorCode::NotTameable
-            | ErrorCode::Unreachable => 422,
+            | ErrorCode::Unreachable
+            | ErrorCode::EventNotActive => 422,
         }
     }
 }

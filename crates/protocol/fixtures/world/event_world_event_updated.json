@@ -1,0 +1,11 @@
+{
+  "seq": 31,
+  "state_version": 1261,
+  "text": "식량 공급이 늘어 오크의 식량난이 누그러졌다.",
+  "kind": "world_event_updated",
+  "payload": {
+    "event": { "id": "evt_1", "template": "orc_food_shortage", "state": "active", "region_id": "gray_borderlands",
+      "factions": ["redfang_orcs"], "title": "오크 식량난",
+      "deadline_game_seconds": 63500000, "progress": 0.5, "my_contribution": { "amount": 10 } }
+  }
+}

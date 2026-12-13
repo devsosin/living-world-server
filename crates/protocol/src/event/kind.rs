@@ -16,6 +16,11 @@ pub enum EventKind {
     StateChanged,
     BattleStarted,
     BattleEnded,
+    WorldEventStarted,
+    WorldEventUpdated,
+    WorldEventResolved,
+    TerritoryChanged,
+    WarReport,
 }
 
 impl EventBody {
@@ -30,6 +35,11 @@ impl EventBody {
             EventBody::StateChanged { .. } => EventKind::StateChanged,
             EventBody::BattleStarted(_) => EventKind::BattleStarted,
             EventBody::BattleEnded(_) => EventKind::BattleEnded,
+            EventBody::WorldEventStarted { .. } => EventKind::WorldEventStarted,
+            EventBody::WorldEventUpdated { .. } => EventKind::WorldEventUpdated,
+            EventBody::WorldEventResolved { .. } => EventKind::WorldEventResolved,
+            EventBody::TerritoryChanged { .. } => EventKind::TerritoryChanged,
+            EventBody::WarReport { .. } => EventKind::WarReport,
         }
     }
 }

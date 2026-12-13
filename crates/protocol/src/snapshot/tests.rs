@@ -7,7 +7,8 @@ use serde_json::json;
 
 use super::*;
 use crate::action::ActionId;
-use crate::version::{EventSeq, StateVersion};
+use crate::version::{EventSeq, PROTOCOL_VERSION, StateVersion};
+use crate::world::WorldView;
 
 fn sample() -> Snapshot {
     let world = static_world().unwrap();
@@ -36,6 +37,7 @@ fn sample() -> Snapshot {
         }),
         encounter: None,
         available_actions: vec![ActionId::CancelMove],
+        world: None,
     }
 }
 
@@ -93,4 +95,31 @@ fn snapshot_without_pending_tamed_defaults_to_empty() {
     value.as_object_mut().unwrap().remove("pending_tamed");
     let snap: Snapshot = serde_json::from_value(value).unwrap();
     assert!(snap.pending_tamed.is_empty());
+}
+
+#[test]
+fn snapshot_without_world_omits_the_field_and_parses_phase0_json() {
+    let value = serde_json::to_value(sample()).unwrap();
+    assert!(value.get("world").is_none());
+    let parsed: Snapshot = serde_json::from_value(value).unwrap();
+    assert!(parsed.world.is_none());
+}
+
+#[test]
+fn snapshot_with_world_roundtrips() {
+    let mut snap = sample();
+    let view: WorldView =
+        serde_json::from_str(include_str!("../../fixtures/world/world_view.json")).unwrap();
+    snap.world = Some(view);
+    let value = serde_json::to_value(&snap).unwrap();
+    assert_eq!(
+        value["world"]["territories"][0]["region_id"],
+        "arden_kingdom"
+    );
+    assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
+}
+
+#[test]
+fn protocol_version_stays_1_because_every_new_field_is_optional() {
+    assert_eq!(PROTOCOL_VERSION, 1);
 }

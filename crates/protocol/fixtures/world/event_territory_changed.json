@@ -1,0 +1,7 @@
+{
+  "seq": 50,
+  "state_version": 1280,
+  "text": "회색 협곡 지대의 통제권이 붉은엄니 부족에서 아르덴 왕국으로 넘어갔다.",
+  "kind": "territory_changed",
+  "payload": { "region_id": "gray_borderlands", "from": "redfang_orcs", "to": "arden_kingdom", "cause": "evt_3" }
+}

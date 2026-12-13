@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use living_world_protocol::{ErrorCode, PathPreview, PathPreviewQuery, PathView};
-use living_world_rules::movement::plan_free_move;
+use living_world_rules::movement::{MovementMode, plan_free_move};
 use living_world_rules::state::Engagement;
 
 use super::settle::settle_due;
@@ -22,12 +22,19 @@ pub(in crate::world) async fn path_preview(
         .run(move |state| {
             let now = clock.now().game_time;
             settle_due(state, now);
+            let mode = MovementMode::try_from(query.mode).map_err(|_| {
+                WorldError::rejected(
+                    ErrorCode::InvalidAction,
+                    "달리기는 아직 지원하지 않는다".to_string(),
+                    state.state_version,
+                )
+            })?;
             plan_free_move(
                 &state.map,
                 &state.character,
                 Engagement::Free,
                 query.target(),
-                query.mode.into(),
+                mode,
                 now,
             )
             .map(|travel| PathPreview {

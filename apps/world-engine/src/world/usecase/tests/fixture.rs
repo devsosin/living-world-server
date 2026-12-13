@@ -112,6 +112,8 @@ pub(super) fn request(
         replace_target_id: None,
         target: None,
         mode: None,
+        kind: None,
+        amount: None,
         expected_state_version: StateVersion(version),
         idempotency_key: IdempotencyKey(key.into()),
     }

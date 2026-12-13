@@ -22,4 +22,6 @@ pub enum ActionId {
     ReplaceUnit,
     /// 대상 없음. 휴식하며 HP·MP 를 회복한다.
     Rest,
+    /// `target_id` = 사건 ID(`world.events[].id`), 선택 `kind`·`amount`. 사건이 활성이 아니면 `EVENT_NOT_ACTIVE`.
+    ContributeEvent,
 }

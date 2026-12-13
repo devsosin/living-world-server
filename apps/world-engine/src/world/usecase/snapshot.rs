@@ -43,5 +43,6 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         movement: view::movement_view(state, now.game_time),
         encounter: state.encounter.clone(),
         available_actions: view::available_ids(state, now.game_time),
+        world: None,
     }
 }

@@ -16,6 +16,8 @@ fn request(key: &str, target: &str) -> ActionRequest {
         replace_target_id: None,
         target: None,
         mode: None,
+        kind: None,
+        amount: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey(key.into()),
     }

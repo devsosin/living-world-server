@@ -81,5 +81,6 @@ pub fn character_at(location: &str) -> Character {
         },
         skills: Vec::new(),
         inventory: Inventory::default(),
+        stamina: None,
     }
 }

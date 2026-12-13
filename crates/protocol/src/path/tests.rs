@@ -160,7 +160,8 @@ fn travel_path_converts_with_totals() {
     assert_eq!(view.points, travel.points);
     assert_eq!(view.total_seconds, 4500);
     assert_eq!(view.total_distance_km, 5.0);
-    assert_eq!(MovementMode::from(view.mode), MovementMode::Walk);
+    assert_eq!(MovementMode::try_from(view.mode), Ok(MovementMode::Walk));
+    assert!(MovementMode::try_from(MoveMode::Run).is_err());
 }
 
 #[test]

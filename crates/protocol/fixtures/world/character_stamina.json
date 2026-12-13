@@ -1,0 +1,9 @@
+{
+  "id": 1, "name": "레온", "job": "adventurer", "level": 4, "exp": 520, "hp": 82, "mp": 30,
+  "stats": { "max_hp": 100, "max_mp": 40, "attack": 14, "defense": 7, "accuracy": 8, "evasion": 6 },
+  "gold": 120, "food": 24, "taming": 3,
+  "position": { "type": "at_node", "location": "gate" },
+  "skills": ["taming", "fireball"],
+  "inventory": { "stacks": [{ "item": "healing_herb", "count": 3 }] },
+  "stamina": { "current": 80, "max": 100 }
+}
