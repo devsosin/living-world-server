@@ -6,7 +6,9 @@ use living_world_domain::ids::EncounterTableId;
 use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{Encounter, EventBody, StateVersion};
-use living_world_rules::movement::{TravelKind, cancel, next_checkpoint, roll_encounter};
+use living_world_rules::movement::{
+    TravelKind, cancel, in_cooldown, next_checkpoint, roll_encounter,
+};
 use living_world_rules::random::RandomSource;
 
 use super::{engage, text};
@@ -35,7 +37,10 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     else {
         return;
     };
-    let table = roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng);
+    // 전투 직후 쿨다운 중이면 굴리지 않고(난수도 쓰지 않는다) 다음 판정으로 넘어간다.
+    let table = (!in_cooldown(state.encounter_cooldown_until, checkpoint.at))
+        .then(|| roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng))
+        .flatten();
     let Some(encounter) = table.and_then(|table| draw_encounter(state, &table)) else {
         schedule_next_check(state, due);
         return;

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use living_world_domain::character::Character;
 use living_world_domain::ids::LocationId;
 use living_world_domain::map::GameMap;
+use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use living_world_protocol::{BattleId, Encounter, StateVersion};
 use living_world_rules::battle::RewardLedger;
@@ -54,4 +55,6 @@ pub struct WorldState {
     pub engage: Option<Arc<Notify>>,
     /// 조우에서 전투 시작까지의 사이. 켜져 있는 동안 월드 행동을 거절한다.
     pub engaging: bool,
+    /// 전투 뒤 조우 쿨다운이 풀리는 게임 시각 (D-006). 그 전까지 이동 중 조우 판정을 건너뛴다.
+    pub encounter_cooldown_until: Option<GameTime>,
 }

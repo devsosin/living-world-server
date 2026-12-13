@@ -159,3 +159,35 @@ fn resumed_move_does_not_reroll_the_checkpoint_it_stopped_on() {
     let cp = next_checkpoint(&resumed, now).unwrap();
     assert_eq!(cp.at, GameTime(now.0 + 600));
 }
+
+#[test]
+fn cooldown_skips_checks_before_the_end_time_only() {
+    let until = cooldown_until(GameTime(1_000));
+    assert_eq!(until, GameTime(1_000 + 20 * 60));
+    assert!(in_cooldown(Some(until), GameTime(until.0 - 1)));
+    assert!(!in_cooldown(Some(until), until));
+    assert!(!in_cooldown(None, GameTime(0)));
+}
+
+/// 위험도별 기대 조우 횟수 실측: 한 시간(10분 판정 6번) 걷는 동안 1회 이상 조우할 확률이
+/// 1 − (1 − 위험도 × 10%)^6 과 같다 (위험도 3 → 약 88%).
+#[test]
+fn encounter_rate_per_hour_matches_the_design_formula() {
+    const TRIALS: u32 = 20_000;
+    let map = map_with(30);
+    let plan = plan_of(30, "a", "b"); // 판정 지점 위험도 3
+    let cp = next_checkpoint(&plan, T0).unwrap();
+    let mut rng = SeededRandom::new(2026);
+    let mut with_encounter = 0;
+    for _ in 0..TRIALS {
+        if (0..6).any(|_| roll_encounter(&map, &plan, &cp, &mut rng).is_some()) {
+            with_encounter += 1;
+        }
+    }
+    let measured = f64::from(with_encounter) / f64::from(TRIALS);
+    let expected = 1.0 - 0.7_f64.powi(6);
+    assert!(
+        (measured - expected).abs() < 0.01,
+        "{measured} vs {expected}"
+    );
+}

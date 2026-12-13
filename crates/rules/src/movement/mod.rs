@@ -4,6 +4,7 @@
 mod cancel;
 mod checkpoint;
 mod constants;
+mod cooldown;
 mod encounter;
 mod errors;
 mod hazard;
@@ -15,6 +16,8 @@ mod travel;
 
 pub use cancel::{CancelOutcome, cancel};
 pub use checkpoint::{Checkpoint, arrival_checkpoint, next_checkpoint};
+pub use constants::ENCOUNTER_COOLDOWN_MINUTES;
+pub use cooldown::{cooldown_until, in_cooldown};
 pub use encounter::roll_encounter;
 pub use errors::MoveError;
 pub use hazard::{danger_at, encounter_table_at};

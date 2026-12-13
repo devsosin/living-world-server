@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use living_world_protocol::{BattleEndInfo, BattleStartInfo, ErrorCode, EventBody};
+use living_world_rules::movement::cooldown_until;
 
 use super::emit::emit;
 use super::narration;
@@ -67,6 +68,7 @@ where
     store
         .run(move |state| {
             state.battle = None;
+            state.encounter_cooldown_until = Some(cooldown_until(clock.now().game_time));
             let foe = state
                 .encounter
                 .as_ref()

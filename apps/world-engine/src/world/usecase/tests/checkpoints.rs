@@ -184,3 +184,84 @@ async fn same_world_and_seed_give_the_same_outcome() {
     }
     assert_eq!(run().await, run().await);
 }
+
+#[tokio::test]
+async fn cooldown_skips_checks_until_it_ends_then_the_encounter_comes() {
+    let f = fixture();
+    f.set_route(10, 30).await;
+    f.act(go("north_forest", 1, "a")).await.unwrap();
+    // 출발 15분 뒤까지 쿨다운: 10분 판정은 건너뛰고 20분 판정에서 조우한다.
+    f.store
+        .run(|state| {
+            let departed = state.travel.as_ref().unwrap().departed_at;
+            state.encounter_cooldown_until = Some(departed.plus_minutes(15));
+        })
+        .await
+        .unwrap();
+    f.time.advance_seconds(TEN_MINUTES);
+    f.settle().await;
+    assert_eq!(f.kinds().await, ["started"]);
+    f.time.advance_seconds(TEN_MINUTES);
+    f.settle().await;
+    assert_eq!(f.kinds().await, ["started", "encounter"]);
+    let stopped = f.position().await;
+    assert!(
+        matches!(
+            stopped,
+            Position::StoppedOnRoute {
+                traveled_seconds: 1_200,
+                ..
+            }
+        ),
+        "{stopped:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_immediate_restart_after_a_battle_skips_only_the_first_roll() {
+    use living_world_rules::movement::cooldown_until;
+
+    let f = fixture();
+    f.set_route(10, 30).await;
+    f.act(go("north_forest", 1, "a")).await.unwrap();
+    // 쿨다운 20분(D-015)이 출발 시각에 막 시작: +10분 판정만 건너뛰고 +20분 판정부터 굴린다.
+    f.store
+        .run(|state| {
+            let departed = state.travel.as_ref().unwrap().departed_at;
+            state.encounter_cooldown_until = Some(cooldown_until(departed));
+        })
+        .await
+        .unwrap();
+    f.time.advance_seconds(TEN_MINUTES);
+    f.settle().await;
+    assert_eq!(f.kinds().await, ["started"]);
+    f.time.advance_seconds(TEN_MINUTES);
+    f.settle().await;
+    assert_eq!(f.kinds().await, ["started", "encounter"]);
+}
+
+#[tokio::test]
+async fn a_finished_battle_starts_the_cooldown_at_the_paused_game_time() {
+    use living_world_domain::time::GameTime;
+    use living_world_protocol::{BattleEndInfo, BattleId, BattleResult};
+
+    use crate::world::finish_battle;
+
+    let f = fixture();
+    let end = BattleEndInfo {
+        battle_id: BattleId(1),
+        tick: 10,
+        result: BattleResult::Draw,
+        tamed: Vec::new(),
+        unit_records: Vec::new(),
+    };
+    finish_battle(&f.store, f.clock.clone(), end, |_| {})
+        .await
+        .unwrap();
+    let until = f
+        .store
+        .run(|state| state.encounter_cooldown_until)
+        .await
+        .unwrap();
+    assert_eq!(until, Some(GameTime(super::fixture::START + 20 * 60)));
+}
