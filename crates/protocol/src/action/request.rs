@@ -32,6 +32,9 @@ pub struct ActionRequest {
     /// `contribute_event` 만 쓴다: 기여량.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub amount: Option<u32>,
+    /// 이동 명령(`move_to_location`·`move_to_point`)만 쓴다: 전투 뒤 같은 이동을 자동으로 이어 갈지. 생략하면 `true`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continue_after_battle: Option<bool>,
     pub expected_state_version: StateVersion,
     pub idempotency_key: IdempotencyKey,
 }

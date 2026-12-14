@@ -42,6 +42,8 @@ fn sample() -> Snapshot {
         available_actions: vec![ActionId::CancelMove],
         world: None,
         nearby: None,
+        rest: None,
+        paused_move: None,
     }
 }
 

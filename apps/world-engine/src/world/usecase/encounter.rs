@@ -12,7 +12,7 @@ use living_world_rules::movement::{
 use living_world_rules::random::RandomSource;
 
 use super::contact::{self, Contact};
-use super::{engage, nearby, stamina, text, travel_log};
+use super::{engage, nearby, recovery, stamina, text, travel_log};
 use crate::world::faction::danger_bonuses;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
@@ -54,6 +54,10 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
         return;
     };
     stamina::settle(state, checkpoint.at);
+    // 전투 뒤 이어 갈 때 이 수단(달리다 바닥나 걷기로 돌아왔으면 걷기)으로 다시 간다.
+    if let Some(resume) = &mut state.resume {
+        resume.mode = travel.mode_at(checkpoint.at);
+    }
     state.jobs.cancel(JobKind::ModeSwitch);
     state.jobs.cancel(JobKind::MoveArrival);
     state.jobs.cancel(JobKind::EncounterCheck);
@@ -67,7 +71,7 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
         TravelKind::Route { .. } => (Some(state.character.position.clone()), None),
         TravelKind::Free => (None, Some(stop.point)),
     };
-    record(state, found, Some(stopped));
+    record(state, checkpoint.at, found, Some(stopped));
 }
 
 /// 도착 지점의 마지막 판정: 접근 확정·먼저 발견·기습 순. 접근은 도착으로 끝난다.
@@ -81,8 +85,8 @@ pub(super) fn arrival_contact(state: &mut WorldState, travel: &Travel) -> Option
 }
 
 /// 도착 때 나온 조우를 기록한다 (위치는 이미 도착지다).
-pub(super) fn start_at_arrival(state: &mut WorldState, found: Contact) {
-    record(state, found, None);
+pub(super) fn start_at_arrival(state: &mut WorldState, at: GameTime, found: Contact) {
+    record(state, at, found, None);
 }
 
 /// 개체 없는 기습: 쿨다운 중이면 굴리지 않는다. 경로 위험도 난수로 일시적 무리를 만든다.
@@ -103,6 +107,7 @@ fn ambush(state: &mut WorldState, travel: &Travel, checkpoint: &Checkpoint) -> O
 /// 조우를 상태에 올리고 `encounter_started` 를 남긴다. 이동 중 조우면 멈춘 위치를 함께 싣는다.
 fn record(
     state: &mut WorldState,
+    at: GameTime,
     found: Contact,
     stopped: Option<(Option<Position>, Option<MapPoint>)>,
 ) {
@@ -111,6 +116,8 @@ fn record(
         source,
         roamer,
     } = found;
+    // 전투가 이 시점의 HP·MP 로 시작한다: 그 사이 자연 회복을 확정해 둔다.
+    recovery::commit(state, at);
     let text = text::encounter_started(&encounter.name);
     let (position, point) = stopped.unwrap_or((None, None));
     state.encounter = Some(encounter.clone());

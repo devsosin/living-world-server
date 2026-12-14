@@ -177,7 +177,8 @@ impl Play {
         let before = self.count("battle_started");
         for trip in 0..TRIP_LIMIT {
             let (x, y) = WALK[trip % 2];
-            let body = json!({"action_id": "move_to_point", "target": {"x": x, "y": y}});
+            // 시나리오는 전투마다 직접 이동을 다시 건다 (자동 재개는 따로 시험한다).
+            let body = json!({"action_id": "move_to_point", "target": {"x": x, "y": y}, "continue_after_battle": false});
             let (status, reply) = self.act(body).await;
             assert_eq!(status, StatusCode::OK, "이동 {trip}: {reply}");
             for _ in 0..BATTLE_STEPS * 10 {

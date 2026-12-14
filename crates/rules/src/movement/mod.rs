@@ -4,6 +4,7 @@
 mod cancel;
 mod checkpoint;
 mod constants;
+mod continuation;
 mod cooldown;
 mod encounter;
 mod errors;
@@ -19,6 +20,9 @@ pub use cancel::{CancelOutcome, cancel};
 pub use checkpoint::{Checkpoint, arrival_checkpoint, next_checkpoint};
 pub use constants::{
     ENCOUNTER_COOLDOWN_MINUTES, MAX_DANGER, UNSTABLE_DANGER_BONUS, UNSTABLE_STABILITY,
+};
+pub use continuation::{
+    AfterBattle, Ending, PauseReason, RESUME_MIN_HP_PERCENT, ResumeMove, after_battle,
 };
 pub use cooldown::{cooldown_until, in_cooldown};
 pub use encounter::{roll_encounter, roll_encounter_with};

@@ -11,8 +11,9 @@ use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use living_world_protocol::{BattleId, Encounter, EventSeq, StateVersion};
 use living_world_rules::battle::RewardLedger;
 use living_world_rules::capture::TameLedger;
-use living_world_rules::movement::Travel;
+use living_world_rules::movement::{ResumeMove, Travel};
 use living_world_rules::random::SeededRandom;
+use living_world_rules::recovery::RestState;
 use tokio::sync::Notify;
 
 use super::faction::Politics;
@@ -74,6 +75,13 @@ pub struct WorldState {
     pub travel_log: TravelLog,
     /// `character.stamina` 를 마지막으로 확정한 게임 시각 (멈춰 있는 동안의 회복은 여기서부터 센다).
     pub stamina_mark: GameTime,
+    /// 진행 중인 휴식 (SRV-61). 이동·전투로 끊기거나 가득 차면 비운다.
+    pub rest: Option<RestState>,
+    /// 이어 갈 수 있는 이동 (SRV-62): 이동을 시작할 때 기록하고, 도착·취소·새 이동으로 지운다.
+    /// 조우로 끊긴 이동은 남아 전투 뒤 이어 가거나(`continue_after_battle`) 멈춰 선택을 기다린다.
+    pub resume: Option<ResumeMove>,
+    /// `character.hp`·`mp` 를 마지막으로 확정한 게임 시각 (자연 회복·휴식은 여기서부터 센다).
+    pub vitals_mark: GameTime,
     /// 접근(`approach_nearby`) 중인 개체. 이동이 끝나거나 취소·조우로 멈추면 비운다.
     pub approach: Option<RoamerId>,
     /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).

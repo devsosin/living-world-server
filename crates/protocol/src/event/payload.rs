@@ -12,6 +12,8 @@ use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
+use crate::pause::PauseReason;
+use crate::rest::{RestEndReason, RestPlace};
 use crate::snapshot::{Encounter, NearbyId};
 use crate::world::{
     ChiefActionKind, WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome,
@@ -34,6 +36,9 @@ pub enum EventBody {
         path: Option<PathView>,
         started_at_seconds: GameTime,
         arrives_at_seconds: GameTime,
+        /// 전투 뒤 `continue_after_battle` 로 서버가 자동으로 이어 간 이동이면 `true`.
+        #[serde(default, skip_serializing_if = "is_false")]
+        resumed: bool,
     },
     /// 도착. 장소에 닿으면 `location`, 임의 지점이면 `point`(목적지 좌표)가 온다.
     MoveCompleted {
@@ -59,6 +64,27 @@ pub enum EventBody {
         /// 달리기로 바꿨고 스태미나가 바닥나 걷기로 돌아갈 예정이면 그 전환.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode_switch: Option<ModeSwitch>,
+    },
+    /// 전투 뒤 이동을 이어 가지 않고 그 자리에서 멈췄다 (패배·도주·무승부, 또는 HP 30% 미만). `paused_move` 와 같은 값이다.
+    MovePaused {
+        reason: PauseReason,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        destination: Option<LocationId>,
+        target: MapPoint,
+    },
+    /// 휴식을 시작했다 (SRV-61). `hp`·`mp` 는 시작 시점 값이고 `full_at_seconds` 는 둘 다 가득 차는 예상 시각이다.
+    RestStarted {
+        place: RestPlace,
+        started_at_seconds: GameTime,
+        full_at_seconds: GameTime,
+        hp: u32,
+        mp: u32,
+    },
+    /// 휴식이 끝났다. `hp`·`mp` 는 끝난 시점 값이다.
+    RestEnded {
+        reason: RestEndReason,
+        hp: u32,
+        mp: u32,
     },
     /// 조우 시작. 이동 중 조우면 `position`(노선 위) 또는 `point`(지점 정지 좌표)에 멈춘 곳이 온다
     /// (도착 때 조우면 둘 다 생략).
@@ -156,4 +182,8 @@ pub enum StateChangeCause {
     TacticSet {
         tactic: Tactic,
     },
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }

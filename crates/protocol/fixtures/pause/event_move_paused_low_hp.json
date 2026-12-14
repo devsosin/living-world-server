@@ -1,0 +1,11 @@
+{
+  "seq": 51,
+  "state_version": 1270,
+  "text": "체력이 너무 낮아 이동을 멈췄다. 이어 갈지, 쉴지 고른다.",
+  "kind": "move_paused",
+  "payload": {
+    "reason": "low_hp",
+    "destination": "north_forest",
+    "target": { "x": 30.0, "y": 60.0 }
+  }
+}

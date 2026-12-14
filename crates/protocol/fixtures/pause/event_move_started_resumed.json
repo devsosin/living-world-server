@@ -1,0 +1,14 @@
+{
+  "seq": 52,
+  "state_version": 1271,
+  "text": "싸움을 마치고 북쪽 숲으로 다시 길을 나선다.",
+  "kind": "move_started",
+  "payload": {
+    "route": "gate_north_forest",
+    "from": "gate",
+    "to": "north_forest",
+    "started_at_seconds": 20500,
+    "arrives_at_seconds": 25000,
+    "resumed": true
+  }
+}

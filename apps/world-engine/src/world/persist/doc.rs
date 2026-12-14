@@ -13,8 +13,9 @@ use living_world_protocol::{
 };
 use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
-use living_world_rules::movement::Travel;
+use living_world_rules::movement::{ResumeMove, Travel};
 use living_world_rules::random::SeededRandom;
+use living_world_rules::recovery::RestState;
 use living_world_storage::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
 use serde::{Deserialize, Serialize};
 
@@ -59,6 +60,14 @@ struct StateDoc {
     /// 스태미나를 마지막으로 확정한 게임 시각 (SRV-44). 옛 저장본에는 없다 (저장 시각으로 본다).
     #[serde(default)]
     stamina_mark: Option<GameTime>,
+    /// 진행 중인 휴식과 HP·MP 확정 시각 (SRV-61). 옛 저장본에는 없다 (쉬지 않음, 저장 시각으로 본다).
+    #[serde(default)]
+    rest: Option<RestState>,
+    #[serde(default)]
+    vitals_mark: Option<GameTime>,
+    /// 이어 갈 이동 (SRV-62). 옛 저장본에는 없다.
+    #[serde(default)]
+    resume: Option<ResumeMove>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -96,6 +105,9 @@ pub(super) fn capture(
         politics_rng: Some(state.politics.rng.state()),
         wars: state.politics.wars.clone(),
         stamina_mark: Some(state.stamina_mark),
+        rest: state.rest,
+        vitals_mark: Some(state.vitals_mark),
+        resume: state.resume.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -214,6 +226,9 @@ pub(super) fn restore(
     base.home = doc.home;
     base.travel = doc.travel;
     base.stamina_mark = doc.stamina_mark.unwrap_or(GameTime(saved.game_time));
+    base.rest = doc.rest;
+    base.resume = doc.resume;
+    base.vitals_mark = doc.vitals_mark.unwrap_or(GameTime(saved.game_time));
     base.encounter = doc.encounter;
     base.encounter_cooldown_until = doc.encounter_cooldown_until;
     base.rewards = RewardLedger::from_paid(doc.rewards.into_iter().map(BattleId));

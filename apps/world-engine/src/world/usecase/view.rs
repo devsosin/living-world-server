@@ -8,7 +8,7 @@ use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, avail
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
-use super::nearby;
+use super::{nearby, rest, resume};
 use crate::world::faction;
 use crate::world::types::WorldState;
 
@@ -49,6 +49,14 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     // 사건 지역에 서 있고 그 사건이 보급·정찰을 받으면 개입할 수 있다.
     if faction::any_open(state, now) {
         ids.push(ActionId::ContributeEvent);
+    }
+    // 전투 뒤 멈춘 이동은 이어 갈 수 있다.
+    if resume::available(state, now) {
+        ids.push(ActionId::ResumeMove);
+    }
+    // 가만히 서 있고 회복할 것이 있으면 쉴 수 있다.
+    if rest::available(state, now) {
+        ids.push(ActionId::Rest);
     }
     // 전술 프리셋은 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용).
     ids.push(ActionId::SetTactic);

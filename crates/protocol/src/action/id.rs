@@ -28,4 +28,6 @@ pub enum ActionId {
     ApproachNearby,
     /// `mode` = `walk` | `run`. 이동 중에만 쓴다(아니면 `INVALID_ACTION`). 경로를 다시 찾지 않고 남은 구간의 속도·도착 시각만 다시 계산한다.
     SetMoveMode,
+    /// 대상 없음. 전투 뒤 멈춘 이동(`paused_move`)을 이어 간다. 멈춘 이동이 없으면 `INVALID_ACTION`. 응답은 `move_to_point` 와 같다.
+    ResumeMove,
 }

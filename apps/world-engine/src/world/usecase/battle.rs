@@ -4,14 +4,16 @@
 use std::sync::Arc;
 
 use living_world_domain::time::GameTime;
-use living_world_protocol::{BattleEndInfo, BattleResult, BattleStartInfo, ErrorCode, EventBody};
+use living_world_protocol::{
+    BattleEndInfo, BattleResult, BattleStartInfo, ErrorCode, EventBody, RestEndReason,
+};
 use living_world_rules::movement::cooldown_until;
 
 use super::contact;
 use super::emit::emit;
 use super::settle::settle_due;
 use super::text;
-use super::{narration, nearby};
+use super::{narration, nearby, recovery, rest, resume};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::faction;
@@ -38,6 +40,8 @@ pub async fn begin_battle(
                     state.state_version,
                 ));
             }
+            // 쉬던 중이면 끊고 회복한 만큼 확정한다 (조우가 없던 헤드리스 전투 대비).
+            rest::interrupt(state, clock.now().game_time, RestEndReason::Battle);
             state.battle = Some(start.battle_id);
             state.engaging = false;
             emit(
@@ -85,6 +89,7 @@ where
     F: FnOnce(&mut WorldState),
 {
     let victory = matches!(end.result, BattleResult::Victory { .. });
+    let result = end.result.clone();
     state.battle = None;
     state.battle_seed = None;
     state.encounter_cooldown_until = Some(cooldown_until(now));
@@ -95,6 +100,10 @@ where
     let text = narration::battle_ended(&end, foe);
     emit(state, text, EventBody::BattleEnded(end));
     apply(state);
+    // 전투가 바꾼 HP 가 새 기준이다: 멈춘 시계의 지금부터 회복을 센다.
+    recovery::touch(state, now);
+    // 끊긴 이동이 있으면 이어 가거나 멈춘다 (HP 는 전투 결과가 반영된 값이다).
+    resume::after(state, now, &result);
     // 승리했으면 그 자리의 사건에 토벌 기여를 남긴다.
     if victory {
         faction::hunt(state, now);

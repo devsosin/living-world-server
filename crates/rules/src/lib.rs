@@ -10,6 +10,7 @@ pub mod movement;
 pub mod perception;
 pub mod probability;
 pub mod random;
+pub mod recovery;
 pub mod stamina;
 pub mod state;
 pub mod war;

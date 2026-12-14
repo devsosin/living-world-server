@@ -3,14 +3,17 @@
 use std::sync::Arc;
 
 use living_world_domain::roamer::RoamerId;
+use living_world_domain::time::GameTime;
 use living_world_protocol::{
-    ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, StateVersion,
+    ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, RestEndReason, StateVersion,
 };
-use living_world_rules::movement::Travel;
+use living_world_rules::movement::{ResumeMove, Travel};
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{army, contribute, encounter, mode, moves, nearby, stamina, travel_log, view};
+use super::{
+    army, contribute, encounter, mode, moves, nearby, rest, resume, stamina, travel_log, view,
+};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::{Lookup, WorldStore};
@@ -79,9 +82,14 @@ fn apply(
             ),
         ));
     }
-    if request.action_id == ActionId::ContributeEvent {
-        // 사건 기여는 사건 이벤트가 상태 변경을 확정한다 (위치·예약 작업을 건드리지 않는다).
-        let accepted = contribute::apply(state, now, request).map_err(|r| reject(state, r))?;
+    // 사건 기여·휴식은 위치·예약 이동을 건드리지 않고 각자 이벤트가 상태 변경을 확정한다.
+    let direct = match request.action_id {
+        ActionId::ContributeEvent => Some(contribute::apply(state, now, request)),
+        ActionId::Rest => Some(rest::apply(state, now)),
+        _ => None,
+    };
+    if let Some(result) = direct {
+        let accepted = result.map_err(|r| reject(state, r))?;
         state.idempotency.record(request.clone(), accepted.clone());
         return Ok(accepted);
     }
@@ -91,6 +99,7 @@ fn apply(
         ActionId::ApproachNearby => moves::approach(state, now.game_time, request),
         ActionId::CancelMove => moves::cancel_move(state, now.game_time),
         ActionId::SetMoveMode => mode::set(state, now.game_time, request),
+        ActionId::ResumeMove => resume::action(state, now.game_time),
         ActionId::EnlistUnit => army::enlist(state, request),
         ActionId::ReleaseUnit => army::release_unit(state, request),
         ActionId::ReplaceUnit => army::replace_unit(state, request),
@@ -123,16 +132,28 @@ fn commit(
     if let Some(tactic) = change.tactic {
         state.tactic = tactic;
     }
+    // 이동을 시작하면 쉬던 것이 끊긴다 (회복한 만큼 확정하고 `rest_ended`).
+    if matches!(
+        change.job,
+        JobEffect::StartTravel(_) | JobEffect::StartApproach(..)
+    ) {
+        rest::interrupt(state, now.game_time, RestEndReason::Moved);
+    }
     let moves = !matches!(change.job, JobEffect::None);
     match change.job {
-        JobEffect::StartTravel(travel) => start_travel(state, now, travel, None),
+        JobEffect::StartTravel(travel) => {
+            let resume = ResumeMove::from_travel(&travel, continue_flag(state, request));
+            start_travel(state, now.game_time, travel, None, Some(resume));
+        }
+        // 개체를 쫓는 이동은 전투 뒤 이어 가지 않는다 (상대가 이미 쓰러졌거나 움직였다).
         JobEffect::StartApproach(travel, roamer) => {
-            start_travel(state, now, travel, Some(roamer));
+            start_travel(state, now.game_time, travel, Some(roamer), None);
         }
         JobEffect::CancelArrival => {
             travel_log::evaluate(state, now.game_time);
             stamina::settle(state, now.game_time);
             state.travel = None;
+            state.resume = None;
             state.approach = None;
             state.jobs.cancel(JobKind::MoveArrival);
             state.jobs.cancel(JobKind::EncounterCheck);
@@ -167,22 +188,34 @@ fn commit(
     accepted
 }
 
-/// 이동을 진행 상태로 올린다: 도착 작업·첫 조우 판정 예약, 접근 대상(있으면) 기록.
-fn start_travel(
+/// 이동을 진행 상태로 올린다: 도착 작업·첫 조우 판정 예약, 접근 대상(있으면)과 이어 갈 이동 기록.
+pub(super) fn start_travel(
     state: &mut WorldState,
-    now: ClockReading,
+    now: GameTime,
     travel: Travel,
     approach: Option<RoamerId>,
+    resume: Option<ResumeMove>,
 ) {
+    state.resume = resume;
     state.encounter = None;
     state.approach = approach;
     state
         .jobs
         .schedule(travel.arrives_at(), JobKind::MoveArrival);
     state.travel = Some(travel);
-    travel_log::begin(state, now.game_time);
-    encounter::schedule_next_check(state, now.game_time);
-    mode::schedule_switch(state, now.game_time);
+    travel_log::begin(state, now);
+    encounter::schedule_next_check(state, now);
+    mode::schedule_switch(state, now);
+}
+
+/// 이동 명령의 `continue_after_battle`: 생략하면 켬. 멈춘 이동을 잇는 `resume_move` 는 처음 정한 값을 이어 쓴다.
+fn continue_flag(state: &WorldState, request: &ActionRequest) -> bool {
+    let kept = state
+        .resume
+        .as_ref()
+        .filter(|_| request.action_id == ActionId::ResumeMove)
+        .map(|resume| resume.continue_after_battle);
+    request.continue_after_battle.or(kept).unwrap_or(true)
 }
 
 /// 게임 초 → 실제 초 (배속으로 나눠 올림).

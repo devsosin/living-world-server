@@ -320,6 +320,64 @@ fn a_save_from_before_stamina_loads_with_the_saved_time_as_the_mark() {
     assert_eq!(restored.stamina_mark, GameTime(NOW.game_time.0));
 }
 
+#[test]
+fn a_rest_and_the_vitals_mark_survive_a_restart_and_old_saves_load_without_them() {
+    use living_world_rules::recovery::{RestPlace, RestState};
+
+    let mut state = base();
+    let rest = RestState {
+        place: RestPlace::Field,
+        started_at: GameTime(1_000),
+        full_at: GameTime(3_000),
+    };
+    state.rest = Some(rest);
+    state.vitals_mark = GameTime(1_000);
+    state.jobs.schedule(rest.full_at, JobKind::RestEnd);
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.rest, Some(rest));
+    assert_eq!(restored.vitals_mark, GameTime(1_000));
+    assert!(
+        restored
+            .jobs
+            .entries()
+            .iter()
+            .any(|job| job.kind == JobKind::RestEnd)
+    );
+
+    let mut old = saved;
+    let doc = old.state.as_object_mut().unwrap();
+    doc.remove("rest");
+    doc.remove("vitals_mark");
+    let restored = restore(base(), &old, Vec::new()).unwrap();
+    assert_eq!(restored.rest, None);
+    assert_eq!(restored.vitals_mark, GameTime(NOW.game_time.0));
+}
+
+#[test]
+fn a_paused_move_survives_a_restart_and_old_saves_load_without_it() {
+    use living_world_domain::map::MapPoint;
+    use living_world_rules::movement::{MovementMode, PauseReason, ResumeMove};
+
+    let mut state = base();
+    let resume = ResumeMove {
+        target: MapPoint { x: 30.0, y: 60.0 },
+        destination: None,
+        route: None,
+        mode: MovementMode::Run,
+        continue_after_battle: true,
+        paused: Some(PauseReason::LowHp),
+    };
+    state.resume = Some(resume.clone());
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.resume, Some(resume));
+
+    let mut old = saved;
+    old.state.as_object_mut().unwrap().remove("resume");
+    assert_eq!(restore(base(), &old, Vec::new()).unwrap().resume, None);
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 
