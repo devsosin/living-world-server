@@ -14,6 +14,8 @@ pub(super) enum TripEnd {
     /// 도착 (도착 지점 접촉이 있었으면 그 경위).
     Arrived(Option<EncounterSource>),
     Cancelled,
+    /// 낮은 HP 로 접촉 전에 멈췄다 (D-024).
+    LowHpPause,
     /// 이동 중 조우로 멈췄다.
     Encounter(EncounterSource),
 }
@@ -37,11 +39,12 @@ pub(super) fn ended(travel: &Travel, at: GameTime, end: TripEnd) {
     let minutes = at.seconds_since(travel.departed_at) / SECONDS_PER_MINUTE;
     let source = match end {
         TripEnd::Arrived(Some(source)) | TripEnd::Encounter(source) => Some(source_name(source)),
-        TripEnd::Arrived(None) | TripEnd::Cancelled => None,
+        TripEnd::Arrived(None) | TripEnd::Cancelled | TripEnd::LowHpPause => None,
     };
     let how = match end {
         TripEnd::Arrived(_) => "arrived",
         TripEnd::Cancelled => "cancelled",
+        TripEnd::LowHpPause => "low_hp_pause",
         TripEnd::Encounter(_) => "encounter",
     };
     tracing::info!(

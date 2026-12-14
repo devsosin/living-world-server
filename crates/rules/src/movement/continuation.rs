@@ -73,17 +73,18 @@ impl ResumeMove {
     }
 }
 
+/// HP 가 최대의 `RESUME_MIN_HP_PERCENT`% 미만인가 (전투 뒤 이어 가기와 접촉 전 멈춤이 같은 기준을 쓴다).
+pub fn is_low_hp(hp: u32, max_hp: u32) -> bool {
+    u64::from(hp) * 100 < u64::from(max_hp) * u64::from(RESUME_MIN_HP_PERCENT)
+}
+
 /// 전투 뒤 이동을 이어 갈지: 이기고 HP 가 최대의 30% 이상이면 이어 가고, 그 밖에는 멈춘다.
 pub fn after_battle(ending: Ending, hp: u32, max_hp: u32) -> AfterBattle {
     match ending {
         Ending::Defeat => AfterBattle::Pause(PauseReason::Defeat),
         Ending::Fled => AfterBattle::Pause(PauseReason::Fled),
         Ending::Draw => AfterBattle::Pause(PauseReason::Draw),
-        Ending::Victory
-            if u64::from(hp) * 100 < u64::from(max_hp) * u64::from(RESUME_MIN_HP_PERCENT) =>
-        {
-            AfterBattle::Pause(PauseReason::LowHp)
-        }
+        Ending::Victory if is_low_hp(hp, max_hp) => AfterBattle::Pause(PauseReason::LowHp),
         Ending::Victory => AfterBattle::Resume,
     }
 }

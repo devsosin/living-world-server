@@ -23,7 +23,7 @@ pub use constants::{
     UNSTABLE_STABILITY,
 };
 pub use continuation::{
-    AfterBattle, Ending, PauseReason, RESUME_MIN_HP_PERCENT, ResumeMove, after_battle,
+    AfterBattle, Ending, PauseReason, RESUME_MIN_HP_PERCENT, ResumeMove, after_battle, is_low_hp,
 };
 pub use cooldown::{cooldown_until, in_cooldown};
 pub use encounter::{roll_encounter, roll_encounter_with};
