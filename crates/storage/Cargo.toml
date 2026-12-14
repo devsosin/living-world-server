@@ -1,16 +1,21 @@
 [package]
 name = "living-world-storage"
-description = "DB, outbox, 작업 큐"
+description = "DB(PostgreSQL + SQLx) 저장소 포트와 어댑터: 이벤트 로그, 스냅샷, 예약 작업"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+build = "build.rs"
 
 [dependencies]
 living-world-domain.workspace = true
 living-world-protocol.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

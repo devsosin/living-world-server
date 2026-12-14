@@ -1,0 +1,102 @@
+//! 메모리 저장소: DB 없이 포트를 쓰는 시험·개발용 구현.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Mutex, MutexGuard};
+
+use async_trait::async_trait;
+use living_world_protocol::{EventSeq, WorldEvent};
+
+use crate::error::StorageError;
+use crate::model::PersistedWorld;
+use crate::port::WorldStorage;
+
+/// 월드별 메모리 기록.
+#[derive(Debug, Default)]
+pub struct MemoryStorage {
+    worlds: Mutex<HashMap<String, Record>>,
+}
+
+#[derive(Debug, Default)]
+struct Record {
+    events: BTreeMap<u64, WorldEvent>,
+    snapshot: Option<PersistedWorld>,
+}
+
+impl MemoryStorage {
+    pub fn new() -> MemoryStorage {
+        MemoryStorage::default()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, Record>> {
+        self.worlds
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+#[async_trait]
+impl WorldStorage for MemoryStorage {
+    async fn load(&self, world_id: &str) -> Result<Option<PersistedWorld>, StorageError> {
+        Ok(self
+            .lock()
+            .get(world_id)
+            .and_then(|record| record.snapshot.clone()))
+    }
+
+    async fn commit(
+        &self,
+        world_id: &str,
+        events: &[WorldEvent],
+        world: &PersistedWorld,
+    ) -> Result<(), StorageError> {
+        let mut worlds = self.lock();
+        let record = worlds.entry(world_id.to_owned()).or_default();
+        for event in events {
+            record
+                .events
+                .entry(event.seq.0)
+                .or_insert_with(|| event.clone());
+        }
+        record.snapshot = Some(world.clone());
+        Ok(())
+    }
+
+    async fn events_after(
+        &self,
+        world_id: &str,
+        after: EventSeq,
+        limit: u32,
+    ) -> Result<Vec<WorldEvent>, StorageError> {
+        let worlds = self.lock();
+        Ok(worlds.get(world_id).map_or_else(Vec::new, |record| {
+            record
+                .events
+                .range(after.0 + 1..)
+                .take(limit as usize)
+                .map(|(_, event)| event.clone())
+                .collect()
+        }))
+    }
+
+    async fn recent_events(
+        &self,
+        world_id: &str,
+        limit: u32,
+    ) -> Result<Vec<WorldEvent>, StorageError> {
+        let worlds = self.lock();
+        let mut events: Vec<WorldEvent> = worlds.get(world_id).map_or_else(Vec::new, |record| {
+            record
+                .events
+                .values()
+                .rev()
+                .take(limit as usize)
+                .cloned()
+                .collect()
+        });
+        events.reverse();
+        Ok(events)
+    }
+}
+
+#[cfg(test)]
+mod tests;
