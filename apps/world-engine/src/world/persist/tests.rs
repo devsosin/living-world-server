@@ -118,6 +118,31 @@ fn class_weapon_choice_and_skill_progress_survive_a_restart() {
     assert_eq!(restored.character, state.character);
     assert_eq!(restored.character.base_stats(3), Job::Mage.stats_at(3));
 }
+
+#[test]
+fn a_phase1_save_restores_its_skills_as_discovered() {
+    use living_world_domain::ids::SkillId;
+    let mut state = base();
+    state.character.skills = ["fireball", "guard", "taming"].map(SkillId::new).to_vec();
+    state.character.skill_progress.clear();
+    state.character.taming = 3;
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    for id in ["fireball", "guard", "taming"] {
+        assert!(restored.character.has_skill(&SkillId::new(id)), "{id}");
+    }
+    assert_eq!(
+        restored.character.mastery_of(&SkillId::new("taming")),
+        Some(3)
+    );
+    // 이미 이전된 저장본을 다시 읽어도 그대로다.
+    let again = capture(&restored, NOW).unwrap();
+    let twice = restore(base(), &again, Vec::new()).unwrap();
+    assert_eq!(
+        twice.character.skill_progress,
+        restored.character.skill_progress
+    );
+}
 #[test]
 fn pending_loot_survives_a_restart_and_old_saves_load_without_it() {
     use living_world_domain::ids::ItemId;

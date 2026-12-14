@@ -209,6 +209,8 @@ pub(super) fn restore(
         });
     }
     base.character = doc.character;
+    // PHASE 1 저장본은 `skill_progress` 가 없다: `skills` 를 발견한 스킬로 옮긴다 (SRV-95, #145).
+    base.character.migrate_skills();
     base.army = doc.army;
     base.pending = doc.pending;
     base.tactic = doc.tactic;
