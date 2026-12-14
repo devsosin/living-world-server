@@ -5,7 +5,7 @@ mod calc;
 mod constants;
 mod rest;
 
-pub use calc::{Vitals, full_seconds, vitals_after};
+pub use calc::{Vitals, full_seconds, slowest_full_seconds, unit_vitals, vitals_after};
 pub use constants::{FIELD_REST_PERMILLE, NATURAL_PERMILLE, SETTLEMENT_REST_PERMILLE};
 pub use rest::{Activity, RestError, RestPlace, RestState, can_rest, rest_place};
 

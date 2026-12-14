@@ -33,6 +33,23 @@ pub fn full_seconds(vitals: Vitals, permille: u32) -> Option<u64> {
     Some(hp.max(mp))
 }
 
+/// 부대 유닛 한 명의 HP 만 보는 값 (MP 가 없는 유닛은 MP 를 0/0 으로 둔다).
+pub fn unit_vitals(hp: u32, max_hp: u32) -> Vitals {
+    Vitals {
+        hp,
+        mp: 0,
+        max_hp,
+        max_mp: 0,
+    }
+}
+
+/// 여럿(캐릭터와 부대 유닛)이 모두 가득 차기까지 걸리는 게임 초: 가장 늦게 차는 쪽에 맞춘다.
+pub fn slowest_full_seconds(all: &[Vitals], permille: u32) -> Option<u64> {
+    all.iter()
+        .map(|vitals| full_seconds(*vitals, permille))
+        .try_fold(0, |slowest, seconds| seconds.map(|s| s.max(slowest)))
+}
+
 fn grown(current: u32, max: u32, permille: u32, seconds: u64) -> u32 {
     let amount = u64::from(max) * u64::from(permille) * seconds / PERMILLE_SECONDS;
     let amount = u32::try_from(amount).unwrap_or(u32::MAX);

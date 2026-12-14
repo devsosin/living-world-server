@@ -14,6 +14,7 @@ mod nearby;
 mod outcome;
 mod pace;
 mod rest;
+mod rest_army;
 mod resume;
 mod run;
 mod summary;

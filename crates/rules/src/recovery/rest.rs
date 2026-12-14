@@ -1,13 +1,14 @@
 //! 휴식: 어디서 쉬는지, 쉴 수 있는지, 진행 중인 휴식.
 
 use std::fmt::{self, Display, Formatter};
+use std::iter::once;
 
 use living_world_domain::ids::LocationId;
 use living_world_domain::map::{GameMap, LocationKind};
 use living_world_domain::time::{GameTime, Position};
 use serde::{Deserialize, Serialize};
 
-use super::calc::{Vitals, full_seconds};
+use super::calc::{Vitals, slowest_full_seconds};
 use super::constants::{FIELD_REST_PERMILLE, SETTLEMENT_REST_PERMILLE};
 
 /// 쉬는 곳: 거점이면 빠르고 야외면 느리다.
@@ -57,7 +58,7 @@ impl Display for RestError {
         f.write_str(match self {
             RestError::AlreadyResting => "이미 쉬고 있다",
             RestError::Moving => "이동 중에는 쉴 수 없다",
-            RestError::AlreadyFull => "HP·MP 가 이미 가득하다",
+            RestError::AlreadyFull => "HP·MP 와 부대 유닛 HP 가 이미 가득하다",
         })
     }
 }
@@ -75,16 +76,17 @@ fn is_settlement(map: &GameMap, location: &LocationId) -> bool {
         .is_some_and(|place| place.kind == LocationKind::Settlement)
 }
 
-/// 휴식을 시작할 수 있는가 (이동·전투 중이 아니고, 쉬는 중이 아니고, 회복할 것이 있어야 한다)
-/// 가능하면 휴식 상태를 만든다.
+/// 휴식을 시작할 수 있는가 (이동·전투 중이 아니고, 쉬는 중이 아니고, 캐릭터나 부대 유닛 중 회복할 것이 있어야 한다)
+/// 가능하면 휴식 상태를 만든다. `full_at` 은 캐릭터와 유닛 중 가장 늦게 차는 시각이다.
 ///
 /// # Errors
-/// 이미 쉬는 중이거나, 이동 중이거나, HP·MP 가 가득일 때.
+/// 이미 쉬는 중이거나, 이동 중이거나, 캐릭터 HP·MP 와 모든 유닛 HP 가 가득일 때.
 pub fn can_rest(
     map: &GameMap,
     position: &Position,
     activity: Activity,
     vitals: Vitals,
+    units: &[Vitals],
     now: GameTime,
 ) -> Result<RestState, RestError> {
     match activity {
@@ -93,7 +95,8 @@ pub fn can_rest(
         Activity::Still => {}
     }
     let place = rest_place(map, position);
-    match full_seconds(vitals, place.permille()) {
+    let everyone: Vec<Vitals> = once(vitals).chain(units.iter().copied()).collect();
+    match slowest_full_seconds(&everyone, place.permille()) {
         Some(seconds) if seconds > 0 => Ok(RestState {
             place,
             started_at: now,

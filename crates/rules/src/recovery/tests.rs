@@ -63,20 +63,53 @@ fn rest_needs_something_to_recover_and_stillness() {
     let hurt = low(10, 70);
     let gate = at("gate");
     assert_eq!(
-        can_rest(&map, &gate, Activity::Moving, hurt, now),
+        can_rest(&map, &gate, Activity::Moving, hurt, &[], now),
         Err(RestError::Moving)
     );
     assert_eq!(
-        can_rest(&map, &gate, Activity::Resting, hurt, now),
+        can_rest(&map, &gate, Activity::Resting, hurt, &[], now),
         Err(RestError::AlreadyResting)
     );
     assert_eq!(
-        can_rest(&map, &gate, Activity::Still, low(70, 70), now),
+        can_rest(&map, &gate, Activity::Still, low(70, 70), &[], now),
         Err(RestError::AlreadyFull)
     );
-    let town = can_rest(&map, &gate, Activity::Still, hurt, now).unwrap();
+    let town = can_rest(&map, &gate, Activity::Still, hurt, &[], now).unwrap();
     assert_eq!(town.place, RestPlace::Settlement);
-    let field = can_rest(&map, &at("north_forest"), Activity::Still, hurt, now).unwrap();
+    let field = can_rest(&map, &at("north_forest"), Activity::Still, hurt, &[], now).unwrap();
     assert_eq!(field.place, RestPlace::Field);
     assert!(field.full_at > town.full_at, "야외가 더 오래 걸린다");
+}
+
+#[test]
+fn rest_is_offered_for_hurt_units_and_lasts_until_the_slowest_is_full() {
+    let map = static_world().unwrap().map;
+    let gate = Position::AtNode {
+        location: LocationId::new("gate"),
+    };
+    let now = GameTime(100);
+    let full = low(70, 70);
+    let monster = unit_vitals(10, 200);
+    let alone = can_rest(&map, &gate, Activity::Still, low(60, 70), &[], now).unwrap();
+    let with = can_rest(&map, &gate, Activity::Still, low(60, 70), &[monster], now).unwrap();
+    assert!(with.full_at > alone.full_at, "가장 늦은 유닛에 맞춘다");
+    // 캐릭터가 가득이어도 유닛이 다쳤으면 쉴 수 있다.
+    let only_unit = can_rest(&map, &gate, Activity::Still, full, &[monster], now).unwrap();
+    assert_eq!(only_unit.full_at, with.full_at);
+    let healthy = unit_vitals(200, 200);
+    assert_eq!(
+        can_rest(&map, &gate, Activity::Still, full, &[healthy], now),
+        Err(RestError::AlreadyFull)
+    );
+}
+
+#[test]
+fn unit_hp_recovers_at_the_same_rate_as_the_character() {
+    let after = vitals_after(unit_vitals(10, 200), SETTLEMENT_REST_PERMILLE, 60);
+    assert_eq!((after.hp, after.mp), (10 + 10, 0));
+    let seconds = full_seconds(unit_vitals(10, 200), FIELD_REST_PERMILLE).unwrap();
+    assert_eq!(
+        vitals_after(unit_vitals(10, 200), FIELD_REST_PERMILLE, seconds).hp,
+        200
+    );
 }
