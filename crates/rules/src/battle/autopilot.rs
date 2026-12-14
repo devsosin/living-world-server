@@ -61,15 +61,18 @@ fn candidates(state: &BattleState, player: &Combatant) -> Vec<BattleCommand> {
             .into_iter()
             .map(|foe| BattleCommand::Tame { target: foe.id }),
     );
-    commands.extend(
-        nearest_first(player, foes().collect())
-            .into_iter()
-            .take(1)
-            .map(|foe| BattleCommand::UseSkill {
-                skill: Ability::Fireball,
-                target: Some(foe.id),
-            }),
-    );
+    // 발견한 피해 스킬은 가까운 적부터 (미발견이면 검증이 거른다). 강타 → 조준 사격 → 화염구 순.
+    for skill in [Ability::PowerStrike, Ability::AimedShot, Ability::Fireball] {
+        commands.extend(
+            nearest_first(player, foes().collect())
+                .into_iter()
+                .take(1)
+                .map(|foe| BattleCommand::UseSkill {
+                    skill,
+                    target: Some(foe.id),
+                }),
+        );
+    }
     commands
 }
 

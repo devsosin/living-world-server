@@ -1,0 +1,186 @@
+use living_world_domain::character::{Character, Job, MASTERY_THRESHOLDS, WeaponProficiency};
+use living_world_domain::ids::{ItemId, SkillId};
+use living_world_domain::item::{Item, WeaponType};
+use living_world_domain::world::static_world;
+
+use super::*;
+
+fn catalog() -> Vec<Item> {
+    static_world().unwrap().items
+}
+
+fn hero() -> Character {
+    let mut hero = static_world().unwrap().character;
+    hero.skills.clear();
+    hero.skill_progress.clear();
+    hero
+}
+
+fn trained(mut hero: Character, weapon: WeaponType, level: u32) -> Character {
+    let counter = match level {
+        1 => 0,
+        n => MASTERY_THRESHOLDS[(n - 2) as usize],
+    };
+    hero.weapon_proficiency.push(WeaponProficiency {
+        weapon_type: weapon,
+        counter,
+    });
+    hero
+}
+
+fn knows(mut hero: Character, skill: &str) -> Character {
+    hero.discover_skill(SkillId::new(skill));
+    hero
+}
+
+#[test]
+fn a_new_adventurer_has_no_class_options() {
+    assert!(basic_options(&hero()).is_empty());
+}
+
+#[test]
+fn weapon_proficiency_and_the_related_skill_unlock_a_class_but_either_alone_does_not() {
+    let proficient = trained(hero(), WeaponType::Sword, 3);
+    assert!(basic_options(&proficient).is_empty());
+    let skilled = knows(hero(), "power_strike");
+    assert!(basic_options(&skilled).is_empty());
+    let both = knows(proficient, "power_strike");
+    assert_eq!(basic_options(&both), vec![Job::Warrior]);
+    // 숙련 2단계로는 부족하다.
+    let low = knows(trained(hero(), WeaponType::Sword, 2), "power_strike");
+    assert!(basic_options(&low).is_empty());
+}
+
+#[test]
+fn several_classes_can_open_at_once_and_only_one_is_chosen() {
+    let both = knows(
+        knows(
+            trained(trained(hero(), WeaponType::Sword, 3), WeaponType::Bow, 3),
+            "power_strike",
+        ),
+        "aimed_shot",
+    );
+    assert_eq!(basic_options(&both), vec![Job::Warrior, Job::Ranger]);
+    let chosen = choose_class(&both, Job::Ranger).unwrap();
+    assert_eq!((chosen.from, chosen.to), (Job::Adventurer, Job::Ranger));
+    assert_eq!(
+        choose_class(&chosen.character, Job::Warrior),
+        Err(ClassError::AlreadyChosen)
+    );
+}
+
+#[test]
+fn an_unmet_class_is_rejected_without_revealing_requirements() {
+    let hero = hero();
+    assert_eq!(
+        choose_class(&hero, Job::Mage),
+        Err(ClassError::RequirementNotMet)
+    );
+    assert_eq!(
+        choose_class(&hero, Job::Merchant),
+        Err(ClassError::RequirementNotMet)
+    );
+}
+
+#[test]
+fn choosing_a_class_switches_the_curve_and_keeps_level_and_exp() {
+    let ready = knows(trained(hero(), WeaponType::Staff, 3), "fireball");
+    let change = choose_class(&ready, Job::Mage).unwrap();
+    let after = change.character;
+    assert_eq!((after.level, after.exp), (ready.level, ready.exp));
+    assert_eq!(after.stats, Job::Mage.stats_at(after.level));
+    assert_ne!(after.stats, ready.stats);
+}
+
+#[test]
+fn merchant_advances_from_any_basic_class_keeps_its_curve_and_grants_haggling() {
+    let ready = knows(trained(hero(), WeaponType::Staff, 3), "fireball");
+    let mage = choose_class(&ready, Job::Mage).unwrap().character;
+    assert!(advance_options(&mage).is_empty());
+    let trader = knows(mage, "trade_sense");
+    assert_eq!(advance_options(&trader), vec![Job::Merchant]);
+    let change = advance_class(&trader, Job::Merchant).unwrap();
+    assert_eq!((change.from, change.to), (Job::Mage, Job::Merchant));
+    assert_eq!(change.granted, Some(SkillId::new("haggling")));
+    assert!(change.character.has_skill(&SkillId::new("haggling")));
+    assert_eq!(
+        change.character.stats,
+        Job::Mage.stats_at(change.character.level)
+    );
+    assert_eq!(
+        change
+            .character
+            .effective_stats(&catalog(), Default::default()),
+        Job::Mage.stats_at(change.character.level)
+    );
+    // 이미 상인이면 더 갈 곳이 없다.
+    assert!(advance_options(&change.character).is_empty());
+    assert_eq!(
+        advance_class(&change.character, Job::Merchant),
+        Err(ClassError::RequirementNotMet)
+    );
+}
+
+#[test]
+fn advancing_before_choosing_a_basic_class_is_rejected() {
+    let trader = knows(hero(), "trade_sense");
+    assert_eq!(
+        advance_class(&trader, Job::Merchant),
+        Err(ClassError::NoBaseClass)
+    );
+}
+
+#[test]
+fn starting_weapons_are_the_four_family_weapons() {
+    let list = starting_weapons(&catalog());
+    assert_eq!(list.len(), 4);
+    let families: Vec<_> = list.iter().map(|(_, family)| *family).collect();
+    assert_eq!(
+        families,
+        vec![
+            WeaponType::Sword,
+            WeaponType::Staff,
+            WeaponType::Dagger,
+            WeaponType::Bow
+        ]
+    );
+}
+
+#[test]
+fn choosing_a_starting_weapon_equips_it_starts_proficiency_and_keeps_the_job() {
+    let items = catalog();
+    let next = choose_starting_weapon(&hero(), &items, &ItemId::new("hunting_bow")).unwrap();
+    assert_eq!(next.equipment.weapon, Some(ItemId::new("hunting_bow")));
+    assert_eq!(next.job, Job::Adventurer);
+    assert!(next.starting_weapon_chosen);
+    assert_eq!(next.weapon_proficiency[0].weapon_type, WeaponType::Bow);
+    assert_eq!(next.weapon_proficiency[0].level(), 1);
+}
+
+#[test]
+fn a_second_choice_and_non_starting_weapons_are_rejected() {
+    let items = catalog();
+    let next = choose_starting_weapon(&hero(), &items, &ItemId::new("worn_sword")).unwrap();
+    assert_eq!(
+        choose_starting_weapon(&next, &items, &ItemId::new("dagger")),
+        Err(StartingWeaponError::AlreadyChosen)
+    );
+    assert_eq!(
+        choose_starting_weapon(&hero(), &items, &ItemId::new("iron_sword")),
+        Err(StartingWeaponError::NotAStartingWeapon)
+    );
+}
+
+#[test]
+fn a_worn_weapon_goes_back_to_the_bag_and_a_full_bag_blocks_the_choice() {
+    let items = catalog();
+    let mut hero = hero();
+    hero.equipment.weapon = Some(ItemId::new("iron_sword"));
+    let next = choose_starting_weapon(&hero, &items, &ItemId::new("dagger")).unwrap();
+    assert_eq!(next.inventory.count(&ItemId::new("iron_sword")), 1);
+    hero.inventory.capacity = u32::try_from(hero.inventory.used_slots()).unwrap();
+    assert_eq!(
+        choose_starting_weapon(&hero, &items, &ItemId::new("dagger")),
+        Err(StartingWeaponError::BagFull)
+    );
+}

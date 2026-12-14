@@ -99,6 +99,10 @@ fn attack(state: &mut BattleState, index: usize, target: usize, events: &mut Vec
         0
     };
     record_damage(state, index, target, dealt);
+    if hit {
+        state.units[index].counters.attack_hits += 1;
+        state.units[target].counters.hits_taken += 1;
+    }
     state.units[index].attack_cooldown = state.config.attack_interval_ticks;
     events.push(BattleEvent::Attacked {
         attacker: state.units[index].id,

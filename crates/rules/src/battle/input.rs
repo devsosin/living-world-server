@@ -1,6 +1,7 @@
 //! 플레이어 입력 명령과 검증. 직접 조작은 플레이어 캐릭터만 한다.
 
 use living_world_domain::EntityId;
+use living_world_domain::character::StatKind;
 use thiserror::Error;
 
 use super::geometry::Vec2;
@@ -45,6 +46,21 @@ pub enum CommandError {
     InvalidSkill,
     #[error("포획할 수 없는 종이다")]
     NotTameable,
+    /// 스킬 사용 스탯 요건 미달 (D-039). 발견한 스킬에만 나타나므로 요건 값을 알려 줘도 된다.
+    #[error("{} {required} 이상이 필요하다", stat_label(*stat))]
+    RequirementNotMet { stat: StatKind, required: u32 },
+}
+
+/// 요건 문구의 능력치 이름.
+fn stat_label(stat: StatKind) -> &'static str {
+    match stat {
+        StatKind::MaxHp => "최대 HP",
+        StatKind::MaxMp => "최대 MP",
+        StatKind::Attack => "공격",
+        StatKind::Defense => "방어",
+        StatKind::Accuracy => "명중",
+        StatKind::Evasion => "회피",
+    }
 }
 
 /// 검증을 통과한 명령. 대상은 확인된 값이다.
@@ -105,12 +121,18 @@ fn use_skill(
     skill: Ability,
     target: Option<EntityId>,
 ) -> Result<Accepted, CommandError> {
-    let foe = match (skill, target) {
-        (Ability::Tame, _) => return Err(CommandError::InvalidSkill),
-        (Ability::Fireball, Some(id)) => Some(hostile(battle, id)?),
-        (Ability::Fireball, None) => return Err(CommandError::InvalidTarget),
-        (Ability::Guard, None) => None,
-        (Ability::Guard, Some(_)) => return Err(CommandError::InvalidTarget),
+    if skill == Ability::Tame {
+        return Err(CommandError::InvalidSkill);
+    }
+    // 발견하지 못한 스킬은 존재하지 않는 스킬과 같은 답이다 (정보를 흘리지 않는다).
+    player.mastery_of(skill)?;
+    let foe = if skill.is_strike() {
+        let id = target.ok_or(CommandError::InvalidTarget)?;
+        Some(hostile(battle, id)?)
+    } else if target.is_some() {
+        return Err(CommandError::InvalidTarget);
+    } else {
+        None
     };
     check_ability(battle, player, skill, foe)?;
     Ok(Accepted::Skill {
@@ -134,7 +156,8 @@ fn check_ability(
     ability: Ability,
     foe: Option<&Combatant>,
 ) -> Result<(), CommandError> {
-    let spec = ability.spec(&battle.config);
+    let mastery = player.mastery_of(ability)?;
+    let spec = ability.spec_at(&battle.config, mastery);
     if player.cooldowns.remaining(ability) > 0 {
         return Err(CommandError::OnCooldown);
     }

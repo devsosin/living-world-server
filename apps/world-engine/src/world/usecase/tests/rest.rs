@@ -67,14 +67,19 @@ async fn resting_at_the_gate_refills_in_about_three_real_minutes() {
     let done = snapshot(&f.store, f.clock.clone()).await.unwrap();
     assert_eq!((done.character.hp, done.character.mp), (100, 40));
     assert!(done.rest.is_none());
+    let events = bodies(&f).await;
+    // 크게 다친 채(HP 10%) 끝까지 쉬었으니 응급처치를 깨닫는다: 휴식 끝 이벤트 바로 뒤에 발견이 붙는다.
     assert!(matches!(
-        bodies(&f).await.last(),
-        Some(EventBody::RestEnded {
+        events[events.len() - 2],
+        EventBody::RestEnded {
             reason: RestEndReason::Completed,
             hp: 100,
             mp: 40
-        })
+        }
     ));
+    assert!(
+        matches!(&events[events.len() - 1], EventBody::SkillDiscovered { skill } if skill.0 == "field_medicine")
+    );
 }
 
 #[tokio::test]

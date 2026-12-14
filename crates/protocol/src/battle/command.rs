@@ -39,6 +39,7 @@ impl From<CommandError> for ErrorCode {
             CommandError::InvalidTarget => ErrorCode::TargetNotFound,
             CommandError::InvalidSkill => ErrorCode::InvalidAction,
             CommandError::NotTameable => ErrorCode::NotTameable,
+            CommandError::RequirementNotMet { .. } => ErrorCode::SkillRequirementNotMet,
         }
     }
 }

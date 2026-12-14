@@ -6,12 +6,14 @@ mod attack;
 mod autopilot;
 mod config;
 pub mod constants;
+mod counters;
 mod direct;
 mod errors;
 mod events;
 mod flee;
 mod geometry;
 mod input;
+mod loadout;
 mod outcome;
 mod policy;
 mod record;
@@ -25,17 +27,21 @@ mod withdraw;
 
 pub use attack::{damage, hit_chance};
 pub use config::BattleConfig;
+pub use counters::BattleCounters;
 pub use errors::BattleError;
 pub use events::{BattleEvent, TickResult, UnitFrame};
 pub use geometry::Vec2;
 pub use input::{Accepted, BattleCommand, CommandError, validate_command};
+pub use loadout::{AbilityGrant, SkillLoadout};
 pub use outcome::{
     BattleOutcome, BattleReward, DefeatPenalty, RewardLedger, experience_after_defeat,
 };
 pub use policy::{AutoPolicy, TargetRule};
 pub use record::UnitRecord;
 pub use replay::replay;
-pub use skills::{Ability, AbilityCooldown, AbilitySpec, Cooldowns, fireball_damage};
+pub use skills::{
+    Ability, AbilityCooldown, AbilitySpec, Cooldowns, fireball_damage, strike_damage,
+};
 pub use state::{BattleState, Combatant, start_battle};
 pub use step::step;
 pub use types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};

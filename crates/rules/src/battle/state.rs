@@ -8,11 +8,15 @@ use living_world_domain::unit::Tactic;
 
 use super::config::BattleConfig;
 use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX, RULE_VERSION};
+use super::counters::BattleCounters;
 use super::errors::BattleError;
 use super::geometry::Vec2;
 use super::input::BattleCommand;
+use super::input::CommandError;
+use super::loadout::SkillLoadout;
 use super::outcome::BattleOutcome;
 use super::policy::AutoPolicy;
+use super::skills::Ability;
 use super::skills::Cooldowns;
 use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
 use crate::capture::{TameProfile, TamedMonster};
@@ -37,6 +41,8 @@ pub struct Combatant {
     pub cooldowns: Cooldowns,
     /// 방패 방어가 남은 틱.
     pub guard_ticks: u32,
+    /// 방패 방어가 주는 방어 가산 (숙련으로 늘어난다).
+    pub guard_defense: u32,
     /// 이동 입력의 목표. 있으면 도착 전까지 자동 이동을 대체한다.
     pub move_target: Option<Vec2>,
     pub tame: Option<TameProfile>,
@@ -46,6 +52,12 @@ pub struct Combatant {
     pub damage_dealt: u32,
     /// 지금까지 받은 피해 합.
     pub damage_taken: u32,
+    /// 전투 중 가장 낮았던 HP (스킬 발견 조건이 읽는다).
+    pub lowest_hp: u32,
+    /// 사용·적중 기록 (전투 끝에 스킬·무기 숙련이 읽는다).
+    pub counters: BattleCounters,
+    /// 쓸 수 있는 스킬. 플레이어 캐릭터에만 있고, 없으면 옛 동작이다.
+    pub loadout: Option<SkillLoadout>,
     /// 가장자리로 이탈한 틱. 있으면 전투를 떠난 유닛이다 (HP 는 그 시점 그대로).
     /// 사기 (0~1, 시작 1). 받은 피해·아군 쓰러짐·이탈로 줄고 천천히 회복한다 (`rules::war` 의 사기와 별개).
     pub morale: f64,
@@ -59,9 +71,40 @@ impl Combatant {
     pub fn effective_stats(&self) -> Stats {
         let mut stats = self.stats;
         if self.guard_ticks > 0 {
-            stats.defense = stats.defense.saturating_add(GUARD_DEFENSE_BONUS);
+            stats.defense = stats.defense.saturating_add(self.guard_defense);
         }
         stats
+    }
+
+    /// 이 능력의 숙련 단계. 미발견(또는 스킬이 아님)이면 `InvalidSkill`, 스탯 요건 미달이면 `RequirementNotMet`.
+    /// 테이밍은 스킬이 아니라 언제나 쓸 수 있다 (처음 시도가 조련을 발견하게 한다).
+    pub fn mastery_of(&self, ability: Ability) -> Result<u32, CommandError> {
+        if ability == Ability::Tame {
+            return Ok(1);
+        }
+        let Some(loadout) = &self.loadout else {
+            // 옛 동작: 로드아웃이 없으면 화염구·방패 방어만, 숙련 1.
+            return matches!(ability, Ability::Fireball | Ability::Guard)
+                .then_some(1)
+                .ok_or(CommandError::InvalidSkill);
+        };
+        let grant = loadout
+            .grants
+            .iter()
+            .find(|grant| grant.ability == ability)
+            .ok_or(CommandError::InvalidSkill)?;
+        match grant.unmet {
+            Some(unmet) => Err(CommandError::RequirementNotMet {
+                stat: unmet.stat,
+                required: unmet.required,
+            }),
+            None => Ok(grant.mastery),
+        }
+    }
+
+    /// 후보로 보여 줄 능력인가: 발견한 스킬(요건 미달 포함)이거나 테이밍.
+    pub fn knows(&self, ability: Ability) -> bool {
+        !matches!(self.mastery_of(ability), Err(CommandError::InvalidSkill))
     }
 
     /// 포획 가능 종인지.
@@ -146,7 +189,7 @@ impl BattleState {
 /// 참가자를 검증하고 진영별 시작 위치에 놓아 전투를 시작한다.
 pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
     validate(&setup.participants)?;
-    let units = place(&setup.config, setup.participants);
+    let units = place(&setup.config, setup.participants, setup.loadout);
     Ok(BattleState {
         battle_id: setup.battle_id,
         config: setup.config,
@@ -182,7 +225,11 @@ fn validate(participants: &[BattleParticipant]) -> Result<(), BattleError> {
 }
 
 /// 아군은 왼쪽, 적은 오른쪽 가장자리 안쪽에 세로로 고르게 놓는다.
-fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Combatant> {
+fn place(
+    config: &BattleConfig,
+    participants: Vec<BattleParticipant>,
+    loadout: Option<SkillLoadout>,
+) -> Vec<Combatant> {
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
     let (mut next_allied, mut next_hostile) = (0usize, 0usize);
@@ -212,12 +259,16 @@ fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Com
                 attack_cooldown: 0,
                 cooldowns: Cooldowns::default(),
                 guard_ticks: 0,
+                guard_defense: GUARD_DEFENSE_BONUS,
                 move_target: None,
                 tame: p.tame,
                 taming_skill: p.taming_skill,
                 bounty: p.bounty,
                 damage_dealt: 0,
                 damage_taken: 0,
+                lowest_hp: p.hp.min(p.stats.max_hp),
+                counters: BattleCounters::default(),
+                loadout: p.is_player_character.then(|| loadout.clone()).flatten(),
                 withdrawn_at: None,
                 morale: MORALE_MAX,
                 fleeing: false,

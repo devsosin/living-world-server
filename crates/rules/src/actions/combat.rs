@@ -29,14 +29,22 @@ pub fn battle_options(battle: &BattleState) -> Vec<ActionOption> {
         .filter(|u| u.side == Side::Hostile && u.is_alive())
         .map(|u| u.id)
         .collect();
-    let mut actions = vec![CombatAction::UseSkill {
-        skill: Ability::Guard,
-        target: None,
-    }];
-    actions.extend(foes.iter().map(|&target| CombatAction::UseSkill {
-        skill: Ability::Fireball,
-        target: Some(target),
-    }));
+    // 발견한 스킬만 후보에 오른다 (미발견 스킬은 버튼도 없다, D-035).
+    let mut actions = Vec::new();
+    if player.knows(Ability::Guard) {
+        actions.push(CombatAction::UseSkill {
+            skill: Ability::Guard,
+            target: None,
+        });
+    }
+    for skill in [Ability::Fireball, Ability::PowerStrike, Ability::AimedShot] {
+        if player.knows(skill) {
+            actions.extend(foes.iter().map(|&target| CombatAction::UseSkill {
+                skill,
+                target: Some(target),
+            }));
+        }
+    }
     actions.extend(foes.iter().map(|&target| CombatAction::Tame { target }));
     actions.extend([CombatAction::MoveUnit, CombatAction::SetAuto]);
     actions

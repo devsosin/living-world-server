@@ -19,5 +19,6 @@ mod rest;
 mod rest_army;
 mod resume;
 mod run;
+mod skills;
 mod summary;
 mod travel;

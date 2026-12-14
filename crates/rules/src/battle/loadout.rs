@@ -1,0 +1,20 @@
+//! 플레이어 캐릭터가 이 전투에서 쓸 수 있는 스킬 (발견한 스킬만, D-035). 엔진이 발견·숙련·요건 평가
+//! 결과로 만들어 `BattleSetup` 에 싣는다. 싣지 않으면 옛 동작(화염구·방패 방어, 숙련 1)이다.
+
+use super::skills::Ability;
+use crate::skill::RequirementUnmet;
+
+/// 발견한 전투 스킬 하나. `unmet` 이 있으면 스탯 요건 미달이라 쓸 수 없다 (D-039).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AbilityGrant {
+    pub ability: Ability,
+    /// 숙련 단계 1~5.
+    pub mastery: u32,
+    pub unmet: Option<RequirementUnmet>,
+}
+
+/// 발견한 전투 스킬 목록. 미발견 스킬은 없다.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SkillLoadout {
+    pub grants: Vec<AbilityGrant>,
+}

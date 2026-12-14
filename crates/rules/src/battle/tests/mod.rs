@@ -4,6 +4,7 @@ mod fixtures;
 mod flee;
 mod flee_balance;
 mod input;
+mod loadout;
 mod policy;
 mod skills;
 mod tame;

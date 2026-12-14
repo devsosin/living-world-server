@@ -19,7 +19,7 @@ impl Character {
         }
         let levels_gained = new_level - self.level;
         self.level = new_level;
-        self.stats = self.job.stats_at(new_level);
+        self.stats = self.base_stats(new_level);
         ExpGain { levels_gained }
     }
 

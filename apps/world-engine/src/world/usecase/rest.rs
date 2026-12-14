@@ -6,10 +6,11 @@ use living_world_protocol::{
     ActionAccepted, ActionJobId, ErrorCode, EventBody, RestEndReason, RestView,
 };
 use living_world_rules::recovery::{Activity, RestError, RestState, can_rest};
+use living_world_rules::skill::SkillEvent;
 
 use super::change::Rejection;
 use super::emit::emit;
-use super::{recovery, text, view};
+use super::{recovery, skills, text, view};
 use crate::clock::ClockReading;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
@@ -94,6 +95,7 @@ pub(super) fn complete(state: &mut WorldState, due: GameTime) {
 }
 
 fn finish(state: &mut WorldState, at: GameTime, reason: RestEndReason) {
+    let started_below = state.rest.map(|rest| rest.start_hp_percent);
     recovery::commit(state, at);
     state.rest = None;
     state.jobs.cancel(JobKind::RestEnd);
@@ -106,6 +108,12 @@ fn finish(state: &mut WorldState, at: GameTime, reason: RestEndReason) {
             mp: state.character.mp,
         },
     );
+    // 크게 다친 채 쉬기 시작해 끝까지 쉬었다면 응급처치를 깨달을 수 있다 (도중에 끊으면 세지 않는다).
+    if reason == RestEndReason::Completed
+        && let Some(hp_percent) = started_below
+    {
+        skills::on_event(state, SkillEvent::RestEnded { hp_percent });
+    }
 }
 
 /// 스냅샷 `rest`: 쉬는 중일 때만 있다.

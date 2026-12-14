@@ -9,7 +9,7 @@ use living_world_rules::capture::TameProfile;
 use living_world_rules::loot::roll_drops;
 use living_world_rules::random::RandomSource;
 
-use super::super::{effective, outcome};
+use super::super::{effective, outcome, skills};
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
 
@@ -56,7 +56,9 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
             .map(|unit| ally(unit, state)),
     );
     participants.push(foe(state, id, encounter, species));
-    Some(BattleSetup::new(id, seed, participants))
+    let mut setup = BattleSetup::new(id, seed, participants);
+    setup.loadout = Some(skills::loadout(state));
+    Some(setup)
 }
 
 fn player(state: &WorldState) -> BattleParticipant {
@@ -70,7 +72,7 @@ fn player(state: &WorldState) -> BattleParticipant {
         mp: character.mp,
         tactic: state.tactic,
         tame: None,
-        taming_skill: character.taming,
+        taming_skill: skills::taming_mastery(character),
         bounty: Bounty::default(),
     }
 }

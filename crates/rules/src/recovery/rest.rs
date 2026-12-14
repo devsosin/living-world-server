@@ -35,6 +35,9 @@ pub struct RestState {
     pub place: RestPlace,
     pub started_at: GameTime,
     pub full_at: GameTime,
+    /// 휴식을 시작할 때의 HP 비율(퍼센트, 스킬 발견 조건이 읽는다). 옛 저장본은 100.
+    #[serde(default = "full_percent")]
+    pub start_hp_percent: u32,
 }
 
 /// 지금 하는 일.
@@ -101,7 +104,20 @@ pub fn can_rest(
             place,
             started_at: now,
             full_at: GameTime(now.0 + seconds),
+            start_hp_percent: hp_percent(vitals),
         }),
         _ => Err(RestError::AlreadyFull),
     }
+}
+
+fn full_percent() -> u32 {
+    100
+}
+
+/// HP 비율(퍼센트, 버림).
+fn hp_percent(vitals: Vitals) -> u32 {
+    if vitals.max_hp == 0 {
+        return 100;
+    }
+    u32::try_from(u64::from(vitals.hp) * 100 / u64::from(vitals.max_hp)).unwrap_or(100)
 }

@@ -99,6 +99,26 @@ fn ledgers_survive_the_round_trip() {
 }
 
 #[test]
+fn class_weapon_choice_and_skill_progress_survive_a_restart() {
+    use living_world_domain::character::{Job, WeaponProficiency};
+    use living_world_domain::ids::SkillId;
+    use living_world_domain::item::WeaponType;
+    let mut state = base();
+    state.character.job = Job::Merchant;
+    state.character.class_base = Some(Job::Mage);
+    state.character.starting_weapon_chosen = true;
+    state.character.discover_skill(SkillId::new("guard"));
+    state.character.skill_progress.last_mut().unwrap().counter = 12;
+    state.character.weapon_proficiency.push(WeaponProficiency {
+        weapon_type: WeaponType::Staff,
+        counter: 31,
+    });
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.character, state.character);
+    assert_eq!(restored.character.base_stats(3), Job::Mage.stats_at(3));
+}
+#[test]
 fn pending_loot_survives_a_restart_and_old_saves_load_without_it() {
     use living_world_domain::ids::ItemId;
     use living_world_domain::item::PendingLoot;
@@ -353,6 +373,7 @@ fn a_rest_and_the_vitals_mark_survive_a_restart_and_old_saves_load_without_them(
         place: RestPlace::Field,
         started_at: GameTime(1_000),
         full_at: GameTime(3_000),
+        start_hp_percent: 100,
     };
     state.rest = Some(rest);
     state.vitals_mark = GameTime(1_000);
@@ -432,6 +453,7 @@ fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark()
         place: RestPlace::Settlement,
         started_at: GameTime(1_000),
         full_at: GameTime(2_200),
+        start_hp_percent: 100,
     };
     state.rest = Some(rest);
     state.vitals_mark = GameTime(1_000);

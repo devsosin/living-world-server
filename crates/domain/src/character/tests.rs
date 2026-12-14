@@ -28,6 +28,8 @@ fn hero(level: u32) -> Character {
         weapon_proficiency: Vec::new(),
         discovery_counters: DiscoveryCounters::default(),
         equipment: Equipment::default(),
+        starting_weapon_chosen: false,
+        class_base: None,
         stamina: None,
     }
 }
