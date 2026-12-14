@@ -30,6 +30,7 @@ fn hero(level: u32) -> Character {
         trail_progress: Vec::new(),
         dungeon_run: None,
         dungeon_cooldowns: Vec::new(),
+        discovered_places: Vec::new(),
         equipment: Equipment::default(),
         starting_weapon_chosen: false,
         class_base: None,

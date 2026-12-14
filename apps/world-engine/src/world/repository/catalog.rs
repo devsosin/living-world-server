@@ -4,7 +4,7 @@ use living_world_domain::character::Skill;
 use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
 use living_world_domain::item::{DropTable, Item, Shop};
 use living_world_domain::monster::{EncounterTable, MonsterSpecies};
-use living_world_domain::world::Trail;
+use living_world_domain::world::{Dungeon, HiddenLocation, Trail};
 
 /// 시작 때 정해지고 바뀌지 않는 목록.
 #[derive(Debug, Clone, Default)]
@@ -21,6 +21,9 @@ pub struct Catalog {
     pub shops: Vec<Shop>,
     /// 흔적 체인 (design/22).
     pub trails: Vec<Trail>,
+    /// 숨은 장소와 던전 (design/22).
+    pub hidden_locations: Vec<HiddenLocation>,
+    pub dungeons: Vec<Dungeon>,
 }
 
 impl Catalog {

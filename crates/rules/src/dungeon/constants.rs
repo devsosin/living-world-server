@@ -16,3 +16,6 @@ pub const REST_ROOM_PERCENT: u32 = 50;
 
 /// 이 정찰 숙련부터 다음 방의 종류가 보인다.
 pub const SCOUTING_PREVIEW_MASTERY: u32 = 5;
+
+/// 입구 위치로 보는 거리(km): 발견한 숨은 장소에서 이 안에 서 있으면 입장할 수 있다.
+pub const ENTRANCE_RANGE_KM: f64 = 0.5;
