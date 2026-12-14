@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "ITEM_NOT_FOUND",
+  "message": "가방에 그 아이템이 없다.",
+  "state_version": 1300
+}

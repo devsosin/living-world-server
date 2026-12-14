@@ -1,0 +1,6 @@
+{
+  "action_id": "investigate_sign",
+  "target_id": "sign_14",
+  "expected_state_version": 1300,
+  "idempotency_key": "investigate_sign-1"
+}

@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "NOTHING_TO_INVESTIGATE",
+  "message": "조사할 흔적이 없다.",
+  "state_version": 1300
+}

@@ -1,0 +1,7 @@
+{
+  "action_id": "sell_item",
+  "target_id": "wolf_pelt",
+  "count": 5,
+  "expected_state_version": 1300,
+  "idempotency_key": "sell_item-1"
+}

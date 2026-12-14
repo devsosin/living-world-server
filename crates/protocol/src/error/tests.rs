@@ -101,3 +101,43 @@ fn move_errors_map_to_codes() {
         assert_eq!(ErrorCode::from(&error), code);
     }
 }
+
+#[test]
+fn phase2_codes_map_to_design_http_statuses() {
+    let table = [
+        (ErrorCode::BagFull, "BAG_FULL", 422),
+        (ErrorCode::ItemNotFound, "ITEM_NOT_FOUND", 404),
+        (ErrorCode::LevelTooLow, "LEVEL_TOO_LOW", 422),
+        (ErrorCode::SlotMismatch, "SLOT_MISMATCH", 422),
+        (ErrorCode::NotEnoughGold, "NOT_ENOUGH_GOLD", 422),
+        (ErrorCode::NotAtShop, "NOT_AT_SHOP", 422),
+        (
+            ErrorCode::NothingToInvestigate,
+            "NOTHING_TO_INVESTIGATE",
+            422,
+        ),
+        (ErrorCode::DungeonCooldown, "DUNGEON_COOLDOWN", 422),
+        (ErrorCode::AlreadyInDungeon, "ALREADY_IN_DUNGEON", 422),
+        (ErrorCode::NotInDungeon, "NOT_IN_DUNGEON", 422),
+        (ErrorCode::RoomNotAvailable, "ROOM_NOT_AVAILABLE", 422),
+        (
+            ErrorCode::StartingWeaponAlreadyChosen,
+            "STARTING_WEAPON_ALREADY_CHOSEN",
+            422,
+        ),
+        (
+            ErrorCode::SkillRequirementNotMet,
+            "SKILL_REQUIREMENT_NOT_MET",
+            422,
+        ),
+        (
+            ErrorCode::ClassRequirementNotMet,
+            "CLASS_REQUIREMENT_NOT_MET",
+            422,
+        ),
+    ];
+    for (code, name, status) in table {
+        assert_eq!(serde_json::to_value(code).unwrap(), Value::from(name));
+        assert_eq!(code.http_status(), status);
+    }
+}

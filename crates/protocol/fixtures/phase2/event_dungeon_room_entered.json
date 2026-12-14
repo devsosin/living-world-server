@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "갱도 안쪽에 함정이 보인다.",
+  "kind": "dungeon_room_entered",
+  "payload": { "room": { "id": "room_2", "kind": "trap", "text": "바닥에 가는 줄이 걸려 있다." } }
+}

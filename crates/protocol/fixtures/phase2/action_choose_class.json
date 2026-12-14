@@ -1,0 +1,6 @@
+{
+  "action_id": "choose_class",
+  "target_id": "warrior",
+  "expected_state_version": 1300,
+  "idempotency_key": "choose_class-1"
+}

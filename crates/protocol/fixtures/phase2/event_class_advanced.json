@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "상인이 되었다.",
+  "kind": "class_advanced",
+  "payload": { "from": "scout", "to": "merchant" }
+}

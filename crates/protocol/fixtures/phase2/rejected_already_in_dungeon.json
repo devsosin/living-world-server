@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "ALREADY_IN_DUNGEON",
+  "message": "이미 던전 안에 있다.",
+  "state_version": 1300
+}

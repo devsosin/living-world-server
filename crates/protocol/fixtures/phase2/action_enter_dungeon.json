@@ -1,0 +1,6 @@
+{
+  "action_id": "enter_dungeon",
+  "target_id": "abandoned_mine",
+  "expected_state_version": 1300,
+  "idempotency_key": "enter_dungeon-1"
+}

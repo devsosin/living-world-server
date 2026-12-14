@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "방패병을 고용했다.",
+  "kind": "unit_recruited",
+  "payload": { "unit": { "id": 7, "name": "방패병", "kind": { "type": "mercenary" }, "stats": { "max_hp": 80, "max_mp": 0, "attack": 6, "defense": 8, "accuracy": 4, "evasion": 2 }, "hp": 80, "status": "ready", "morale": 70, "wage": 8 } }
+}

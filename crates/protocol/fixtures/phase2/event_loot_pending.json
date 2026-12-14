@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "가방이 가득 차 늑대 가죽 2개를 두고 왔다.",
+  "kind": "loot_pending",
+  "payload": { "item": "wolf_pelt", "count": 2 }
+}

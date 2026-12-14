@@ -1,0 +1,19 @@
+{
+  "id": 1,
+  "name": "리안",
+  "job": "adventurer",
+  "level": 1,
+  "exp": 0,
+  "hp": 70,
+  "mp": 22,
+  "stats": { "max_hp": 70, "max_mp": 22, "attack": 8, "defense": 4, "accuracy": 5, "evasion": 3 },
+  "gold": 20,
+  "food": 10,
+  "taming": 0,
+  "position": { "type": "at_node", "location": "gate" },
+  "skills": [],
+  "inventory": { "capacity": 24, "stacks": [] },
+  "starting_weapon_chosen": true,
+  "weapon_proficiency": [{ "weapon_type": "bow", "level": 1, "progress": 0.0 }],
+  "equipment": { "weapon": "hunting_bow", "armor": null, "accessory_1": null, "accessory_2": null }
+}

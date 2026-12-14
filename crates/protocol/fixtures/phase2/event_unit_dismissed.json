@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "방패병을 내보냈다.",
+  "kind": "unit_dismissed",
+  "payload": { "unit_id": 7 }
+}

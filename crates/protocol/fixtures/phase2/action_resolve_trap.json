@@ -1,0 +1,6 @@
+{
+  "action_id": "resolve_trap",
+  "choice": "attempt",
+  "expected_state_version": 1300,
+  "idempotency_key": "resolve_trap-1"
+}

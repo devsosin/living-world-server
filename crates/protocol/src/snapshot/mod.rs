@@ -1,11 +1,15 @@
 //! 스냅샷: `GET /worlds/{world_id}/snapshot` 과 재접속 대체 메시지.
 
+mod catalog;
+mod character;
 mod clock;
 mod encounter;
 mod movement;
 mod nearby;
 mod view;
 
+pub use catalog::Catalog;
+pub use character::CharacterView;
 pub use clock::WorldClock;
 pub use encounter::Encounter;
 pub use living_world_domain::map::Bearing;

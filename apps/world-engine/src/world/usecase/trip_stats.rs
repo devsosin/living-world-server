@@ -71,6 +71,7 @@ fn source_name(source: EncounterSource) -> &'static str {
         EncounterSource::Ambush => "ambush",
         EncounterSource::Noticed => "noticed",
         EncounterSource::Approach => "approach",
+        EncounterSource::Dungeon => "dungeon",
     }
 }
 

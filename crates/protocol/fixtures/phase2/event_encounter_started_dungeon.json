@@ -1,0 +1,11 @@
+{
+  "seq": 301,
+  "state_version": 1302,
+  "text": "갱도 안쪽에서 무언가 움직인다.",
+  "kind": "encounter_started",
+  "payload": {
+    "encounter": { "id": 41, "species": "cave_bat", "name": "동굴 박쥐", "tameable": false },
+    "source": "dungeon",
+    "dungeon_room": "room_1"
+  }
+}

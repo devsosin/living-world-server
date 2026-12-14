@@ -5,7 +5,7 @@ mod request;
 mod response;
 
 pub use id::ActionId;
-pub use request::ActionRequest;
+pub use request::{ActionRequest, TrapChoice};
 pub use response::{ActionAccepted, ActionJobId, ActionResponse};
 
 #[cfg(test)]

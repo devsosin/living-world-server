@@ -1,0 +1,7 @@
+{
+  "action_id": "discard_item",
+  "target_id": "wolf_pelt",
+  "count": 3,
+  "expected_state_version": 1300,
+  "idempotency_key": "discard_item-1"
+}

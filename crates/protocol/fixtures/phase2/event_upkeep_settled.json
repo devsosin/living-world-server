@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "일일 정산을 마쳤다.",
+  "kind": "upkeep_settled",
+  "payload": { "wage_paid": 5, "food_used": 1, "unpaid": [7], "starving": [] }
+}

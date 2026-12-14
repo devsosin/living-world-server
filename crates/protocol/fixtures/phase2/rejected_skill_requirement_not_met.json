@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "SKILL_REQUIREMENT_NOT_MET",
+  "message": "방어 10 이상이 필요하다.",
+  "state_version": 1300
+}
