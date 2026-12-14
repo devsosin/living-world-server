@@ -378,6 +378,50 @@ fn a_paused_move_survives_a_restart_and_old_saves_load_without_it() {
     assert_eq!(restore(base(), &old, Vec::new()).unwrap().resume, None);
 }
 
+#[test]
+fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark() {
+    use living_world_domain::EntityId;
+    use living_world_domain::stats::Stats;
+    use living_world_domain::unit::{Unit, UnitKind, UnitStatus};
+    use living_world_rules::recovery::{RestPlace, RestState, unit_vitals, vitals_after};
+
+    let mut state = base();
+    state
+        .army
+        .try_add(Unit {
+            id: EntityId(1),
+            name: "늑대".to_owned(),
+            kind: UnitKind::Mercenary,
+            stats: Stats {
+                max_hp: 30,
+                max_mp: 0,
+                attack: 1,
+                defense: 1,
+                accuracy: 1,
+                evasion: 1,
+            },
+            hp: 0,
+            status: UnitStatus::Injured,
+        })
+        .unwrap();
+    let rest = RestState {
+        place: RestPlace::Settlement,
+        started_at: GameTime(1_000),
+        full_at: GameTime(2_200),
+    };
+    state.rest = Some(rest);
+    state.vitals_mark = GameTime(1_000);
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    let unit = &restored.army.units()[0];
+    assert_eq!((unit.hp, unit.status), (0, UnitStatus::Injured));
+    // 저장 값은 마크 시점 값이고, 재시작 뒤에도 시간으로 이어서 회복한다 (600 초 = 10 분 × 1.5).
+    let base = unit_vitals(unit.hp, unit.stats.max_hp);
+    let after = |seconds| vitals_after(base, rest.place.permille(), seconds).hp;
+    assert_eq!(after(600), 15);
+    assert_eq!(after(1_200), 30);
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 

@@ -38,7 +38,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         },
         map: state.map.clone(),
         character: recovery::character_at(state, now.game_time),
-        army: state.army.clone(),
+        army: recovery::army_at(state, now.game_time),
         pending_tamed: state.pending.clone(),
         tactic: state.tactic,
         movement: view::movement_view(state, now.game_time),

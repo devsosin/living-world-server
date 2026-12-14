@@ -13,7 +13,8 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, contribute, encounter, mode, moves, nearby, rest, resume, stamina, travel_log, view,
+    army, contribute, encounter, mode, moves, nearby, recovery, rest, resume, stamina, travel_log,
+    view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -93,6 +94,13 @@ pub(super) fn apply(
         let accepted = result.map_err(|r| reject(state, r))?;
         state.idempotency.record(request.clone(), accepted.clone());
         return Ok(accepted);
+    }
+    // 부대를 바꾸는 행동은 먼저 회복분을 확정한다 (새 유닛이 지난 시간만큼 공짜로 회복하지 않게).
+    if matches!(
+        request.action_id,
+        ActionId::EnlistUnit | ActionId::ReleaseUnit | ActionId::ReplaceUnit
+    ) {
+        recovery::commit(state, now.game_time);
     }
     let change = match request.action_id {
         ActionId::MoveToLocation => moves::move_to(state, now.game_time, request),

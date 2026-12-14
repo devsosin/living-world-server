@@ -44,6 +44,7 @@ fn check(state: &WorldState, now: GameTime) -> Result<RestState, RestError> {
         &state.character.position,
         activity(state),
         recovery::current(state, now),
+        &recovery::units_current(state, now),
         now,
     )
 }
