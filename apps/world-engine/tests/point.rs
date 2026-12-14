@@ -145,7 +145,7 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
     assert_eq!(accepted["real_duration_seconds"], total.div_ceil(6));
     assert_eq!(
         accepted["available_actions"],
-        json!(["cancel_move", "set_tactic"])
+        json!(["cancel_move", "set_move_mode", "set_tactic"])
     );
 
     w.time.advance_seconds(100);
@@ -306,4 +306,52 @@ async fn location_moves_run_on_the_same_path_machinery() {
     );
     let (_, body) = act(&w.app, to_point(30.0, 70.0, 3, "k2")).await;
     assert_eq!(body["status"], "accepted");
+}
+
+#[tokio::test]
+async fn run_over_http_previews_moves_toggles_and_reports_stamina() {
+    let w = world(6.0, |_| {});
+    let walk = get(&w.app, "/worlds/dev/path_preview?x=30&y=64").await.1;
+    let (status, run) = get(&w.app, "/worlds/dev/path_preview?x=30&y=64&mode=run").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(run["path"]["mode"], "run");
+    assert!(
+        run["path"]["total_seconds"].as_u64().unwrap()
+            < walk["path"]["total_seconds"].as_u64().unwrap()
+    );
+    assert_eq!(snapshot(&w.app).await["state_version"], 1);
+    let start = snapshot(&w.app).await;
+    assert_eq!(
+        start["character"]["stamina"],
+        json!({"current": 100, "max": 100})
+    );
+    // 걷기로 출발해 이동 중에 달리기를 켠다: 같은 경로, 더 이른 도착.
+    let (status, accepted) = act(&w.app, to_point(30.0, 64.0, 1, "go")).await;
+    assert_eq!(status, StatusCode::OK, "{accepted}");
+    let walking_end = accepted["game_end_seconds"].as_u64().unwrap();
+    w.time.advance_seconds(60);
+    let (status, toggled) = act(
+        &w.app,
+        json!({"action_id": "set_move_mode", "mode": "run",
+               "expected_state_version": 2, "idempotency_key": "toggle"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{toggled}");
+    assert!(toggled["game_end_seconds"].as_u64().unwrap() < walking_end);
+    let moving = snapshot(&w.app).await;
+    assert_eq!(moving["movement"]["mode"], "run");
+    assert_eq!(moving["state_version"], 3);
+    // 이동 중이 아니면 거절한다.
+    w.time.advance_seconds(3_000);
+    let done = snapshot(&w.app).await;
+    assert_eq!(done["movement"], Value::Null);
+    assert_eq!(done["character"]["stamina"]["max"], 100);
+    let (status, rejected) = act(
+        &w.app,
+        json!({"action_id": "set_move_mode", "mode": "walk",
+               "expected_state_version": done["state_version"], "idempotency_key": "late"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(rejected["code"], "INVALID_ACTION");
 }

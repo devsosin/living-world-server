@@ -1,0 +1,20 @@
+{
+  "path": {
+    "mode": "walk",
+    "points": [
+      { "x": 50.0, "y": 50.0 },
+      { "x": 62.5, "y": 41.0 }
+    ],
+    "segments": [
+      { "distance_km": 15.4, "seconds": 20000 }
+    ],
+    "total_seconds": 20000,
+    "total_distance_km": 15.4
+  },
+  "started_at_seconds": 1000,
+  "arrives_at_seconds": 15500,
+  "progress": 0.3,
+  "point": { "x": 53.8, "y": 47.3 },
+  "mode": "run",
+  "mode_switch": { "at_seconds": 4600, "mode": "walk" }
+}

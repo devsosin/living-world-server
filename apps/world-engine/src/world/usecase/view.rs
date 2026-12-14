@@ -3,7 +3,7 @@
 use living_world_domain::ids::LocationId;
 use living_world_domain::map::{Bearing, MapPoint};
 use living_world_domain::time::GameTime;
-use living_world_protocol::{ActionId, Movement, PathView};
+use living_world_protocol::{ActionId, ModeSwitch, MoveMode, Movement, PathView};
 use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, available_actions};
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
@@ -41,6 +41,10 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     // 지도 위로 걸어 나갈 수 있고 다가갈 개체가 보이면 접근할 수 있다.
     if ids.contains(&ActionId::MoveToPoint) && nearby::any_approachable(state, now) {
         ids.push(ActionId::ApproachNearby);
+    }
+    // 이동 중이면 수단(걷기·달리기)을 바꿀 수 있다.
+    if ids.contains(&ActionId::CancelMove) {
+        ids.push(ActionId::SetMoveMode);
     }
     // 사건 지역에 서 있고 그 사건이 보급·정찰을 받으면 개입할 수 있다.
     if faction::any_open(state, now) {
@@ -85,6 +89,13 @@ pub(super) fn movement_view(state: &WorldState, now: GameTime) -> Option<Movemen
         arrives_at_seconds: travel.arrives_at(),
         progress: travel.fraction(now),
         point: travel.sample(now).point,
+        mode: MoveMode::from(travel.mode_at(now)),
+        mode_switch: travel
+            .next_mode_switch(now)
+            .map(|(at_seconds, mode)| ModeSwitch {
+                at_seconds,
+                mode: MoveMode::from(mode),
+            }),
     })
 }
 

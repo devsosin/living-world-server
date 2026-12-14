@@ -21,6 +21,8 @@ pub enum JobKind {
     EventStage,
     /// 전쟁 단계 (SRV-41): `rules::war` 한 단계. 처리기가 생기기 전에는 아무 일도 하지 않는다.
     WarStage,
+    /// 이동 중 수단 전환 (SRV-44): 달리다 스태미나가 바닥나는 시각에 걷기로 돌아온다.
+    ModeSwitch,
 }
 
 impl JobKind {
@@ -33,6 +35,7 @@ impl JobKind {
             JobKind::FactionTick => "faction_tick",
             JobKind::EventStage => "event_stage",
             JobKind::WarStage => "war_stage",
+            JobKind::ModeSwitch => "mode_switch",
         }
     }
 
@@ -45,6 +48,7 @@ impl JobKind {
             "faction_tick" => Some(JobKind::FactionTick),
             "event_stage" => Some(JobKind::EventStage),
             "war_stage" => Some(JobKind::WarStage),
+            "mode_switch" => Some(JobKind::ModeSwitch),
             _ => None,
         }
     }

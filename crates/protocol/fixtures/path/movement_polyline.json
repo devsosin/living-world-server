@@ -16,5 +16,6 @@
   "started_at_seconds": 1000,
   "arrives_at_seconds": 22400,
   "progress": 0.25,
-  "point": { "x": 56.5, "y": 49.2 }
+  "point": { "x": 56.5, "y": 49.2 },
+  "mode": "walk"
 }

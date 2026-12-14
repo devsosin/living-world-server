@@ -1,6 +1,7 @@
 //! 이벤트 본문: `kind` 와 `payload` 가 한 열거형으로 묶인다.
 
 use living_world_domain::EntityId;
+use living_world_domain::character::Stamina;
 use living_world_domain::ids::{FactionId, LocationId, RegionId, RouteId};
 use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, Position};
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
-use crate::path::PathView;
+use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
 use crate::snapshot::{Encounter, NearbyId};
 use crate::world::{
     ChiefActionKind, WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome,
@@ -47,6 +48,17 @@ pub enum EventBody {
         position: Option<Position>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         point: Option<MapPoint>,
+    },
+    /// 이동 중 수단이 바뀌었다 (플레이어의 `set_move_mode` 이거나 스태미나 바닥 자동 걷기). `arrives_at_seconds` 는 새 도착 시각이다.
+    MoveModeChanged {
+        mode: MoveMode,
+        reason: MoveModeReason,
+        arrives_at_seconds: GameTime,
+        /// 전환 시점의 스태미나.
+        stamina: Stamina,
+        /// 달리기로 바꿨고 스태미나가 바닥나 걷기로 돌아갈 예정이면 그 전환.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mode_switch: Option<ModeSwitch>,
     },
     /// 조우 시작. 이동 중 조우면 `position`(노선 위) 또는 `point`(지점 정지 좌표)에 멈춘 곳이 온다
     /// (도착 때 조우면 둘 다 생략).

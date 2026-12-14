@@ -9,7 +9,7 @@ use living_world_rules::perception::roamer_point;
 use living_world_rules::state::Engagement;
 
 use super::change::{Change, JobEffect, Rejection};
-use super::{nearby, text, view};
+use super::{nearby, stamina, text, view};
 use crate::world::types::WorldState;
 
 impl From<&MoveError> for Rejection {
@@ -29,8 +29,16 @@ pub(super) fn move_to(
         .as_deref()
         .map(LocationId::new)
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id(장소)가 필요하다"))?;
-    let travel = movement::plan_move(&state.map, &state.character, Engagement::Free, &target, now)
+    let character = stamina::character_at(state, now);
+    let travel = movement::plan_move(&state.map, &character, Engagement::Free, &target, now)
         .map_err(|error| Rejection::from(&error))?;
+    // 노선은 걷기로 짠 경로다: 달리기는 출발 시각부터 켠다 (경로는 그대로이고 시간표만 바뀐다).
+    let travel = match mode_of(request) {
+        MovementMode::Run => travel
+            .with_mode(now, MovementMode::Run)
+            .map_err(|error| Rejection::from(&error))?,
+        MovementMode::Walk => travel,
+    };
     Ok(started(state, travel))
 }
 
@@ -43,14 +51,12 @@ pub(super) fn move_to_point(
     let target = request
         .target
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target(좌표)이 필요하다"))?;
-    let mode = MovementMode::try_from(request.mode.unwrap_or_default())
-        .map_err(|_| Rejection::new(ErrorCode::InvalidAction, "달리기는 아직 지원하지 않는다"))?;
     let travel = movement::plan_free_move(
         &state.map,
-        &state.character,
+        &stamina::character_at(state, now),
         Engagement::Free,
         target,
-        mode,
+        mode_of(request),
         now,
     )
     .map_err(|error| Rejection::from(&error))?;
@@ -79,10 +85,10 @@ pub(super) fn approach(
         .ok_or_else(not_found)?;
     let travel = movement::plan_free_move(
         &state.map,
-        &state.character,
+        &stamina::character_at(state, now),
         Engagement::Free,
         target,
-        mode_of(request)?,
+        mode_of(request),
         now,
     )
     .map_err(|error| Rejection::from(&error))?;
@@ -91,10 +97,9 @@ pub(super) fn approach(
     Ok(change)
 }
 
-/// 요청의 이동 방식 (달리기는 아직 없다).
-fn mode_of(request: &ActionRequest) -> Result<MovementMode, Rejection> {
-    MovementMode::try_from(request.mode.unwrap_or_default())
-        .map_err(|_| Rejection::new(ErrorCode::InvalidAction, "달리기는 아직 지원하지 않는다"))
+/// 요청의 이동 수단 (생략하면 걷기).
+fn mode_of(request: &ActionRequest) -> MovementMode {
+    MovementMode::from(request.mode.unwrap_or_default())
 }
 
 /// 출발 변경: 새 위치, `move_started`, 이동 시간, 이동 시작 작업.

@@ -72,6 +72,8 @@ pub struct WorldState {
     pub nearby: NearbyBus,
     /// 이동 서술 기록 (빈도 제한·이미 말한 것).
     pub travel_log: TravelLog,
+    /// `character.stamina` 를 마지막으로 확정한 게임 시각 (멈춰 있는 동안의 회복은 여기서부터 센다).
+    pub stamina_mark: GameTime,
     /// 접근(`approach_nearby`) 중인 개체. 이동이 끝나거나 취소·조우로 멈추면 비운다.
     pub approach: Option<RoamerId>,
     /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).

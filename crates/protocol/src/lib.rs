@@ -31,7 +31,8 @@ pub use event::{
 };
 pub use job::{JobId, JobTarget};
 pub use path::{
-    MoveMode, PathPreview, PathPreviewQuery, PathPreviewResponse, PathSegment, PathView,
+    ModeSwitch, MoveMode, MoveModeReason, PathPreview, PathPreviewQuery, PathPreviewResponse,
+    PathSegment, PathView,
 };
 pub use snapshot::{
     Attitude, Bearing, Encounter, Movement, NearbyEntry, NearbyId, NearbyKind, NearbySize,

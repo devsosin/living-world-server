@@ -1,0 +1,12 @@
+{
+  "seq": 24,
+  "state_version": 1252,
+  "text": "숨이 차서 걷기로 돌아왔다.",
+  "kind": "move_mode_changed",
+  "payload": {
+    "mode": "walk",
+    "reason": "stamina_depleted",
+    "arrives_at_seconds": 15500,
+    "stamina": { "current": 0, "max": 100 }
+  }
+}

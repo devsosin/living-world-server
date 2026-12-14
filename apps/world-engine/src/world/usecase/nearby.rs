@@ -7,7 +7,8 @@ use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_protocol::{NearbyEntry, NearbyId, NearbyKind, NearbyMessage, NearbyView};
 use living_world_rules::movement::resting_point;
 use living_world_rules::perception::{
-    Perception, SightKind, Sighting, Subject, TREND_WINDOW_MINUTES, Viewpoint, perceive,
+    Perception, SightKind, Sighting, Subject, TREND_WINDOW_MINUTES, Viewpoint, perceive_with,
+    trace_discovery_factor,
 };
 
 use crate::world::constants::NEARBY_INTERVAL_MINUTES;
@@ -32,12 +33,18 @@ pub(super) fn perceive_at(state: &WorldState, now: GameTime) -> Option<Perceptio
         .terrain
         .terrain_at(viewpoint.point)
         .unwrap_or(Terrain::Plain);
-    Some(perceive(
+    // 달리는 중에는 흔적을 놓치기 쉽다 (D-005).
+    let trace_factor = state
+        .travel
+        .as_ref()
+        .map_or(1.0, |travel| trace_discovery_factor(travel.mode_at(now)));
+    Some(perceive_with(
         &state.map,
         &state.roamers,
         state.world_seed,
         viewpoint,
         terrain,
+        trace_factor,
     ))
 }
 

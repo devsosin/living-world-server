@@ -23,7 +23,7 @@ pub struct ActionRequest {
     /// `move_to_point` 만 쓴다: 목적지 좌표.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<MapPoint>,
-    /// `move_to_point` 만 쓴다: 이동 수단. 생략하면 `walk`.
+    /// `move_to_point`·`move_to_location`·`approach_nearby` 의 이동 수단(생략하면 `walk`), `set_move_mode` 의 바꿀 수단(필수).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<MoveMode>,
     /// `contribute_event` 만 쓴다: 기여 종류. 생략하면 서버가 사건 템플릿 기본값을 쓴다.

@@ -1,0 +1,13 @@
+{
+  "seq": 23,
+  "state_version": 1251,
+  "text": "달리기 시작.",
+  "kind": "move_mode_changed",
+  "payload": {
+    "mode": "run",
+    "reason": "player",
+    "arrives_at_seconds": 15500,
+    "stamina": { "current": 100, "max": 100 },
+    "mode_switch": { "at_seconds": 4600, "mode": "walk" }
+  }
+}

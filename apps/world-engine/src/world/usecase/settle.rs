@@ -6,7 +6,7 @@ use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{EventBody, StateVersion};
 use living_world_rules::movement::{Travel, TravelKind};
 
-use super::{encounter, nearby, text, travel_log, view};
+use super::{encounter, mode, nearby, stamina, text, travel_log, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::faction;
@@ -33,6 +33,7 @@ pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Opt
             JobKind::MoveArrival => arrive(state),
             JobKind::EncounterCheck => encounter::check(state, due),
             JobKind::NearbyRefresh => nearby::refresh(state, due, now),
+            JobKind::ModeSwitch => mode::on_switch(state, due),
             JobKind::FactionTick => faction::tick(state, due),
             // 전쟁 단계 (SRV-41): 만기가 된 전쟁을 한 단계씩 푼다. 사건 단계 전환은 아직 처리기가 없어 꺼내기만 한다.
             JobKind::WarStage => war::run(state, due),
@@ -50,6 +51,13 @@ fn arrive(state: &mut WorldState) {
     if let Some(arrives_at) = state.travel.as_ref().map(Travel::arrives_at) {
         travel_log::evaluate(state, arrives_at);
     }
+    stamina::settle(
+        state,
+        state
+            .travel
+            .as_ref()
+            .map_or(GameTime(0), Travel::arrives_at),
+    );
     let Some(travel) = state.travel.take() else {
         // 취소·조우로 이미 멈춘 이동의 낡은 예약: 할 일이 없다.
         return;

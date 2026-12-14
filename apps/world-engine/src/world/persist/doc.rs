@@ -56,6 +56,9 @@ struct StateDoc {
     /// 진행 중인 국경전 (SRV-41): 단계·전선·분대 병력·다음 만기. 옛 저장본에는 없다 (전쟁 없음).
     #[serde(default)]
     wars: Vec<ActiveWar>,
+    /// 스태미나를 마지막으로 확정한 게임 시각 (SRV-44). 옛 저장본에는 없다 (저장 시각으로 본다).
+    #[serde(default)]
+    stamina_mark: Option<GameTime>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -92,6 +95,7 @@ pub(super) fn capture(
         last_event: state.politics.last_event,
         politics_rng: Some(state.politics.rng.state()),
         wars: state.politics.wars.clone(),
+        stamina_mark: Some(state.stamina_mark),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -209,6 +213,7 @@ pub(super) fn restore(
     base.world_seed = doc.world_seed;
     base.home = doc.home;
     base.travel = doc.travel;
+    base.stamina_mark = doc.stamina_mark.unwrap_or(GameTime(saved.game_time));
     base.encounter = doc.encounter;
     base.encounter_cooldown_until = doc.encounter_cooldown_until;
     base.rewards = RewardLedger::from_paid(doc.rewards.into_iter().map(BattleId));

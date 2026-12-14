@@ -11,5 +11,6 @@ mod fixture;
 mod interrupted;
 mod nearby;
 mod outcome;
+mod run;
 mod summary;
 mod travel;

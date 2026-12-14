@@ -270,6 +270,55 @@ fn a_save_from_before_factions_keeps_the_starting_world_and_gets_a_tick() {
     );
 }
 
+#[test]
+fn run_timeline_stamina_and_mode_switch_job_survive_a_restart() {
+    use living_world_domain::character::Stamina;
+    use living_world_domain::map::MapPoint;
+    use living_world_rules::movement::{MovementMode, plan_free_move};
+    use living_world_rules::state::Engagement;
+
+    let mut state = base();
+    state.character.stamina = Some(Stamina {
+        current: 12,
+        max: 100,
+    });
+    state.stamina_mark = GameTime(4_000);
+    let target = MapPoint { x: 50.0, y: 66.0 };
+    let travel = plan_free_move(
+        &state.map,
+        &state.character,
+        Engagement::Free,
+        target,
+        MovementMode::Run,
+        GameTime(5_000),
+    )
+    .unwrap();
+    let (switch_at, _) = travel.next_mode_switch(GameTime(5_000)).unwrap();
+    state.jobs.schedule(switch_at, JobKind::ModeSwitch);
+    state.travel = Some(travel.clone());
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.travel, Some(travel));
+    assert_eq!(restored.stamina_mark, GameTime(4_000));
+    assert_eq!(restored.character.stamina, state.character.stamina);
+    assert!(
+        restored
+            .jobs
+            .entries()
+            .iter()
+            .any(|job| job.kind == JobKind::ModeSwitch && job.due == switch_at)
+    );
+}
+
+#[test]
+fn a_save_from_before_stamina_loads_with_the_saved_time_as_the_mark() {
+    let state = base();
+    let mut saved = capture(&state, NOW).unwrap();
+    saved.state.as_object_mut().unwrap().remove("stamina_mark");
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.stamina_mark, GameTime(NOW.game_time.0));
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 

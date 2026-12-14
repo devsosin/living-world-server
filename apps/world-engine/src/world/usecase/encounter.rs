@@ -12,7 +12,7 @@ use living_world_rules::movement::{
 use living_world_rules::random::RandomSource;
 
 use super::contact::{self, Contact};
-use super::{engage, nearby, text, travel_log};
+use super::{engage, nearby, stamina, text, travel_log};
 use crate::world::faction::danger_bonuses;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
@@ -53,6 +53,8 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     let Ok(stop) = cancel(&travel, checkpoint.at) else {
         return;
     };
+    stamina::settle(state, checkpoint.at);
+    state.jobs.cancel(JobKind::ModeSwitch);
     state.jobs.cancel(JobKind::MoveArrival);
     state.jobs.cancel(JobKind::EncounterCheck);
     state.travel = None;
