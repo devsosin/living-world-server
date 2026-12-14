@@ -73,3 +73,21 @@ fn bad_seed_is_rejected() {
         assert!(matches!(error, ConfigError::Invalid { .. }), "{value}");
     }
 }
+
+fn lookup_with_url(url: Option<&'static str>) -> impl Fn(&str) -> Option<String> {
+    move |key| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+        "DATABASE_URL" => url.map(Into::into),
+        _ => None,
+    }
+}
+
+#[test]
+fn database_url_is_optional_and_blank_means_memory_mode() {
+    let none = Config::from_lookup(lookup_with_url(None)).unwrap();
+    let blank = Config::from_lookup(lookup_with_url(Some("  "))).unwrap();
+    let set = Config::from_lookup(lookup_with_url(Some("postgres://u@h/db"))).unwrap();
+    assert_eq!(none.database_url, None);
+    assert_eq!(blank.database_url, None);
+    assert_eq!(set.database_url.as_deref(), Some("postgres://u@h/db"));
+}

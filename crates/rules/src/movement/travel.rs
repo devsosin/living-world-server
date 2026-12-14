@@ -4,11 +4,12 @@
 use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, Position};
+use serde::{Deserialize, Serialize};
 
 use super::pathing::{PathSample, TravelPath};
 
 /// 이동의 종류. 위치 표현과 도착 처리가 다르다.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TravelKind {
     /// 인접 장소로 도로를 따라 간다 (`Position::OnRoute`, 도착하면 `AtNode`).
     Route {
@@ -21,7 +22,7 @@ pub enum TravelKind {
 }
 
 /// 진행 중인 이동. 엔진은 이것으로 작업 큐에 도착·조우 판정 시각을 등록한다.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Travel {
     pub kind: TravelKind,
     /// 계산에 쓴 이동 수단을 담은 꺾은선 경로 (첫 점 = 출발, 끝 점 = 목적지).

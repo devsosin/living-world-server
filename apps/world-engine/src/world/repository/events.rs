@@ -55,11 +55,27 @@ impl EventLog {
 
     /// `after` 보다 큰 순번의 이벤트들 (오래된 것이 잘려 나갔을 수 있다).
     pub fn since(&self, after: EventSeq) -> Vec<WorldEvent> {
-        self.events
+        let mut newer: Vec<WorldEvent> = self
+            .events
             .iter()
-            .filter(|event| event.seq > after)
+            .rev()
+            .take_while(|event| event.seq > after)
             .cloned()
-            .collect()
+            .collect();
+        newer.reverse();
+        newer
+    }
+
+    /// 저장소에서 읽은 이벤트(순번 순)로 로그를 되살린다. `last_seq` 는 저장본이 가리키는 마지막 순번이며
+    /// 이벤트가 더 뒤까지 있으면 그쪽을 따른다. 오래된 것은 `EVENT_LOG_LIMIT` 만큼만 남긴다.
+    pub fn restore(events: Vec<WorldEvent>, last_seq: EventSeq) -> EventLog {
+        let mut log = EventLog::new();
+        let skip = events.len().saturating_sub(EVENT_LOG_LIMIT);
+        log.last_seq = events
+            .last()
+            .map_or(last_seq, |event| event.seq.max(last_seq));
+        log.events = events.into_iter().skip(skip).collect();
+        log
     }
 
     /// `after` 이후 이벤트를 빠짐없이 (순번이 이어지게) 돌려준다. 클라이언트가 서버보다 앞서 있거나,

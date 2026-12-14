@@ -6,18 +6,19 @@ use std::future::pending;
 use std::sync::Arc;
 
 use axum::Router;
-use living_world_domain::world::{WorldError as StaticWorldError, static_world};
+use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
 
 use crate::battle::{self, BattleRegistry, StartBattle};
-use crate::clock::{Clock, ScaledClock};
+use crate::boot;
+use crate::clock::Clock;
 use crate::config::Config;
 use crate::health;
 use crate::world::{
-    self, DEV_WORLD_ID, Subscription, WorldError, WorldState, WorldStore, builtin_state,
+    self, DEV_WORLD_ID, Persister, Subscription, WorldError, WorldState, WorldStore, builtin_state,
     playable_state,
 };
 use crate::ws;
@@ -29,6 +30,7 @@ pub struct AppState {
     clock: Arc<dyn Clock>,
     battles: BattleRegistry,
     shutdown: Arc<watch::Sender<bool>>,
+    persister: Option<Persister>,
 }
 
 impl AppState {
@@ -39,6 +41,7 @@ impl AppState {
             clock,
             battles: BattleRegistry::new(),
             shutdown: Arc::new(watch::channel(false).0),
+            persister: None,
         }
     }
 
@@ -68,11 +71,21 @@ impl AppState {
     /// 만들어 둔 월드 상태(`playable_state` 로 만들어 고친 것)로 시작한다. `engage` 가 켜져 있으면 조우가 전투로 이어진다
     /// (tokio 런타임 안에서 부른다).
     pub fn playable_from(clock: Arc<dyn Clock>, state: WorldState) -> AppState {
+        AppState::playable_with(clock, state, None)
+    }
+
+    /// `playable_from` 에 영속 손잡이를 더한다: 월드 액터가 작업마다 이벤트·상태를 저장소에 보낸다.
+    pub fn playable_with(
+        clock: Arc<dyn Clock>,
+        state: WorldState,
+        persister: Option<Persister>,
+    ) -> AppState {
         let engage = state.engage.clone();
-        let store = WorldStore::spawn(state);
+        let store = WorldStore::spawn_with(state, persister.clone());
         world::spawn_scheduler(store.clone(), Arc::clone(&clock));
         let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store.clone())]);
-        let app = AppState::new(worlds, clock);
+        let mut app = AppState::new(worlds, clock);
+        app.persister = persister;
         if let Some(notify) = engage {
             world::spawn_launcher(app.clone(), DEV_WORLD_ID.to_owned(), store, notify);
         }
@@ -130,6 +143,13 @@ impl AppState {
         self.shutdown.send_replace(true);
     }
 
+    /// 저장 대기 중인 것을 모두 쓰고 저장 태스크를 끝낸다 (영속 모드가 아니면 아무것도 하지 않는다).
+    pub async fn close_persistence(&self) {
+        if let Some(persister) = &self.persister {
+            persister.close().await;
+        }
+    }
+
     pub(crate) fn shutdown_signal(&self) -> watch::Receiver<bool> {
         self.shutdown.subscribe()
     }
@@ -177,12 +197,9 @@ pub fn router(state: AppState) -> Router {
 /// # Errors
 /// 월드 초기화, 바인드, 서버 실행 중 오류.
 pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
-    let start = static_world()?.start_time;
-    let state = AppState::playable(
-        Arc::new(ScaledClock::system(start, config.time_scale)),
-        config.seed,
-    )?;
+    let state = boot::build(&config).await?;
     let shutdown = state.clone();
+    let closing = state.clone();
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "world-engine 대기 중");
     axum::serve(listener, router(state))
@@ -191,5 +208,6 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
             shutdown.begin_shutdown();
         })
         .await?;
+    closing.close_persistence().await;
     Ok(())
 }

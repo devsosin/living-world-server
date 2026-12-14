@@ -7,6 +7,7 @@ use tokio::sync::{Notify, broadcast, mpsc, oneshot};
 
 use crate::world::constants::{BATTLE_CHANNEL_CAPACITY, MAILBOX_CAPACITY};
 use crate::world::errors::WorldError;
+use crate::world::persist::Persister;
 use crate::world::types::WorldState;
 
 type Job = Box<dyn FnOnce(&mut WorldState) + Send>;
@@ -21,11 +22,22 @@ pub struct WorldStore {
 
 impl WorldStore {
     /// 상태를 액터에게 넘기고 태스크를 띄운다 (tokio 런타임 안에서 부른다).
-    pub fn spawn(mut state: WorldState) -> WorldStore {
+    pub fn spawn(state: WorldState) -> WorldStore {
+        WorldStore::spawn_with(state, None)
+    }
+
+    /// `spawn` 에 영속 손잡이를 더한다: 작업 하나가 끝날 때마다 새 이벤트와 상태를 저장 대기열에 넣는다.
+    pub fn spawn_with(mut state: WorldState, persister: Option<Persister>) -> WorldStore {
         let (mailbox, mut inbox) = mpsc::channel::<Job>(MAILBOX_CAPACITY);
         tokio::spawn(async move {
+            if let Some(persister) = &persister {
+                persister.record(&state);
+            }
             while let Some(job) = inbox.recv().await {
                 job(&mut state);
+                if let Some(persister) = &persister {
+                    persister.record(&state);
+                }
             }
         });
         WorldStore {

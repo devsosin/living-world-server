@@ -18,6 +18,16 @@ impl SeededRandom {
         SeededRandom { state: seed }
     }
 
+    /// 내부 상태 (영속용): `from_state` 로 같은 수열을 이어 간다.
+    pub fn state(&self) -> u64 {
+        self.state
+    }
+
+    /// `state` 로 저장한 상태에서 이어 간다.
+    pub fn from_state(state: u64) -> SeededRandom {
+        SeededRandom { state }
+    }
+
     fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(GAMMA);
         let mut z = self.state;

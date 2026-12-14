@@ -11,7 +11,7 @@ AI 텍스트 RPG "살아 있는 세계"의 Rust 서버 저장소입니다. 지�
 | `domain` | 개체, 월드 상태, 이벤트 타입 | - |
 | `rules` | 전투, 포획, 이동, 확률 계산. 순수 규칙이며 I/O 를 하지 않습니다 | domain |
 | `protocol` | Command / Job / Result / Event 타입 | domain |
-| `storage` | DB, outbox, 작업 큐 (DB 코드는 아직 없습니다) | domain, protocol |
+| `storage` | 저장소 포트와 PostgreSQL(SQLx) 어댑터: 이벤트 로그, 스냅샷, 예약 작업 | domain, protocol |
 | `ai-client` | LLM API 어댑터와 응답 스키마 (HTTP 코드는 아직 없습니다) | domain (protocol 예정) |
 
 패키지 이름은 `living-world-<crate>` 입니다. 앱 bin 은 아직 공용 crate 에 의존하지 않으며, 실제로 쓰는 시점에 의존성을 추가합니다. 의존 방향은 `rules` → `domain`, `protocol` → `domain`, `storage`·`ai-client` → `domain` + `protocol`, apps → 필요한 crate 입니다.
@@ -50,8 +50,21 @@ WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
 | `WORLD_ENGINE_ADDR` | 예 | 바인드 주소 (예: `127.0.0.1:8080`) |
 | `WORLD_ENGINE_TIME_SCALE` | 아니오 | 실제 1초당 게임 초 (기본 6). 클라이언트 e2e·수동 시험은 600 정도로 올립니다 |
 | `WORLD_ENGINE_SEED` | 아니오 | 개발용 고정 난수 시드(정수). 정하면 조우 판정·상대 종·전투 시드가 모두 같은 수열을 따르므로 같은 입력이면 같은 판이 나옵니다. 없으면 서버 기본 시드를 씁니다 |
+| `DATABASE_URL` | 아니오 | PostgreSQL 접속 URL. 있으면 영속 모드(시작 때 마이그레이션 적용·복원), 없으면 메모리 모드 |
 
-이동이 끝나거나 이동 중 조우가 나면 같은 월드에서 전투가 자동으로 시작되고, 끝나면 결과(보상·후송·편입)가 월드에 반영됩니다. PHASE 0 은 DB 없이 메모리 월드 `dev` 한 개를 들고 있어 재시작하면 초기 상태로 돌아갑니다. 엔드포인트: `GET /health`, `GET /worlds/dev/snapshot`, `POST /worlds/dev/actions`.
+이동이 끝나거나 이동 중 조우가 나면 같은 월드에서 전투가 자동으로 시작되고, 끝나면 결과(보상·후송·편입)가 월드에 반영됩니다. `DATABASE_URL` 이 없으면 DB 없이 메모리 월드 `dev` 한 개를 들고 있어 재시작하면 초기 상태로 돌아갑니다. 있으면 PostgreSQL 에 저장하고 재시작 때 복원합니다 (아래 "영속"). 엔드포인트: `GET /health`, `GET /worlds/dev/snapshot`, `POST /worlds/dev/actions`.
+
+## 영속 (PostgreSQL)
+
+로컬 DB 는 `compose.dev.yml` 로 띄웁니다 (비밀번호는 로컬 전용 고정값).
+
+```sh
+docker compose -f compose.dev.yml up -d
+export DATABASE_URL=postgres://living_world:living_world_dev@127.0.0.1:5432/living_world
+WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
+```
+
+DB 통합 시험은 `scripts/verify-db.sh` (일회용 컨테이너). `scripts/verify.sh` 는 docker 가 없으면 DB 시험을 건너뛴다고 알립니다. 자세한 내용: [docs/persistence.md](docs/persistence.md).
 
 ## 라이선스
 

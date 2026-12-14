@@ -1,11 +1,12 @@
 //! 이동 수단과 그 속성. 길찾기·시간 계산은 지형 배율을 상수로 박지 않고 여기서 받는다.
 
 use living_world_domain::map::Terrain;
+use serde::{Deserialize, Serialize};
 
 use super::constants::{WALK_FOREST, WALK_HILLS, WALK_MOUNTAINS, WALK_PLAIN, WALK_SWAMP};
 
 /// 이동 수단. PHASE 0 은 걷기뿐이다 (달리기·탈것·비행은 SRV-25).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MovementMode {
     Walk,
 }

@@ -16,8 +16,10 @@
 # Environment (all optional):
 #   HARNESS_DIR   harness checkout (or its plugins/harness) to take the code-order script from
 #   HARNESS_REF   harness ref to download the script from when no local copy is found (default main)
-#   VERIFY_DB     auto (default: on when migrations/ exists) | 1 | 0
+#   VERIFY_DB     auto (default: on when migrations/ exists and docker works, else skipped with a message) | 1 | 0
+#   VERIFY_ONLY_DB  1 = run only the DB steps (scripts/verify-db.sh sets it): fresh PostgreSQL, schema, `--ignored` tests
 set -euo pipefail
+SKIPPED_DB=0
 
 # ---------- Repo settings ----------
 WORKSPACE=(--workspace)          # also fine for a single crate
@@ -115,12 +117,29 @@ wait_db() {
 
 [ -f Cargo.toml ] || { echo "run from the repo root (no Cargo.toml here)" >&2; exit 1; }
 
+docker_ok() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
+
 case ${VERIFY_DB:-auto} in
-  auto) [ -d "$MIGRATIONS" ] && USE_DB=1 || USE_DB=0 ;;
+  auto)
+    USE_DB=0
+    if [ -d "$MIGRATIONS" ]; then
+      if docker_ok; then
+        USE_DB=1
+      else
+        echo "verify: SKIPPING DB integration tests - docker is not available (run scripts/verify-db.sh where it is)" >&2
+        SKIPPED_DB=1
+      fi
+    fi
+    ;;
   *) USE_DB=$VERIFY_DB ;;
 esac
+if [ "$USE_DB" = 1 ] && ! docker_ok; then
+  echo "verify: DB tests need docker, which is not available" >&2
+  exit 1
+fi
+# Queries are runtime-checked (no query! macros), so `cargo sqlx prepare` only runs when a .sqlx/ cache exists.
 USE_SQLX=0
-grep -q '^name = "sqlx"$' Cargo.lock 2>/dev/null && USE_SQLX=1
+[ -d .sqlx ] && USE_SQLX=1
 
 if [ ${#ORDER_PATHS[@]} -eq 0 ]; then
   for d in src tests examples benches; do [ -d "$d" ] && ORDER_PATHS+=("$d"); done
@@ -132,11 +151,13 @@ if [ "$USE_DB" = 1 ]; then
   export SQLX_OFFLINE=true
 fi
 
-step "Format" cargo fmt --all --check
-add "cargo fmt --all --check" ok
+if [ "${VERIFY_ONLY_DB:-0}" != 1 ]; then
+  step "Format" cargo fmt --all --check
+  add "cargo fmt --all --check" ok
 
-step "Clippy" cargo clippy "${WORKSPACE[@]}" --all-targets -- -D warnings
-add "cargo clippy ${WORKSPACE[*]} --all-targets -- -D warnings" ok
+  step "Clippy" cargo clippy "${WORKSPACE[@]}" --all-targets -- -D warnings
+  add "cargo clippy ${WORKSPACE[*]} --all-targets -- -D warnings" ok
+fi
 
 # #[sqlx::test] tests run in the plain `cargo test` and need DATABASE_URL, as in CI.
 # Not through step(): wait_db exports DATABASE_URL, and step() runs its command in a pipeline (subshell).
@@ -146,8 +167,10 @@ if [ "$USE_DB" = 1 ]; then
   wait_db || { echo "verify: FAILED at step \"Start DB\"" >&2; exit 1; }
 fi
 
-step "Test" cargo test "${WORKSPACE[@]}"
-add "cargo test ${WORKSPACE[*]}" "$(test_counts)"
+if [ "${VERIFY_ONLY_DB:-0}" != 1 ]; then
+  step "Test" cargo test "${WORKSPACE[@]}"
+  add "cargo test ${WORKSPACE[*]}" "$(test_counts)"
+fi
 
 if [ "$USE_DB" = 1 ]; then
   step "Schema" schema
@@ -166,6 +189,13 @@ if [ "$USE_DB" = 1 ]; then
   fi
 fi
 
+if [ "${VERIFY_ONLY_DB:-0}" = 1 ]; then
+  echo
+  echo "verify-db: DB steps passed"
+  printf '  %s\n' "${SUMMARY[@]}"
+  exit 0
+fi
+
 ORDER_SCRIPT=$(find_order_script) || { echo "verify: FAILED at step \"Item order\" (code-order script not found)" >&2; exit 1; }
 case $ORDER_SCRIPT in
   "$TMP"/*) ORDER_SRC="devsosin/harness@${HARNESS_REF:-main}" ;;
@@ -174,6 +204,7 @@ case $ORDER_SCRIPT in
 esac
 step "Item order" node "$ORDER_SCRIPT" "${ORDER_PATHS[@]}"
 add "code-order rust.mjs ${ORDER_PATHS[*]} ($ORDER_SRC)" ok
+[ "${SKIPPED_DB:-0}" = 1 ] && add "DB integration tests" "SKIPPED (docker unavailable; run scripts/verify-db.sh)"
 
 tree=$(git rev-parse 'HEAD^{tree}')
 dirty=""

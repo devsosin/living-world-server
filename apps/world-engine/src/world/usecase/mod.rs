@@ -3,6 +3,7 @@
 mod act;
 mod army;
 mod battle;
+mod catch_up;
 mod change;
 mod contact;
 mod emit;
@@ -26,6 +27,7 @@ mod view;
 
 pub(super) use act::{act, malformed};
 pub use battle::{abort_engaging, begin_battle, finish_battle};
+pub use catch_up::{CatchUpReport, catch_up};
 pub(crate) use engage::spawn_launcher;
 pub(super) use preview::path_preview;
 pub(super) use recent::recent_events;

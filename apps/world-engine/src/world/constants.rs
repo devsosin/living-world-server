@@ -68,3 +68,15 @@ pub const SIGN_AHEAD_TURNS: u8 = 1;
 
 /// 문장 변형을 고를 때 시드·캐릭터·분을 섞는 상수.
 pub const VARIANT_MIX: u64 = 0xD6E8_FEB8_6659_FD93;
+
+/// 저장 대기(outbox) 이벤트 수의 상한. DB 가 오래 안 될 때 메모리를 지킨다 (넘으면 오래된 것부터 버리고 오류 로그).
+pub const PERSIST_PENDING_EVENT_LIMIT: usize = 50_000;
+
+/// 저장 실패 뒤 다시 시도하기까지의 실제 초.
+pub const PERSIST_RETRY_SECONDS: u64 = 1;
+
+/// 시작 때 저장소에서 읽어 이벤트 로그에 되살리는 최근 이벤트 수.
+pub const RESTORE_EVENT_COUNT: u32 = 10_000;
+
+/// 재시작 때 따라잡는 꺼진 시간의 상한: 게임 7일 (D-009). 더 오래 꺼져 있었어도 시계는 이만큼만 앞선다.
+pub const CATCH_UP_CAP_GAME_SECONDS: u64 = 7 * 24 * 60 * 60;
