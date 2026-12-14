@@ -25,7 +25,13 @@ struct Running {
 }
 
 async fn start(storage: &Arc<dyn WorldStorage>) -> Running {
+    start_after(storage, 0).await
+}
+
+/// 꺼져 있던 실제 시간 `offline_seconds` 뒤에 다시 띄운다 (손시계를 그만큼 앞서 시작한다).
+async fn start_after(storage: &Arc<dyn WorldStorage>, offline_seconds: u64) -> Running {
     let time = Arc::new(ManualTime::new());
+    time.advance_seconds(offline_seconds);
     let app = world_engine::persisted(Arc::clone(storage), time.clone(), SCALE, Some(SEED))
         .await
         .unwrap();
@@ -122,4 +128,88 @@ async fn fresh_storage_starts_a_new_world_and_saves_a_baseline() {
 #[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
 async fn postgres_restart_restores_the_same_world(pool: PgPool) {
     restart_restores_the_same_world(Arc::new(PgStorage::from_pool(pool))).await;
+}
+
+/// 이동 중에 꺼진 월드의 저장소를 만든다 (이동 10 km = 게임 2.5 시간 = 실제 1500 초, 6배속).
+async fn stopped_mid_move(storage: &Arc<dyn WorldStorage>) -> Value {
+    let first = start(storage).await;
+    change_world(&first).await;
+    let snapshot = get(&first.router, "/worlds/dev/snapshot").await;
+    first.app.close_persistence().await;
+    snapshot
+}
+
+fn game_time(snapshot: &Value) -> u64 {
+    snapshot["clock"]["game_time_seconds"].as_u64().unwrap()
+}
+
+async fn short_stop_catches_up_before_serving(storage: Arc<dyn WorldStorage>) {
+    let before = stopped_mid_move(&storage).await;
+    // 꺼진 지 실제 3000 초(게임 5 시간): 도착 시각이 지났다. 첫 요청 전에 이미 따라잡혀 있다.
+    let second = start_after(&storage, 3_000).await;
+    let after = get(&second.router, "/worlds/dev/snapshot").await;
+    assert_eq!(game_time(&after), game_time(&before) + 18_000);
+    assert_ne!(after["character"]["position"]["type"], "on_route");
+    assert!(after["seq"].as_u64() > before["seq"].as_u64());
+    assert!(after["movement"].is_null());
+    // 따라잡은 결과도 저장된다: 한 번 더 재시작해도 같은 월드다.
+    second.app.close_persistence().await;
+    let third = start_after(&storage, 0).await;
+    let again = get(&third.router, "/worlds/dev/snapshot").await;
+    assert_eq!(again["state_version"], after["state_version"]);
+    assert_eq!(again["seq"], after["seq"]);
+}
+
+#[tokio::test]
+async fn short_stop_catches_up_before_serving_in_memory() {
+    short_stop_catches_up_before_serving(Arc::new(MemoryStorage::new())).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn postgres_short_stop_catches_up_before_serving(pool: PgPool) {
+    short_stop_catches_up_before_serving(Arc::new(PgStorage::from_pool(pool))).await;
+}
+
+#[tokio::test]
+async fn a_stop_before_anything_is_due_only_moves_the_clock() {
+    let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    let before = stopped_mid_move(&storage).await;
+    // 실제 10 초 = 게임 1 분: 첫 조우 판정(10 분) 전이다.
+    let second = start_after(&storage, 10).await;
+    let after = get(&second.router, "/worlds/dev/snapshot").await;
+    assert_eq!(game_time(&after), game_time(&before) + 60);
+    assert_eq!(after["seq"], before["seq"]);
+    assert_eq!(after["movement"]["to"], "north_forest");
+}
+
+#[tokio::test]
+async fn a_stop_longer_than_seven_game_days_is_capped() {
+    let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    let before = stopped_mid_move(&storage).await;
+    // 실제 100 만 초(게임 6 백만 초 ≫ 7 일): 시계는 7 일(604800 초)만 앞선다.
+    let second = start_after(&storage, 1_000_000).await;
+    let after = get(&second.router, "/worlds/dev/snapshot").await;
+    assert_eq!(game_time(&after), game_time(&before) + 604_800);
+    assert_ne!(after["character"]["position"]["type"], "on_route");
+}
+
+#[tokio::test]
+async fn same_saved_world_and_same_elapsed_time_give_the_same_result() {
+    let source: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    stopped_mid_move(&source).await;
+    let saved = source.load("dev").await.unwrap().unwrap();
+    let events = source.recent_events("dev", 100).await.unwrap();
+    let copy: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    copy.commit("dev", &events, &saved).await.unwrap();
+    let first = start_after(&source, 20_000).await;
+    let second = start_after(&copy, 20_000).await;
+    assert_eq!(
+        get(&first.router, "/worlds/dev/snapshot").await,
+        get(&second.router, "/worlds/dev/snapshot").await
+    );
+    assert_eq!(
+        get(&first.router, "/worlds/dev/events").await,
+        get(&second.router, "/worlds/dev/events").await
+    );
 }

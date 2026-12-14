@@ -16,12 +16,15 @@ use crate::app::AppState;
 
 pub use constants::DEV_WORLD_ID;
 pub use errors::WorldError;
-pub use persist::{Opened, PersistError, Persister, SavedClock, open};
+pub use persist::{CatchUpPlan, Opened, PersistError, Persister, SavedClock, open, plan};
 pub use repository::{EventLog, WorldStore, builtin_state, initial_state, playable_state};
 pub use scheduler::spawn as spawn_scheduler;
 pub use types::WorldState;
 pub(crate) use usecase::spawn_launcher;
-pub use usecase::{Start, Subscription, abort_engaging, begin_battle, finish_battle, subscribe};
+pub use usecase::{
+    CatchUpReport, Start, Subscription, abort_engaging, begin_battle, catch_up, finish_battle,
+    subscribe,
+};
 
 /// 경로 표.
 pub fn router() -> Router<AppState> {
