@@ -5,6 +5,7 @@ mod army;
 mod battle;
 mod catch_up;
 mod change;
+mod contact;
 mod emit;
 mod encounter;
 mod engage;

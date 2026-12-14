@@ -71,6 +71,10 @@ fn restored_jobs_pop_in_due_order() {
     let mut restored = restore(base(), &saved, Vec::new()).unwrap();
     assert_eq!(
         restored.jobs.pop_due(GameTime(10_000)),
+        Some((GameTime(0), JobKind::NearbyRefresh))
+    );
+    assert_eq!(
+        restored.jobs.pop_due(GameTime(10_000)),
         Some((GameTime(6_000), JobKind::EncounterCheck))
     );
     assert_eq!(

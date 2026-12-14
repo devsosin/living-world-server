@@ -54,6 +54,17 @@ impl NearbyBus {
                 .is_none_or(|sent| now.0 >= sent.0 + NEARBY_INTERVAL_MINUTES * SECONDS_PER_MINUTE)
     }
 
+    /// 다음에 보낼 수 있는 시각 (직전 발행 + 간격). 아직 한 번도 보내지 않았으면 `None`.
+    pub fn next_allowed(&self) -> Option<GameTime> {
+        self.last_sent
+            .map(|sent| GameTime(sent.0 + NEARBY_INTERVAL_MINUTES * SECONDS_PER_MINUTE))
+    }
+
+    /// 보낸 적이 없을 때 `now` 를 기준 시각으로 삼는다 (접속 때 스냅샷이 첫 목록이다). 보내지는 않는다.
+    pub fn anchor(&mut self, now: GameTime) {
+        self.last_sent.get_or_insert(now);
+    }
+
     /// 요청을 버린다 (전투 중에는 보내지 않는다).
     pub fn discard(&mut self) {
         self.pending = None;

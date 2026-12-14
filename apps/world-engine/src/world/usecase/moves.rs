@@ -1,14 +1,15 @@
 //! 이동 행동: `rules::movement` 로 검증해 적용할 변경을 만든다 (상태는 건드리지 않는다).
-//! 노선 이동(`move_to_location`)과 지점 이동(`move_to_point`)은 같은 `Travel` 을 낳는다.
+//! 노선 이동(`move    let mode = mode_of(request)?;to_location`)과 지점 이동(`move_to_point`)은 같은 `Travel` 을 낳는다.
 
 use living_world_domain::ids::LocationId;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{ActionRequest, ErrorCode, EventBody, PathView};
 use living_world_rules::movement::{self, MoveError, MovementMode, Travel, TravelKind};
+use living_world_rules::perception::roamer_point;
 use living_world_rules::state::Engagement;
 
 use super::change::{Change, JobEffect, Rejection};
-use super::{text, view};
+use super::{nearby, text, view};
 use crate::world::types::WorldState;
 
 impl From<&MoveError> for Rejection {
@@ -54,6 +55,46 @@ pub(super) fn move_to_point(
     )
     .map_err(|error| Rejection::from(&error))?;
     Ok(started(state, travel))
+}
+
+/// `approach_nearby`: 보이는 개체의 현재 위치로 길찾기해 이동을 시작한다. 접촉은 이동 중 판정이 확정한다.
+/// 보이지 않거나 사라진 개체(장소·흔적 포함)는 `TARGET_NOT_FOUND`.
+pub(super) fn approach(
+    state: &WorldState,
+    now: GameTime,
+    request: &ActionRequest,
+) -> Result<Change, Rejection> {
+    let not_found = || Rejection::new(ErrorCode::TargetNotFound, "보이지 않거나 사라진 개체다");
+    let id = request
+        .target_id
+        .as_deref()
+        .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id(주변 개체)가 필요하다"))
+        .and_then(|id| nearby::roamer_from_ref(id).ok_or_else(not_found))?;
+    if !nearby::approachable(state, now, id) {
+        return Err(not_found());
+    }
+    let roamer = state.roamers.iter().find(|roamer| roamer.id == id);
+    let target = roamer
+        .and_then(|roamer| roamer_point(&state.map, roamer, state.world_seed, now))
+        .ok_or_else(not_found)?;
+    let travel = movement::plan_free_move(
+        &state.map,
+        &state.character,
+        Engagement::Free,
+        target,
+        mode_of(request)?,
+        now,
+    )
+    .map_err(|error| Rejection::from(&error))?;
+    let mut change = started(state, travel.clone());
+    change.job = JobEffect::StartApproach(travel, id);
+    Ok(change)
+}
+
+/// 요청의 이동 방식 (달리기는 아직 없다).
+fn mode_of(request: &ActionRequest) -> Result<MovementMode, Rejection> {
+    MovementMode::try_from(request.mode.unwrap_or_default())
+        .map_err(|_| Rejection::new(ErrorCode::InvalidAction, "달리기는 아직 지원하지 않는다"))
 }
 
 /// 출발 변경: 새 위치, `move_started`, 이동 시간, 이동 시작 작업.
