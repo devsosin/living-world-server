@@ -31,7 +31,7 @@ pub use action::{
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleEndInfo, BattleFrame,
     BattleId, BattleInput, BattleMessage, BattleResult, BattleSide, BattleSnapshot,
-    BattleStartInfo, TamedInfo, UnitRecordInfo,
+    BattleStartInfo, TamedInfo, UnitAppearance, UnitRecordInfo,
 };
 pub use error::{ApiError, ErrorCode};
 pub use event::{

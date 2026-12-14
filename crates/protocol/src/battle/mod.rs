@@ -28,7 +28,7 @@ pub use id::{BattleId, BattleSide};
 pub use input::{BattleActionRequest, BattleInput, Point};
 pub use message::{BattleMessage, BattleSnapshot};
 pub use response::{BattleActionAccepted, BattleActionResponse};
-pub use start::{BattleMap, BattleStartInfo, BattleUnitInfo};
+pub use start::{BattleMap, BattleStartInfo, BattleUnitInfo, UnitAppearance};
 
 #[cfg(test)]
 mod tests;

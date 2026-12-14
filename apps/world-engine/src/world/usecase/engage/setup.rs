@@ -1,10 +1,14 @@
 //! 전투 설정: 플레이어 캐릭터·준비된 부대 유닛·조우 상대를 참가자로 만들고 종료 훅을 붙인다.
 
+use living_world_domain::EntityId;
 use living_world_domain::character::Character;
+use living_world_domain::item::WeaponType;
 use living_world_domain::monster::MonsterSpecies;
-use living_world_domain::unit::{Tactic, Unit, UnitStatus};
+use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
 use living_world_protocol::Encounter;
-use living_world_rules::battle::{BattleId, BattleParticipant, BattleSetup, Bounty, Side};
+use living_world_rules::battle::{
+    BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitLook,
+};
 use living_world_rules::capture::TameProfile;
 use living_world_rules::loot::roll_drops;
 use living_world_rules::random::RandomSource;
@@ -58,6 +62,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     participants.push(foe(state, id, encounter, species));
     let mut setup = BattleSetup::new(id, seed, participants);
     setup.loadout = Some(skills::loadout(state));
+    setup.looks = looks(state, &setup.participants, species);
     Some(setup)
 }
 
@@ -120,4 +125,56 @@ fn foe(
             drops,
         },
     }
+}
+
+/// 참가자별 외형 단서 (스프라이트 선택용): 플레이어는 직업·든 무기 계열, 용병은 표시, 포획 개체와 적은 종.
+fn looks(
+    state: &WorldState,
+    participants: &[BattleParticipant],
+    foe_species: &MonsterSpecies,
+) -> Vec<(EntityId, UnitLook)> {
+    participants
+        .iter()
+        .map(|participant| {
+            let look = if participant.is_player_character {
+                UnitLook {
+                    job: Some(state.character.job),
+                    weapon_type: equipped_weapon_type(state),
+                    ..UnitLook::default()
+                }
+            } else if participant.side == Side::Hostile {
+                UnitLook {
+                    species: Some(foe_species.id.clone()),
+                    ..UnitLook::default()
+                }
+            } else {
+                ally_look(state.army.get(participant.id))
+            };
+            (participant.id, look)
+        })
+        .collect()
+}
+
+fn ally_look(unit: Option<&Unit>) -> UnitLook {
+    match unit.map(|unit| &unit.kind) {
+        Some(UnitKind::Mercenary) => UnitLook {
+            mercenary: true,
+            ..UnitLook::default()
+        },
+        Some(UnitKind::CapturedMonster { species }) => UnitLook {
+            species: Some(species.clone()),
+            ..UnitLook::default()
+        },
+        Some(UnitKind::Soldier) | None => UnitLook::default(),
+    }
+}
+
+fn equipped_weapon_type(state: &WorldState) -> Option<WeaponType> {
+    let id = state.character.equipment.weapon.as_ref()?;
+    state
+        .catalog
+        .items
+        .iter()
+        .find(|item| &item.id == id)
+        .and_then(|item| item.weapon_type)
 }
