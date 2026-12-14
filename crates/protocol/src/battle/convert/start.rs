@@ -52,6 +52,8 @@ impl From<&rules::BattleState> for BattleSnapshot {
                     cooldowns(&u.cooldowns.active()),
                     if u.is_withdrawn() {
                         UnitState::Withdrawn
+                    } else if u.fleeing {
+                        UnitState::Fleeing
                     } else if u.is_alive() {
                         UnitState::Idle
                     } else {

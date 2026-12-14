@@ -200,10 +200,14 @@ fn a_tamed_monster_is_carried_into_the_end_info() {
 fn a_withdrawn_unit_reaches_frames_and_the_end_info_records() {
     let mut p = setup();
     let mut wolf = participant(3, rules::Side::Allied, false);
-    wolf.tactic = Tactic::Retreat;
     wolf.hp = 5;
     p.participants.push(wolf);
-    let (state, ticks) = rules::replay(p, &[]).unwrap();
+    let mut state = rules::start_battle(p).unwrap();
+    state.units[2].fleeing = true;
+    let mut ticks = Vec::new();
+    while !state.is_finished() {
+        ticks.push(rules::step(&mut state, &[]).unwrap());
+    }
     let wd = state.units[2].withdrawn_at.expect("withdrew");
     let tick = &ticks[wd as usize - 1];
     let frame = BattleFrame::from_tick(rules::BattleId(7), tick, None);
@@ -223,4 +227,18 @@ fn a_withdrawn_unit_reaches_frames_and_the_end_info_records() {
     assert!(json["unit_records"][0].get("withdrawn_tick").is_none());
     let snapshot = BattleSnapshot::from(&state);
     assert_eq!(snapshot.frame.units[2].state, UnitState::Withdrawn);
+}
+
+#[test]
+fn a_fleeing_unit_is_shown_as_fleeing_in_frames_and_snapshots() {
+    let mut state = rules::start_battle(setup()).unwrap();
+    state.units[1].fleeing = true;
+    let result = rules::step(&mut state, &[]).unwrap();
+    let frame = BattleFrame::from_tick(rules::BattleId(7), &result, None);
+    assert_eq!(frame.units[1].state, UnitState::Fleeing);
+    assert_ne!(frame.units[0].state, UnitState::Fleeing);
+    let snapshot = BattleSnapshot::from(&state);
+    assert_eq!(snapshot.frame.units[1].state, UnitState::Fleeing);
+    let json = serde_json::to_value(&frame).unwrap();
+    assert_eq!(json["units"][1]["state"], "fleeing");
 }

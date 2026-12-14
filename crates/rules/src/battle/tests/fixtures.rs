@@ -60,3 +60,24 @@ pub(super) fn seed_for(chance: f64, success: bool) -> u64 {
         .find(|&seed| (SeededRandom::new(seed).next_unit() < chance) == success)
         .unwrap()
 }
+
+/// 시작한 전투를 끝까지 진행한다 (명령 없음). 유닛 상태를 미리 바꿔 둔 전투를 돌릴 때 쓴다.
+pub(super) fn run_state(mut state: BattleState) -> (BattleState, Vec<TickResult>) {
+    let mut ticks = Vec::new();
+    while !state.is_finished() {
+        ticks.push(step(&mut state, &[]).unwrap());
+    }
+    (state, ticks)
+}
+
+/// 시작한 전투에서 `id` 유닛이 이미 도주 중인 상태로 만든다.
+pub(super) fn start_fleeing(setup: BattleSetup, id: u64) -> BattleState {
+    let mut state = start_battle(setup).unwrap();
+    let unit = state
+        .units
+        .iter_mut()
+        .find(|u| u.id == EntityId(id))
+        .unwrap();
+    unit.fleeing = true;
+    state
+}

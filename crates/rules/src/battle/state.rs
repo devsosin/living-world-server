@@ -7,7 +7,7 @@ use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 
 use super::config::BattleConfig;
-use super::constants::{GUARD_DEFENSE_BONUS, RULE_VERSION};
+use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX, RULE_VERSION};
 use super::errors::BattleError;
 use super::geometry::Vec2;
 use super::input::BattleCommand;
@@ -47,6 +47,10 @@ pub struct Combatant {
     /// 지금까지 받은 피해 합.
     pub damage_taken: u32,
     /// 가장자리로 이탈한 틱. 있으면 전투를 떠난 유닛이다 (HP 는 그 시점 그대로).
+    /// 사기 (0~1, 시작 1). 받은 피해·아군 쓰러짐·이탈로 줄고 천천히 회복한다 (`rules::war` 의 사기와 별개).
+    pub morale: f64,
+    /// 도주 중인지. 한 번 시작하면 가장자리로 이동하고 공격하지 않으며 표적은 된다.
+    pub fleeing: bool,
     pub withdrawn_at: Option<Tick>,
 }
 
@@ -77,6 +81,14 @@ impl Combatant {
     /// 이탈했는지.
     pub fn is_withdrawn(&self) -> bool {
         self.withdrawn_at.is_some()
+    }
+
+    /// 받은 피해 합이 최대 HP 에서 차지하는 비율 (0.0..=1.0). 이탈한 적의 보상 비율이다.
+    pub fn damage_share(&self) -> f64 {
+        if self.stats.max_hp == 0 {
+            return 0.0;
+        }
+        (f64::from(self.damage_taken) / f64::from(self.stats.max_hp)).min(1.0)
     }
 
     /// 남은 HP 비율 (0.0..=1.0).
@@ -204,6 +216,8 @@ fn place(config: &BattleConfig, participants: Vec<BattleParticipant>) -> Vec<Com
                 damage_dealt: 0,
                 damage_taken: 0,
                 withdrawn_at: None,
+                morale: MORALE_MAX,
+                fleeing: false,
             }
         })
         .collect()

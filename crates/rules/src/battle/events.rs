@@ -49,6 +49,8 @@ pub struct UnitFrame {
     pub mp: u32,
     /// 이탈해 전투를 떠났는지 (떠난 뒤에도 프레임에는 남는다).
     pub withdrawn: bool,
+    /// 도주 중인지 (이탈하면 `false`, `withdrawn` 이 대신 켜진다).
+    pub fleeing: bool,
     /// 재사용 대기 중인 능력만.
     pub cooldowns: Vec<AbilityCooldown>,
 }

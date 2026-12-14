@@ -1,5 +1,4 @@
 use living_world_domain::EntityId;
-use living_world_domain::unit::Tactic;
 
 use super::fixtures::*;
 use crate::battle::outcome::judge;
@@ -8,16 +7,15 @@ use crate::battle::*;
 const WOUNDED: u32 = 10;
 
 /// 플레이어(1)와 먼 적(2), 그리고 HP 가 낮아 후퇴하는 아군 늑대(3).
-fn retreating_wolf() -> BattleSetup {
+fn retreating_wolf() -> BattleState {
     let sturdy = stats(10_000, 1, 0);
     let mut p = vec![
         participant(1, Side::Allied, true, sturdy),
         participant(2, Side::Hostile, false, sturdy),
         participant(3, Side::Allied, false, stats(100, 5, 0)),
     ];
-    p[2].tactic = Tactic::Retreat;
     p[2].hp = WOUNDED;
-    BattleSetup::new(BattleId(1), 7, p)
+    start_fleeing(BattleSetup::new(BattleId(1), 7, p), 3)
 }
 
 fn withdrawn_tick(state: &BattleState, id: u64) -> Option<Tick> {
@@ -39,7 +37,7 @@ fn record(ticks: &[TickResult], id: u64) -> UnitRecord {
 
 #[test]
 fn retreating_unit_leaves_the_battle_when_it_reaches_the_zone() {
-    let (state, ticks) = run(retreating_wolf());
+    let (state, ticks) = run_state(retreating_wolf());
     let tick = withdrawn_tick(&state, 3).expect("withdrew");
     let wolf = state.units.iter().find(|u| u.id == EntityId(3)).unwrap();
     assert_eq!(wolf.hp, WOUNDED);
@@ -58,9 +56,9 @@ fn retreating_unit_leaves_the_battle_when_it_reaches_the_zone() {
 
 #[test]
 fn a_withdrawn_unit_no_longer_moves_attacks_or_gets_targeted() {
-    let mut setup = retreating_wolf();
-    setup.participants[1].stats = stats(10_000, 50, 100);
-    let (state, ticks) = run(setup);
+    let mut state = retreating_wolf();
+    state.units[1].stats = stats(10_000, 50, 100);
+    let (state, ticks) = run_state(state);
     let tick = withdrawn_tick(&state, 3).unwrap();
     let after = &ticks[tick as usize..];
     assert!(!after.is_empty());
@@ -82,10 +80,10 @@ fn a_withdrawn_unit_no_longer_moves_attacks_or_gets_targeted() {
 
 #[test]
 fn unit_records_match_the_events() {
-    let mut setup = retreating_wolf();
-    setup.participants[0].stats = stats(10_000, 30, 100);
-    setup.participants[1].stats = stats(10_000, 20, 100);
-    let (_, ticks) = run(setup);
+    let mut state = retreating_wolf();
+    state.units[0].stats = stats(10_000, 30, 100);
+    state.units[1].stats = stats(10_000, 20, 100);
+    let (_, ticks) = run_state(state);
     let sum = |by: Option<u64>, to: Option<u64>| -> u32 {
         ticks
             .iter()
@@ -113,7 +111,7 @@ fn unit_records_match_the_events() {
 
 #[test]
 fn records_are_empty_until_the_battle_ends() {
-    let (_, ticks) = run(retreating_wolf());
+    let (_, ticks) = run_state(retreating_wolf());
     let (last, rest) = ticks.split_last().unwrap();
     assert!(rest.iter().all(|t| t.records.is_empty()));
     assert_eq!(last.records.len(), 3);
@@ -124,10 +122,9 @@ fn defeat_records_agree_with_injured_units() {
     let mut p = duel(stats(5, 1, 0), stats(500, 100, 100));
     p.push(participant(3, Side::Allied, false, stats(500, 1, 0)));
     let mut wolf = participant(4, Side::Allied, false, stats(100, 1, 0));
-    wolf.tactic = Tactic::Retreat;
     wolf.hp = WOUNDED;
     p.push(wolf);
-    let (state, ticks) = run(BattleSetup::new(BattleId(1), 1, p));
+    let (state, ticks) = run_state(start_fleeing(BattleSetup::new(BattleId(1), 1, p), 4));
     let Some(BattleOutcome::Defeat(penalty)) = &state.outcome else {
         panic!("defeat expected: {:?}", state.outcome);
     };
@@ -160,7 +157,7 @@ fn tick_cap_hp_sum_ignores_withdrawn_units() {
 }
 
 #[test]
-fn a_withdrawn_enemy_gives_no_bounty_but_a_defeated_one_does() {
+fn a_fled_enemy_that_took_no_damage_gives_no_bounty_but_a_defeated_one_does() {
     let mut p = duel(stats(1_000, 100, 100), stats(1, 1, 0));
     p[1].bounty = Bounty {
         experience: 7,
@@ -175,7 +172,7 @@ fn a_withdrawn_enemy_gives_no_bounty_but_a_defeated_one_does() {
         drops: vec![],
     };
     p.push(runner);
-    let (state, ticks) = run(BattleSetup::new(BattleId(1), 1, p));
+    let (state, ticks) = run_state(start_fleeing(BattleSetup::new(BattleId(1), 1, p), 3));
     let Some(BattleOutcome::Victory(reward)) = &state.outcome else {
         panic!("victory expected: {:?}", state.outcome);
     };
@@ -184,7 +181,7 @@ fn a_withdrawn_enemy_gives_no_bounty_but_a_defeated_one_does() {
 }
 
 #[test]
-fn an_enemy_side_that_fully_withdraws_ends_the_battle_without_reward() {
+fn an_enemy_side_that_fully_withdraws_without_damage_ends_the_battle_without_reward() {
     let mut p = duel(stats(1_000, 1, 0), stats(100, 1, 0));
     p[1].hp = WOUNDED;
     p[1].bounty = Bounty {
@@ -192,7 +189,7 @@ fn an_enemy_side_that_fully_withdraws_ends_the_battle_without_reward() {
         gold: 50,
         drops: vec![],
     };
-    let (state, ticks) = run(BattleSetup::new(BattleId(1), 1, p));
+    let (state, ticks) = run_state(start_fleeing(BattleSetup::new(BattleId(1), 1, p), 2));
     assert_eq!(
         state.outcome,
         Some(BattleOutcome::Victory(BattleReward::default()))
@@ -222,7 +219,7 @@ fn a_withdrawn_taming_target_can_no_longer_be_tamed() {
 
 #[test]
 fn the_same_input_gives_the_same_records() {
-    let a = run(retreating_wolf()).1;
-    let b = run(retreating_wolf()).1;
+    let a = run_state(retreating_wolf()).1;
+    let b = run_state(retreating_wolf()).1;
     assert_eq!(a.last().unwrap().records, b.last().unwrap().records);
 }

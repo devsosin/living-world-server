@@ -1,0 +1,63 @@
+//! 도주 시작 판정과 사기 (D-016): 고정 임계가 아니라 HP 비율·사기에 따른 틱별 확률이다.
+
+use super::constants::{
+    FLEE_HP_WEIGHT, FLEE_MAX_CHANCE_PER_TICK, FLEE_MORALE_WEIGHT, MORALE_LOSS_ALLY_LOST,
+    MORALE_LOSS_PER_DAMAGE_RATIO, MORALE_MAX, MORALE_RECOVERY_PER_TICK,
+};
+use super::state::{BattleState, Combatant};
+use super::types::Side;
+use crate::random::RandomSource;
+
+impl Combatant {
+    /// 도주 판정 대상인지: 전투에 남은 비플레이어 유닛 중 아직 도주하지 않은 유닛.
+    fn can_start_fleeing(&self) -> bool {
+        self.is_active() && !self.is_player_character && !self.fleeing
+    }
+
+    /// 이번 틱에 도주를 시작할 확률. 프리셋 임계 이상의 HP 면 0, 아래로 내려갈수록 HP 부족분과
+    /// 사기 하락분에 비례해 커진다.
+    pub fn flee_chance(&self) -> f64 {
+        let threshold = self.policy.retreat_below;
+        let hp_ratio = self.hp_ratio();
+        if threshold <= 0.0 || hp_ratio >= threshold {
+            return 0.0;
+        }
+        let hp_pressure = (threshold - hp_ratio) / threshold;
+        let morale_pressure = 1.0 - self.morale.clamp(0.0, MORALE_MAX);
+        let pressure = FLEE_HP_WEIGHT * hp_pressure + FLEE_MORALE_WEIGHT * morale_pressure;
+        (FLEE_MAX_CHANCE_PER_TICK * pressure).clamp(0.0, FLEE_MAX_CHANCE_PER_TICK)
+    }
+}
+
+/// `index` 유닛의 사기를 조금 회복하고, 확률이 있으면 난수를 한 번 뽑아 도주를 시작시킨다.
+/// 확률이 0 이면 난수를 쓰지 않는다 (평소 전투의 난수 순서를 건드리지 않는다).
+pub(super) fn roll_flee(state: &mut BattleState, index: usize) {
+    let unit = &mut state.units[index];
+    unit.morale = (unit.morale + MORALE_RECOVERY_PER_TICK).min(MORALE_MAX);
+    if !unit.can_start_fleeing() {
+        return;
+    }
+    let chance = unit.flee_chance();
+    if chance > 0.0 && state.rng.next_unit() < chance {
+        state.units[index].fleeing = true;
+    }
+}
+
+/// `target` 이 받은 피해 `dealt` 만큼 사기를 깎는다.
+pub(super) fn lose_morale_to_damage(state: &mut BattleState, target: usize, dealt: u32) {
+    let unit = &mut state.units[target];
+    if unit.stats.max_hp == 0 {
+        return;
+    }
+    let loss = MORALE_LOSS_PER_DAMAGE_RATIO * f64::from(dealt) / f64::from(unit.stats.max_hp);
+    unit.morale = (unit.morale - loss).max(0.0);
+}
+
+/// `side` 의 유닛 하나가 쓰러지거나 이탈했을 때 같은 편의 다른 유닛 사기를 깎는다.
+pub(super) fn lose_morale_to_ally_loss(state: &mut BattleState, side: Side, lost: usize) {
+    for (i, unit) in state.units.iter_mut().enumerate() {
+        if i != lost && unit.side == side && unit.is_active() {
+            unit.morale = (unit.morale - MORALE_LOSS_ALLY_LOST).max(0.0);
+        }
+    }
+}

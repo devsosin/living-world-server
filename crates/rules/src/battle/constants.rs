@@ -1,7 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-pub const RULE_VERSION: u32 = 6;
+pub const RULE_VERSION: u32 = 7;
 
 /// 초당 틱 수 (200ms).
 pub const TICKS_PER_SECOND: u32 = 5;
@@ -32,7 +32,7 @@ pub const MAX_HIT_CHANCE: f64 = 0.95;
 /// 피해 = max(최소 피해, 공격 − 방어).
 pub const MIN_DAMAGE: u32 = 1;
 
-/// 프리셋별 후퇴 임계: 남은 HP 비율이 이 값 미만이면 가장 가까운 맵 가장자리로 물러난다.
+/// 프리셋별 후퇴 임계: 남은 HP 비율이 이 값 미만이면 틱마다 도주 확률이 생긴다 (D-016, 0 이면 도주 없음).
 pub const RETREAT_BELOW_ATTACK: f64 = 0.0;
 pub const RETREAT_BELOW_BALANCED: f64 = 0.2;
 pub const RETREAT_BELOW_RETREAT: f64 = 0.5;
@@ -63,3 +63,19 @@ pub const GUARD_DURATION_TICKS: u32 = 15;
 pub const GUARD_DEFENSE_BONUS: u32 = 5;
 /// 테이밍 시도 뒤 재사용 대기 (틱, 3초). 가능 거리는 `TAMING_RANGE`.
 pub const TAME_COOLDOWN_TICKS: u32 = 15;
+
+/// 도주 중 이동 속도 배율 (평소 대비). 1 미만이라 쫓아가 따라잡을 수 있다 (D-016, 가설).
+pub const FLEE_SPEED_FACTOR: f64 = 0.7;
+/// 틱당 도주 시작 확률의 상한 (HP 가 0 이고 사기도 0 일 때, 가설).
+pub const FLEE_MAX_CHANCE_PER_TICK: f64 = 0.4;
+/// 도주 압력에서 HP 부족분과 사기 하락분이 차지하는 비중 (합 1, 가설).
+pub const FLEE_HP_WEIGHT: f64 = 0.5;
+pub const FLEE_MORALE_WEIGHT: f64 = 0.5;
+/// 사기 시작값과 상한.
+pub const MORALE_MAX: f64 = 1.0;
+/// 받은 피해가 최대 HP 의 전부일 때 줄어드는 사기 (가설).
+pub const MORALE_LOSS_PER_DAMAGE_RATIO: f64 = 1.0;
+/// 같은 편 유닛이 쓰러지거나 이탈할 때마다 남은 아군이 잃는 사기 (가설).
+pub const MORALE_LOSS_ALLY_LOST: f64 = 0.15;
+/// 틱당 사기 회복 (가설).
+pub const MORALE_RECOVERY_PER_TICK: f64 = 0.002;

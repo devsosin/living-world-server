@@ -4,6 +4,7 @@ use super::attack::{damage, hit_chance};
 use super::direct;
 use super::errors::BattleError;
 use super::events::{BattleEvent, TickResult, UnitFrame};
+use super::flee::roll_flee;
 use super::input::{BattleCommand, validate_command};
 use super::outcome::judge;
 use super::policy::{Action, decide};
@@ -67,6 +68,7 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
     unit.attack_cooldown = unit.attack_cooldown.saturating_sub(1);
     unit.guard_ticks = unit.guard_ticks.saturating_sub(1);
     unit.cooldowns.tick_down();
+    roll_flee(state, index);
     match direct::decide(state, index).unwrap_or_else(|| decide(state, index)) {
         Action::Idle => {}
         Action::Move(to) => {
@@ -121,6 +123,7 @@ fn frame(state: &BattleState) -> Vec<UnitFrame> {
             hp: u.hp,
             mp: u.mp,
             withdrawn: u.is_withdrawn(),
+            fleeing: u.fleeing && !u.is_withdrawn(),
             cooldowns: u.cooldowns.active(),
         })
         .collect()

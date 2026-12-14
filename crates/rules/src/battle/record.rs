@@ -2,6 +2,7 @@
 
 use living_world_domain::EntityId;
 
+use super::flee::{lose_morale_to_ally_loss, lose_morale_to_damage};
 use super::outcome::BattleOutcome;
 use super::state::{BattleState, Combatant};
 use super::types::{Side, Tick};
@@ -26,6 +27,11 @@ pub(super) fn record_damage(state: &mut BattleState, attacker: usize, target: us
     state.units[target].hp -= dealt;
     state.units[target].damage_taken += dealt;
     state.units[attacker].damage_dealt += dealt;
+    lose_morale_to_damage(state, target, dealt);
+    if dealt > 0 && state.units[target].hp == 0 {
+        let side = state.units[target].side;
+        lose_morale_to_ally_loss(state, side, target);
+    }
 }
 
 /// 종료 시점의 유닛별 기록. 전투 시작 때 목록 순서(포획으로 빠진 유닛은 없다).

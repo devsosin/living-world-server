@@ -69,29 +69,21 @@ fn balanced_squad_guards_a_hurt_player_but_attack_does_not() {
     assert_eq!(first_target_of(attack, 3), Some(EntityId(4)));
 }
 
-fn wolf_x_after_first_tick(tactic: Tactic, hp: u32) -> (f64, f64) {
+fn wolf_flee_chance(tactic: Tactic, hp: u32) -> f64 {
     let mut setup = squad(tactic);
     setup.participants[1].hp = hp;
-    let mut state = start_battle(setup).unwrap();
-    let before = state.units[1].position;
-    step(&mut state, &[]).unwrap();
-    (before.x, state.units[1].position.x)
+    start_battle(setup).unwrap().units[1].flee_chance()
 }
 
 #[test]
-fn retreat_threshold_differs_by_preset() {
-    // HP 40%: 후퇴 프리셋은 가장자리(왼쪽)로, 균형·공격은 적 쪽(오른쪽)으로
-    let (before, after) = wolf_x_after_first_tick(Tactic::Retreat, 40);
-    assert!(after < before);
-    for tactic in [Tactic::Balanced, Tactic::Attack] {
-        let (before, after) = wolf_x_after_first_tick(tactic, 40);
-        assert!(after > before);
-    }
-    // HP 10%: 균형도 물러나고 공격만 계속 싸운다
-    let (before, after) = wolf_x_after_first_tick(Tactic::Balanced, 10);
-    assert!(after < before);
-    let (before, after) = wolf_x_after_first_tick(Tactic::Attack, 10);
-    assert!(after > before);
+fn flee_chance_starts_below_the_preset_threshold() {
+    // HP 40%: 후퇴 프리셋만 도주 확률이 생긴다
+    assert!(wolf_flee_chance(Tactic::Retreat, 40) > 0.0);
+    assert_eq!(wolf_flee_chance(Tactic::Balanced, 40), 0.0);
+    assert_eq!(wolf_flee_chance(Tactic::Attack, 40), 0.0);
+    // HP 10%: 균형도 도주 확률이 생기고 공격은 끝까지 싸운다
+    assert!(wolf_flee_chance(Tactic::Balanced, 10) > 0.0);
+    assert_eq!(wolf_flee_chance(Tactic::Attack, 10), 0.0);
 }
 
 #[test]
