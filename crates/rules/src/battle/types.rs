@@ -6,6 +6,7 @@ use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 
 use super::config::BattleConfig;
+use super::loadout::SkillLoadout;
 use crate::capture::TameProfile;
 
 /// 전투 시작 후 지난 틱 번호 (첫 틱은 1).
@@ -57,6 +58,8 @@ pub struct BattleSetup {
     pub seed: u64,
     pub config: BattleConfig,
     pub participants: Vec<BattleParticipant>,
+    /// 플레이어 캐릭터가 쓸 수 있는 스킬(발견·숙련·요건). 없으면 옛 동작 (화염구·방패 방어, 숙련 1).
+    pub loadout: Option<SkillLoadout>,
 }
 
 impl BattleSetup {
@@ -71,6 +74,7 @@ impl BattleSetup {
             seed,
             config: BattleConfig::default(),
             participants,
+            loadout: None,
         }
     }
 }

@@ -8,6 +8,7 @@ mod tamed;
 
 use living_world_rules::battle::BattleOutcome;
 
+use super::skills;
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
@@ -23,4 +24,6 @@ pub(super) fn apply(state: &mut WorldState, report: &BattleReport) {
         Some(BattleOutcome::Fled | BattleOutcome::Draw) | None => {}
     }
     tamed::settle(state, report);
+    // 전투에서 쌓은 사용·적중이 스킬 숙련·무기 숙련·새 스킬 발견이 된다 (한 번의 상태 변경).
+    skills::after_battle(state, report);
 }

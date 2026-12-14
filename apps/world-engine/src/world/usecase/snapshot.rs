@@ -8,7 +8,7 @@ use living_world_protocol::{
 };
 
 use super::settle::settle_due;
-use super::{effective, nearby, recovery, rest, resume, view};
+use super::{effective, growth, nearby, recovery, rest, resume, skills, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
@@ -81,6 +81,12 @@ fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
     view.inventory = InventoryView::new(&character.inventory, Some(character.inventory.capacity));
     view.equipment = Some(EquipmentView::from(&character.equipment));
     view.effective_stats = Some(effective::stats(state));
+    view.taming = skills::taming_mastery(&character);
+    view.skill_progress = skills::progress_view(&character);
+    view.weapon_proficiency = skills::proficiency_view(&character);
+    view.starting_weapon_chosen = character.starting_weapon_chosen;
+    view.starting_weapon_options = growth::weapon_options(state);
+    view.class_options = growth::class_options(state);
     view
 }
 
@@ -88,6 +94,6 @@ fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
 fn catalog_view(state: &WorldState) -> Catalog {
     Catalog {
         items: state.catalog.items.iter().map(ItemDef::from).collect(),
-        skills: Vec::new(),
+        skills: skills::catalog_view(state),
     }
 }

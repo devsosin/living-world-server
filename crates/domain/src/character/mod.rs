@@ -1,5 +1,6 @@
 //! 플레이어 캐릭터: 자원·성장·스킬·인벤토리.
 
+mod classes;
 mod constants;
 mod discovery;
 mod effective;
@@ -11,6 +12,7 @@ mod skill;
 mod stamina;
 mod types;
 
+pub use classes::{CLASSES, ClassDef, ClassKind, ClassRequirement, class_def, granted_skill};
 pub use constants::BASE_STAMINA_MAX;
 pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
 pub use effective::ProficiencyBonus;

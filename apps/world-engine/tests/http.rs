@@ -99,6 +99,7 @@ async fn snapshot_shows_initial_state() {
             "rest",
             "use_item",
             "discard_item",
+            "choose_starting_weapon",
             "set_tactic"
         ])
     );
@@ -122,6 +123,7 @@ async fn move_is_accepted_and_goes_on_route() {
             "set_move_mode",
             "use_item",
             "discard_item",
+            "choose_starting_weapon",
             "set_tactic"
         ])
     );
@@ -137,6 +139,7 @@ async fn move_is_accepted_and_goes_on_route() {
             "set_move_mode",
             "use_item",
             "discard_item",
+            "choose_starting_weapon",
             "set_tactic"
         ])
     );

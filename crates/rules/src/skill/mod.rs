@@ -11,7 +11,8 @@ mod requirements;
 pub use discovery::{SkillEvent, apply_event};
 pub use mastery::{mastery_fill, train_skill};
 pub use proficiency::{
-    PROFICIENCY_PERCENT_PER_LEVEL, effective_stats, proficiency_bonus, record_weapon_hits,
+    PROFICIENCY_PERCENT_PER_LEVEL, effective_stats, proficiency_bonus, proficiency_progress,
+    record_weapon_hits,
 };
 pub use requirements::{RequirementUnmet, check_requirements};
 

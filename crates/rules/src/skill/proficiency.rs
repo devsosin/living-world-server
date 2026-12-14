@@ -1,6 +1,8 @@
 //! 무기 계열 숙련 (D-038).
 
-use living_world_domain::character::{Character, ProficiencyBonus, WeaponProficiency};
+use living_world_domain::character::{
+    Character, MASTERY_THRESHOLDS, ProficiencyBonus, WeaponProficiency, level_for_counter,
+};
 use living_world_domain::item::{Item, WeaponType};
 use living_world_domain::stats::Stats;
 
@@ -57,4 +59,18 @@ pub fn effective_stats(character: &Character, catalog: &[Item]) -> Stats {
         .and_then(|id| catalog.iter().find(|item| &item.id == id))
         .and_then(|item| item.weapon_type);
     character.effective_stats(catalog, proficiency_bonus(character, weapon))
+}
+
+/// 무기 숙련의 다음 단계까지 진행(0~1, 최고 단계는 1). 스킬과 달리 정확한 값이 화면에 보인다 (D-038).
+pub fn proficiency_progress(counter: u32) -> f64 {
+    let level = level_for_counter(counter) as usize;
+    let Some(&upper) = MASTERY_THRESHOLDS.get(level - 1) else {
+        return 1.0;
+    };
+    let lower = if level == 1 {
+        0
+    } else {
+        MASTERY_THRESHOLDS[level - 2]
+    };
+    f64::from(counter - lower) / f64::from(upper - lower)
 }

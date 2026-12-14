@@ -85,6 +85,8 @@ pub fn character_at(location: &str) -> Character {
         weapon_proficiency: Vec::new(),
         discovery_counters: Default::default(),
         equipment: Equipment::default(),
+        starting_weapon_chosen: false,
+        class_base: None,
         stamina: None,
     }
 }

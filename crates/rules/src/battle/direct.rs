@@ -7,7 +7,7 @@ use super::events::BattleEvent;
 use super::input::Accepted;
 use super::policy::{Action, nearest_enemy};
 use super::record::record_damage;
-use super::skills::{Ability, fireball_damage};
+use super::skills::{Ability, strike_damage};
 use super::state::BattleState;
 use super::tame;
 
@@ -37,7 +37,8 @@ pub(super) fn apply(
             events.extend(defeated.map(|unit| BattleEvent::Defeated { unit }));
         }
         Accepted::Tame { target } => {
-            pay(state, player, Ability::Tame);
+            pay(state, player, Ability::Tame, 1);
+            state.units[player].counters.tame_attempts += 1;
             tame::attempt(state, player, target, events);
         }
     }
@@ -82,33 +83,46 @@ pub(super) fn arrive(state: &mut BattleState, index: usize) {
 }
 
 fn cast(state: &mut BattleState, player: usize, ability: Ability, target: Option<EntityId>) -> u32 {
-    pay(state, player, ability);
+    // 검증을 통과했으므로 숙련 단계를 읽을 수 있다 (옛 동작이면 1).
+    let mastery = state.units[player].mastery_of(ability).unwrap_or(1);
+    pay(state, player, ability, mastery);
     match (ability, target) {
         (Ability::Guard, _) => {
-            state.units[player].guard_ticks = GUARD_DURATION_TICKS;
+            let unit = &mut state.units[player];
+            unit.guard_ticks = GUARD_DURATION_TICKS;
+            unit.guard_defense = Ability::guard_defense(mastery);
+            unit.counters.record_use(ability);
             0
         }
-        (Ability::Fireball, Some(id)) => {
+        (skill, Some(id)) if skill.is_strike() => {
             let foe = state.units.iter().position(|u| u.id == id);
-            foe.map_or(0, |foe| fireball(state, player, foe))
+            foe.map_or(0, |foe| strike(state, player, foe, skill, mastery))
         }
         _ => 0,
     }
 }
 
-fn fireball(state: &mut BattleState, player: usize, foe: usize) -> u32 {
-    let dealt = fireball_damage(
+/// 피해 스킬: 반드시 맞는다. 피해가 들어갔을 때만 사용·적중으로 센다 (효과 있는 사용만).
+fn strike(state: &mut BattleState, player: usize, foe: usize, skill: Ability, mastery: u32) -> u32 {
+    let dealt = strike_damage(
         &state.units[player].stats,
         &state.units[foe].effective_stats(),
+        skill.power_percent(mastery),
     )
     .min(state.units[foe].hp);
     record_damage(state, player, foe, dealt);
+    if dealt > 0 {
+        let counters = &mut state.units[player].counters;
+        counters.skill_hits += 1;
+        counters.record_use(skill);
+        state.units[foe].counters.hits_taken += 1;
+    }
     dealt
 }
 
 /// MP·재사용 대기·행동 슬롯(일반 공격 간격)을 치른다.
-fn pay(state: &mut BattleState, player: usize, ability: Ability) {
-    let spec = ability.spec(&state.config);
+fn pay(state: &mut BattleState, player: usize, ability: Ability, mastery: u32) {
+    let spec = ability.spec_at(&state.config, mastery);
     let interval = state.config.attack_interval_ticks;
     let unit = &mut state.units[player];
     unit.mp -= spec.mp_cost;

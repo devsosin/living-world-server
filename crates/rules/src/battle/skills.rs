@@ -1,11 +1,15 @@
 //! 전투 능력(스킬·테이밍) 표와 재사용 대기. 수치는 `constants.rs` 의 가설 값이다.
+//! 숙련 단계(1~5)는 위력·사거리를 키운다 (design/21 "숙련으로 배율·사거리 증가").
 
 use living_world_domain::stats::Stats;
 
 use super::config::BattleConfig;
 use super::constants::{
+    AIMED_SHOT_COOLDOWN_TICKS, AIMED_SHOT_MP_COST, AIMED_SHOT_POWER_PERCENT, AIMED_SHOT_RANGE,
     FIREBALL_COOLDOWN_TICKS, FIREBALL_MP_COST, FIREBALL_POWER_PERCENT, GUARD_COOLDOWN_TICKS,
-    MIN_DAMAGE, TAME_COOLDOWN_TICKS,
+    GUARD_DEFENSE_BONUS, MASTERY_POWER_PERCENT, MASTERY_RANGE_BONUS, MIN_DAMAGE,
+    POWER_STRIKE_COOLDOWN_TICKS, POWER_STRIKE_MP_COST, POWER_STRIKE_POWER_PERCENT,
+    TAME_COOLDOWN_TICKS,
 };
 
 /// 재사용 대기가 있는 전투 능력. 일반 공격은 간격(`attack_interval_ticks`)으로 따로 센다.
@@ -15,10 +19,20 @@ pub enum Ability {
     Guard,
     /// 테이밍 시도. 스킬 버튼이 아니라 `Tame` 명령으로만 쓴다.
     Tame,
+    /// 강타: 근접 사거리의 강한 일격 (검 계열에서 발견).
+    PowerStrike,
+    /// 조준 사격: 먼 거리의 일격 (활 계열에서 발견).
+    AimedShot,
 }
 
 impl Ability {
-    pub const ALL: [Ability; 3] = [Ability::Fireball, Ability::Guard, Ability::Tame];
+    pub const ALL: [Ability; 5] = [
+        Ability::Fireball,
+        Ability::Guard,
+        Ability::Tame,
+        Ability::PowerStrike,
+        Ability::AimedShot,
+    ];
 
     /// 프레임과 입력에 쓰는 문자열 ID.
     pub fn id(self) -> &'static str {
@@ -26,22 +40,41 @@ impl Ability {
             Ability::Fireball => "fireball",
             Ability::Guard => "guard",
             Ability::Tame => "tame",
+            Ability::PowerStrike => "power_strike",
+            Ability::AimedShot => "aimed_shot",
         }
     }
 
     /// `UseSkill` 입력의 스킬 ID. 테이밍은 스킬이 아니므로 받지 않는다.
     pub fn parse_skill(id: &str) -> Option<Ability> {
-        [Ability::Fireball, Ability::Guard]
+        Ability::ALL
             .into_iter()
+            .filter(|ability| *ability != Ability::Tame)
             .find(|a| a.id() == id)
     }
 
+    /// 피해를 주는 스킬(대상이 적 한 명)인가.
+    pub fn is_strike(self) -> bool {
+        matches!(
+            self,
+            Ability::Fireball | Ability::PowerStrike | Ability::AimedShot
+        )
+    }
+
+    /// 숙련 1 기준 비용·조건.
     pub fn spec(self, config: &BattleConfig) -> AbilitySpec {
+        self.spec_at(config, 1)
+    }
+
+    /// 숙련 단계(`mastery`, 1~5)를 반영한 비용·조건. 단계가 오르면 사거리가 늘어난다.
+    pub fn spec_at(self, config: &BattleConfig, mastery: u32) -> AbilitySpec {
+        let steps = f64::from(mastery.clamp(1, 5) - 1);
+        let range_bonus = steps * MASTERY_RANGE_BONUS;
         match self {
             Ability::Fireball => AbilitySpec {
                 mp_cost: FIREBALL_MP_COST,
                 cooldown_ticks: FIREBALL_COOLDOWN_TICKS,
-                range: Some(config.fireball_range),
+                range: Some(config.fireball_range + range_bonus),
             },
             Ability::Guard => AbilitySpec {
                 mp_cost: 0,
@@ -53,7 +86,33 @@ impl Ability {
                 cooldown_ticks: TAME_COOLDOWN_TICKS,
                 range: Some(config.taming_range),
             },
+            Ability::PowerStrike => AbilitySpec {
+                mp_cost: POWER_STRIKE_MP_COST,
+                cooldown_ticks: POWER_STRIKE_COOLDOWN_TICKS,
+                range: Some(config.melee_range),
+            },
+            Ability::AimedShot => AbilitySpec {
+                mp_cost: AIMED_SHOT_MP_COST,
+                cooldown_ticks: AIMED_SHOT_COOLDOWN_TICKS,
+                range: Some(AIMED_SHOT_RANGE + range_bonus),
+            },
         }
+    }
+
+    /// 위력(공격력 대비 %): 기본 + 숙련 단계마다 가산. 피해 스킬만 뜻이 있다.
+    pub fn power_percent(self, mastery: u32) -> u64 {
+        let base = match self {
+            Ability::Fireball => FIREBALL_POWER_PERCENT,
+            Ability::PowerStrike => POWER_STRIKE_POWER_PERCENT,
+            Ability::AimedShot => AIMED_SHOT_POWER_PERCENT,
+            Ability::Guard | Ability::Tame => 0,
+        };
+        base + u64::from(mastery.clamp(1, 5) - 1) * MASTERY_POWER_PERCENT
+    }
+
+    /// 방패 방어의 방어 가산: 숙련 단계마다 1 늘어난다.
+    pub fn guard_defense(mastery: u32) -> u32 {
+        GUARD_DEFENSE_BONUS + (mastery.clamp(1, 5) - 1)
     }
 
     fn index(self) -> usize {
@@ -107,9 +166,14 @@ impl Cooldowns {
     }
 }
 
-/// 화염구 피해: `max(최소 피해, 공격 × 위력% − 방어)`. 반드시 맞고 난수를 쓰지 않는다.
-pub fn fireball_damage(attacker: &Stats, defender: &Stats) -> u32 {
-    let power = u64::from(attacker.attack) * FIREBALL_POWER_PERCENT / 100;
+/// 피해 스킬 공통 식: `max(최소 피해, 공격 × 위력% − 방어)`. 반드시 맞고 난수를 쓰지 않는다.
+pub fn strike_damage(attacker: &Stats, defender: &Stats, power_percent: u64) -> u32 {
+    let power = u64::from(attacker.attack) * power_percent / 100;
     let raw = power.saturating_sub(u64::from(defender.defense));
     u32::try_from(raw).unwrap_or(u32::MAX).max(MIN_DAMAGE)
+}
+
+/// 화염구 피해 (숙련 1).
+pub fn fireball_damage(attacker: &Stats, defender: &Stats) -> u32 {
+    strike_damage(attacker, defender, FIREBALL_POWER_PERCENT)
 }

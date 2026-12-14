@@ -24,6 +24,7 @@ pub struct ExpGain {
 pub struct Character {
     pub id: EntityId,
     pub name: String,
+    /// 지금 직업. 전직 직업(상인)이면 능력치 곡선은 `class_base` 를 따른다.
     pub job: Job,
     pub level: u32,
     /// 누적 경험치.
@@ -50,6 +51,12 @@ pub struct Character {
     /// 착용 장비 4칸. 옛 저장본에는 없어 빈 장비로 읽는다.
     #[serde(default, skip_serializing_if = "Equipment::is_empty")]
     pub equipment: Equipment,
+    /// 시작 무기를 이미 골랐는가 (D-029 정정: 직업은 정하지 않는다). 옛 저장본은 `false`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub starting_weapon_chosen: bool,
+    /// 전직하기 전에 고른 기본 직업 (상인 같은 전직 직업의 능력치 곡선). 전직 전에는 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class_base: Option<Job>,
     /// 스태미나 (달리기, D-005 A). 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Stamina>,
@@ -57,4 +64,8 @@ pub struct Character {
 
 fn is_default(counters: &DiscoveryCounters) -> bool {
     *counters == DiscoveryCounters::default()
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }

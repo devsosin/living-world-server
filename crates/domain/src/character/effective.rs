@@ -1,5 +1,6 @@
 //! 장비를 반영한 능력치 (design/20 "효과 계산").
 
+use super::job::Job;
 use super::types::Character;
 use crate::item::Item;
 use crate::stats::Stats;
@@ -29,7 +30,7 @@ impl Character {
     /// `job.stats_at(level) + Σ 착용 장비 bonus` 에 숙련 보정을 얹은 능력치. 같은 입력이면 같은 값이다.
     /// 카탈로그에 없는 아이템 ID 는 무시한다 (데이터 검증이 막는다).
     pub fn effective_stats(&self, catalog: &[Item], proficiency: ProficiencyBonus) -> Stats {
-        let base = self.job.stats_at(self.level);
+        let base = self.base_stats(self.level);
         let with_gear = self
             .equipment
             .worn()
@@ -42,5 +43,15 @@ impl Character {
     pub fn clamp_to(&mut self, effective: Stats) {
         self.hp = self.hp.min(effective.max_hp);
         self.mp = self.mp.min(effective.max_mp);
+    }
+}
+
+impl Character {
+    /// 그 레벨의 직업 능력치 (장비 전). 전직 직업은 고른 기본 직업의 곡선을 쓴다.
+    pub fn base_stats(&self, level: u32) -> Stats {
+        match (self.job, self.class_base) {
+            (Job::Merchant, Some(base)) => base.stats_at(level),
+            (job, _) => job.stats_at(level),
+        }
     }
 }

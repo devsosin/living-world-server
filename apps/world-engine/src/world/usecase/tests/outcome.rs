@@ -48,7 +48,7 @@ pub(super) fn fight(state: &mut WorldState, log: &[(Tick, BattleCommand)]) -> Ba
 }
 
 /// 첫 틱부터 계속 테이밍을 시도하는 입력 (사거리 밖이면 거부되고, 성공하면 대상이 사라져 거부된다).
-fn tame_log(target: u64) -> Vec<(Tick, BattleCommand)> {
+pub(super) fn tame_log(target: u64) -> Vec<(Tick, BattleCommand)> {
     (1..=60)
         .map(|tick| {
             let target = EntityId(target);
@@ -58,7 +58,7 @@ fn tame_log(target: u64) -> Vec<(Tick, BattleCommand)> {
 }
 
 /// 부대가 먼저 쓰러뜨리지 못하게 상대를 단단하게 만든다 (테이밍 시험).
-fn sturdy(state: &mut WorldState) {
+pub(super) fn sturdy(state: &mut WorldState) {
     for def in &mut state.catalog.species {
         def.stats.max_hp = 400;
     }

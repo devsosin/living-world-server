@@ -150,6 +150,7 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
             "set_move_mode",
             "use_item",
             "discard_item",
+            "choose_starting_weapon",
             "set_tactic"
         ])
     );
@@ -182,6 +183,7 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
             "approach_nearby",
             "use_item",
             "discard_item",
+            "choose_starting_weapon",
             "set_tactic"
         ]),
     );

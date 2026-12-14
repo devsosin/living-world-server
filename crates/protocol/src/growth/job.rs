@@ -23,6 +23,11 @@ impl From<Job> for CharacterJob {
     fn from(job: Job) -> CharacterJob {
         match job {
             Job::Adventurer => CharacterJob::Adventurer,
+            Job::Warrior => CharacterJob::Warrior,
+            Job::Mage => CharacterJob::Mage,
+            Job::Scout => CharacterJob::Scout,
+            Job::Ranger => CharacterJob::Ranger,
+            Job::Merchant => CharacterJob::Merchant,
         }
     }
 }
@@ -40,4 +45,17 @@ pub struct StartingWeaponOption {
 pub struct ClassOption {
     /// 요청의 `target_id`.
     pub job: CharacterJob,
+}
+
+impl From<CharacterJob> for Job {
+    fn from(job: CharacterJob) -> Job {
+        match job {
+            CharacterJob::Adventurer => Job::Adventurer,
+            CharacterJob::Warrior => Job::Warrior,
+            CharacterJob::Mage => Job::Mage,
+            CharacterJob::Scout => Job::Scout,
+            CharacterJob::Ranger => Job::Ranger,
+            CharacterJob::Merchant => Job::Merchant,
+        }
+    }
 }

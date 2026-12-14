@@ -25,6 +25,8 @@ pub struct UnitRecord {
 /// 공격자(`attacker`)가 대상(`target`)에게 `dealt` 만큼 피해를 입혔음을 HP 와 누적 기록에 반영한다.
 pub(super) fn record_damage(state: &mut BattleState, attacker: usize, target: usize, dealt: u32) {
     state.units[target].hp -= dealt;
+    let hp = state.units[target].hp;
+    state.units[target].lowest_hp = state.units[target].lowest_hp.min(hp);
     state.units[target].damage_taken += dealt;
     state.units[attacker].damage_dealt += dealt;
     lose_morale_to_damage(state, target, dealt);
