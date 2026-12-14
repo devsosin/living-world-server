@@ -12,6 +12,7 @@ mod encounter;
 mod engage;
 mod interrupted;
 pub(in crate::world) mod josa;
+mod loot;
 mod mode;
 mod moves;
 mod narration;

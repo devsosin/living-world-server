@@ -5,6 +5,7 @@ use living_world_domain::character::Character;
 use living_world_domain::event::WorldEvent as Incident;
 use living_world_domain::faction::Faction;
 use living_world_domain::ids::LocationId;
+use living_world_domain::item::PendingLoot;
 use living_world_domain::territory::Territory;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
@@ -68,6 +69,9 @@ struct StateDoc {
     /// 이어 갈 이동 (SRV-62). 옛 저장본에는 없다.
     #[serde(default)]
     resume: Option<ResumeMove>,
+    /// 보류 전리품 (SRV-93). 옛 저장본에는 없다 (보류 없음).
+    #[serde(default)]
+    pending_loot: Vec<PendingLoot>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -108,6 +112,7 @@ pub(super) fn capture(
         rest: state.rest,
         vitals_mark: Some(state.vitals_mark),
         resume: state.resume.clone(),
+        pending_loot: state.pending_loot.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -228,6 +233,7 @@ pub(super) fn restore(
     base.stamina_mark = doc.stamina_mark.unwrap_or(GameTime(saved.game_time));
     base.rest = doc.rest;
     base.resume = doc.resume;
+    base.pending_loot = doc.pending_loot;
     base.vitals_mark = doc.vitals_mark.unwrap_or(GameTime(saved.game_time));
     base.encounter = doc.encounter;
     base.encounter_cooldown_until = doc.encounter_cooldown_until;

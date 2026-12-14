@@ -18,7 +18,7 @@ use crate::world::usecase::outcome::apply;
 const ENEMY_BASE: u64 = 1_000_000;
 
 /// 조우 상대(`species`)를 세워 둔 월드. 시험이 결과를 가늠할 수 있게 상대 체력을 줄이고 포획률을 올린다.
-fn world(species: &str) -> WorldState {
+pub(super) fn world(species: &str) -> WorldState {
     let mut state = builtin_state().unwrap();
     for def in &mut state.catalog.species {
         def.stats.max_hp = 20;
@@ -39,7 +39,7 @@ fn meet(state: &mut WorldState, species: &str, id: u64) {
 }
 
 /// 전투를 헤드리스로 끝까지 돌려 기록을 만든다 (`log` 는 `(틱, 명령)`).
-fn fight(state: &mut WorldState, log: &[(Tick, BattleCommand)]) -> BattleReport {
+pub(super) fn fight(state: &mut WorldState, log: &[(Tick, BattleCommand)]) -> BattleReport {
     let request = prepare(state).unwrap();
     let (battle, ticks) = replay(request.setup, log).unwrap();
     let last = ticks.last().unwrap();

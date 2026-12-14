@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{ArmyView, CharacterView, Snapshot, WorldClock};
+use living_world_protocol::{ArmyView, CharacterView, EventSeq, PendingLoot, Snapshot, WorldClock};
 
 use super::settle::settle_due;
 use super::{nearby, recovery, rest, resume, view};
@@ -49,11 +49,24 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         rest: rest::view(state),
         paused_move: resume::paused_view(state),
         catalog: None,
-        pending_loot: Vec::new(),
+        pending_loot: pending_loot_view(state),
         places: None,
         dungeon: None,
         dungeon_entrances: Vec::new(),
         shop: None,
         tavern: None,
     }
+}
+
+/// 보류 전리품의 와이어 모양 (오래된 것부터).
+fn pending_loot_view(state: &WorldState) -> Vec<PendingLoot> {
+    state
+        .pending_loot
+        .iter()
+        .map(|loot| PendingLoot {
+            item: loot.item.clone(),
+            count: loot.count,
+            gained_seq: EventSeq(loot.gained_seq),
+        })
+        .collect()
 }

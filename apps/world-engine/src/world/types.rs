@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use living_world_domain::character::Character;
 use living_world_domain::ids::LocationId;
+use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
 use living_world_domain::time::GameTime;
@@ -27,6 +28,8 @@ pub struct WorldState {
     pub character: Character,
     pub army: Army,
     pub pending: PendingTamed,
+    /// 가방이 가득 차 보류된 전리품 (최대 5묶음, `claim_loot` 로 가져온다).
+    pub pending_loot: Vec<PendingLoot>,
     pub tactic: Tactic,
     pub state_version: StateVersion,
     /// 마지막으로 발급한 행동 작업 번호.

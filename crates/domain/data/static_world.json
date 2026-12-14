@@ -127,6 +127,16 @@
     { "id": "power_band", "name": "힘의 팔찌", "kind": "equipment", "slot": "accessory", "rarity": "uncommon", "required_level": 3, "value": 110, "bonus": { "attack": 2 } }
   ],
 
+  "drop_tables": [
+    { "species": "wolf", "rolls": 1, "nothing": 2, "entries": [
+      { "item": "wolf_pelt", "weight": 6 }, { "item": "bone", "weight": 3 }, { "item": "health_potion", "weight": 1 } ] },
+    { "species": "forest_boar", "rolls": 1, "nothing": 2, "entries": [
+      { "item": "boar_tusk", "weight": 5 }, { "item": "bone", "weight": 3 }, { "item": "food_pack", "weight": 2 }, { "item": "leather_armor", "weight": 1 } ] },
+    { "species": "orc_scout", "rolls": 2, "nothing": 3, "entries": [
+      { "item": "orc_fang", "weight": 5 }, { "item": "iron_ore", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }, { "item": "mana_potion", "weight": 1 },
+      { "item": "iron_sword", "weight": 1 }, { "item": "oak_staff", "weight": 1 }, { "item": "steel_dagger", "weight": 1 }, { "item": "longbow", "weight": 1 }, { "item": "chain_mail", "weight": 1 }, { "item": "power_band", "weight": 1 } ] }
+  ],
+
   "roamers": [
     { "id": 1, "kind": "monster_group", "anchor": { "type": "location", "location": "north_forest", "radius_km": 3.0 }, "name": "늑대 무리", "species": "wolf", "size": "few", "attitude": "hostile" },
     { "id": 2, "kind": "monster_group", "anchor": { "type": "location", "location": "north_forest", "radius_km": 3.0 }, "name": "숲멧돼지 무리", "species": "forest_boar", "size": "one", "attitude": "hostile" },

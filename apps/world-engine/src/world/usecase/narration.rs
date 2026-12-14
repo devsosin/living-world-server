@@ -106,6 +106,27 @@ pub(super) fn tactic_set(label: &str) -> String {
     format!("부대 전술을 {} 정했다.", attach(label, euro))
 }
 
+/// 전리품을 가방에 넣었다.
+pub(super) fn item_gained(name: &str, count: u32) -> String {
+    format!("{} {count}개를 얻었다.", attach(name, eul_reul))
+}
+
+/// 가방이 가득 차 전리품을 보류했다.
+pub(super) fn loot_pending(name: &str, count: u32) -> String {
+    format!(
+        "가방이 가득 차 {} {count}개를 두고 왔다. 칸이 생기면 가져올 수 있다.",
+        attach(name, eul_reul)
+    )
+}
+
+/// 보류가 넘쳐 가장 오래된 전리품을 포기했다.
+pub(super) fn loot_discarded(name: &str, count: u32) -> String {
+    format!(
+        "두고 온 짐이 너무 많아 {} {count}개를 포기했다.",
+        attach(name, eul_reul)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use living_world_domain::EntityId;

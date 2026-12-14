@@ -30,6 +30,7 @@ impl StaticWorld {
         ensure_unique("스킬", self.skills.iter().map(|s| &s.id.0))?;
         ensure_unique("아이템", self.items.iter().map(|i| &i.id.0))?;
         self.items.iter().try_for_each(Item::validate)?;
+        ensure_unique("드롭 테이블", self.drop_tables.iter().map(|t| &t.species.0))?;
         Ok(())
     }
 
@@ -58,6 +59,18 @@ impl StaticWorld {
         }
         for id in self.character.equipment.worn() {
             self.require_item(id)?;
+        }
+        for table in &self.drop_tables {
+            self.require_species(&table.species)?;
+            if table.rolls == 0 || table.entries.is_empty() {
+                return Err(WorldError::InvalidDrops(table.species.0.clone()));
+            }
+            for entry in &table.entries {
+                self.require_item(&entry.item)?;
+                if entry.weight == 0 || entry.min == 0 || entry.min > entry.max {
+                    return Err(WorldError::InvalidDrops(table.species.0.clone()));
+                }
+            }
         }
         Ok(())
     }

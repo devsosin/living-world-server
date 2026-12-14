@@ -99,6 +99,30 @@ fn ledgers_survive_the_round_trip() {
 }
 
 #[test]
+fn pending_loot_survives_a_restart_and_old_saves_load_without_it() {
+    use living_world_domain::ids::ItemId;
+    use living_world_domain::item::PendingLoot;
+    let mut state = base();
+    state.pending_loot.push(PendingLoot {
+        item: ItemId::new("bone"),
+        count: 7,
+        gained_seq: 12,
+    });
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.pending_loot, state.pending_loot);
+    // 보류 필드가 없던 옛 저장본은 보류 없음으로 읽는다.
+    let mut old = saved.clone();
+    old.state.as_object_mut().unwrap().remove("pending_loot");
+    assert!(
+        restore(base(), &old, Vec::new())
+            .unwrap()
+            .pending_loot
+            .is_empty()
+    );
+}
+
+#[test]
 fn a_battle_in_progress_is_dropped_and_the_clock_is_saved_as_stopped() {
     let mut state = changed();
     state.engaging = true;
