@@ -1,0 +1,9 @@
+{
+  "kind": "battle_frame",
+  "battle_id": 7,
+  "tick": 31,
+  "units": [
+    { "id": 1, "pos": [18.2, 8.0], "hp": 52, "mp": 10, "state": "moving" },
+    { "id": 2, "pos": [21.4, 8.0], "hp": 9, "mp": 0, "state": "fleeing" }
+  ]
+}

@@ -93,19 +93,27 @@ fn hp_ratio_sum(units: &[Combatant], side: Side) -> f64 {
         .sum()
 }
 
-/// 적의 보상 합: 쓰러뜨린 적만 낸다. 이탈한 적과 틱 상한에서 살아 있는 적은 제외.
+/// 적의 보상 합: 쓰러뜨린 적은 전액(드롭 포함), 이탈한 적은 준 피해 비율만큼 경험치·골드만 낸다 (D-016).
+/// 틱 상한에서 살아 있는 적은 제외.
 fn victory(state: &BattleState) -> BattleOutcome {
     let mut reward = BattleReward::default();
-    for unit in state
-        .units
-        .iter()
-        .filter(|u| u.side == Side::Hostile && !u.is_alive() && !u.is_withdrawn())
-    {
-        reward.experience += unit.bounty.experience;
-        reward.gold += unit.bounty.gold;
-        reward.drops.extend(unit.bounty.drops.iter().cloned());
+    for unit in state.units.iter().filter(|u| u.side == Side::Hostile) {
+        if !unit.is_alive() && !unit.is_withdrawn() {
+            reward.experience += unit.bounty.experience;
+            reward.gold += unit.bounty.gold;
+            reward.drops.extend(unit.bounty.drops.iter().cloned());
+        } else if unit.is_withdrawn() {
+            let share = unit.damage_share();
+            reward.experience += scaled(unit.bounty.experience, share);
+            reward.gold += scaled(unit.bounty.gold, share);
+        }
     }
     BattleOutcome::Victory(reward)
+}
+
+/// `amount` 의 `share`(0~1) 만큼, 내림.
+fn scaled(amount: u32, share: f64) -> u32 {
+    (f64::from(amount) * share).floor() as u32
 }
 
 fn defeat(state: &BattleState) -> BattleOutcome {

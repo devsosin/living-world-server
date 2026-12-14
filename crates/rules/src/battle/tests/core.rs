@@ -1,7 +1,6 @@
 use living_world_domain::EntityId;
 use living_world_domain::ids::ItemId;
 use living_world_domain::stats::Stats;
-use living_world_domain::unit::Tactic;
 
 use super::fixtures::*;
 use crate::battle::*;
@@ -111,10 +110,10 @@ fn defeat_injures_squad_but_not_player() {
 #[test]
 fn reaching_the_edge_zone_flees_at_once_without_reward() {
     let mut p = duel(stats(100, 1, 0), stats(100, 1, 0));
-    p[0].hp = 10;
-    p[0].tactic = Tactic::Retreat;
     p[1].bounty.gold = 50;
-    let (state, ticks) = run(BattleSetup::new(BattleId(1), 1, p));
+    let edge = Vec2::new(0.0, 8.0);
+    let log = [(1, BattleCommand::MoveUnit { to: edge })];
+    let (state, ticks) = replay(BattleSetup::new(BattleId(1), 1, p), &log).unwrap();
     assert_eq!(state.outcome, Some(BattleOutcome::Fled));
     assert!(state.tick < 10);
     let pos = ticks.last().unwrap().units[0].position;

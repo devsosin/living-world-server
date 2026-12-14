@@ -95,3 +95,16 @@ fn ended_event_with_unit_records_roundtrips() {
     assert_eq!(info.unit_records[1].withdrawn_tick, Some(17));
     assert_eq!(info.unit_records[0].withdrawn_tick, None);
 }
+
+#[test]
+fn a_fleeing_unit_frame_parses_and_old_frames_stay_valid() {
+    let message: BattleMessage = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_frame_fleeing.json"
+    ));
+    let BattleMessage::BattleFrame(frame) = message else {
+        panic!("battle_frame 이어야 한다");
+    };
+    assert_eq!(frame.units[1].state, UnitState::Fleeing);
+    // 도주 상태가 없는 기존 프레임·결과 픽스처 모양은 그대로 파싱된다.
+    let _: BattleMessage = roundtrip(include_str!("../../../fixtures/battle/battle_frame.json"));
+}

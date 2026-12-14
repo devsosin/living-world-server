@@ -82,6 +82,8 @@ impl BattleFrame {
                     UnitState::Withdrawn
                 } else if u.hp == 0 {
                     UnitState::Defeated
+                } else if u.fleeing {
+                    UnitState::Fleeing
                 } else if casters.contains(&u.id) {
                     UnitState::Casting
                 } else if attackers.contains(&u.id) {

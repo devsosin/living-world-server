@@ -8,6 +8,7 @@ pub mod constants;
 mod direct;
 mod errors;
 mod events;
+mod flee;
 mod geometry;
 mod input;
 mod outcome;
