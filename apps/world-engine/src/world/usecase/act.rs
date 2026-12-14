@@ -4,13 +4,13 @@ use std::sync::Arc;
 
 use living_world_domain::roamer::RoamerId;
 use living_world_protocol::{
-    ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, StateVersion,
+    ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, RestEndReason, StateVersion,
 };
 use living_world_rules::movement::Travel;
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{army, contribute, encounter, mode, moves, nearby, stamina, travel_log, view};
+use super::{army, contribute, encounter, mode, moves, nearby, rest, stamina, travel_log, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::{Lookup, WorldStore};
@@ -79,9 +79,14 @@ fn apply(
             ),
         ));
     }
-    if request.action_id == ActionId::ContributeEvent {
-        // 사건 기여는 사건 이벤트가 상태 변경을 확정한다 (위치·예약 작업을 건드리지 않는다).
-        let accepted = contribute::apply(state, now, request).map_err(|r| reject(state, r))?;
+    // 사건 기여·휴식은 위치·예약 이동을 건드리지 않고 각자 이벤트가 상태 변경을 확정한다.
+    let direct = match request.action_id {
+        ActionId::ContributeEvent => Some(contribute::apply(state, now, request)),
+        ActionId::Rest => Some(rest::apply(state, now)),
+        _ => None,
+    };
+    if let Some(result) = direct {
+        let accepted = result.map_err(|r| reject(state, r))?;
         state.idempotency.record(request.clone(), accepted.clone());
         return Ok(accepted);
     }
@@ -122,6 +127,13 @@ fn commit(
     }
     if let Some(tactic) = change.tactic {
         state.tactic = tactic;
+    }
+    // 이동을 시작하면 쉬던 것이 끊긴다 (회복한 만큼 확정하고 `rest_ended`).
+    if matches!(
+        change.job,
+        JobEffect::StartTravel(_) | JobEffect::StartApproach(..)
+    ) {
+        rest::interrupt(state, now.game_time, RestEndReason::Moved);
     }
     let moves = !matches!(change.job, JobEffect::None);
     match change.job {

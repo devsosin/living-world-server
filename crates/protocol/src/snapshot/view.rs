@@ -10,6 +10,7 @@ use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
 use crate::action::ActionId;
+use crate::rest::RestView;
 use crate::version::{EventSeq, StateVersion};
 use crate::world::WorldView;
 
@@ -40,4 +41,7 @@ pub struct Snapshot {
     /// PHASE 1 주변 상황. 없으면 생략(주변 모델이 없는 서버).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nearby: Option<NearbyView>,
+    /// 쉬는 중이면 휴식 상태 (HP·MP 가 늘어나는 중, 예상 완료 시각). 아니면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rest: Option<RestView>,
 }

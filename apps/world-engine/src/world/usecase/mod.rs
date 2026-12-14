@@ -19,6 +19,8 @@ mod nearby;
 mod outcome;
 mod preview;
 mod recent;
+mod recovery;
+mod rest;
 pub(in crate::world) mod settle;
 mod snapshot;
 mod stamina;

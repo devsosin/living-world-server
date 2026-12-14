@@ -13,6 +13,7 @@ pub mod error;
 pub mod event;
 pub mod job;
 pub mod path;
+pub mod rest;
 pub mod snapshot;
 mod version;
 pub mod world;
@@ -34,6 +35,7 @@ pub use path::{
     ModeSwitch, MoveMode, MoveModeReason, PathPreview, PathPreviewQuery, PathPreviewResponse,
     PathSegment, PathView,
 };
+pub use rest::{RestEndReason, RestPlace, RestView};
 pub use snapshot::{
     Attitude, Bearing, Encounter, Movement, NearbyEntry, NearbyId, NearbyKind, NearbySize,
     NearbyTier, NearbyView, Snapshot, Trend, WorldClock,

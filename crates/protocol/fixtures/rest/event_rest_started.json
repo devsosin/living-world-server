@@ -1,0 +1,13 @@
+{
+  "seq": 40,
+  "state_version": 1260,
+  "text": "성문 곁에서 숨을 돌리며 쉬기 시작했다.",
+  "kind": "rest_started",
+  "payload": {
+    "place": "settlement",
+    "started_at_seconds": 20000,
+    "full_at_seconds": 21200,
+    "hp": 12,
+    "mp": 5
+  }
+}
