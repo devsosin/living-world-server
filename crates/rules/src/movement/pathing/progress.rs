@@ -19,13 +19,20 @@ pub struct PathSample {
 impl TravelPath {
     /// 출발 후 `elapsed_seconds` 에 있는 지점. 구간 안에서는 선형 보간, 도착 후엔 목적지.
     pub fn sample_at(&self, elapsed_seconds: u64) -> PathSample {
+        self.sample_work(elapsed_seconds as f64)
+    }
+
+    /// 경로 시간(이 경로의 이동 수단 속도로 잰 게임 초) `work` 만큼 간 지점. 이동 수단이 바뀐 이동은
+    /// 흐른 시간이 아니라 이 값으로 위치를 찾는다. `PathSample::elapsed_seconds` 는 `work` 를 반올림한 값이다.
+    pub fn sample_work(&self, work: f64) -> PathSample {
         let total = self.total_seconds();
-        let elapsed = elapsed_seconds.min(total);
-        let mut start = 0;
+        let work = work.clamp(0.0, total as f64);
+        let elapsed = work.round() as u64;
+        let mut start = 0.0;
         for (index, segment) in self.segments.iter().enumerate() {
-            let end = start + segment.seconds;
-            if elapsed < end {
-                let fraction = (elapsed - start) as f64 / segment.seconds as f64;
+            let end = start + segment.seconds as f64;
+            if work < end {
+                let fraction = (work - start) / segment.seconds as f64;
                 return PathSample {
                     elapsed_seconds: elapsed,
                     point: self.points[index].lerp(self.points[index + 1], fraction),

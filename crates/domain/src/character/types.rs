@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::job::Job;
+use super::stamina::Stamina;
 use crate::EntityId;
 use crate::ids::SkillId;
 use crate::item::Inventory;
@@ -40,11 +41,4 @@ pub struct Character {
     /// 스태미나 (달리기, D-005 A). 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Stamina>,
-}
-
-/// 스태미나 현재·최대 값.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stamina {
-    pub current: u32,
-    pub max: u32,
 }

@@ -18,7 +18,7 @@ pub fn roll_encounter(
     checkpoint: &Checkpoint,
     rng: &mut impl RandomSource,
 ) -> Option<EncounterTableId> {
-    let point = travel.path.sample_at(checkpoint.elapsed_seconds).point;
+    let point = travel.sample_elapsed(checkpoint.elapsed_seconds).point;
     let table = encounter_table_at(map, point)?;
     let danger = danger_at(map, point);
     let full = f64::from(u32::from(danger) * ENCOUNTER_PERCENT_PER_DANGER) / 100.0;

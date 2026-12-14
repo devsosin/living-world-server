@@ -11,7 +11,7 @@ mod progress;
 mod road;
 mod smooth;
 
-pub use constants::{BASE_ROAD_SPEED_KMH, ROAD_MULTIPLIER};
+pub use constants::{BASE_ROAD_SPEED_KMH, ROAD_MULTIPLIER, RUN_SPEED_FACTOR};
 pub use errors::PathError;
 pub use find::{find_path, find_path_with};
 pub use mode::{ModeProfile, MovementMode};

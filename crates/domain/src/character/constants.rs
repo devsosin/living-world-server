@@ -27,3 +27,6 @@ pub const ADVENTURER_GROWTH_PER_LEVEL: Stats = Stats {
     accuracy: 1,
     evasion: 1,
 };
+
+/// 캐릭터 스태미나 기본 최대치 (가설, 능력치·장비로 늘리는 규칙은 아직 없다).
+pub const BASE_STAMINA_MAX: u32 = 100;

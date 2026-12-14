@@ -3,28 +3,42 @@
 use living_world_domain::map::Terrain;
 use serde::{Deserialize, Serialize};
 
-use super::constants::{WALK_FOREST, WALK_HILLS, WALK_MOUNTAINS, WALK_PLAIN, WALK_SWAMP};
+use super::constants::{
+    RUN_SPEED_FACTOR, WALK_FOREST, WALK_HILLS, WALK_MOUNTAINS, WALK_PLAIN, WALK_SWAMP,
+};
+use crate::stamina::Pace;
 
-/// 이동 수단. PHASE 0 은 걷기뿐이다 (달리기·탈것·비행은 SRV-25).
+/// 이동 수단. 달리기는 걷기와 같은 지형 규칙에 속도 배율만 다르다 (탈것·비행은 SRV-25).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MovementMode {
     Walk,
+    Run,
 }
 
 impl MovementMode {
     /// 이 이동 수단의 속성.
     pub fn profile(self) -> ModeProfile {
+        let speed_multiplier = match self {
+            MovementMode::Walk => 1.0,
+            MovementMode::Run => RUN_SPEED_FACTOR,
+        };
+        ModeProfile {
+            speed_multiplier,
+            terrain_multiplier: walk_terrain_multiplier,
+            uses_roads: true,
+        }
+    }
+
+    /// 이 이동 수단으로 움직일 때의 스태미나 활동.
+    pub fn pace(self) -> Pace {
         match self {
-            MovementMode::Walk => ModeProfile {
-                speed_multiplier: 1.0,
-                terrain_multiplier: walk_terrain_multiplier,
-                uses_roads: true,
-            },
+            MovementMode::Walk => Pace::Walk,
+            MovementMode::Run => Pace::Run,
         }
     }
 }
 
-/// 걷기: 물은 통행 불가, 나머지는 설계 배율.
+/// 걷기·달리기 지형 규칙: 물은 통행 불가, 나머지는 설계 배율.
 fn walk_terrain_multiplier(terrain: Terrain) -> Option<f64> {
     match terrain {
         Terrain::Plain => Some(WALK_PLAIN),

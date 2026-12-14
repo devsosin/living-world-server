@@ -4,6 +4,7 @@
 //! 이미 간 초" 로 당겨 놓으면 (가상 출발) 진행률·도착 시각·보간이 이어지고 `current_move`
 //! 가 그대로 복구한다.
 
+use living_world_domain::character::Stamina;
 use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::map::{GameMap, Route};
 use living_world_domain::time::{GameTime, Position, SECONDS_PER_MINUTE};
@@ -60,6 +61,7 @@ pub(super) fn resume_plan(
     stop: &Stop<'_>,
     target: &LocationId,
     now: GameTime,
+    stamina: Stamina,
 ) -> Result<Travel, MoveError> {
     let route = stop.route(map)?;
     if route.blocked {
@@ -82,7 +84,7 @@ pub(super) fn resume_plan(
         .checked_sub(already)
         .map(GameTime)
         .ok_or(MoveError::InconsistentPosition)?;
-    route_travel(map, &route.id, start, departed_at)
+    route_travel(map, &route.id, start, departed_at, stamina)
 }
 
 /// 정지 지점에서 갈 수 있는 끝과 남은 게임 분(올림): `to` 쪽, `from` 쪽 순서.
