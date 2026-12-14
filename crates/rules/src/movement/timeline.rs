@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::errors::MoveError;
 use super::pathing::{MovementMode, PathSample};
 use super::travel::Travel;
-use crate::stamina::{run_seconds_until_empty, stamina_after};
+use crate::stamina::{Pace, run_seconds_until_units_empty, stamina_over, stamina_units_over};
 
 /// 이동 수단이 바뀐 지점: 출발 후 `at_seconds` 부터 `mode` 로 움직인다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,7 +93,8 @@ impl Travel {
         if self.mode_at_elapsed(elapsed) != MovementMode::Run {
             return;
         }
-        let at_seconds = elapsed + run_seconds_until_empty(self.stamina_at_elapsed(elapsed));
+        let at_seconds =
+            elapsed + run_seconds_until_units_empty(self.stamina_units_at_elapsed(elapsed));
         if at_seconds < self.total_seconds() {
             self.mode_changes.push(ModeChange {
                 at_seconds,
@@ -151,16 +152,25 @@ impl Travel {
     }
 
     fn stamina_at_elapsed(&self, elapsed: u64) -> Stamina {
-        let start = self
-            .start_stamina
-            .unwrap_or_else(|| Stamina::full(BASE_STAMINA_MAX));
+        stamina_over(self.start_or_full(), self.stamina_spans(elapsed))
+    }
+
+    /// 소수 부분까지 센 스태미나 (바닥나는 시각 계산용).
+    fn stamina_units_at_elapsed(&self, elapsed: u64) -> u64 {
+        stamina_units_over(self.start_or_full(), self.stamina_spans(elapsed))
+    }
+
+    fn start_or_full(&self) -> Stamina {
+        self.start_stamina
+            .unwrap_or_else(|| Stamina::full(BASE_STAMINA_MAX))
+    }
+
+    fn stamina_spans(&self, elapsed: u64) -> Vec<(Pace, u64)> {
         self.periods()
             .iter()
             .take_while(|period| period.start < elapsed)
-            .fold(start, |stamina, period| {
-                let seconds = elapsed.min(period.end) - period.start;
-                stamina_after(stamina, period.mode.pace(), seconds)
-            })
+            .map(|period| (period.mode.pace(), elapsed.min(period.end) - period.start))
+            .collect()
     }
 
     /// 경로 속도 대비 `mode` 의 속도 비.

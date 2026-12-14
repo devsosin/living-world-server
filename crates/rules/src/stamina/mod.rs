@@ -5,7 +5,10 @@ mod constants;
 mod pace;
 
 pub use constants::{IDLE_RECOVERY_PER_MINUTE, RUN_DRAIN_PER_MINUTE, WALK_RECOVERY_PER_MINUTE};
-pub use pace::{Pace, run_seconds_until_empty, stamina_after};
+pub use pace::{
+    Pace, run_seconds_until_empty, run_seconds_until_units_empty, stamina_after, stamina_over,
+    stamina_units_over,
+};
 
 #[cfg(test)]
 mod tests;

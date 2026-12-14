@@ -177,9 +177,9 @@ fn planning_a_run_with_no_stamina_walks_from_the_start() {
 fn exhaustion_is_replanned_from_a_later_toggle() {
     let travel = road(RUN, stamina(10));
     let again = travel.with_mode(at(100), RUN).unwrap();
-    // 100 초 뒤 스태미나는 10 - 3 = 7: 남은 달리기 210 초 → 같은 300 초에 바닥.
-    assert_eq!(again.next_mode_switch(at(100)), Some((at(310), WALK)));
-    assert!(again.stamina_at(at(310)).is_empty());
+    // 소수 부분을 버리지 않으니 토글해도 바닥 시각이 그대로다: 10 ÷ (분당 2) = 300 초.
+    assert_eq!(again.next_mode_switch(at(100)), Some((at(300), WALK)));
+    assert!(again.stamina_at(at(300)).is_empty());
 }
 
 #[test]
