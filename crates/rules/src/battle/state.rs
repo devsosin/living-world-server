@@ -14,6 +14,7 @@ use super::geometry::Vec2;
 use super::input::BattleCommand;
 use super::input::CommandError;
 use super::loadout::SkillLoadout;
+use super::look::UnitLook;
 use super::outcome::BattleOutcome;
 use super::policy::AutoPolicy;
 use super::skills::Ability;
@@ -58,6 +59,8 @@ pub struct Combatant {
     pub counters: BattleCounters,
     /// 쓸 수 있는 스킬. 플레이어 캐릭터에만 있고, 없으면 옛 동작이다.
     pub loadout: Option<SkillLoadout>,
+    /// 외형 단서 (스프라이트 선택용, 규칙에 영향 없음).
+    pub look: Option<UnitLook>,
     /// 가장자리로 이탈한 틱. 있으면 전투를 떠난 유닛이다 (HP 는 그 시점 그대로).
     /// 사기 (0~1, 시작 1). 받은 피해·아군 쓰러짐·이탈로 줄고 천천히 회복한다 (`rules::war` 의 사기와 별개).
     pub morale: f64,
@@ -189,7 +192,12 @@ impl BattleState {
 /// 참가자를 검증하고 진영별 시작 위치에 놓아 전투를 시작한다.
 pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
     validate(&setup.participants)?;
-    let units = place(&setup.config, setup.participants, setup.loadout);
+    let units = place(
+        &setup.config,
+        setup.participants,
+        setup.loadout,
+        &setup.looks,
+    );
     Ok(BattleState {
         battle_id: setup.battle_id,
         config: setup.config,
@@ -229,6 +237,7 @@ fn place(
     config: &BattleConfig,
     participants: Vec<BattleParticipant>,
     loadout: Option<SkillLoadout>,
+    looks: &[(EntityId, UnitLook)],
 ) -> Vec<Combatant> {
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
@@ -269,6 +278,10 @@ fn place(
                 lowest_hp: p.hp.min(p.stats.max_hp),
                 counters: BattleCounters::default(),
                 loadout: p.is_player_character.then(|| loadout.clone()).flatten(),
+                look: looks
+                    .iter()
+                    .find(|(id, _)| *id == p.id)
+                    .map(|(_, look)| look.clone()),
                 withdrawn_at: None,
                 morale: MORALE_MAX,
                 fleeing: false,

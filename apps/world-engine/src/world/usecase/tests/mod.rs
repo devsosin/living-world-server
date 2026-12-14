@@ -1,6 +1,7 @@
 //! use case 테스트.
 
 mod accepted;
+mod appearance;
 mod army;
 mod arrival;
 mod bag;

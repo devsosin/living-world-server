@@ -1,11 +1,14 @@
 use living_world_domain::EntityId;
+use living_world_domain::character::Job;
 use living_world_domain::ids::MonsterSpeciesId;
+use living_world_domain::item as domain;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 use living_world_rules::battle as rules;
 use living_world_rules::capture::TameProfile;
 
 use crate::battle::*;
+use crate::item::WeaponType;
 
 fn participant(id: u64, side: rules::Side, player: bool) -> rules::BattleParticipant {
     let stats = Stats {
@@ -241,4 +244,25 @@ fn a_fleeing_unit_is_shown_as_fleeing_in_frames_and_snapshots() {
     assert_eq!(snapshot.frame.units[1].state, UnitState::Fleeing);
     let json = serde_json::to_value(&frame).unwrap();
     assert_eq!(json["units"][1]["state"], "fleeing");
+}
+
+#[test]
+fn start_info_carries_looks_only_when_the_setup_has_them() {
+    let mut with_looks = setup();
+    with_looks.looks = vec![(
+        living_world_domain::EntityId(1),
+        rules::UnitLook {
+            species: None,
+            job: Some(Job::Adventurer),
+            weapon_type: Some(domain::WeaponType::Staff),
+            mercenary: false,
+        },
+    )];
+    let info = BattleStartInfo::from(&rules::start_battle(with_looks).unwrap());
+    let look = info.units[0].appearance.as_ref().unwrap();
+    assert_eq!(look.weapon_type, Some(WeaponType::Staff));
+    assert_eq!(look.mercenary, None);
+    assert!(info.units[1].appearance.is_none());
+    let json = serde_json::to_value(&info.units[1]).unwrap();
+    assert!(json.get("appearance").is_none());
 }

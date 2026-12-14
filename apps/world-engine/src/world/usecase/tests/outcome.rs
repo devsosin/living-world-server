@@ -64,7 +64,7 @@ pub(super) fn sturdy(state: &mut WorldState) {
     }
 }
 
-fn soldier(id: u64) -> Unit {
+pub(super) fn soldier(id: u64) -> Unit {
     Unit {
         id: EntityId(id),
         name: format!("병사{id}"),

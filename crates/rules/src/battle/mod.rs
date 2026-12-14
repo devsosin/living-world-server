@@ -14,6 +14,7 @@ mod flee;
 mod geometry;
 mod input;
 mod loadout;
+mod look;
 mod outcome;
 mod policy;
 mod record;
@@ -33,6 +34,7 @@ pub use events::{BattleEvent, TickResult, UnitFrame};
 pub use geometry::Vec2;
 pub use input::{Accepted, BattleCommand, CommandError, validate_command};
 pub use loadout::{AbilityGrant, SkillLoadout};
+pub use look::UnitLook;
 pub use outcome::{
     BattleOutcome, BattleReward, DefeatPenalty, RewardLedger, experience_after_defeat,
 };

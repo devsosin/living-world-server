@@ -1,9 +1,12 @@
 //! 전투 시작 정보: `battle_started` 이벤트 본문이자 스냅샷의 정적 부분.
 
 use living_world_domain::EntityId;
+use living_world_domain::ids::MonsterSpeciesId;
 use serde::{Deserialize, Serialize};
 
 use super::id::{BattleId, BattleSide};
+use crate::growth::CharacterJob;
+use crate::item::WeaponType;
 
 /// 전투 맵 크기 (단위, 좌표는 `0..=width`, `0..=height`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -12,8 +15,26 @@ pub struct BattleMap {
     pub height: f64,
 }
 
+/// 참가 유닛의 외형 단서: 클라이언트가 스프라이트를 고르는 데 쓴다 (모두 선택, 모르는 값은 생략).
+/// 전투 규칙에는 영향이 없고 `PROTOCOL_VERSION` 은 그대로다 (open-questions 126).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitAppearance {
+    /// 몬스터(적·포획 개체)의 종 ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub species: Option<MonsterSpeciesId>,
+    /// 플레이어 캐릭터의 직업.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<CharacterJob>,
+    /// 손에 든 무기의 계열.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon_type: Option<WeaponType>,
+    /// 부대의 용병이면 `true`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mercenary: Option<bool>,
+}
+
 /// 참가 유닛의 변하지 않는 정보.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BattleUnitInfo {
     pub id: EntityId,
     pub side: BattleSide,
@@ -21,6 +42,9 @@ pub struct BattleUnitInfo {
     pub is_player: bool,
     pub max_hp: u32,
     pub max_mp: u32,
+    /// 외형 단서. 모르면 생략한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<UnitAppearance>,
 }
 
 /// `battle_started` 본문. 월드 이벤트라 `state_version` 이 오른다.

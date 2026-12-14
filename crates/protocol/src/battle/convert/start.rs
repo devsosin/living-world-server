@@ -4,7 +4,7 @@ use living_world_rules::battle as rules;
 
 use super::super::frame::{BattleFrame, UnitState};
 use super::super::message::BattleSnapshot;
-use super::super::start::{BattleMap, BattleStartInfo, BattleUnitInfo};
+use super::super::start::{BattleMap, BattleStartInfo, BattleUnitInfo, UnitAppearance};
 use super::frame::{cooldowns, frame_unit};
 
 const MILLIS_PER_SECOND: u32 = 1000;
@@ -30,6 +30,7 @@ impl From<&rules::BattleState> for BattleStartInfo {
                     is_player: u.is_player_character,
                     max_hp: u.stats.max_hp,
                     max_mp: u.stats.max_mp,
+                    appearance: u.look.as_ref().map(UnitAppearance::from),
                 })
                 .collect(),
         }
@@ -71,6 +72,17 @@ impl From<&rules::BattleState> for BattleSnapshot {
                 events: Vec::new(),
                 available_actions: Vec::new(),
             },
+        }
+    }
+}
+
+impl From<&rules::UnitLook> for UnitAppearance {
+    fn from(look: &rules::UnitLook) -> UnitAppearance {
+        UnitAppearance {
+            species: look.species.clone(),
+            job: look.job.map(Into::into),
+            weapon_type: look.weapon_type.map(Into::into),
+            mercenary: look.mercenary.then_some(true),
         }
     }
 }

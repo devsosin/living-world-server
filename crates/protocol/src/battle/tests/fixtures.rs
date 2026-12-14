@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::battle::*;
 use crate::event::{EventBody, WorldEvent};
+use crate::item::WeaponType;
 
 fn roundtrip<T: Serialize + DeserializeOwned>(raw: &str) -> T {
     let json: Value = serde_json::from_str(raw).unwrap();
@@ -107,4 +108,29 @@ fn a_fleeing_unit_frame_parses_and_old_frames_stay_valid() {
     assert_eq!(frame.units[1].state, UnitState::Fleeing);
     // 도주 상태가 없는 기존 프레임·결과 픽스처 모양은 그대로 파싱된다.
     let _: BattleMessage = roundtrip(include_str!("../../../fixtures/battle/battle_frame.json"));
+}
+
+#[test]
+fn appearance_is_optional_and_an_old_event_without_it_still_parses() {
+    let started: WorldEvent = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_started_with_appearance_event.json"
+    ));
+    let EventBody::BattleStarted(info) = started.body else {
+        panic!("battle_started 이어야 한다");
+    };
+    let player = info.units[0].appearance.as_ref().unwrap();
+    assert_eq!(player.weapon_type, Some(WeaponType::Bow));
+    assert_eq!(
+        info.units[1].appearance.as_ref().unwrap().mercenary,
+        Some(true)
+    );
+    // `appearance` 가 없는 예전 이벤트도 그대로 읽힌다.
+    let old: WorldEvent = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_started_event.json"
+    ));
+    let EventBody::BattleStarted(info) = old.body else {
+        panic!("battle_started 이어야 한다");
+    };
+    assert!(info.units.iter().all(|unit| unit.appearance.is_none()));
+    assert_eq!(crate::PROTOCOL_VERSION, 1);
 }
