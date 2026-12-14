@@ -85,6 +85,13 @@ impl Session {
         Ok(accepted(applied_tick))
     }
 
+    /// 접속 여부가 바뀌었다: 모두 끊기면 다음 틱부터 자동 조종, 다시 접속하면 직접 조종으로 돌아간다 (D-017).
+    pub fn set_present(&mut self, present: bool) {
+        let applied_tick = self.state.tick + 1;
+        self.log
+            .push((applied_tick, BattleCommand::Autopilot { on: !present }));
+    }
+
     /// 틱 하나를 진행한다 (쌓인 입력은 그 틱에 적용된다).
     pub fn advance(&mut self) -> Result<Advance, BattleError> {
         let result = step(&mut self.state, &self.log)?;

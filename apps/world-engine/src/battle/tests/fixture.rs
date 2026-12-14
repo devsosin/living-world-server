@@ -122,6 +122,18 @@ pub(super) fn rig() -> Rig {
     let time = Arc::new(ManualTime::new());
     let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
     let app = AppState::dev(clock.clone()).unwrap();
+    rig_with(time, clock, app)
+}
+
+/// 접속자 수를 추적하는 월드 (`playable`): 접속자가 없으면 전투가 자동 조종으로 돈다.
+pub(super) fn tracked_rig() -> Rig {
+    let time = Arc::new(ManualTime::new());
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
+    let app = AppState::playable(clock.clone(), Some(1)).unwrap();
+    rig_with(time, clock, app)
+}
+
+fn rig_with(time: Arc<ManualTime>, clock: Arc<ScaledClock>, app: AppState) -> Rig {
     let frames = app.world(DEV_WORLD_ID).unwrap().subscribe_battle();
     Rig {
         app,

@@ -3,6 +3,7 @@
 //! 플레이어 입력은 `input`(검증)·`direct`(적용), 테이밍 판정은 `tame`, 실행(엔진·워커)은 server#18 이 이 코어를 호출한다.
 
 mod attack;
+mod autopilot;
 mod config;
 pub mod constants;
 mod direct;

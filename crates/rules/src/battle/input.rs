@@ -21,6 +21,9 @@ pub enum BattleCommand {
     Tame { target: EntityId },
     /// 직접 입력을 끝내고 자동 행동으로 돌아간다.
     ResumeAuto,
+    /// 자동 조종 전환: 켜면 플레이어 캐릭터가 입력 없이도 스킬·테이밍을 정책대로 쓴다 (D-017).
+    /// 접속이 끊긴 전투에서 엔진이 낸다. 클라이언트 입력으로는 만들 수 없다.
+    Autopilot { on: bool },
 }
 
 /// 명령 거부 사유.
@@ -57,6 +60,7 @@ pub enum Accepted {
         target: EntityId,
     },
     Auto,
+    Autopilot(bool),
 }
 
 /// 지금 상태(`battle.tick`)에서 `actor` 가 이 명령을 낼 수 있는지 본다. 상태는 바꾸지 않는다.
@@ -76,6 +80,7 @@ pub fn validate_command(
         .ok_or(CommandError::NotPlayerUnit)?;
     match *command {
         BattleCommand::ResumeAuto => Ok(Accepted::Auto),
+        BattleCommand::Autopilot { on } => Ok(Accepted::Autopilot(on)),
         BattleCommand::MoveUnit { to } => {
             if !to.x.is_finite() || !to.y.is_finite() {
                 return Err(CommandError::InvalidTarget);

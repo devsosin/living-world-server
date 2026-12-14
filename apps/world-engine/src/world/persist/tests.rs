@@ -127,6 +127,82 @@ fn same_state_ignores_the_clock_reading() {
     assert!(same_state(&first, &later));
 }
 
+#[test]
+fn a_battle_in_progress_is_saved_as_id_and_seed_and_keeps_the_encounter() {
+    use living_world_domain::EntityId;
+    use living_world_protocol::{BattleId as WireBattleId, Encounter};
+    let mut state = changed();
+    state.battle = Some(WireBattleId(5));
+    state.battle_seed = Some(777);
+    state.encounter = Some(Encounter {
+        id: EntityId(1_000_001),
+        species: state.catalog.species[0].id.clone(),
+        name: "상대".into(),
+        tameable: true,
+    });
+    let saved = capture(&state, NOW).unwrap();
+    assert!(!saved.clock_running);
+    let restored = restore(base(), &saved, state.events.since(EventSeq(0))).unwrap();
+    assert_eq!(restored.battle, Some(WireBattleId(5)));
+    assert_eq!(restored.battle_seed, Some(777));
+    assert_eq!(restored.encounter, state.encounter);
+}
+
+#[tokio::test]
+async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
+    use std::sync::Arc;
+
+    use living_world_domain::EntityId;
+    use living_world_protocol::{BattleId as WireBattleId, Encounter};
+    use living_world_storage::{MemoryStorage, WorldStorage};
+
+    use crate::boot::persisted;
+    use crate::clock::ManualTime;
+    use crate::world::DEV_WORLD_ID;
+
+    let mut state = base();
+    state.battle = Some(WireBattleId(3));
+    state.last_battle = 3;
+    state.battle_seed = Some(4242);
+    state.encounter = Some(Encounter {
+        id: EntityId(1_000_001),
+        species: state.catalog.species[0].id.clone(),
+        name: state.catalog.species[0].name.clone(),
+        tameable: true,
+    });
+    let saved = capture(&state, NOW).unwrap();
+    let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    storage.commit(DEV_WORLD_ID, &[], &saved).await.unwrap();
+
+    let time = Arc::new(ManualTime::new());
+    let app = persisted(Arc::clone(&storage), time, 6.0, Some(7))
+        .await
+        .unwrap();
+    let (ended, battle, encounter) = app
+        .world(DEV_WORLD_ID)
+        .unwrap()
+        .run(|world| {
+            let ended = world
+                .events
+                .since(EventSeq(0))
+                .iter()
+                .filter(|event| matches!(event.body, EventBody::BattleEnded(_)))
+                .count();
+            (ended, world.battle, world.encounter.clone())
+        })
+        .await
+        .unwrap();
+    assert_eq!((ended, battle, encounter), (1, None, None));
+    // 끝난 전투의 이벤트가 저장소에도 쓰였다 (따라잡기 전에 이미 저장소에 있던 순번 뒤부터).
+    app.close_persistence().await;
+    let stored = storage.recent_events(DEV_WORLD_ID, 50).await.unwrap();
+    assert!(
+        stored
+            .iter()
+            .any(|event| matches!(event.body, EventBody::BattleEnded(_)))
+    );
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 

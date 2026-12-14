@@ -1,3 +1,4 @@
+mod autopilot;
 mod core;
 mod fixtures;
 mod flee;

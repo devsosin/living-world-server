@@ -22,8 +22,8 @@ pub use scheduler::spawn as spawn_scheduler;
 pub use types::WorldState;
 pub(crate) use usecase::spawn_launcher;
 pub use usecase::{
-    CatchUpReport, Start, Subscription, abort_engaging, begin_battle, catch_up, finish_battle,
-    subscribe,
+    CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging, begin_battle, catch_up,
+    finish_battle, resolve_interrupted, subscribe,
 };
 
 /// 경로 표.

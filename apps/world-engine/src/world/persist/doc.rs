@@ -5,7 +5,9 @@ use living_world_domain::character::Character;
 use living_world_domain::ids::LocationId;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
-use living_world_protocol::{Encounter, EventSeq, StateVersion, WorldEvent};
+use living_world_protocol::{
+    BattleId as ProtocolBattleId, Encounter, EventSeq, StateVersion, WorldEvent,
+};
 use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::Travel;
@@ -37,6 +39,9 @@ struct StateDoc {
     encounter_cooldown_until: Option<GameTime>,
     rewards: Vec<u64>,
     tames: Vec<u64>,
+    /// 진행 중이던 전투 `(전투 ID, 시드)`. 재시작하면 같은 전투를 자동 조종으로 끝까지 다시 돌려 확정한다 (D-018).
+    #[serde(default)]
+    battle: Option<(u64, u64)>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -62,14 +67,14 @@ pub(super) fn capture(
         world_seed: state.world_seed,
         home: state.home.clone(),
         travel: state.travel.clone(),
-        encounter: if interrupted {
-            None
-        } else {
-            state.encounter.clone()
-        },
+        encounter: state.encounter.clone(),
         encounter_cooldown_until: state.encounter_cooldown_until,
         rewards: state.rewards.paid().into_iter().map(|id| id.0).collect(),
         tames: state.tames.issued().into_iter().map(|id| id.0).collect(),
+        battle: state
+            .battle
+            .zip(state.battle_seed)
+            .map(|(id, seed)| (id.0, seed)),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -137,7 +142,8 @@ pub(super) fn restore(
     base.encounter_cooldown_until = doc.encounter_cooldown_until;
     base.rewards = RewardLedger::from_paid(doc.rewards.into_iter().map(BattleId));
     base.tames = TameLedger::from_issued(doc.tames.into_iter().map(EntityId));
-    base.battle = None;
+    base.battle = doc.battle.map(|(id, _)| ProtocolBattleId(id));
+    base.battle_seed = doc.battle.map(|(_, seed)| seed);
     base.engaging = false;
     for roamer in &mut base.roamers {
         roamer.respawn_at = saved

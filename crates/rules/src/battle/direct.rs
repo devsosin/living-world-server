@@ -21,6 +21,10 @@ pub(super) fn apply(
     match accepted {
         Accepted::Move(to) => state.units[player].move_target = Some(to),
         Accepted::Auto => state.units[player].move_target = None,
+        Accepted::Autopilot(on) => {
+            state.autopilot = on;
+            state.units[player].move_target = None;
+        }
         Accepted::Skill { ability, target } => {
             let damage = cast(state, player, ability, target);
             events.push(BattleEvent::SkillUsed {

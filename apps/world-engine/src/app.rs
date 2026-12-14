@@ -85,6 +85,7 @@ impl AppState {
         world::spawn_scheduler(store.clone(), Arc::clone(&clock));
         let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store.clone())]);
         let mut app = AppState::new(worlds, clock);
+        app.battles = BattleRegistry::tracking_presence();
         app.persister = persister;
         if let Some(notify) = engage {
             world::spawn_launcher(app.clone(), DEV_WORLD_ID.to_owned(), store, notify);

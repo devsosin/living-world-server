@@ -79,3 +79,8 @@ pub const MORALE_LOSS_PER_DAMAGE_RATIO: f64 = 1.0;
 pub const MORALE_LOSS_ALLY_LOST: f64 = 0.15;
 /// 틱당 사기 회복 (가설).
 pub const MORALE_RECOVERY_PER_TICK: f64 = 0.002;
+
+/// 자동 조종: 플레이어 HP 비율이 이 값 미만이고 근접한 적이 있으면 방패 방어를 쓴다 (D-017, 가설).
+pub const AUTOPILOT_GUARD_BELOW: f64 = 0.5;
+/// 자동 조종: 포획 대상 HP 비율이 이 값 이하일 때 테이밍을 시도한다 (D-017, 가설).
+pub const AUTOPILOT_TAME_AT_OR_BELOW: f64 = 0.5;
