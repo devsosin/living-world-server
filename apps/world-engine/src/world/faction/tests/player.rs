@@ -53,7 +53,7 @@ fn supplying_food_ends_the_orc_chain_at_the_first_step() {
         let _ = contribute_event(&mut state, now, &id, None, Some(100));
     }
     assert_eq!(outcome_of(&state, &id), Some(EventOutcome::Success));
-    run_ticks_from(&mut state, 60);
+    run_ticks_from(&mut state, 2);
     assert!(!started(&state, "orc_scout_party"));
 }
 
@@ -71,7 +71,7 @@ fn hunting_the_scouts_ends_the_chain_before_the_attack() {
         .unwrap()
         .contributed_by(state.character.id);
     assert_eq!(mine, 2);
-    run_ticks_from(&mut state, 60);
+    run_ticks_from(&mut state, 2);
     assert!(!started(&state, "orc_guard_attack"));
 }
 

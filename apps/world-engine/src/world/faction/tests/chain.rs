@@ -47,7 +47,7 @@ fn an_unattended_orc_conflict_runs_to_an_end() {
 #[test]
 fn the_whole_orc_chain_runs_into_a_border_war_that_ends_on_its_own() {
     let mut state = world();
-    run_ticks(&mut state, 40);
+    run_ticks(&mut state, 24); // 첫 국경전이 끝난 직후까지
     let started: Vec<String> = logged(&state)
         .iter()
         .filter_map(|e| match &e.body {
@@ -57,8 +57,15 @@ fn the_whole_orc_chain_runs_into_a_border_war_that_ends_on_its_own() {
             _ => None,
         })
         .collect();
+    // 각 단계가 처음 열린 순서가 연쇄의 순서다 (식량난은 연쇄 도중에도 다시 열릴 수 있다).
+    let mut first_seen: Vec<String> = Vec::new();
+    for template in started {
+        if !first_seen.contains(&template) {
+            first_seen.push(template);
+        }
+    }
     assert_eq!(
-        started,
+        first_seen,
         [
             "orc_food_shortage",
             "orc_scout_party",

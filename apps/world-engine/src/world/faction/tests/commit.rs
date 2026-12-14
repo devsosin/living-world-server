@@ -12,6 +12,13 @@ fn id(name: &str) -> FactionId {
 #[test]
 fn a_valid_proposal_spends_resources_and_changes_diplomacy() {
     let mut state = world();
+    // 배가 찬 약탈 세력만 협상을 받는다.
+    state
+        .politics
+        .faction_mut(&id("redfang_orcs"))
+        .unwrap()
+        .resources
+        .food = 1_000;
     let regions = state.map.regions.clone();
     let effect = commit(
         &mut state.politics,

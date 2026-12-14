@@ -1,5 +1,5 @@
 //! 전쟁이 끝난 뒤의 반영 (D-008: 위험도·경비병·통제권): 생존 병력 복귀, 영토 통제·안정도, 외교.
-//! 손실은 투입할 때 이미 세력 병력에서 빠져 있으므로 살아 돌아온 병력만 더한다 (병력 상한까지).
+//! 손실은 투입할 때 이미 세력 병력에서 빠져 있으므로 살아 돌아온 병력만 더한다 (병력 상한까지, 넘는 몫은 경비병이 된다: D-023).
 
 use living_world_domain::event::WorldEvent;
 use living_world_domain::faction::Diplomacy;
@@ -80,8 +80,22 @@ fn survivors(side: &WarSide, keep: impl Fn(u32) -> bool) -> u32 {
         .sum()
 }
 
-fn send_back(politics: &mut Politics, faction: &FactionId, troops: u32) {
-    if let Some(faction) = politics.faction_mut(faction) {
-        faction.recruit(troops);
+/// 병력을 세력으로 돌려보낸다. 상한을 넘는 몫은 사라지지 않고 그 세력이 통제하는 영토 중 경비병이 가장 적은 곳의
+/// 경비병이 된다 (D-023).
+pub(super) fn send_back(politics: &mut Politics, faction_id: &FactionId, troops: u32) {
+    let Some(faction) = politics.faction_mut(faction_id) else {
+        return;
+    };
+    let overflow = troops - faction.recruit(troops);
+    if overflow == 0 {
+        return;
+    }
+    if let Some(territory) = politics
+        .territories
+        .iter_mut()
+        .filter(|t| &t.controller == faction_id)
+        .min_by_key(|t| t.garrison)
+    {
+        territory.garrison += overflow;
     }
 }

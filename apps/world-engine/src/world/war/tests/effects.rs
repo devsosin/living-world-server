@@ -102,3 +102,31 @@ fn a_held_defense_raises_stability_and_returns_the_guards() {
             .all(|e| !matches!(e.body, EventBody::TerritoryChanged { .. }))
     );
 }
+
+#[test]
+fn troops_over_the_cap_become_guards_instead_of_vanishing() {
+    let mut state = builtin_state().unwrap();
+    let cap = state.politics.faction(&kingdom()).unwrap().troops_cap;
+    state
+        .politics
+        .faction_mut(&kingdom())
+        .unwrap()
+        .resources
+        .troops = cap - 5;
+    let guards = |state: &WorldState| -> Vec<u32> {
+        state
+            .politics
+            .territories
+            .iter()
+            .filter(|t| t.controller == kingdom())
+            .map(|t| t.garrison)
+            .collect()
+    };
+    let before = guards(&state);
+    super::super::settle::send_back(&mut state.politics, &kingdom(), 12);
+    assert_eq!(troops(&state, &kingdom()), cap);
+    // 넘친 7명은 왕국 영토 중 경비병이 가장 적은 곳(북쪽 숲, 20)에 간다.
+    let after = guards(&state);
+    assert_eq!(after.iter().sum::<u32>(), before.iter().sum::<u32>() + 7);
+    assert_eq!(state.politics.territory(&north()).unwrap().garrison, 20 + 7);
+}

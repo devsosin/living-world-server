@@ -54,6 +54,12 @@ WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
 
 이동이 끝나거나 이동 중 조우가 나면 같은 월드에서 전투가 자동으로 시작되고, 끝나면 결과(보상·후송·편입)가 월드에 반영됩니다. `DATABASE_URL` 이 없으면 DB 없이 메모리 월드 `dev` 한 개를 들고 있어 재시작하면 초기 상태로 돌아갑니다. 있으면 PostgreSQL 에 저장하고 재시작 때 복원합니다 (아래 "영속"). 엔드포인트: `GET /health`, `GET /worlds/dev/snapshot`, `POST /worlds/dev/actions`.
 
+### 실서버 e2e 가이드: 시드·시간 배율
+
+- 시드를 고정하면(`WORLD_ENGINE_SEED=7`) 세력 틱·사건·국경전·배회 개체가 같은 수열을 따릅니다. 오크 분쟁(식량난 → 정찰대 → 경비대 습격 → 국경 긴장 → 국경전)은 어느 시드에서나 게임 약 4.75일(틱 19, 6시간 간격) 무렵 국경전에 이르고, 개입이 없을 때 국경전 결과는 방어 성공이 대부분이고 점령이 가끔 섞입니다(무인 분포: `cargo test -p world-engine unattended -- --nocapture`).
+- 시간 배율은 `WORLD_ENGINE_TIME_SCALE`: 기본 6(6배속). 분쟁 전체를 짧게 보려면 600 정도(게임 4.75일 ≈ 실제 11분), 세력 틱 한 번(게임 6시간)은 배율 600 에서 실제 36초입니다.
+- 재시작 시험은 `DATABASE_URL` 을 주고 서버를 껐다 켜세요. 꺼진 시간은 게임 시간으로 따라잡습니다(상한 게임 7일).
+
 ## 영속 (PostgreSQL)
 
 로컬 DB 는 `compose.dev.yml` 로 띄웁니다 (비밀번호는 로컬 전용 고정값).
