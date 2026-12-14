@@ -13,7 +13,7 @@ use living_world_rules::random::RandomSource;
 
 use super::contact::{self, Contact};
 use super::{engage, nearby, text, travel_log};
-use crate::world::repository::JobKind;
+use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
 /// 이동 중인 계획의 `after` 뒤 첫 판정을 예약한다. 마지막 조각(도착 시점)은 도착 작업이 굴리므로

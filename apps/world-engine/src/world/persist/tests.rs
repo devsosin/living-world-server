@@ -7,7 +7,8 @@ use living_world_rules::random::{RandomSource, SeededRandom};
 
 use super::doc::{capture, restore, same_state};
 use crate::clock::ClockReading;
-use crate::world::repository::{JobKind, builtin_state};
+use crate::world::repository::builtin_state;
+use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
 const NOW: ClockReading = ClockReading {
@@ -69,17 +70,17 @@ fn restored_jobs_pop_in_due_order() {
     let state = changed();
     let saved = capture(&state, NOW).unwrap();
     let mut restored = restore(base(), &saved, Vec::new()).unwrap();
+    let mut popped = Vec::new();
+    while let Some(job) = restored.jobs.pop_due(GameTime(10_000)) {
+        popped.push((job.due, job.kind));
+    }
     assert_eq!(
-        restored.jobs.pop_due(GameTime(10_000)),
-        Some((GameTime(0), JobKind::NearbyRefresh))
-    );
-    assert_eq!(
-        restored.jobs.pop_due(GameTime(10_000)),
-        Some((GameTime(6_000), JobKind::EncounterCheck))
-    );
-    assert_eq!(
-        restored.jobs.pop_due(GameTime(10_000)),
-        Some((GameTime(7_000), JobKind::MoveArrival))
+        popped,
+        [
+            (GameTime(0), JobKind::NearbyRefresh),
+            (GameTime(6_000), JobKind::EncounterCheck),
+            (GameTime(7_000), JobKind::MoveArrival),
+        ]
     );
 }
 
