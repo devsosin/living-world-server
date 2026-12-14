@@ -3,6 +3,7 @@
 mod accepted;
 mod army;
 mod arrival;
+mod bag;
 mod checkpoints;
 mod contact;
 mod contribute;

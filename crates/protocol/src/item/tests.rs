@@ -1,4 +1,5 @@
 use living_world_domain::ids::ItemId;
+use living_world_domain::world::static_world;
 use serde_json::json;
 
 use super::*;
@@ -51,4 +52,26 @@ fn enum_names_are_snake_case() {
         serde_json::to_value(WeaponType::Dagger).unwrap(),
         json!("dagger")
     );
+}
+
+#[test]
+fn a_domain_item_converts_to_a_catalog_def() {
+    let world = static_world().unwrap();
+    let sword = world.items.iter().find(|i| i.id.0 == "iron_sword").unwrap();
+    let def = ItemDef::from(sword);
+    assert_eq!(def.slot, Some(EquipSlot::Weapon));
+    assert_eq!(def.weapon_type, Some(WeaponType::Sword));
+    assert_eq!(
+        (def.required_level, def.bonus.unwrap().attack),
+        (Some(3), 5)
+    );
+    let potion = world
+        .items
+        .iter()
+        .find(|i| i.id.0 == "health_potion")
+        .unwrap();
+    let def = ItemDef::from(potion);
+    assert!(def.usable && def.bonus.is_none() && def.slot.is_none());
+    let ring = world.items.iter().find(|i| i.id.0 == "focus_ring").unwrap();
+    assert_eq!(ItemDef::from(ring).slot, Some(EquipSlot::Accessory1));
 }

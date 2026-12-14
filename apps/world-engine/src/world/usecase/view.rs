@@ -8,7 +8,7 @@ use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, avail
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
-use super::{nearby, rest, resume};
+use super::{bag, nearby, rest, resume};
 use crate::world::faction;
 use crate::world::types::WorldState;
 
@@ -58,6 +58,8 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     if rest::available(state, now) {
         ids.push(ActionId::Rest);
     }
+    // 가방·장비: 낄 장비·벗을 장비·쓸 소모품·버릴 아이템·가져올 보류 전리품이 있을 때.
+    ids.extend(bag::available(state));
     // 전술 프리셋은 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용).
     ids.push(ActionId::SetTactic);
     ids

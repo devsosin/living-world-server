@@ -2,10 +2,13 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{ArmyView, CharacterView, EventSeq, PendingLoot, Snapshot, WorldClock};
+use living_world_protocol::{
+    ArmyView, Catalog, CharacterView, EquipmentView, EventSeq, InventoryView, ItemDef, PendingLoot,
+    Snapshot, WorldClock,
+};
 
 use super::settle::settle_due;
-use super::{nearby, recovery, rest, resume, view};
+use super::{effective, nearby, recovery, rest, resume, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
@@ -37,7 +40,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
             server_time_ms: now.server_time_ms,
         },
         map: state.map.clone(),
-        character: CharacterView::from(&recovery::character_at(state, now.game_time)),
+        character: character_view(state, now),
         army: ArmyView::from(&recovery::army_at(state, now.game_time)),
         pending_tamed: state.pending.clone(),
         tactic: state.tactic,
@@ -48,7 +51,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         nearby: nearby::view(state, now.game_time),
         rest: rest::view(state),
         paused_move: resume::paused_view(state),
-        catalog: None,
+        catalog: Some(catalog_view(state)),
         pending_loot: pending_loot_view(state),
         places: None,
         dungeon: None,
@@ -69,4 +72,22 @@ fn pending_loot_view(state: &WorldState) -> Vec<PendingLoot> {
             gained_seq: EventSeq(loot.gained_seq),
         })
         .collect()
+}
+
+/// 캐릭터: 도메인 값에 칸 수·장비·장비 반영 능력치를 붙인다.
+fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
+    let character = recovery::character_at(state, now.game_time);
+    let mut view = CharacterView::from(&character);
+    view.inventory = InventoryView::new(&character.inventory, Some(character.inventory.capacity));
+    view.equipment = Some(EquipmentView::from(&character.equipment));
+    view.effective_stats = Some(effective::stats(state));
+    view
+}
+
+/// 정의 묶음: 아이템 전부 (발견한 스킬 정의는 스킬 서비스가 채운다).
+fn catalog_view(state: &WorldState) -> Catalog {
+    Catalog {
+        items: state.catalog.items.iter().map(ItemDef::from).collect(),
+        skills: Vec::new(),
+    }
 }

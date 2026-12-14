@@ -296,9 +296,14 @@ pub enum EventBody {
 }
 
 /// `StateChanged` 의 원인.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum StateChangeCause {
+    /// 가방의 아이템을 버렸다 (`discard_item`). 가방 변화는 스냅샷이 말한다.
+    ItemDiscarded {
+        item: ItemId,
+        count: u32,
+    },
     Rested {
         hp: u32,
         mp: u32,
