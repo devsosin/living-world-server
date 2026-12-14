@@ -1,13 +1,17 @@
-//! 경험치 획득·상실과 스킬 해금.
+//! 경험치 획득·상실과 스킬 이전.
 
 use super::level::{exp_for_level, level_for_exp};
-use super::skill::Skill;
+use super::mastery::{MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress};
 use super::types::{Character, ExpGain};
 use crate::ids::SkillId;
 
+/// 옛 `taming` 수치를 숙련 단계로 옮길 때의 조련 스킬 ID.
+const TAMING_SKILL: &str = "taming";
+
 impl Character {
-    /// 경험치를 얻고 레벨업·스킬 해금을 반영한다. 레벨업 시 최대치만 늘고 현재 HP/MP 는 그대로다.
-    pub fn gain_exp(&mut self, amount: u64, catalog: &[Skill]) -> ExpGain {
+    /// 경험치를 얻고 레벨업을 반영한다. 레벨업 시 최대치만 늘고 현재 HP/MP 는 그대로다.
+    /// 스킬은 레벨로 풀리지 않는다(발견형, D-035).
+    pub fn gain_exp(&mut self, amount: u64) -> ExpGain {
         self.exp = self.exp.saturating_add(amount);
         let new_level = level_for_exp(self.exp);
         if new_level <= self.level {
@@ -16,11 +20,7 @@ impl Character {
         let levels_gained = new_level - self.level;
         self.level = new_level;
         self.stats = self.job.stats_at(new_level);
-        let unlocked_skills = self.unlock_skills(catalog);
-        ExpGain {
-            levels_gained,
-            unlocked_skills,
-        }
+        ExpGain { levels_gained }
     }
 
     /// 경험치를 잃는다. 현재 레벨의 시작 경험치 밑으로는 내려가지 않는다 (레벨 하락 없음, DOC-4).
@@ -31,15 +31,54 @@ impl Character {
             .max(exp_for_level(self.level));
     }
 
-    /// 현재 레벨에서 풀리는 스킬 중 아직 없는 것을 추가하고 ID 를 돌려준다.
-    pub fn unlock_skills(&mut self, catalog: &[Skill]) -> Vec<SkillId> {
-        let mut unlocked = Vec::new();
-        for skill in catalog {
-            if skill.unlock_level <= self.level && !self.skills.contains(&skill.id) {
-                self.skills.push(skill.id.clone());
-                unlocked.push(skill.id.clone());
+    /// 이 스킬을 이미 발견했는가.
+    pub fn has_skill(&self, skill: &SkillId) -> bool {
+        self.skill_progress.iter().any(|p| &p.skill == skill)
+    }
+
+    /// 발견한 스킬의 숙련 단계.
+    pub fn mastery_of(&self, skill: &SkillId) -> Option<u32> {
+        self.skill_progress
+            .iter()
+            .find(|p| &p.skill == skill)
+            .map(SkillProgress::mastery)
+    }
+
+    /// 스킬을 발견한 상태로 만든다(숙련 1). 이미 있으면 `false`.
+    pub fn discover_skill(&mut self, skill: SkillId) -> bool {
+        self.discover_with_counter(skill, 0)
+    }
+
+    fn discover_with_counter(&mut self, skill: SkillId, counter: u32) -> bool {
+        if self.has_skill(&skill) {
+            return false;
+        }
+        if !self.skills.contains(&skill) {
+            self.skills.push(skill.clone());
+        }
+        self.skill_progress.push(SkillProgress { skill, counter });
+        true
+    }
+
+    /// 옛 저장본 이전: `skills` 의 ID 를 발견된 숙련 1 로 옮기고, 옛 `taming` 수치(1 이상)는
+    /// 조련 스킬 숙련으로 옮긴다(최대 5단계, 해당 단계의 최소 횟수). 이미 이전했으면 아무 일도 없다.
+    pub fn migrate_skills(&mut self) {
+        for skill in self.skills.clone() {
+            if !self.has_skill(&skill) {
+                let counter = self.legacy_taming_counter(&skill);
+                self.discover_with_counter(skill, counter);
             }
         }
-        unlocked
+    }
+
+    fn legacy_taming_counter(&self, skill: &SkillId) -> u32 {
+        if skill.0 != TAMING_SKILL {
+            return 0;
+        }
+        let level = self.taming.clamp(1, MAX_MASTERY);
+        match level {
+            1 => 0,
+            n => MASTERY_THRESHOLDS[(n - 2) as usize],
+        }
     }
 }

@@ -1,19 +1,26 @@
 //! 플레이어 캐릭터: 자원·성장·스킬·인벤토리.
 
 mod constants;
+mod discovery;
 mod effective;
 mod job;
 mod level;
+mod mastery;
 mod progression;
 mod skill;
 mod stamina;
 mod types;
 
 pub use constants::BASE_STAMINA_MAX;
+pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
 pub use effective::ProficiencyBonus;
 pub use job::Job;
 pub use level::{exp_for_level, level_for_exp};
-pub use skill::{Skill, SkillKind};
+pub use mastery::{
+    DiscoveryCounters, MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress, WeaponProficiency,
+    level_for_counter,
+};
+pub use skill::{Skill, SkillKind, StatKind, StatRequirement};
 pub use stamina::Stamina;
 pub use types::{Character, ExpGain};
 

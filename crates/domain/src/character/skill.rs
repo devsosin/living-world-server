@@ -1,4 +1,4 @@
-//! 스킬 정의.
+//! 스킬 정의. 발견 조건은 여기가 아니라 서버 전용 `discovery` 에 있다 (D-035).
 
 use serde::{Deserialize, Serialize};
 
@@ -14,11 +14,35 @@ pub enum SkillKind {
     Passive,
 }
 
-/// 스킬 정의. 지정한 레벨에 도달하면 해금된다.
+/// 스킬 요건이 가리키는 능력치 (D-039).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StatKind {
+    MaxHp,
+    MaxMp,
+    Attack,
+    Defense,
+    Accuracy,
+    Evasion,
+}
+
+/// 최소 능력치 요건 한 줄 (`effective_stats` 로 평가한다).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatRequirement {
+    pub stat: StatKind,
+    pub min: u32,
+}
+
+/// 스킬 정의. 발견한 뒤에야 플레이어에게 보이는 값만 담는다(발견 조건은 담지 않는다).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Skill {
     pub id: SkillId,
     pub name: String,
     pub kind: SkillKind,
-    pub unlock_level: u32,
+    /// 사용에 필요한 최소 능력치. 없으면 요건 없음.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requirements: Vec<StatRequirement>,
+    /// 숙련 단계별 효과 문장 (표시용).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mastery_effects: Vec<String>,
 }
