@@ -3,6 +3,7 @@
 use thiserror::Error;
 
 use crate::faction::FactionError;
+use crate::item::ItemDataError;
 use crate::map::MapError;
 use crate::territory::TerritoryError;
 
@@ -19,6 +20,8 @@ pub enum WorldError {
     UnknownReference { kind: &'static str, id: String },
     #[error("시작 캐릭터가 올바르지 않다: {0}")]
     InvalidCharacter(&'static str),
+    #[error("아이템 정의가 올바르지 않다: {0}")]
+    InvalidItem(#[from] ItemDataError),
     #[error("세력 자원이 올바르지 않다 ({faction}): {source}")]
     Faction {
         faction: String,

@@ -65,7 +65,7 @@
     "taming": 3,
     "position": { "type": "at_node", "location": "gate" },
     "skills": ["taming", "fireball"],
-    "inventory": { "stacks": [{ "item": "healing_herb", "count": 3 }] }
+    "inventory": { "stacks": [{ "item": "health_potion", "count": 3 }] }
   },
   "army": { "units": [] },
   "species": [
@@ -83,9 +83,40 @@
     { "id": "taming", "name": "조련", "kind": { "type": "passive" }, "unlock_level": 1 }
   ],
   "items": [
-    { "id": "healing_herb", "name": "약초", "kind": "consumable" },
-    { "id": "wolf_pelt", "name": "늑대 가죽", "kind": "material" }
+    { "id": "health_potion", "name": "체력 물약", "kind": "consumable", "value": 30, "effect": { "hp": 40 } },
+    { "id": "mana_potion", "name": "마나 물약", "kind": "consumable", "value": 30, "effect": { "mp": 30 } },
+    { "id": "food_pack", "name": "식량 꾸러미", "kind": "consumable", "value": 25, "effect": { "food": 10 } },
+    { "id": "wolf_pelt", "name": "늑대 가죽", "kind": "material", "value": 8 },
+    { "id": "boar_tusk", "name": "멧돼지 엄니", "kind": "material", "value": 10 },
+    { "id": "bone", "name": "뼈", "kind": "material", "value": 5 },
+    { "id": "iron_ore", "name": "광석", "kind": "material", "value": 15 },
+    { "id": "orc_fang", "name": "오크 송곳니", "kind": "material", "value": 12 },
+    { "id": "spider_silk", "name": "거미줄", "kind": "material", "value": 25 },
+
+    { "id": "worn_sword", "name": "낡은 검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword", "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 2 } },
+    { "id": "iron_sword", "name": "철검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword", "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 5 } },
+    { "id": "apprentice_staff", "name": "견습 지팡이", "kind": "equipment", "slot": "weapon", "weapon_type": "staff", "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 1, "max_mp": 6 } },
+    { "id": "oak_staff", "name": "참나무 지팡이", "kind": "equipment", "slot": "weapon", "weapon_type": "staff", "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 3, "max_mp": 12 } },
+    { "id": "dagger", "name": "단검", "kind": "equipment", "slot": "weapon", "weapon_type": "dagger", "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 1, "accuracy": 2, "evasion": 1 } },
+    { "id": "steel_dagger", "name": "강철 단검", "kind": "equipment", "slot": "weapon", "weapon_type": "dagger", "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 3, "accuracy": 3, "evasion": 2 } },
+    { "id": "hunting_bow", "name": "사냥 활", "kind": "equipment", "slot": "weapon", "weapon_type": "bow", "attack_range": 5.0, "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 2, "accuracy": 1 } },
+    { "id": "longbow", "name": "장궁", "kind": "equipment", "slot": "weapon", "weapon_type": "bow", "attack_range": 5.0, "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 4, "accuracy": 3 } },
+    { "id": "chieftain_greatsword", "name": "족장의 대검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword", "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 9, "max_hp": 10 } },
+    { "id": "witch_staff", "name": "늪마녀의 지팡이", "kind": "equipment", "slot": "weapon", "weapon_type": "staff", "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 6, "max_mp": 25 } },
+    { "id": "bloodfang_dagger", "name": "혈아의 단검", "kind": "equipment", "slot": "weapon", "weapon_type": "dagger", "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 7, "accuracy": 5, "evasion": 4 } },
+    { "id": "watcher_bow", "name": "감시자의 활", "kind": "equipment", "slot": "weapon", "weapon_type": "bow", "attack_range": 5.0, "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 8, "accuracy": 6 } },
+
+    { "id": "scout_cloak", "name": "정찰 망토", "kind": "equipment", "slot": "armor", "rarity": "common", "required_level": 1, "value": 40, "bonus": { "defense": 1, "evasion": 2 } },
+    { "id": "leather_armor", "name": "가죽 갑옷", "kind": "equipment", "slot": "armor", "rarity": "common", "required_level": 2, "value": 60, "bonus": { "max_hp": 10, "defense": 2 } },
+    { "id": "mage_robe", "name": "마법사 로브", "kind": "equipment", "slot": "armor", "rarity": "uncommon", "required_level": 3, "value": 150, "bonus": { "max_mp": 15, "defense": 1 } },
+    { "id": "chain_mail", "name": "사슬 갑옷", "kind": "equipment", "slot": "armor", "rarity": "uncommon", "required_level": 4, "value": 200, "bonus": { "max_hp": 15, "defense": 4 } },
+
+    { "id": "bone_charm", "name": "뼈 부적", "kind": "equipment", "slot": "accessory", "rarity": "common", "required_level": 1, "value": 40, "bonus": { "max_hp": 8 } },
+    { "id": "focus_ring", "name": "집중의 반지", "kind": "equipment", "slot": "accessory", "rarity": "uncommon", "required_level": 2, "value": 90, "bonus": { "accuracy": 3 } },
+    { "id": "wind_pendant", "name": "바람 펜던트", "kind": "equipment", "slot": "accessory", "rarity": "uncommon", "required_level": 2, "value": 90, "bonus": { "evasion": 3 } },
+    { "id": "power_band", "name": "힘의 팔찌", "kind": "equipment", "slot": "accessory", "rarity": "uncommon", "required_level": 3, "value": 110, "bonus": { "attack": 2 } }
   ],
+
   "roamers": [
     { "id": 1, "kind": "monster_group", "anchor": { "type": "location", "location": "north_forest", "radius_km": 3.0 }, "name": "늑대 무리", "species": "wolf", "size": "few", "attitude": "hostile" },
     { "id": 2, "kind": "monster_group", "anchor": { "type": "location", "location": "north_forest", "radius_km": 3.0 }, "name": "숲멧돼지 무리", "species": "forest_boar", "size": "one", "attitude": "hostile" },

@@ -6,6 +6,7 @@ use super::errors::WorldError;
 use super::types::StaticWorld;
 use crate::character::level_for_exp;
 use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
+use crate::item::Item;
 use crate::time::Position;
 use crate::unit::UnitKind;
 
@@ -27,7 +28,9 @@ impl StaticWorld {
         ensure_unique("몬스터 종", self.species.iter().map(|s| &s.id.0))?;
         ensure_unique("조우 테이블", self.encounter_tables.iter().map(|t| &t.id.0))?;
         ensure_unique("스킬", self.skills.iter().map(|s| &s.id.0))?;
-        ensure_unique("아이템", self.items.iter().map(|i| &i.id.0))
+        ensure_unique("아이템", self.items.iter().map(|i| &i.id.0))?;
+        self.items.iter().try_for_each(Item::validate)?;
+        Ok(())
     }
 
     fn validate_references(&self) -> Result<(), WorldError> {
@@ -52,6 +55,9 @@ impl StaticWorld {
         }
         for stack in &self.character.inventory.stacks {
             self.require_item(&stack.item)?;
+        }
+        for id in self.character.equipment.worn() {
+            self.require_item(id)?;
         }
         Ok(())
     }

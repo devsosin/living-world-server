@@ -6,6 +6,7 @@ pub mod battle;
 pub mod capture;
 pub mod chief;
 pub mod events;
+pub mod item;
 pub mod movement;
 pub mod perception;
 pub mod probability;
