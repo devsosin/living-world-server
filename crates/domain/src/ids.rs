@@ -30,6 +30,16 @@ string_id! {
 }
 
 string_id! {
+    /// 월드 사건 식별자 (예: `evt_12`).
+    EventId
+}
+
+string_id! {
+    /// 사건 템플릿 식별자 (예: `orc_food_shortage`).
+    EventTemplateId
+}
+
+string_id! {
     /// 장소(노드) 식별자 (예: `gate`).
     LocationId
 }
