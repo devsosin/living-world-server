@@ -96,6 +96,7 @@ async fn snapshot_shows_initial_state() {
             "move_to_location",
             "move_to_point",
             "approach_nearby",
+            "rest",
             "set_tactic"
         ])
     );
@@ -166,11 +167,6 @@ async fn rule_violations_map_to_codes_without_changing_state() {
         (mv("nowhere", 1, "b"), 404, "TARGET_NOT_FOUND"),
         (mv("gate", 1, "c"), 422, "INVALID_ACTION"),
         (cancel(1, "d"), 422, "NOT_MOVING"),
-        (
-            json!({"action_id": "rest", "expected_state_version": 1, "idempotency_key": "e"}),
-            422,
-            "INVALID_ACTION",
-        ),
         (
             json!({"action_id": "move_to_location", "expected_state_version": 1, "idempotency_key": "f"}),
             422,

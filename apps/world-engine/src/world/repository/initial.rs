@@ -68,6 +68,8 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         nearby: NearbyBus::new(),
         travel_log: TravelLog::default(),
         stamina_mark: GameTime(0),
+        rest: None,
+        vitals_mark: world.start_time,
         approach: None,
         contact: None,
     }

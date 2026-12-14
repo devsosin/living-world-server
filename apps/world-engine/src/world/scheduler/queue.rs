@@ -23,6 +23,8 @@ pub enum JobKind {
     WarStage,
     /// 이동 중 수단 전환 (SRV-44): 달리다 스태미나가 바닥나는 시각에 걷기로 돌아온다.
     ModeSwitch,
+    /// 휴식 완료 (SRV-61): HP·MP 가 가득 차는 시각에 휴식을 끝낸다. 이동·전투로 끊기면 취소한다.
+    RestEnd,
 }
 
 impl JobKind {
@@ -36,6 +38,7 @@ impl JobKind {
             JobKind::EventStage => "event_stage",
             JobKind::WarStage => "war_stage",
             JobKind::ModeSwitch => "mode_switch",
+            JobKind::RestEnd => "rest_end",
         }
     }
 
@@ -49,6 +52,7 @@ impl JobKind {
             "event_stage" => Some(JobKind::EventStage),
             "war_stage" => Some(JobKind::WarStage),
             "mode_switch" => Some(JobKind::ModeSwitch),
+            "rest_end" => Some(JobKind::RestEnd),
             _ => None,
         }
     }
