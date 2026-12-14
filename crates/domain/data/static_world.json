@@ -95,6 +95,7 @@
   "items": [
     { "id": "health_potion", "name": "체력 물약", "kind": "consumable", "value": 30, "effect": { "hp": 40 } },
     { "id": "mana_potion", "name": "마나 물약", "kind": "consumable", "value": 30, "effect": { "mp": 30 } },
+    { "id": "healing_herb", "name": "치유 약초", "kind": "consumable", "value": 12, "effect": { "hp": 20 } },
     { "id": "food_pack", "name": "식량 꾸러미", "kind": "consumable", "value": 25, "effect": { "food": 10 } },
     { "id": "wolf_pelt", "name": "늑대 가죽", "kind": "material", "value": 8 },
     { "id": "boar_tusk", "name": "멧돼지 엄니", "kind": "material", "value": 10 },
