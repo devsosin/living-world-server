@@ -38,6 +38,19 @@ enum Ending {
 pub async fn run(
     socket: WebSocket,
     joined: Joined,
+    shutdown: watch::Receiver<bool>,
+    resume: Option<EventSeq>,
+) {
+    // 연결이 있는 동안은 진행 중인 전투가 직접 조종 모드다. 마지막 연결이 닫히면 자동 조종으로 넘어간다 (D-017).
+    let (battles, world_id) = (joined.battles.clone(), joined.world_id.clone());
+    battles.connected(&world_id).await;
+    serve(socket, joined, shutdown, resume).await;
+    battles.disconnected(&world_id).await;
+}
+
+async fn serve(
+    socket: WebSocket,
+    joined: Joined,
     mut shutdown: watch::Receiver<bool>,
     resume: Option<EventSeq>,
 ) {

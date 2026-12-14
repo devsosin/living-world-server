@@ -57,6 +57,7 @@ pub(crate) async fn start(
         registry: registry.clone(),
         on_end,
     };
-    spawn(state, &info, inbox, context);
+    let absent = registry.is_absent(world_id);
+    spawn(state, &info, inbox, context, absent);
     Ok(info)
 }

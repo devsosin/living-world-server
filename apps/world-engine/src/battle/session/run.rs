@@ -29,9 +29,15 @@ pub(in crate::battle) fn spawn(
     start: &BattleStartInfo,
     inbox: mpsc::Receiver<Message>,
     context: Context,
+    absent: bool,
 ) {
     let period = Duration::from_millis(u64::from(start.tick_ms));
-    tokio::spawn(run(Session::new(state), inbox, period, context));
+    let mut session = Session::new(state);
+    if absent {
+        // 접속자가 없을 때 시작한 전투는 처음부터 자동 조종이다.
+        session.set_present(false);
+    }
+    tokio::spawn(run(session, inbox, period, context));
 }
 
 async fn run(
@@ -72,6 +78,7 @@ fn answer(session: &mut Session, message: Message) {
         Message::Input { request, reply } => {
             let _ = reply.send(session.submit(&request));
         }
+        Message::Presence { present } => session.set_present(present),
         Message::Snapshot { reply } => {
             let _ = reply.send(session.snapshot());
         }

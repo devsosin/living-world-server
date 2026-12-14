@@ -1,0 +1,85 @@
+//! 자동 조종 (D-017): 접속이 끊긴 전투에서 플레이어 캐릭터가 스킬·테이밍을 정책대로 쓴다.
+//! 명령 검증(`validate_command`)을 그대로 거치므로 MP·재사용 대기·사거리 규칙이 직접 입력과 같다.
+//! 상태만으로 정해지는 순수한 판단이라 같은 시드·같은 로그면 같은 결과다.
+
+use super::constants::{AUTOPILOT_GUARD_BELOW, AUTOPILOT_TAME_AT_OR_BELOW, RANGE_EPSILON};
+use super::direct;
+use super::events::BattleEvent;
+use super::input::{BattleCommand, validate_command};
+use super::skills::Ability;
+use super::state::{BattleState, Combatant};
+use super::types::Side;
+
+/// 이번 틱에 플레이어 캐릭터가 쓸 능력이 있으면 쓴다. 유닛 행동 전에 부른다
+/// (테이밍이 유닛을 목록에서 빼므로 유닛 순회 안에서는 부를 수 없다).
+pub(super) fn act(state: &mut BattleState, events: &mut Vec<BattleEvent>) {
+    if !state.autopilot {
+        return;
+    }
+    let Some(index) = state.units.iter().position(|u| u.is_player_character) else {
+        return;
+    };
+    let player = &state.units[index];
+    // 행동 슬롯(일반 공격 간격)이 비어 있고 도주·이탈 중이 아닐 때만 쓴다.
+    if !player.is_active() || player.fleeing || player.attack_cooldown > 0 {
+        return;
+    }
+    let actor = player.id;
+    for command in candidates(state, player) {
+        if let Ok(accepted) = validate_command(state, actor, &command) {
+            direct::apply(state, index, accepted, events);
+            return;
+        }
+    }
+}
+
+/// 우선순위 순 후보: 방패 방어 → 테이밍 → 화염구. 불가능한 후보는 검증에서 걸러진다.
+fn candidates(state: &BattleState, player: &Combatant) -> Vec<BattleCommand> {
+    let foes = || {
+        state
+            .units
+            .iter()
+            .filter(|u| u.side == Side::Hostile && u.is_active())
+    };
+    let mut commands = Vec::new();
+    let melee = state.config.melee_range + RANGE_EPSILON;
+    if player.hp_ratio() < AUTOPILOT_GUARD_BELOW
+        && foes().any(|foe| player.position.distance(foe.position) <= melee)
+    {
+        commands.push(BattleCommand::UseSkill {
+            skill: Ability::Guard,
+            target: None,
+        });
+    }
+    if player.hp_ratio() < player.policy.retreat_below {
+        return commands;
+    }
+    let tameable =
+        foes().filter(|foe| foe.is_tameable() && foe.hp_ratio() <= AUTOPILOT_TAME_AT_OR_BELOW);
+    commands.extend(
+        nearest_first(player, tameable.collect())
+            .into_iter()
+            .map(|foe| BattleCommand::Tame { target: foe.id }),
+    );
+    commands.extend(
+        nearest_first(player, foes().collect())
+            .into_iter()
+            .take(1)
+            .map(|foe| BattleCommand::UseSkill {
+                skill: Ability::Fireball,
+                target: Some(foe.id),
+            }),
+    );
+    commands
+}
+
+/// 가까운 순으로 정렬한다 (같은 거리면 목록 순서가 유지돼 결과가 결정적이다).
+fn nearest_first<'a>(player: &Combatant, mut foes: Vec<&'a Combatant>) -> Vec<&'a Combatant> {
+    foes.sort_by(|a, b| {
+        player
+            .position
+            .distance(a.position)
+            .total_cmp(&player.position.distance(b.position))
+    });
+    foes
+}

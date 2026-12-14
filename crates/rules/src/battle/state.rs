@@ -108,6 +108,8 @@ pub struct BattleState {
     pub tick: Tick,
     pub units: Vec<Combatant>,
     pub outcome: Option<BattleOutcome>,
+    /// 자동 조종 중인가 (접속이 끊긴 전투). 켜져 있으면 플레이어 캐릭터가 스킬·테이밍을 자동으로 쓴다.
+    pub autopilot: bool,
     pub(super) tamed: Vec<TamedMonster>,
     pub(super) rule_version: u32,
     pub(super) seed: u64,
@@ -151,6 +153,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         tick: 0,
         units,
         outcome: None,
+        autopilot: false,
         tamed: Vec::new(),
         rule_version: RULE_VERSION,
         seed: setup.seed,

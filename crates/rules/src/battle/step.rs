@@ -1,6 +1,7 @@
 //! 고정 틱 진행.
 
 use super::attack::{damage, hit_chance};
+use super::autopilot;
 use super::direct;
 use super::errors::BattleError;
 use super::events::{BattleEvent, TickResult, UnitFrame};
@@ -41,6 +42,7 @@ pub fn step(
             Err(error) => rejected.push((*command, error)),
         }
     }
+    autopilot::act(state, &mut events);
     for index in 0..state.units.len() {
         act(state, index, &mut events);
     }
