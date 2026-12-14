@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use super::errors::PersistError;
 use crate::clock::ClockReading;
-use crate::world::repository::{EventLog, JobKind, JobQueue};
+use crate::world::repository::EventLog;
+use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
 
 /// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
@@ -90,10 +91,10 @@ pub(super) fn capture(
             .jobs
             .entries()
             .into_iter()
-            .map(|(due, ordinal, kind)| JobRecord {
-                ordinal,
-                due: due.0,
-                kind: kind.as_str().to_owned(),
+            .map(|job| JobRecord {
+                ordinal: job.seq,
+                due: job.due.0,
+                kind: job.kind.as_str().to_owned(),
             })
             .collect(),
         roamers: state
@@ -123,7 +124,11 @@ pub(super) fn restore(
     for job in &saved.jobs {
         let kind = JobKind::parse(&job.kind)
             .ok_or_else(|| PersistError::Corrupt(format!("모르는 작업 종류: {}", job.kind)))?;
-        entries.push((GameTime(job.due), job.ordinal, kind));
+        entries.push(ScheduledJob {
+            due: GameTime(job.due),
+            kind,
+            seq: job.ordinal,
+        });
     }
     base.character = doc.character;
     base.army = doc.army;

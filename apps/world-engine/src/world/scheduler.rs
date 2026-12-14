@@ -1,6 +1,8 @@
 //! 엔진 안의 스케줄러: 다음 작업의 만기까지 기다렸다가 "만기 작업 처리" 명령을 월드 액터에 제출한다.
 //! 상태는 직접 건드리지 않는다. 나중에 scheduler-worker 가 따로 뜨면 이 자리에서 명령만 제출하면 된다.
 
+mod queue;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,6 +12,8 @@ use tokio::time::sleep;
 use super::repository::WorldStore;
 use super::usecase;
 use crate::clock::{Clock, ClockReading};
+
+pub use queue::{JobKind, JobQueue, ScheduledJob};
 
 /// 만기 계산이 0 이어도 최소로 쉬는 시간 (바쁜 대기를 막는다).
 const MIN_WAIT: Duration = Duration::from_millis(1);

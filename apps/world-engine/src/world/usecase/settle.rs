@@ -9,7 +9,8 @@ use living_world_rules::movement::{Travel, TravelKind};
 use super::{encounter, nearby, text, travel_log, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
-use crate::world::repository::{JobKind, WorldStore};
+use crate::world::repository::WorldStore;
+use crate::world::scheduler::{JobKind, ScheduledJob};
 use crate::world::types::WorldState;
 
 /// 스케줄러가 액터에 보내는 명령: 지금까지 만기가 된 작업을 처리하고 다음 만기 시각을 돌려준다.
@@ -25,11 +26,13 @@ pub(in crate::world) async fn settle(
 /// `now` 까지 만기가 된 작업을 만기 순으로 처리한다. 다음 만기 시각을 돌려준다.
 /// 행동·스냅샷도 먼저 이것을 불러, 스케줄러가 늦어도 요청이 낡은 위치를 보지 않는다.
 pub(super) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTime> {
-    while let Some((due, kind)) = state.jobs.pop_due(now) {
+    while let Some(ScheduledJob { due, kind, .. }) = state.jobs.pop_due(now) {
         match kind {
             JobKind::MoveArrival => arrive(state),
             JobKind::EncounterCheck => encounter::check(state, due),
             JobKind::NearbyRefresh => nearby::refresh(state, due, now),
+            // 세력·사건·전쟁 처리기는 SRV-39~41 이 채운다. 그 전에는 꺼낸 것만으로 큐에서 빠진다.
+            JobKind::FactionTick | JobKind::EventStage | JobKind::WarStage => {}
         }
     }
     // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.

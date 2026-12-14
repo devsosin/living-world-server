@@ -11,7 +11,7 @@ use living_world_rules::perception::{
 };
 
 use crate::world::constants::NEARBY_INTERVAL_MINUTES;
-use crate::world::repository::JobKind;
+use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
 const ROAMER_PREFIX: &str = "rm_";
