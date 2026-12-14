@@ -16,6 +16,9 @@ pub const TIME_SCALE_KEY: &str = "WORLD_ENGINE_TIME_SCALE";
 /// 난수 시드 환경변수 키 (선택, 개발용). 정수 하나. 정하면 조우 판정·전투 시드가 모두 같은 수열을 따른다.
 pub const SEED_KEY: &str = "WORLD_ENGINE_SEED";
 
+/// DB 접속 URL 환경변수 키 (선택). 있으면 PostgreSQL 에 영속하고 재시작 때 복원한다. 없으면 메모리 모드(재시작하면 새 월드).
+pub const DATABASE_URL_KEY: &str = "DATABASE_URL";
+
 /// 실행 설정.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
@@ -24,6 +27,8 @@ pub struct Config {
     pub time_scale: f64,
     /// 고정 시드 (없으면 서버 기본 시드).
     pub seed: Option<u64>,
+    /// PostgreSQL 접속 URL (없으면 메모리 모드). 비밀번호가 들어 있을 수 있어 로그에 찍지 않는다.
+    pub database_url: Option<String>,
 }
 
 impl Config {
@@ -50,10 +55,12 @@ impl Config {
             Some(value) => parse_scale(value)?,
         };
         let seed = lookup(SEED_KEY).map(parse_seed).transpose()?;
+        let database_url = lookup(DATABASE_URL_KEY).filter(|url| !url.trim().is_empty());
         Ok(Config {
             bind_addr,
             time_scale,
             seed,
+            database_url,
         })
     }
 }

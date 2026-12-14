@@ -1,6 +1,7 @@
 //! 저장소 계층 오류.
 
 use living_world_protocol::JobId;
+use sqlx::migrate::MigrateError;
 
 /// 저장소 계층 오류.
 #[derive(Debug, thiserror::Error)]
@@ -19,8 +20,8 @@ impl From<sqlx::Error> for StorageError {
     }
 }
 
-impl From<sqlx::migrate::MigrateError> for StorageError {
-    fn from(error: sqlx::migrate::MigrateError) -> StorageError {
+impl From<MigrateError> for StorageError {
+    fn from(error: MigrateError) -> StorageError {
         StorageError::Database(error.to_string())
     }
 }

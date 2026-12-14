@@ -1,0 +1,86 @@
+//! 시작 복원: 저장소에서 가장 최근 저장본과 그 뒤의 이벤트를 읽어 월드 상태를 되살린다.
+
+use std::sync::Arc;
+
+use living_world_domain::time::GameTime;
+use living_world_protocol::{EventSeq, WorldEvent};
+use living_world_storage::{PersistedWorld, WorldStorage};
+
+use super::doc::restore;
+use super::errors::PersistError;
+use crate::world::constants::RESTORE_EVENT_COUNT;
+use crate::world::types::WorldState;
+
+/// 시작 결과: 월드 상태와, 저장본이 있었다면 그 시계 정보.
+#[derive(Debug)]
+pub struct Opened {
+    pub state: WorldState,
+    /// 저장소에 있던 저장본 (새 월드면 `None`).
+    pub saved: Option<SavedClock>,
+}
+
+/// 저장본의 시계 정보 (엔진이 시계 시작 시각과 따라잡기를 정한다).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SavedClock {
+    pub game_time: GameTime,
+    pub time_scale: f64,
+    pub clock_running: bool,
+    pub saved_at_ms: u64,
+}
+
+impl SavedClock {
+    fn of(saved: &PersistedWorld) -> SavedClock {
+        SavedClock {
+            game_time: GameTime(saved.game_time),
+            time_scale: saved.time_scale,
+            clock_running: saved.clock_running,
+            saved_at_ms: saved.saved_at_ms,
+        }
+    }
+}
+
+/// 저장본 + 그 뒤 이벤트로 `base`(같은 정적 월드로 새로 만든 상태)를 되살린다. 저장본이 없으면 `base` 그대로.
+///
+/// # Errors
+/// 저장소 오류나 깨진 저장본.
+pub async fn open(
+    storage: &Arc<dyn WorldStorage>,
+    world_id: &str,
+    base: WorldState,
+) -> Result<Opened, PersistError> {
+    let Some(saved) = storage.load(world_id).await? else {
+        return Ok(Opened {
+            state: base,
+            saved: None,
+        });
+    };
+    let mut events = storage.recent_events(world_id, RESTORE_EVENT_COUNT).await?;
+    // 저장본과 이벤트는 한 트랜잭션이라 보통 뒤 이벤트가 없다. 있으면(수동 복구 등) 이어 붙인다.
+    let after = events
+        .last()
+        .map_or(EventSeq(saved.last_seq), |event| event.seq);
+    events.extend(tail_after(storage, world_id, after).await?);
+    let state = restore(base, &saved, events)?;
+    Ok(Opened {
+        state,
+        saved: Some(SavedClock::of(&saved)),
+    })
+}
+
+async fn tail_after(
+    storage: &Arc<dyn WorldStorage>,
+    world_id: &str,
+    mut after: EventSeq,
+) -> Result<Vec<WorldEvent>, PersistError> {
+    let mut tail = Vec::new();
+    loop {
+        let page = storage
+            .events_after(world_id, after, RESTORE_EVENT_COUNT)
+            .await?;
+        let Some(last) = page.last() else {
+            return Ok(tail);
+        };
+        after = last.seq;
+        tail.extend(page);
+    }
+}

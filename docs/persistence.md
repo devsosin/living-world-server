@@ -1,0 +1,49 @@
+# 월드 영속 (PostgreSQL + SQLx)
+
+결정 D-001 A(소유자, 2026-12-14): 월드 상태는 `storage` 포트 뒤의 PostgreSQL 에 저장한다. 설계 근거는 workspace `docs/design/13`·`14`·`15`.
+
+## 구조
+
+| 위치 | 역할 |
+|---|---|
+| `crates/storage` | 포트 `WorldStorage`(load / commit / events_after / recent_events), PostgreSQL 어댑터 `PgStorage`, 시험용 `MemoryStorage`. SQL 은 이 crate 안에만 있다 |
+| `migrations/` | sqlx 마이그레이션 (`world_events` 추가 전용, `world_snapshots`, `scheduler_jobs`, `roamer_states`). 적용한 파일은 고치지 않고 새 번호를 더한다 |
+| `apps/world-engine/src/world/persist/` | 상태 ↔ 저장 문서(`doc.rs`), 쓰기 길(`persister.rs`), 시작 복원(`start.rs`) |
+| `apps/world-engine/src/boot.rs` | 시작 순서: 연결 → 마이그레이션 → 복원 → 시계 → 저장 태스크 → 수신 |
+
+## 쓰기
+
+월드 액터(단일 writer)가 작업 하나를 끝낼 때마다 `Persister::record` 가 새 이벤트와 저장본을 outbox 에 넣는다(비차단). 별도 태스크가 모아서 **한 트랜잭션**으로 쓴다: 이벤트(`ON CONFLICT DO NOTHING` 이라 재시도 안전) + 스냅샷 upsert + 예약 작업·배회 개체 상태 교체. 저장본은 최신 것만 남기고(coalesce) 이벤트는 순서대로 쌓는다. 응답은 쓰기를 기다리지 않는다(write-behind): 비정상 종료 때 마지막 묶음 하나를 잃을 수 있고, 정상 종료(SIGTERM·Ctrl-C)는 남은 것을 모두 쓴다. DB 가 오래 안 되면 대기 이벤트 `PERSIST_PENDING_EVENT_LIMIT` 를 넘는 오래된 것부터 버리고 오류 로그를 남긴다(상태는 저장본에 남는다).
+
+## 저장하는 것 / 안 하는 것
+
+- 저장: 캐릭터·부대·보류 포획·전술, 진행 중 이동(경로·출발 시각), 조우·쿨다운, 난수 상태(`rng`)·시드, 번호표(`last_*`), 보상·포획 장부, 예약 작업 큐(만기·등록 번호·종류), 배회 개체의 `respawn_at`, 시계(게임 시각·저장 시각·배율·흐름 여부), `state_version`·마지막 이벤트 `seq`, 최근 이벤트.
+- 저장 안 함: 정적 월드 데이터(지도·카탈로그·개체 정의 — 시작 때 코드에서 다시 만든다), 멱등 키 기록, 이동 서술 장부(`TravelLog`), 주변 갱신 장부(`NearbyBus`). 재시작 뒤 서술 빈도 제한이 새로 시작하고 같은 멱등 키가 다시 오면 새 요청으로 본다.
+- 진행 중이던 전투는 이어지지 않는다: 저장본에 전투를 담지 않고 그 조우도 버린다(시계는 멈춘 채로 저장).
+
+## 복원
+
+`load` 로 가장 최근 저장본을, `recent_events` 로 최근 이벤트를 읽어 이벤트 로그를 되살린다. 저장본 뒤에 이벤트가 더 있으면(수동 복구 등) 이어 붙인다. 저장본과 이벤트가 한 트랜잭션이라 보통은 없다. `state_version`·`seq` 는 저장본에서 이어진다.
+
+## 설정
+
+| 키 | 뜻 |
+|---|---|
+| `DATABASE_URL` | PostgreSQL 접속 URL. 없으면(또는 비면) 메모리 모드: 재시작하면 새 월드이고 기존 시험·play 구성이 그대로 돈다 |
+
+TLS 는 아직 켜지 않았다(로컬·내부망 가정). 운영 전에 sqlx 의 `tls-rustls` 기능을 더한다.
+
+## 로컬 개발
+
+```sh
+docker compose -f compose.dev.yml up -d                 # Postgres 16 (127.0.0.1:5432, 로컬 전용 고정 비밀번호)
+export DATABASE_URL=postgres://living_world:living_world_dev@127.0.0.1:5432/living_world
+WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine   # 시작 때 마이그레이션을 적용한다
+docker compose -f compose.dev.yml down -v               # 정리 (데이터 포함)
+```
+
+## 시험
+
+- `cargo test --workspace` — DB 없이 돈다(단위 시험 + `MemoryStorage` 로 한 재시작 시험). DB 시험은 `#[ignore]`.
+- `scripts/verify-db.sh` — 일회용 PostgreSQL 16 컨테이너(`verify-pg-*`)를 띄워 마이그레이션 적용 후 `--ignored` 시험을 돌리고 컨테이너를 지운다. docker 필요.
+- `scripts/verify.sh` — 전체 검증. docker 가 있으면 DB 시험까지, 없으면 "SKIPPING DB integration tests" 를 알리고 건너뛴다(요약에도 남는다).

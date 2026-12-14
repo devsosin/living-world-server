@@ -16,12 +16,6 @@ pub struct MemoryStorage {
     worlds: Mutex<HashMap<String, Record>>,
 }
 
-#[derive(Debug, Default)]
-struct Record {
-    events: BTreeMap<u64, WorldEvent>,
-    snapshot: Option<PersistedWorld>,
-}
-
 impl MemoryStorage {
     pub fn new() -> MemoryStorage {
         MemoryStorage::default()
@@ -96,6 +90,12 @@ impl WorldStorage for MemoryStorage {
         events.reverse();
         Ok(events)
     }
+}
+
+#[derive(Debug, Default)]
+struct Record {
+    events: BTreeMap<u64, WorldEvent>,
+    snapshot: Option<PersistedWorld>,
 }
 
 #[cfg(test)]

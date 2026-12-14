@@ -13,6 +13,25 @@ pub enum JobKind {
     EncounterCheck,
 }
 
+impl JobKind {
+    /// 저장용 이름.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            JobKind::MoveArrival => "move_arrival",
+            JobKind::EncounterCheck => "encounter_check",
+        }
+    }
+
+    /// 저장한 이름에서 되살린다 (모르는 이름이면 `None`).
+    pub fn parse(name: &str) -> Option<JobKind> {
+        match name {
+            "move_arrival" => Some(JobKind::MoveArrival),
+            "encounter_check" => Some(JobKind::EncounterCheck),
+            _ => None,
+        }
+    }
+}
+
 /// 완료 시각 순 작업 큐. 같은 시각이면 등록 순서다.
 #[derive(Debug, Default)]
 pub struct JobQueue {
@@ -48,6 +67,35 @@ impl JobQueue {
     /// 다음 완료 시각.
     pub fn next_due(&self) -> Option<GameTime> {
         self.jobs.first_key_value().map(|((due, _), _)| *due)
+    }
+
+    /// 대기 중인 작업을 처리 순서대로 `(만기, 등록 번호, 종류)` 로 (영속용).
+    pub fn entries(&self) -> Vec<(GameTime, u64, JobKind)> {
+        self.jobs
+            .iter()
+            .map(|(&(due, ordinal), &kind)| (due, ordinal, kind))
+            .collect()
+    }
+
+    /// 지금까지 등록한 작업 수 (다음 등록 번호의 바탕).
+    pub fn registered(&self) -> u64 {
+        self.registered
+    }
+
+    /// 저장한 작업과 등록 수로 큐를 되살린다.
+    pub fn restore(
+        entries: impl IntoIterator<Item = (GameTime, u64, JobKind)>,
+        registered: u64,
+    ) -> JobQueue {
+        let jobs: BTreeMap<_, _> = entries
+            .into_iter()
+            .map(|(due, ordinal, kind)| ((due, ordinal), kind))
+            .collect();
+        let registered = jobs
+            .keys()
+            .map(|&(_, ordinal)| ordinal)
+            .fold(registered, u64::max);
+        JobQueue { jobs, registered }
     }
 
     /// 대기 중인 작업 수.

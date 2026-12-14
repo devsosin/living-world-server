@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod battle;
+mod boot;
 pub mod clock;
 pub mod config;
 mod errors;
@@ -11,3 +12,4 @@ pub mod world;
 mod ws;
 
 pub use app::{AppState, router, run};
+pub use boot::{build, persisted};
