@@ -95,7 +95,7 @@ pub(super) fn temperament_of(id: &FactionId) -> Temperament {
 }
 
 /// 병력 1 명당 식량이 임계값 아래인가.
-fn food_low(faction: &Faction) -> bool {
+pub(super) fn food_low(faction: &Faction) -> bool {
     u64::from(faction.resources.food)
         < u64::from(faction.resources.troops) * u64::from(FOOD_PER_TROOP_LOW)
 }

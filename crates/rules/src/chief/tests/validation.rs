@@ -124,7 +124,13 @@ fn recruitment_is_clipped_to_the_cap_and_refused_at_it() {
 
 #[test]
 fn negotiation_eases_the_relation_one_step() {
-    let all = factions();
+    let mut all = factions();
+    // 배가 찬 약탈 세력만 협상을 받는다 (굶주리면 거절).
+    all.iter_mut()
+        .find(|f| f.id.0 == "redfang_orcs")
+        .unwrap()
+        .resources
+        .food = 1_000;
     let w = world(&all, 0, false);
     let kingdom = faction(&all, "arden_kingdom");
     let effect = validate(
@@ -156,4 +162,22 @@ fn actions_round_trip_as_json_for_ai_proposals() {
     let json = serde_json::to_string(&action).unwrap();
     assert_eq!(json, r#"{"action":"supply","kind":"food"}"#);
     assert_eq!(serde_json::from_str::<ChiefAction>(&json).unwrap(), action);
+}
+
+#[test]
+fn a_hungry_raider_refuses_to_negotiate() {
+    let all = factions();
+    let w = world(&all, 0, false);
+    let orcs = faction(&all, "redfang_orcs");
+    assert!(orcs.resources.food < orcs.resources.troops);
+    assert_eq!(
+        validate(
+            faction(&all, "arden_kingdom"),
+            &ChiefAction::Negotiate {
+                target: id("redfang_orcs")
+            },
+            &w
+        ),
+        Err(ChiefError::Refused)
+    );
 }

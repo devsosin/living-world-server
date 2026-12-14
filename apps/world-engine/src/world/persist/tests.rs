@@ -1,3 +1,4 @@
+mod scenario;
 mod war;
 
 use living_world_domain::EntityId;

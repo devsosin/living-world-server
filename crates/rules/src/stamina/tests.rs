@@ -30,3 +30,18 @@ fn run_time_until_empty_matches_the_drain() {
     let one = run_seconds_until_empty(stamina(1));
     assert!(stamina_after(stamina(1), Pace::Run, one).is_empty());
 }
+
+#[test]
+fn toggling_every_few_seconds_costs_the_same_as_running_the_whole_time() {
+    // 20초 달리고 20초 걷기를 반복해도 달린 시간만큼 줄어든다 (활동마다 소수를 버리면 비용이 0 이 된다).
+    let spans: Vec<_> = (0..90)
+        .flat_map(|_| [(Pace::Run, 20), (Pace::Walk, 20)])
+        .collect();
+    let toggled = stamina_over(stamina(100), spans);
+    // 달린 1800초 = 분당 2 × 30분 = 60 감소, 걸은 1800초 = 분당 1 × 30분 = 30 회복.
+    assert_eq!(toggled.current, 70);
+    assert_eq!(
+        stamina_over(stamina(100), [(Pace::Run, 600)]).current,
+        stamina_after(stamina(100), Pace::Run, 600).current
+    );
+}

@@ -36,6 +36,13 @@ pub(in crate::world) fn north() -> RegionId {
 pub(in crate::world) fn conflict_world(world_seed: u64) -> (WorldState, EventId) {
     let mut state = builtin_state().unwrap();
     state.world_seed = world_seed;
+    // 시작 병력 400 이 아니라 연쇄가 국경전에 이를 무렵(굶주림으로 줄어든) 오크 병력.
+    state
+        .politics
+        .faction_mut(&orcs())
+        .unwrap()
+        .resources
+        .troops = 330;
     state.jobs.cancel(JobKind::FactionTick);
     let id = start_event(
         &mut state,

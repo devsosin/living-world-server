@@ -11,7 +11,7 @@ pub const ATTACKER_COMMIT_PERCENT: u32 = 60;
 pub const ESCALATION_COMMIT_PERCENT: u32 = 5;
 pub const MAX_COMMIT_PERCENT: u32 = 80;
 /// 방어측 세력이 투입하는 병력 비율(%). 점령당할 영토의 경비병은 전부 따로 편성된다.
-pub const DEFENDER_COMMIT_PERCENT: u32 = 40;
+pub const DEFENDER_COMMIT_PERCENT: u32 = 28;
 
 /// 병종 편성 비율(%): 공격측은 기병이 많고 방어측은 궁병이 많다.
 pub const ATTACKER_SPLIT: [(UnitClass, u32); 3] = [
