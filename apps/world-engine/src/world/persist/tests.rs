@@ -1,0 +1,128 @@
+use living_world_domain::EntityId;
+use living_world_domain::time::GameTime;
+use living_world_protocol::{EventBody, EventSeq, StateVersion};
+use living_world_rules::battle::{BattleId, RewardLedger};
+use living_world_rules::capture::TameLedger;
+use living_world_rules::random::{RandomSource, SeededRandom};
+
+use super::doc::{capture, restore, same_state};
+use crate::clock::ClockReading;
+use crate::world::repository::{JobKind, builtin_state};
+use crate::world::types::WorldState;
+
+const NOW: ClockReading = ClockReading {
+    game_time: GameTime(5_000),
+    time_scale: 6.0,
+    server_time_ms: 123,
+};
+
+fn base() -> WorldState {
+    builtin_state().unwrap()
+}
+
+fn changed() -> WorldState {
+    let mut state = base();
+    state.state_version = StateVersion(9);
+    state.last_job = 4;
+    state.last_entity = 1_000_007;
+    state.rng = SeededRandom::new(99);
+    state.rng.next_unit();
+    state.jobs.schedule(GameTime(7_000), JobKind::MoveArrival);
+    state
+        .jobs
+        .schedule(GameTime(6_000), JobKind::EncounterCheck);
+    state.encounter_cooldown_until = Some(GameTime(8_000));
+    state.roamers[0].respawn_at = Some(GameTime(9_000));
+    state.events.append(
+        state.state_version,
+        "도착".into(),
+        EventBody::MoveCompleted {
+            location: None,
+            point: None,
+        },
+    );
+    state
+}
+
+#[test]
+fn capture_then_restore_gives_the_same_mutable_state() {
+    let state = changed();
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, state.events.since(EventSeq(0))).unwrap();
+    assert_eq!(restored.state_version, state.state_version);
+    assert_eq!(restored.last_job, 4);
+    assert_eq!(restored.last_entity, 1_000_007);
+    assert_eq!(
+        restored.encounter_cooldown_until,
+        state.encounter_cooldown_until
+    );
+    assert_eq!(restored.roamers, state.roamers);
+    assert_eq!(restored.jobs.entries(), state.jobs.entries());
+    assert_eq!(restored.jobs.registered(), state.jobs.registered());
+    assert_eq!(restored.events.last_seq(), state.events.last_seq());
+    let (mut a, mut b) = (state.rng.clone(), restored.rng);
+    assert_eq!(a.next_unit().to_bits(), b.next_unit().to_bits());
+}
+
+#[test]
+fn restored_jobs_pop_in_due_order() {
+    let state = changed();
+    let saved = capture(&state, NOW).unwrap();
+    let mut restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(
+        restored.jobs.pop_due(GameTime(10_000)),
+        Some((GameTime(0), JobKind::NearbyRefresh))
+    );
+    assert_eq!(
+        restored.jobs.pop_due(GameTime(10_000)),
+        Some((GameTime(6_000), JobKind::EncounterCheck))
+    );
+    assert_eq!(
+        restored.jobs.pop_due(GameTime(10_000)),
+        Some((GameTime(7_000), JobKind::MoveArrival))
+    );
+}
+
+#[test]
+fn ledgers_survive_the_round_trip() {
+    let mut state = base();
+    state.rewards = RewardLedger::from_paid([BattleId(3), BattleId(1)]);
+    state.tames = TameLedger::from_issued([EntityId(8)]);
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.rewards.paid(), [BattleId(1), BattleId(3)]);
+    assert_eq!(restored.tames.issued(), [EntityId(8)]);
+}
+
+#[test]
+fn a_battle_in_progress_is_dropped_and_the_clock_is_saved_as_stopped() {
+    let mut state = changed();
+    state.engaging = true;
+    let saved = capture(&state, NOW).unwrap();
+    assert!(!saved.clock_running);
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert!(restored.battle.is_none() && !restored.engaging && restored.encounter.is_none());
+}
+
+#[test]
+fn unknown_job_kind_is_corrupt_not_a_panic() {
+    let mut saved = capture(&changed(), NOW).unwrap();
+    saved.jobs[0].kind = "teleport".into();
+    assert!(restore(base(), &saved, Vec::new()).is_err());
+}
+
+#[test]
+fn same_state_ignores_the_clock_reading() {
+    let state = changed();
+    let first = capture(&state, NOW).unwrap();
+    let later = capture(
+        &state,
+        ClockReading {
+            game_time: GameTime(9_999),
+            server_time_ms: 777,
+            ..NOW
+        },
+    )
+    .unwrap();
+    assert!(same_state(&first, &later));
+}

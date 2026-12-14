@@ -1,0 +1,24 @@
+# 로컬 개발용 PostgreSQL (SRV-34). 비밀번호는 이 로컬 전용 고정값이다 — 운영에 쓰지 않는다.
+#   docker compose -f compose.dev.yml up -d
+#   export DATABASE_URL=postgres://living_world:living_world_dev@127.0.0.1:5432/living_world
+#   WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
+# 지우기(데이터 포함): docker compose -f compose.dev.yml down -v
+name: living-world-dev
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: living_world
+      POSTGRES_PASSWORD: living_world_dev
+      POSTGRES_DB: living_world
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U living_world -d living_world"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:

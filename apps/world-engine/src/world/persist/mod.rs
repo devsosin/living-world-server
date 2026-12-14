@@ -1,0 +1,13 @@
+//! 월드 영속: 상태 문서(`doc`), 쓰기 길(`persister`), 시작 복원(`start`). 저장소는 `storage` 포트 뒤에 있다.
+
+mod doc;
+mod errors;
+mod persister;
+mod start;
+
+pub use errors::PersistError;
+pub use persister::Persister;
+pub use start::{Opened, SavedClock, open};
+
+#[cfg(test)]
+mod tests;

@@ -3,6 +3,7 @@
 mod constants;
 mod errors;
 mod handler;
+mod persist;
 mod repository;
 mod scheduler;
 mod types;
@@ -15,6 +16,7 @@ use crate::app::AppState;
 
 pub use constants::DEV_WORLD_ID;
 pub use errors::WorldError;
+pub use persist::{Opened, PersistError, Persister, SavedClock, open};
 pub use repository::{EventLog, WorldStore, builtin_state, initial_state, playable_state};
 pub use scheduler::spawn as spawn_scheduler;
 pub use types::WorldState;

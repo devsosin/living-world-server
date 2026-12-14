@@ -44,6 +44,20 @@ pub struct RewardLedger {
 }
 
 impl RewardLedger {
+    /// 지급한 전투 ID (작은 것부터, 영속용).
+    pub fn paid(&self) -> Vec<BattleId> {
+        let mut ids: Vec<BattleId> = self.paid.iter().copied().collect();
+        ids.sort();
+        ids
+    }
+
+    /// 저장한 전투 ID 로 장부를 되살린다.
+    pub fn from_paid(ids: impl IntoIterator<Item = BattleId>) -> RewardLedger {
+        RewardLedger {
+            paid: ids.into_iter().collect(),
+        }
+    }
+
     /// 승리 결과면 처음 한 번만 보상을 돌려준다.
     pub fn claim(&mut self, battle_id: BattleId, outcome: &BattleOutcome) -> Option<BattleReward> {
         let BattleOutcome::Victory(reward) = outcome else {

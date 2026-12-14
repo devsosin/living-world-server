@@ -26,6 +26,20 @@ pub struct TameLedger {
 }
 
 impl TameLedger {
+    /// 지급한 개체 ID (영속용, 작은 것부터).
+    pub fn issued(&self) -> Vec<EntityId> {
+        let mut ids: Vec<EntityId> = self.issued.iter().copied().collect();
+        ids.sort_by_key(|id| id.0);
+        ids
+    }
+
+    /// 저장한 개체 ID 로 장부를 되살린다.
+    pub fn from_issued(ids: impl IntoIterator<Item = EntityId>) -> TameLedger {
+        TameLedger {
+            issued: ids.into_iter().collect(),
+        }
+    }
+
     /// 처음 지급이면 `true`. 같은 개체를 다시 청구하면 `false`.
     pub fn claim(&mut self, monster: &TamedMonster) -> bool {
         self.issued.insert(monster.id)

@@ -1,21 +1,14 @@
-//! 저장소: DB, outbox, 작업 큐. (아직 DB 코드 없음)
+//! 저장소: 포트(`WorldStorage`)와 구현 — PostgreSQL + SQLx 어댑터, 시험용 메모리 구현.
+//! SQL 은 이 crate 안에만 있고 domain·rules 는 SQL 을 모른다.
 
-use living_world_protocol::JobId;
+mod error;
+mod memory;
+mod model;
+mod port;
+mod postgres;
 
-/// 저장소 계층 오류.
-#[derive(Debug, thiserror::Error)]
-pub enum StorageError {
-    #[error("작업을 찾을 수 없습니다: {0:?}")]
-    JobNotFound(JobId),
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn error_message_is_korean() {
-        let e = StorageError::JobNotFound(JobId(3));
-        assert!(e.to_string().contains("작업을 찾을 수 없습니다"));
-    }
-}
+pub use error::StorageError;
+pub use memory::MemoryStorage;
+pub use model::{JobRecord, PersistedWorld, RoamerRecord};
+pub use port::WorldStorage;
+pub use postgres::PgStorage;
