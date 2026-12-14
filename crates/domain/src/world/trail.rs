@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::errors::WorldError;
 use super::types::StaticWorld;
 use super::validate::ensure_unique;
-use crate::ids::TrailId;
+use crate::ids::{LocationId, TrailId};
 use crate::map::MapPoint;
 use crate::roamer::{RoamerAnchor, RoamerKind};
 
@@ -20,6 +20,8 @@ const FIRST_WAYPOINT_MAX_KM: f64 = 4.0;
 pub struct Trail {
     pub id: TrailId,
     pub waypoints: Vec<MapPoint>,
+    /// 체인을 끝까지 따라가면 드러나는 숨은 장소.
+    pub hidden_location: LocationId,
 }
 
 impl StaticWorld {

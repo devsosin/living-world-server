@@ -24,6 +24,7 @@ impl StaticWorld {
         self.validate_politics()?;
         self.validate_roamers()?;
         self.validate_trails()?;
+        self.validate_dungeons()?;
         self.validate_character()
     }
 

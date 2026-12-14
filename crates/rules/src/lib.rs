@@ -6,6 +6,7 @@ pub mod battle;
 pub mod capture;
 pub mod chief;
 pub mod class;
+pub mod dungeon;
 pub mod events;
 pub mod item;
 pub mod loot;

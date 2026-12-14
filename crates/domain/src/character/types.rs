@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::dungeon_run::{DungeonCooldown, DungeonRun};
 use super::job::Job;
 use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::stamina::Stamina;
@@ -52,6 +53,12 @@ pub struct Character {
     /// 흔적 체인 진행 (캐릭터별, design/22). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trail_progress: Vec<TrailProgress>,
+    /// 진행 중이거나 막 끝난 던전 런 (design/22). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dungeon_run: Option<DungeonRun>,
+    /// 클리어한 던전의 재입장 쿨다운.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dungeon_cooldowns: Vec<DungeonCooldown>,
     /// 착용 장비 4칸. 옛 저장본에는 없어 빈 장비로 읽는다.
     #[serde(default, skip_serializing_if = "Equipment::is_empty")]
     pub equipment: Equipment,

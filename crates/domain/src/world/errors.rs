@@ -40,6 +40,8 @@ pub enum WorldError {
     InvalidDrops(String),
     #[error("상점 데이터가 올바르지 않다: {0}")]
     InvalidShop(String),
+    #[error("던전·숨은 장소가 올바르지 않다: {0}")]
+    InvalidDungeon(String),
     #[error("흔적 체인이 올바르지 않다: {0}")]
     InvalidTrail(String),
     #[error("외교 데이터가 올바르지 않다: {0}")]
