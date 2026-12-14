@@ -1,6 +1,6 @@
 //! 뉴스 한 줄: 해라체 과거형, 구체적이고 상태에 근거한 문장 (조사는 받침으로 고른다).
 
-use living_world_domain::event::{EventOutcome, WorldEvent};
+use living_world_domain::event::{ContributionKind, EventOutcome, WorldEvent, template};
 use living_world_domain::faction::Faction;
 use living_world_domain::ids::{FactionId, RegionId};
 use living_world_domain::map::Region;
@@ -166,4 +166,30 @@ pub(super) fn supplied(names: Names<'_>, event: &WorldEvent, food: u32) -> Strin
         attach(&who, i_ga),
         names.region(&event.region)
     )
+}
+
+/// 플레이어의 기여가 사건을 밀었다는 뉴스: 사건 이름·누적 진행도에 근거한다.
+pub(super) fn contributed(
+    names: Names<'_>,
+    event: &WorldEvent,
+    kind: ContributionKind,
+    amount: u32,
+) -> String {
+    let region = names.region(&event.region);
+    let title = template(&event.template.0).map_or(event.template.0.as_str(), |t| t.title);
+    let percent = (event.progress_ratio() * 100.0) as u32;
+    match kind {
+        ContributionKind::Supply => {
+            format!("{region}에 식량 {amount}가량이 전해져 {title} 해결이 {percent}%에 이르렀다.")
+        }
+        ContributionKind::Scout => {
+            format!(
+                "{} 살핀 정찰 보고가 들어와 {title} 해결이 {percent}%에 이르렀다.",
+                attach(&region, eul_reul)
+            )
+        }
+        ContributionKind::Hunt => {
+            format!("{region}에서 적이 격퇴되어 {title} 해결이 {percent}%에 이르렀다.")
+        }
+    }
 }

@@ -6,11 +6,13 @@ mod decision;
 mod economy;
 mod effects;
 mod lifecycle;
+mod participation;
 mod state;
 mod text;
 mod tick;
 mod view;
 
+pub(in crate::world) use participation::{ContributeError, any_open, contribute_event, hunt};
 pub use state::Politics;
 pub use tick::TICK_SECONDS;
 pub(in crate::world) use tick::run as tick;

@@ -219,3 +219,53 @@ fn with_a_full_army_tamed_monsters_wait_and_the_fourth_pushes_out_the_oldest() {
         "네 마리 모두 보류로 들어가고 가장 오래된 한 마리가 밀려난다"
     );
 }
+
+#[test]
+fn a_won_battle_in_the_event_region_counts_once_as_a_hunt() {
+    use living_world_domain::time::GameTime;
+
+    use super::fixture::START;
+    use crate::world::faction::{TICK_SECONDS, tick};
+    use crate::world::usecase::battle::conclude;
+
+    let mut state = world("orc_scout");
+    state.character.position = Position::AtNode {
+        location: LocationId::new("marsh_hamlet"),
+    };
+    let now = GameTime(START + TICK_SECONDS);
+    // 첫 틱이 남부 늪지에 몬스터 급증 사건을 연다.
+    tick(&mut state, now);
+    let report = fight(&mut state, &[]);
+    assert!(matches!(report.end.result, BattleResult::Victory { .. }));
+    conclude(&mut state, now, report.end.clone(), |s| apply(s, &report));
+    let surge = state
+        .politics
+        .events
+        .iter()
+        .find(|e| e.template.0 == "monster_surge")
+        .unwrap();
+    assert_eq!(surge.contributed_by(state.character.id), 1);
+    assert_eq!(surge.progress, 40);
+}
+
+#[test]
+fn a_won_battle_elsewhere_does_not_touch_events() {
+    use living_world_domain::time::GameTime;
+
+    use super::fixture::START;
+    use crate::world::faction::{TICK_SECONDS, tick};
+    use crate::world::usecase::battle::conclude;
+
+    let mut state = world("orc_scout");
+    let now = GameTime(START + TICK_SECONDS);
+    tick(&mut state, now);
+    let report = fight(&mut state, &[]);
+    conclude(&mut state, now, report.end.clone(), |s| apply(s, &report));
+    assert!(
+        state
+            .politics
+            .events
+            .iter()
+            .all(|e| e.progress == 0 || e.contributions.iter().all(|c| c.contributor.0 == 0))
+    );
+}

@@ -1,0 +1,7 @@
+{
+  "action_id": "contribute_event",
+  "target_id": "evt_2",
+  "kind": "scout",
+  "expected_state_version": 1262,
+  "idempotency_key": "contrib-2"
+}
