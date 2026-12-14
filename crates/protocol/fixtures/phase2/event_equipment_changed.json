@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "철검을 장비했다.",
+  "kind": "equipment_changed",
+  "payload": { "slot": "weapon", "from": "worn_sword", "to": "iron_sword" }
+}

@@ -1,0 +1,6 @@
+{
+  "action_id": "use_item",
+  "target_id": "health_potion",
+  "expected_state_version": 1300,
+  "idempotency_key": "use_item-1"
+}

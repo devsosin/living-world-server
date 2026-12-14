@@ -1,0 +1,6 @@
+{
+  "action_id": "recruit_mercenary",
+  "target_id": "shield_soldier",
+  "expected_state_version": 1300,
+  "idempotency_key": "recruit_mercenary-1"
+}

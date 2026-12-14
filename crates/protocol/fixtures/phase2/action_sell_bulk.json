@@ -1,0 +1,6 @@
+{
+  "action_id": "sell_bulk",
+  "filter": "materials",
+  "expected_state_version": 1300,
+  "idempotency_key": "sell_bulk-1"
+}

@@ -1,0 +1,5 @@
+{
+  "action_id": "leave_dungeon",
+  "expected_state_version": 1300,
+  "idempotency_key": "leave_dungeon-1"
+}

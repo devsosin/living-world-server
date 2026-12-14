@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "폐광을 정복했다.",
+  "kind": "dungeon_cleared",
+  "payload": { "dungeon_id": "abandoned_mine", "rewards": [ { "item": "miner_pick", "count": 1 } ] }
+}

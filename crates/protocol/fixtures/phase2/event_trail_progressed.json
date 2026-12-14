@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "단서를 하나 모았다.",
+  "kind": "trail_progressed",
+  "payload": { "trail_id": "swamp_cave_trail", "clues": 1, "needed": 3, "hint": { "bearing": "ne", "distance_km": 4.0 } }
+}

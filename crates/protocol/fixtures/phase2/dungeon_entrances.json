@@ -1,0 +1,4 @@
+[
+  { "dungeon_id": "abandoned_mine", "name": "폐광", "recommended_level": 2 },
+  { "dungeon_id": "swamp_cave", "name": "늪지 동굴", "recommended_level": 3, "cooldown_until_seconds": 172800 }
+]

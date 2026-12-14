@@ -1,0 +1,14 @@
+{
+  "units": [
+    {
+      "id": 7, "name": "방패병", "kind": { "type": "mercenary" },
+      "stats": { "max_hp": 80, "max_mp": 0, "attack": 6, "defense": 8, "accuracy": 4, "evasion": 2 },
+      "hp": 80, "status": "ready", "morale": 55, "wage": 8
+    }
+  ],
+  "slots_cap": 4,
+  "upkeep_preview": {
+    "wage_total": 8, "food_needed": 1, "gold": 5, "food": 0,
+    "shortfall": { "wage": 3, "food": 1 }
+  }
+}

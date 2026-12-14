@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "DUNGEON_COOLDOWN",
+  "message": "이 던전은 아직 다시 들어갈 수 없다.",
+  "state_version": 1300
+}

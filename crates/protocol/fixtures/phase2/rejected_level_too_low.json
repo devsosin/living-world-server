@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "LEVEL_TOO_LOW",
+  "message": "레벨 5 이상이어야 착용할 수 있다.",
+  "state_version": 1300
+}

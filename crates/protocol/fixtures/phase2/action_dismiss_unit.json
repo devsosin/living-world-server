@@ -1,0 +1,6 @@
+{
+  "action_id": "dismiss_unit",
+  "target_id": "7",
+  "expected_state_version": 1300,
+  "idempotency_key": "dismiss_unit-1"
+}

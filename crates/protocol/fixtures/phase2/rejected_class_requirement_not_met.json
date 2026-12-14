@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "CLASS_REQUIREMENT_NOT_MET",
+  "message": "전직 요건을 채우지 못했다.",
+  "state_version": 1300
+}

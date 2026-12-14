@@ -1,17 +1,22 @@
 //! 스냅샷 본문.
 
-use living_world_domain::character::Character;
 use living_world_domain::map::GameMap;
-use living_world_domain::unit::{Army, PendingTamed, Tactic};
+use living_world_domain::unit::{PendingTamed, Tactic};
 use serde::{Deserialize, Serialize};
 
+use super::catalog::Catalog;
+use super::character::CharacterView;
 use super::clock::WorldClock;
 use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
 use crate::action::ActionId;
+use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
+use crate::item::PendingLoot;
 use crate::pause::PausedMove;
 use crate::rest::RestView;
+use crate::squad::ArmyView;
+use crate::trade::{ShopView, TavernView};
 use crate::version::{EventSeq, StateVersion};
 use crate::world::WorldView;
 
@@ -23,8 +28,8 @@ pub struct Snapshot {
     pub state_version: StateVersion,
     pub clock: WorldClock,
     pub map: GameMap,
-    pub character: Character,
-    pub army: Army,
+    pub character: CharacterView,
+    pub army: ArmyView,
     /// 슬롯이 없어 편입을 기다리는 포획 개체. 없으면 빈 목록.
     #[serde(default)]
     pub pending_tamed: PendingTamed,
@@ -48,4 +53,25 @@ pub struct Snapshot {
     /// 전투 뒤 멈춰 선택을 기다리는 이동. 없으면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused_move: Option<PausedMove>,
+    /// PHASE 2 정의 묶음(아이템·발견한 스킬). 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog: Option<Catalog>,
+    /// 가방이 가득 차 보류된 전리품 (최대 5). 없으면 빈 목록.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pending_loot: Vec<PendingLoot>,
+    /// 발견한 숨은 장소와 진행 중인 흔적 체인.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub places: Option<PlacesView>,
+    /// 던전 중이면 런 상태. 아니면 생략(`null`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dungeon: Option<DungeonView>,
+    /// 지금 위치가 던전 입구일 때만.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dungeon_entrances: Vec<DungeonEntrance>,
+    /// 상점이 있는 정착지에 정지해 있을 때만.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shop: Option<ShopView>,
+    /// 주점이 있는 정착지에 정지해 있을 때만.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tavern: Option<TavernView>,
 }

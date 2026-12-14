@@ -1,0 +1,12 @@
+{
+  "dungeon_id": "abandoned_mine",
+  "name": "폐광",
+  "status": "active",
+  "current_room": { "id": "room_2", "kind": "trap", "text": "바닥에 가는 줄이 걸려 있다." },
+  "next_choices": [
+    { "room_id": "room_3a", "kind": "unknown", "label": "왼쪽 갱도: 희미한 기척" },
+    { "room_id": "room_3b", "kind": "unknown", "label": "오른쪽 갱도: 물소리" }
+  ],
+  "cleared_rooms": ["room_1"],
+  "rest_used": false
+}

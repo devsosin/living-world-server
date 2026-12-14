@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{Snapshot, WorldClock};
+use living_world_protocol::{ArmyView, CharacterView, Snapshot, WorldClock};
 
 use super::settle::settle_due;
 use super::{nearby, recovery, rest, resume, view};
@@ -37,8 +37,8 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
             server_time_ms: now.server_time_ms,
         },
         map: state.map.clone(),
-        character: recovery::character_at(state, now.game_time),
-        army: recovery::army_at(state, now.game_time),
+        character: CharacterView::from(&recovery::character_at(state, now.game_time)),
+        army: ArmyView::from(&recovery::army_at(state, now.game_time)),
         pending_tamed: state.pending.clone(),
         tactic: state.tactic,
         movement: view::movement_view(state, now.game_time),
@@ -48,5 +48,12 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         nearby: nearby::view(state, now.game_time),
         rest: rest::view(state),
         paused_move: resume::paused_view(state),
+        catalog: None,
+        pending_loot: Vec::new(),
+        places: None,
+        dungeon: None,
+        dungeon_entrances: Vec::new(),
+        shop: None,
+        tavern: None,
     }
 }

@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "늑대 가죽 2개를 얻었다.",
+  "kind": "item_gained",
+  "payload": { "item": "wolf_pelt", "count": 2, "source": "battle" }
+}

@@ -30,4 +30,42 @@ pub enum ActionId {
     SetMoveMode,
     /// 대상 없음. 전투 뒤 멈춘 이동(`paused_move`)을 이어 간다. 멈춘 이동이 없으면 `INVALID_ACTION`. 응답은 `move_to_point` 와 같다.
     ResumeMove,
+    /// `target_id` = 가방의 장비 아이템, 선택 `slot`(장신구만: `accessory_1`·`accessory_2`). 교체한 장비는 가방으로 돌아간다.
+    EquipItem,
+    /// `slot` = 벗을 칸. 가방이 가득 차면 `BAG_FULL`.
+    UnequipItem,
+    /// `target_id` = 소모품. 전투 밖에서만.
+    UseItem,
+    /// `target_id` = 가방의 아이템, `count`.
+    DiscardItem,
+    /// `target_id` = `pending_loot` 항목의 아이템 ID. 칸이 없으면 `BAG_FULL`.
+    ClaimLoot,
+    /// `target_id` = 시작 무기 ID(`character.starting_weapon_options[].item`). 한 번만, 직업은 정하지 않는다(D-029 정정).
+    ChooseStartingWeapon,
+    /// `target_id` = 기본 직업 ID(`character.class_options[].job`). `adventurer` 에서 한 번만, 요건을 채운 후보만 나온다.
+    ChooseClass,
+    /// `target_id` = 직업 ID(`character.class_options[].job`). 직업을 고른 뒤의 전직, 요건을 채운 후보만 나온다.
+    AdvanceClass,
+    /// `target_id` = `nearby.entries[].id`(흔적).
+    InvestigateSign,
+    /// `target_id` = 던전 ID(`dungeon_entrances[].dungeon_id`).
+    EnterDungeon,
+    /// `target_id` = 방 ID(`dungeon.next_choices[].room_id`).
+    ChooseRoom,
+    /// `choice` = `attempt` | `ignore`.
+    ResolveTrap,
+    /// 대상 없음. 휴식 방을 1회 쓴다.
+    UseRestRoom,
+    /// 대상 없음. 던전을 포기한다.
+    LeaveDungeon,
+    /// `target_id` = 상점 재고 아이템, `count`.
+    BuyItem,
+    /// `target_id` = 가방의 아이템, `count`.
+    SellItem,
+    /// `filter` = `materials`.
+    SellBulk,
+    /// `target_id` = 주점 후보 ID.
+    RecruitMercenary,
+    /// `target_id` = 용병 유닛 개체 ID(문자열).
+    DismissUnit,
 }

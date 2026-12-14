@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "정찰이 더 익숙해졌다.",
+  "kind": "skill_mastery_up",
+  "payload": { "skill": "scouting", "level": 2 }
+}

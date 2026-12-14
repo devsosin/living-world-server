@@ -1,0 +1,18 @@
+{
+  "id": 1,
+  "name": "리안",
+  "job": "scout",
+  "level": 5,
+  "exp": 800,
+  "hp": 100,
+  "mp": 40,
+  "stats": { "max_hp": 101, "max_mp": 44, "attack": 15, "defense": 7, "accuracy": 12, "evasion": 14 },
+  "gold": 300,
+  "food": 10,
+  "taming": 0,
+  "position": { "type": "at_node", "location": "gate" },
+  "skills": ["scouting", "trade_sense"],
+  "inventory": { "capacity": 24, "stacks": [] },
+  "starting_weapon_chosen": true,
+  "class_options": [{ "job": "merchant" }]
+}
