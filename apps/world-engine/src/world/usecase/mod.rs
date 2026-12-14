@@ -27,6 +27,7 @@ mod recovery;
 mod rest;
 mod resume;
 pub(in crate::world) mod settle;
+mod shop;
 mod skill_text;
 mod skills;
 mod snapshot;

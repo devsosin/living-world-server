@@ -56,6 +56,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             skills: world.skills,
             items: world.items,
             drop_tables: world.drop_tables,
+            shops: world.shops,
         },
         politics: Politics::new(world.factions, world.territories, RNG_SEED),
         last_entity: INITIAL_ENTITY_ID,
@@ -76,6 +77,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         vitals_mark: world.start_time,
         approach: None,
         contact: None,
+        last_trade: None,
     }
 }
 

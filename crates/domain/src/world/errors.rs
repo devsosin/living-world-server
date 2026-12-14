@@ -38,6 +38,8 @@ pub enum WorldError {
     InvalidRoamer(&'static str),
     #[error("드롭 테이블이 올바르지 않다: {0}")]
     InvalidDrops(String),
+    #[error("상점 데이터가 올바르지 않다: {0}")]
+    InvalidShop(String),
     #[error("외교 데이터가 올바르지 않다: {0}")]
     InvalidDiplomacy(String),
 }

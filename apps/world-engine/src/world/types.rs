@@ -89,6 +89,8 @@ pub struct WorldState {
     pub approach: Option<RoamerId>,
     /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).
     pub contact: Option<RoamerId>,
+    /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
+    pub last_trade: Option<String>,
     /// 접속이 모두 끊긴 때의 표식 (재접속 요약용, 저장하지 않는다).
     pub away: Option<AwayMark>,
 }

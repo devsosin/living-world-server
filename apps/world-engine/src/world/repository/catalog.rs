@@ -2,7 +2,7 @@
 
 use living_world_domain::character::Skill;
 use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
-use living_world_domain::item::{DropTable, Item};
+use living_world_domain::item::{DropTable, Item, Shop};
 use living_world_domain::monster::{EncounterTable, MonsterSpecies};
 
 /// 시작 때 정해지고 바뀌지 않는 목록.
@@ -16,6 +16,8 @@ pub struct Catalog {
     pub items: Vec<Item>,
     /// 몬스터 종별 드롭 테이블.
     pub drop_tables: Vec<DropTable>,
+    /// 정착지 상점 (design/23).
+    pub shops: Vec<Shop>,
 }
 
 impl Catalog {

@@ -152,6 +152,24 @@ pub(super) fn loot_claimed(name: &str, count: u32) -> String {
     format!("두고 온 {} {count}개를 가져왔다.", attach(name, eul_reul))
 }
 
+/// 상점에서 샀다.
+pub(super) fn item_bought(name: &str, count: u32, gold: u64) -> String {
+    format!("{} {count}개를 {gold}골드에 샀다.", attach(name, eul_reul))
+}
+
+/// 상점에 팔았다.
+pub(super) fn item_sold(name: &str, count: u32, gold: u64) -> String {
+    format!(
+        "{} {count}개를 팔아 {gold}골드를 받았다.",
+        attach(name, eul_reul)
+    )
+}
+
+/// 재료를 한꺼번에 팔았다.
+pub(super) fn materials_sold(gold: u64) -> String {
+    format!("재료를 모두 팔아 {gold}골드를 받았다.")
+}
+
 #[cfg(test)]
 mod tests {
     use living_world_domain::EntityId;

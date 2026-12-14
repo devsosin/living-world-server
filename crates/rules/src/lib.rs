@@ -17,6 +17,7 @@ pub mod recovery;
 pub mod skill;
 pub mod stamina;
 pub mod state;
+pub mod trade;
 pub mod war;
 
 pub use living_world_domain::EntityId;

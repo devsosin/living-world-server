@@ -13,8 +13,8 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, bag, contribute, encounter, growth, mode, moves, nearby, recovery, rest, resume, stamina,
-    travel_log, view,
+    army, bag, contribute, encounter, growth, mode, moves, nearby, recovery, rest, resume, shop,
+    stamina, travel_log, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -89,6 +89,7 @@ pub(super) fn apply(
         ActionId::ContributeEvent => Some(contribute::apply(state, now, request)),
         ActionId::Rest => Some(rest::apply(state, now)),
         action if bag::handles(action) => Some(bag::apply(state, now, request)),
+        action if shop::handles(action) => Some(shop::apply(state, now, request)),
         action if growth::handles(action) => Some(growth::apply(state, now, request)),
         _ => None,
     };

@@ -4,6 +4,7 @@ mod constants;
 mod drops;
 mod equipment;
 mod inventory;
+mod shop;
 mod types;
 mod validate;
 
@@ -13,6 +14,7 @@ pub use constants::{
 pub use drops::{DropEntry, DropTable, PENDING_LOOT_LIMIT, PendingLoot};
 pub use equipment::Equipment;
 pub use inventory::{Inventory, InventoryError};
+pub use shop::{Shop, ShopEntry};
 pub use types::{
     EquipSlot, Item, ItemEffect, ItemKind, ItemRarity, ItemSlot, ItemStack, StatBonus, WeaponType,
 };
