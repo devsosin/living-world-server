@@ -1,7 +1,7 @@
 {
   "seq": 212,
   "state_version": 1402,
-  "text": "자리를 비운 동안 게임 시간으로 5시간 30분이 흘렀다. 중요한 일 3건: 레벨이 올랐다.",
+  "text": "자리를 비운 동안 게임 시간으로 5시간 30분이 흘렀다. 중요한 일 3건.",
   "kind": "catch_up_completed",
   "payload": {
     "reason": "restart",

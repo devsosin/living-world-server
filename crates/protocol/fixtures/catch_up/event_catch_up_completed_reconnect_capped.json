@@ -1,7 +1,7 @@
 {
   "seq": 340,
   "state_version": 1530,
-  "text": "자리를 비운 동안 게임 시간으로 2시간이 흘렀다. 중요한 일 5건: 영토가 바뀌었다.",
+  "text": "자리를 비운 동안 게임 시간으로 2시간이 흘렀다. 중요한 일 7건.",
   "kind": "catch_up_completed",
   "payload": {
     "reason": "reconnect",
