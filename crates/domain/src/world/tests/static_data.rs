@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::*;
 use crate::character::{SkillKind, exp_for_level};
 use crate::ids::{EncounterTableId, LocationId, RouteId, SkillId};
@@ -91,6 +93,36 @@ fn character_has_fireball_with_mp_12_and_no_capture_tool() {
     assert_eq!(fireball.kind, SkillKind::Active { mp_cost: 12 });
     assert!(world.character.skills.contains(&fireball.id));
     assert!(world.items.iter().all(|i| !i.id.0.contains("capture")));
+}
+
+/// 정적 데이터·드롭표·시작 소지품이 참조하는 아이템 id 는 모두 카탈로그에 있어야 하고,
+/// 이미 저장 월드에 남아 있을 수 있는 PHASE 1 id(`healing_herb`)도 풀려야 한다 (SRV-101).
+#[test]
+fn every_referenced_item_id_resolves_in_the_catalog() {
+    let world = world();
+    let known: HashSet<_> = world.items.iter().map(|i| &i.id).collect();
+    let referenced = world
+        .character
+        .inventory
+        .stacks
+        .iter()
+        .map(|s| &s.item)
+        .chain(world.character.equipment.worn())
+        .chain(
+            world
+                .drop_tables
+                .iter()
+                .flat_map(|t| t.entries.iter().map(|e| &e.item)),
+        );
+    for id in referenced {
+        assert!(known.contains(id), "카탈로그에 없는 아이템 id: {}", id.0);
+    }
+    let herb = world
+        .items
+        .iter()
+        .find(|i| i.id.0 == "healing_herb")
+        .unwrap();
+    assert!(herb.usable());
 }
 
 #[test]
