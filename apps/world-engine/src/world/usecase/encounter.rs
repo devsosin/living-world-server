@@ -7,12 +7,13 @@ use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{Encounter, EncounterSource, EventBody, StateVersion};
 use living_world_rules::movement::{
     Checkpoint, Travel, TravelKind, arrival_checkpoint, cancel, in_cooldown, next_checkpoint,
-    roll_encounter,
+    roll_encounter_with,
 };
 use living_world_rules::random::RandomSource;
 
 use super::contact::{self, Contact};
 use super::{engage, nearby, text, travel_log};
+use crate::world::faction::danger_bonuses;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
@@ -87,7 +88,8 @@ fn ambush(state: &mut WorldState, travel: &Travel, checkpoint: &Checkpoint) -> O
     if in_cooldown(state.encounter_cooldown_until, checkpoint.at) {
         return None;
     }
-    let table = roll_encounter(&state.map, travel, checkpoint, &mut state.rng)?;
+    let bonuses = danger_bonuses(&state.politics);
+    let table = roll_encounter_with(&state.map, travel, checkpoint, &bonuses, &mut state.rng)?;
     let encounter = draw_encounter(state, &table)?;
     Some(Contact {
         encounter,

@@ -24,6 +24,7 @@ use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::EventLog;
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
+use crate::world::war::ActiveWar;
 
 /// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
 #[derive(Debug, Serialize, Deserialize)]
@@ -52,6 +53,9 @@ struct StateDoc {
     last_event: u64,
     #[serde(default)]
     politics_rng: Option<u64>,
+    /// 진행 중인 국경전 (SRV-41): 단계·전선·분대 병력·다음 만기. 옛 저장본에는 없다 (전쟁 없음).
+    #[serde(default)]
+    wars: Vec<ActiveWar>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -87,6 +91,7 @@ pub(super) fn capture(
             .map(|(id, seed)| (id.0, seed)),
         last_event: state.politics.last_event,
         politics_rng: Some(state.politics.rng.state()),
+        wars: state.politics.wars.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -225,6 +230,7 @@ pub(super) fn restore(
         base.politics.territories = undocs::<Territory>(&saved.territories)?;
         base.politics.events = undocs::<Incident>(&saved.incidents)?;
         base.politics.last_event = doc.last_event;
+        base.politics.wars = doc.wars;
     }
     if let Some(rng) = doc.politics_rng {
         base.politics.rng = SeededRandom::from_state(rng);

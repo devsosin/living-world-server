@@ -4,7 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::event::{EventOutcome, EventState};
 use living_world_domain::ids::{EventId, FactionId, LocationId, RegionId};
 use living_world_domain::time::{GameTime, Position};
-use living_world_protocol::EventBody;
+use living_world_protocol::{EventBody, WarStatus};
 
 use super::*;
 use crate::world::faction::{contribute_event, hunt};
@@ -76,44 +76,33 @@ fn hunting_the_scouts_ends_the_chain_before_the_attack() {
 }
 
 #[test]
-fn enough_hunting_at_the_border_war_holds_the_defense() {
+fn hunting_at_the_border_war_boosts_the_defense_but_the_war_decides() {
     let mut state = world();
     let (id, now) = until_active(&mut state, "orc_border_conflict");
     stand_at(&mut state, "north_forest");
     for _ in 0..10 {
         hunt(&mut state, now);
     }
+    // 기여만으로는 사건이 닫히지 않는다 (전쟁 결과가 닫는다).
+    assert_eq!(outcome_of(&state, &id), None);
+    assert_eq!(state.politics.wars.len(), 1);
+    tick(&mut state, GameTime(now.0 + 48 * 3600));
     assert_eq!(outcome_of(&state, &id), Some(EventOutcome::Success));
     let north = state
         .politics
         .territory(&RegionId::new("north_woods"))
         .unwrap();
     assert_eq!(north.controller, FactionId::new("arden_kingdom"));
-    let line = logged(&state)
-        .into_iter()
-        .map(|e| e.text)
-        .find(|t| t.contains("방어에 성공"))
-        .unwrap();
-    assert_eq!(line, "아르덴 왕국이 북쪽 숲 지대의 방어에 성공했다.");
-}
-
-#[test]
-fn middling_help_at_the_border_war_ends_in_a_truce() {
-    let mut state = world();
-    let (id, now) = until_active(&mut state, "orc_border_conflict");
-    stand_at(&mut state, "north_forest");
-    // 점수 기준(진행도 % - 악화 × 10 ≥ 40)을 넘기되 목표(400)에는 못 미치게.
-    for _ in 0..8 {
-        hunt(&mut state, now);
-    }
-    let deadline = state.politics.event(&id).unwrap().deadline;
-    tick(&mut state, GameTime(deadline.0 + TICK_SECONDS));
-    assert_eq!(outcome_of(&state, &id), Some(EventOutcome::Expired));
-    let north = state
-        .politics
-        .territory(&RegionId::new("north_woods"))
-        .unwrap();
-    assert_eq!(north.controller, FactionId::new("arden_kingdom"));
+    let ended = logged(&state).into_iter().find(|e| {
+        matches!(
+            e.body,
+            EventBody::WarReport {
+                status: WarStatus::Ended,
+                ..
+            }
+        )
+    });
+    assert!(ended.unwrap().text.contains("지켜 냈다"));
 }
 
 #[test]

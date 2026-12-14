@@ -6,6 +6,7 @@ mod arrival;
 mod checkpoints;
 mod contact;
 mod contribute;
+mod danger;
 mod fixture;
 mod interrupted;
 mod nearby;

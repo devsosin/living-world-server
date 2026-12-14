@@ -8,17 +8,20 @@ use living_world_domain::ids::{EventId, FactionId, RegionId};
 use living_world_domain::time::GameTime;
 use living_world_protocol::{EventBody, WorldEventId, WorldEventOutcome};
 use living_world_rules::events::{
-    Followup, ORC_FACTION, SpawnContext, activate, contribute, followup, open, plan, settle,
+    Closing, Followup, ORC_FACTION, SpawnContext, activate, close_by_war as rules_close_by_war,
+    contribute, followup, open, plan, settle,
 };
 use living_world_rules::random::SeededRandom;
+use living_world_rules::war::WarOutcome;
 
 use super::constants::{CHIEF_ASSIST_PERCENT, FINISHED_EVENT_KEEP, NPC_CONTRIBUTOR};
-use super::effects::{Shift, apply};
+use super::effects::apply;
 use super::state::Politics;
 use super::text::{self, Names};
 use super::view::summary;
 use crate::world::types::WorldState;
 use crate::world::usecase::emit::emit;
+use crate::world::war::{self, Shift};
 
 /// 사건을 열고(제안 → 활성) `world_event_started` 를 확정한다.
 pub(in crate::world) fn start(
@@ -49,8 +52,12 @@ pub(in crate::world) fn start(
     let body = EventBody::WorldEventStarted {
         event: summary(&event, state.character.id),
     };
-    state.politics.events.push(event);
+    state.politics.events.push(event.clone());
     emit(state, line, body);
+    // 국경전이면 양측 병력을 편성해 전쟁을 시작한다 (단계 예약 포함).
+    if template.is_conflict {
+        war::start(state, &event, now);
+    }
     Some(id)
 }
 
@@ -67,25 +74,57 @@ pub(in crate::world) fn close_if_due(state: &mut WorldState, id: &EventId, now: 
         _ => return false,
     };
     let event = event.clone();
-    let shift = apply(
-        &mut state.politics,
-        &event,
-        closing.outcome,
-        closing.conflict,
-    );
-    let line = text::resolved(names(state), &event, closing.outcome, closing.conflict);
+    conclude(state, template, &event, closing, now);
+    true
+}
+
+/// 전쟁이 끝났을 때 국경전 사건을 종결한다 (방어 성공 → success, 점령 → failure, 휴전 → expired).
+pub(in crate::world) fn close_by_war(
+    state: &mut WorldState,
+    id: &EventId,
+    result: WarOutcome,
+    now: GameTime,
+) {
+    let Some(event) = state.politics.event_mut(id) else {
+        return;
+    };
+    let Some(template) = template(&event.template.0) else {
+        return;
+    };
+    let Ok(closing) = rules_close_by_war(event, result, now) else {
+        return;
+    };
+    let event = event.clone();
+    conclude(state, template, &event, closing, now);
+}
+
+/// 종결을 확정한다: 결과 반영(국경전은 전쟁이 반영) → `world_event_resolved` → 통제권 변경 → 후속 사건.
+fn conclude(
+    state: &mut WorldState,
+    template: &'static EventTemplate,
+    event: &WorldEvent,
+    closing: Closing,
+    now: GameTime,
+) {
+    let shift = match closing.conflict {
+        Some(result) => war::finish(state, event, result),
+        None => {
+            apply(&mut state.politics, event, closing.outcome);
+            None
+        }
+    };
+    let line = text::resolved(names(state), event, closing.outcome, closing.conflict);
     let body = EventBody::WorldEventResolved {
-        event: summary(&event, state.character.id),
+        event: summary(event, state.character.id),
         outcome: wire_outcome(closing.outcome),
     };
     emit(state, line, body);
     if let Some(shift) = shift {
         announce_shift(state, &event.id, shift);
     }
-    if let Some(next) = followup(template, &event, closing.outcome) {
-        spawn_followup(state, &event, next, now);
+    if let Some(next) = followup(template, event, closing.outcome) {
+        spawn_followup(state, event, next, now);
     }
-    true
 }
 
 /// 진행 중인 모든 사건을 `now` 기준으로 정산한다.

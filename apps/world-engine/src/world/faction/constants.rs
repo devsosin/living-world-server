@@ -28,13 +28,6 @@ pub const RISK_PER_EVENT_BONUS: u8 = 10;
 pub const SETBACK_STABILITY_LOSS: i32 = 10;
 pub const SETBACK_GARRISON_LOSS: u32 = 10;
 
-/// 국경전 결과가 양측 병력에서 덜어 내는 비율(%) — `rules::war` 단계전(SRV-41)이 들어오기 전의 단순 손실.
-pub const CONFLICT_LOSS_PERCENT: u32 = 10;
-/// 방어 성공 때 안정도 상승, 점령 직후의 안정도와 점령군이 남기는 주둔 비율(병력의 %).
-pub const DEFENSE_STABILITY_GAIN: i32 = 10;
-pub const OCCUPIED_STABILITY: u8 = 30;
-pub const OCCUPIER_GARRISON_PERCENT: u32 = 10;
-
 /// 끝난 사건을 이만큼까지 기억한다 (쿨다운 판정·스냅샷 "최근 끝난 사건").
 pub const FINISHED_EVENT_KEEP: usize = 10;
 

@@ -7,6 +7,7 @@ use living_world_domain::territory::Territory;
 use living_world_rules::random::SeededRandom;
 
 use super::constants::POLITICS_SEED_MIX;
+use crate::world::war::ActiveWar;
 
 /// 세력·영토·사건과 세력용 난수. 바꾸는 길은 틱·기여·종결 usecase 뿐이다.
 #[derive(Debug)]
@@ -18,6 +19,8 @@ pub struct Politics {
     /// 마지막으로 발급한 사건 번호.
     pub last_event: u64,
     pub rng: SeededRandom,
+    /// 진행 중인 국경전 (SRV-41). 사건이 끝나면 거둔다.
+    pub wars: Vec<ActiveWar>,
 }
 
 impl Politics {
@@ -29,6 +32,7 @@ impl Politics {
             events: Vec::new(),
             last_event: 0,
             rng: SeededRandom::new(seed ^ POLITICS_SEED_MIX),
+            wars: Vec::new(),
         }
     }
 
