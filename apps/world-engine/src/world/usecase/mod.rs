@@ -20,6 +20,7 @@ mod recent;
 mod settle;
 mod snapshot;
 mod subscribe;
+mod summary;
 mod text;
 mod travel_log;
 mod travel_text;
@@ -36,6 +37,7 @@ pub(super) use recent::recent_events;
 pub(super) use settle::settle;
 pub(super) use snapshot::snapshot;
 pub use subscribe::{Start, Subscription, subscribe};
+pub use summary::{mark as away_mark, note_away, summarize, welcome_back};
 
 #[cfg(test)]
 mod tests;

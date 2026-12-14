@@ -7,6 +7,7 @@ use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
 use serde::{Deserialize, Serialize};
 
+use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::path::PathView;
@@ -106,6 +107,8 @@ pub enum EventBody {
     },
     /// 이동 서술. `seq` 는 오르지만 `state_version` 은 오르지 않는다. 이벤트 조회로 복원된다.
     Narration(Narration),
+    /// "자리를 비운 동안" 요약 (D-019). `seq` 는 오르지만 `state_version` 은 오르지 않는다.
+    CatchUpCompleted(CatchUp),
 }
 
 /// `StateChanged` 의 원인.

@@ -59,17 +59,23 @@ impl BattleRegistry {
     }
 
     /// 연결 하나가 열렸다: 진행 중인 전투가 있으면 자동 조종을 끈다.
-    pub async fn connected(&self, world_id: &str) {
-        if self.presence.join(world_id) {
+    /// 이 월드의 첫 연결이면 `true`.
+    pub async fn connected(&self, world_id: &str) -> bool {
+        let first = self.presence.join(world_id);
+        if first {
             self.notify(world_id, true).await;
         }
+        first
     }
 
     /// 연결 하나가 닫혔다: 마지막 연결이면 진행 중인 전투를 자동 조종으로 넘긴다.
-    pub async fn disconnected(&self, world_id: &str) {
-        if self.presence.leave(world_id) {
+    /// 마지막 연결이면 `true`.
+    pub async fn disconnected(&self, world_id: &str) -> bool {
+        let last = self.presence.leave(world_id);
+        if last {
             self.notify(world_id, false).await;
         }
+        last
     }
 
     async fn notify(&self, world_id: &str, present: bool) {

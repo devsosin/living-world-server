@@ -25,8 +25,9 @@ pub use battle::{
 };
 pub use error::{ApiError, ErrorCode};
 pub use event::{
-    EncounterSource, EventBody, EventKind, EventsPage, EventsQuery, Narration, NarrationTrigger,
-    NearbyMessage, StateChangeCause, WorldEvent,
+    CatchUp, CatchUpReason, EncounterSource, EventBody, EventKind, EventsPage, EventsQuery,
+    Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, StateChangeCause,
+    WorldEvent,
 };
 pub use job::{JobId, JobTarget};
 pub use path::{

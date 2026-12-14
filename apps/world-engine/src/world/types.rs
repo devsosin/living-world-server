@@ -8,7 +8,7 @@ use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
-use living_world_protocol::{BattleId, Encounter, StateVersion};
+use living_world_protocol::{BattleId, Encounter, EventSeq, StateVersion};
 use living_world_rules::battle::RewardLedger;
 use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::Travel;
@@ -72,4 +72,16 @@ pub struct WorldState {
     pub approach: Option<RoamerId>,
     /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).
     pub contact: Option<RoamerId>,
+    /// 접속이 모두 끊긴 때의 표식 (재접속 요약용, 저장하지 않는다).
+    pub away: Option<AwayMark>,
+}
+
+/// 자리를 비우기 시작한 때의 표식: 돌아왔을 때 그 뒤 일을 요약하는 기준 (저장하지 않는다).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AwayMark {
+    /// 이 순번 뒤의 이벤트가 요약 대상이다.
+    pub seq: EventSeq,
+    pub time: GameTime,
+    pub level: u32,
+    pub exp: u64,
 }

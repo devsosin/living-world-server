@@ -1,0 +1,16 @@
+{
+  "seq": 212,
+  "state_version": 1402,
+  "text": "자리를 비운 동안 게임 시간으로 5시간 30분이 흘렀다. 중요한 일 3건: 레벨이 올랐다.",
+  "kind": "catch_up_completed",
+  "payload": {
+    "reason": "restart",
+    "away_game_seconds": 19800,
+    "from_seq": 201,
+    "highlights": [
+      { "kind": "level_up", "text": "레벨이 2에서 3으로 올랐다.", "importance": 90 },
+      { "kind": "battle_won", "text": "전투에서 승리했다. 경험치 24, 골드 11을 얻었다.", "importance": 75, "seq": 207 },
+      { "kind": "arrived", "text": "북쪽 숲에 도착했다.", "importance": 50, "seq": 204 }
+    ]
+  }
+}
