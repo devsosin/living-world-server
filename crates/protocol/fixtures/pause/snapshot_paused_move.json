@@ -1,0 +1,6 @@
+{
+  "reason": "defeat",
+  "destination": "north_forest",
+  "target": { "x": 30.0, "y": 60.0 },
+  "mode": "walk"
+}

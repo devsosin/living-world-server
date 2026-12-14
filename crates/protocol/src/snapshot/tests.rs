@@ -43,6 +43,7 @@ fn sample() -> Snapshot {
         world: None,
         nearby: None,
         rest: None,
+        paused_move: None,
     }
 }
 

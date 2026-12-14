@@ -63,6 +63,7 @@ fn arrive(state: &mut WorldState) {
         // 취소·조우로 이미 멈춘 이동의 낡은 예약: 할 일이 없다.
         return;
     };
+    state.resume = None;
     nearby::request(state, true);
     let found = encounter::arrival_contact(state, &travel);
     state.jobs.cancel(JobKind::EncounterCheck);

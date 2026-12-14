@@ -103,7 +103,7 @@ fn mode_of(request: &ActionRequest) -> MovementMode {
 }
 
 /// 출발 변경: 새 위치, `move_started`, 이동 시간, 이동 시작 작업.
-fn started(state: &WorldState, travel: Travel) -> Change {
+pub(super) fn started(state: &WorldState, travel: Travel) -> Change {
     let path = Some(PathView::from(&travel.path));
     let (text, route, from, to) = match &travel.kind {
         TravelKind::Route { route, from, to } => (
@@ -131,6 +131,7 @@ fn started(state: &WorldState, travel: Travel) -> Change {
             path,
             started_at_seconds: travel.departed_at,
             arrives_at_seconds: travel.arrives_at(),
+            resumed: false,
         },
         text,
         timing: Some((travel.departed_at, travel.arrives_at())),

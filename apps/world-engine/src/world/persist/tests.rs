@@ -353,6 +353,30 @@ fn a_rest_and_the_vitals_mark_survive_a_restart_and_old_saves_load_without_them(
     assert_eq!(restored.vitals_mark, GameTime(NOW.game_time.0));
 }
 
+#[test]
+fn a_paused_move_survives_a_restart_and_old_saves_load_without_it() {
+    use living_world_domain::map::MapPoint;
+    use living_world_rules::movement::{MovementMode, PauseReason, ResumeMove};
+
+    let mut state = base();
+    let resume = ResumeMove {
+        target: MapPoint { x: 30.0, y: 60.0 },
+        destination: None,
+        route: None,
+        mode: MovementMode::Run,
+        continue_after_battle: true,
+        paused: Some(PauseReason::LowHp),
+    };
+    state.resume = Some(resume.clone());
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.resume, Some(resume));
+
+    let mut old = saved;
+    old.state.as_object_mut().unwrap().remove("resume");
+    assert_eq!(restore(base(), &old, Vec::new()).unwrap().resume, None);
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 
