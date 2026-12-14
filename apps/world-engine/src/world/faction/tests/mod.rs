@@ -2,6 +2,7 @@
 
 mod chain;
 mod commit;
+mod player;
 mod ticking;
 
 use living_world_domain::time::GameTime;

@@ -174,6 +174,15 @@ fn contribute_event_request_and_rejection_roundtrip() {
 }
 
 #[test]
+fn scout_contribution_needs_no_amount() {
+    let request: ActionRequest = roundtrip(include_str!(
+        "../../fixtures/world/action_contribute_event_scout.json"
+    ));
+    assert_eq!(request.kind, Some(ContributionKind::Scout));
+    assert_eq!(request.amount, None);
+}
+
+#[test]
 fn run_mode_and_stamina_are_accepted_but_optional() {
     let request: ActionRequest = roundtrip(include_str!(
         "../../fixtures/world/action_move_to_point_run.json"

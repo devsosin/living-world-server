@@ -43,3 +43,7 @@ pub const NPC_CONTRIBUTOR: EntityId = EntityId(0);
 
 /// 세력 난수의 시드 섞기 값 (조우 난수와 갈라 두어 플레이어 행동이 세력 결정에 끼어들지 않는다).
 pub const POLITICS_SEED_MIX: u64 = 0x0F4C_71C5_0000_0001;
+
+/// 보급 기여의 기본 양과 한 번에 낼 수 있는 상한 (식량).
+pub const DEFAULT_SUPPLY_AMOUNT: u32 = 10;
+pub const MAX_SUPPLY_AMOUNT: u32 = 100;

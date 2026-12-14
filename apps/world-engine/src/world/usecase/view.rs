@@ -9,6 +9,7 @@ use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
 use super::nearby;
+use crate::world::faction;
 use crate::world::types::WorldState;
 
 /// 이 거리(km) 안이면 "근처" 라고만 말한다.
@@ -40,6 +41,10 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     // 지도 위로 걸어 나갈 수 있고 다가갈 개체가 보이면 접근할 수 있다.
     if ids.contains(&ActionId::MoveToPoint) && nearby::any_approachable(state, now) {
         ids.push(ActionId::ApproachNearby);
+    }
+    // 사건 지역에 서 있고 그 사건이 보급·정찰을 받으면 개입할 수 있다.
+    if faction::any_open(state, now) {
+        ids.push(ActionId::ContributeEvent);
     }
     // 전술 프리셋은 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용).
     ids.push(ActionId::SetTactic);

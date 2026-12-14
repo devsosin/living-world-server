@@ -91,7 +91,7 @@ fn viewpoint(state: &WorldState, now: GameTime) -> Option<Viewpoint> {
 }
 
 /// `at` 시점의 캐릭터 좌표: 이동 중이면 경로 위 보간 지점, 아니면 멈춘 좌표.
-fn character_point(state: &WorldState, at: GameTime) -> Option<MapPoint> {
+pub(in crate::world) fn character_point(state: &WorldState, at: GameTime) -> Option<MapPoint> {
     match &state.travel {
         Some(travel) => Some(travel.sample(at).point),
         None => resting_point(&state.map, &state.character.position),

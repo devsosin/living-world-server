@@ -10,7 +10,7 @@ use living_world_rules::movement::Travel;
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{army, encounter, moves, nearby, travel_log, view};
+use super::{army, contribute, encounter, moves, nearby, travel_log, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::{Lookup, WorldStore};
@@ -78,6 +78,12 @@ fn apply(
                 "상태가 바뀌었다. 최신 스냅샷을 다시 받아야 한다",
             ),
         ));
+    }
+    if request.action_id == ActionId::ContributeEvent {
+        // 사건 기여는 사건 이벤트가 상태 변경을 확정한다 (위치·예약 작업을 건드리지 않는다).
+        let accepted = contribute::apply(state, now, request).map_err(|r| reject(state, r))?;
+        state.idempotency.record(request.clone(), accepted.clone());
+        return Ok(accepted);
     }
     let change = match request.action_id {
         ActionId::MoveToLocation => moves::move_to(state, now.game_time, request),

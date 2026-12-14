@@ -14,6 +14,7 @@ use super::text;
 use super::{narration, nearby};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
+use crate::world::faction;
 use crate::world::repository::WorldStore;
 use crate::world::types::WorldState;
 
@@ -94,6 +95,10 @@ where
     let text = narration::battle_ended(&end, foe);
     emit(state, text, EventBody::BattleEnded(end));
     apply(state);
+    // 승리했으면 그 자리의 사건에 토벌 기여를 남긴다.
+    if victory {
+        faction::hunt(state, now);
+    }
     contact::settle_battle(state, victory, now);
     // 접촉 종료: 주변을 즉시 1회 갱신한다 (멈춘 게임 시각 기준).
     nearby::request(state, true);

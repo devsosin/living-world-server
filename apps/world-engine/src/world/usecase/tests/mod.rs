@@ -5,6 +5,7 @@ mod army;
 mod arrival;
 mod checkpoints;
 mod contact;
+mod contribute;
 mod fixture;
 mod interrupted;
 mod nearby;
