@@ -1,16 +1,16 @@
 {
   "seq": 49,
   "state_version": 1279,
-  "text": "국경전이 끝났다. 왕국이 협곡을 점령했다.",
+  "text": "붉은엄니 부족이 북쪽 숲 지대를 함락했다 — 전선 100%, 붉은엄니 부족 210명·아르덴 왕국 0명 (4단계 종결).",
   "kind": "war_report",
   "payload": {
     "event_id": "evt_3",
     "phase": 4,
     "sides": [
-      { "faction": "arden_kingdom", "troops": 480, "morale": 65, "losses": 120 },
-      { "faction": "redfang_orcs", "troops": 210, "morale": 20, "losses": 190 }
+      { "faction": "redfang_orcs", "troops": 210, "morale": 65, "losses": 190 },
+      { "faction": "arden_kingdom", "troops": 0, "morale": 0, "losses": 320 }
     ],
-    "front": 0.9,
+    "front": 1.0,
     "status": "ended",
     "outcome": "occupied"
   }

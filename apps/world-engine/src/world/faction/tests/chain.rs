@@ -2,6 +2,7 @@
 
 use living_world_domain::event::EventState;
 use living_world_domain::ids::{FactionId, RegionId};
+use living_world_protocol::{EventBody, WarOutcome};
 
 use super::*;
 
@@ -44,7 +45,7 @@ fn an_unattended_orc_conflict_runs_to_an_end() {
 }
 
 #[test]
-fn the_whole_orc_chain_runs_and_the_orcs_take_the_border_when_nobody_helps() {
+fn the_whole_orc_chain_runs_into_a_border_war_that_ends_on_its_own() {
     let mut state = world();
     run_ticks(&mut state, 40);
     let started: Vec<String> = logged(&state)
@@ -66,21 +67,34 @@ fn the_whole_orc_chain_runs_and_the_orcs_take_the_border_when_nobody_helps() {
             "orc_border_conflict"
         ]
     );
+    // 국경전은 사람 없이 종결되고, 통제권은 전쟁 결과를 따른다 (점령일 때만 넘어간다).
+    let ended: Vec<WarOutcome> = logged(&state)
+        .iter()
+        .filter_map(|e| match &e.body {
+            EventBody::WarReport {
+                outcome: Some(outcome),
+                ..
+            } => Some(*outcome),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ended.len(), 1, "{ended:?}");
+    assert!(state.politics.wars.is_empty());
     let north = state
         .politics
         .territory(&RegionId::new("north_woods"))
         .unwrap();
-    assert_eq!(north.controller, FactionId::new("redfang_orcs"));
-    let shifts = kinds(&state).iter().filter(|k| **k == "territory").count();
-    assert_eq!(shifts, 1);
-    let line = logged(&state)
-        .into_iter()
-        .find(|e| matches!(e.body, EventBody::TerritoryChanged { .. }))
-        .unwrap();
+    let occupied = ended[0] == WarOutcome::Occupied;
     assert_eq!(
-        line.text,
-        "북쪽 숲 지대 통제권이 아르덴 왕국에서 붉은엄니 부족으로 넘어갔다."
+        north.controller,
+        FactionId::new(if occupied {
+            "redfang_orcs"
+        } else {
+            "arden_kingdom"
+        })
     );
+    let shifts = kinds(&state).iter().filter(|k| **k == "territory").count();
+    assert_eq!(shifts, usize::from(occupied));
 }
 
 #[test]

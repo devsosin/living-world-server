@@ -6,12 +6,14 @@ mod casualties;
 mod constants;
 mod power;
 mod report;
+mod setup;
 mod step;
 mod types;
 
 pub use constants::*;
 pub use report::{SideReport, SquadReport, WarReport, WarStatus};
-pub use step::step;
+pub use setup::{boost_percent, muster, phase_seed};
+pub use step::{conclude, step};
 pub use types::{SideOrders, Squad, Stance, UnitClass, WarOrders, WarOutcome, WarSide, WarState};
 
 #[cfg(test)]

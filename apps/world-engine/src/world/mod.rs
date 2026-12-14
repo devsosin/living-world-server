@@ -9,6 +9,7 @@ mod repository;
 mod scheduler;
 mod types;
 mod usecase;
+mod war;
 
 use axum::Router;
 use axum::routing::{get, post};

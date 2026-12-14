@@ -97,6 +97,16 @@ pub fn step(
     (next, report)
 }
 
+/// 전투 없이 전쟁을 끝낸다 (기한이 닿았을 때의 휴전 등). 이미 끝난 전쟁은 그대로 둔다. 난수를 쓰지 않는다.
+pub fn conclude(state: &WarState, outcome: WarOutcome) -> (WarState, WarReport) {
+    let mut next = state.clone();
+    if next.outcome.is_none() {
+        next.outcome = Some(outcome);
+    }
+    let report = WarReport::build(&next, [0, 0], Vec::new());
+    (next, report)
+}
+
 fn ending_by_orders(orders: &WarOrders) -> Option<Ending> {
     match (orders.attacker.stance, orders.defender.stance) {
         (Stance::Retreat, Stance::Retreat) => Some(Ending::BothRetreat),

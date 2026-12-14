@@ -46,12 +46,12 @@ fn run_chain(help: impl Fn(&str) -> Option<(ContributionKind, u32)>) -> (Vec<Str
 }
 
 #[test]
-fn nobody_helps_and_the_orcs_occupy_the_gorge() {
+fn nobody_helps_and_the_chain_ends_at_the_conflict_deadline_in_a_truce() {
+    // 규칙만으로는 전쟁이 없으므로 국경전은 기한에 휴전(expired)으로 끝난다. 점령은 전쟁(엔진)이 정한다.
     let (seen, last) = run_chain(|_| None);
     assert_eq!(seen, FULL_CHAIN);
-    assert_eq!(last.state, EventState::Resolved);
-    assert_eq!(last.outcome, Some(EventOutcome::Failure));
-    assert_eq!(conflict_result(&last), ConflictResult::Occupied);
+    assert_eq!(last.state, EventState::Expired);
+    assert_eq!(last.outcome, Some(EventOutcome::Expired));
     assert_eq!(last.escalation, 4);
 }
 
@@ -72,22 +72,14 @@ fn hunting_the_scouts_ends_the_chain() {
 }
 
 #[test]
-fn strong_help_at_the_conflict_holds_the_defense() {
-    let (seen, last) =
-        run_chain(|id| (id == "orc_border_conflict").then_some((ContributionKind::Hunt, 10)));
-    assert_eq!(seen, FULL_CHAIN);
-    assert_eq!(last.outcome, Some(EventOutcome::Success));
-    assert_eq!(conflict_result(&last), ConflictResult::DefenseHeld);
-}
-
-#[test]
-fn middling_help_at_the_conflict_ends_in_a_truce() {
-    // 점수: 진행도 % - 악화 4 × 10 ≥ 40 → 진행도 80% 이상(= 320 점 이상)이면 휴전.
-    let (_, last) =
-        run_chain(|id| (id == "orc_border_conflict").then_some((ContributionKind::Hunt, 8)));
-    assert_eq!(conflict_result(&last), ConflictResult::Truce);
-    assert_eq!(last.state, EventState::Expired);
-    assert_eq!(last.outcome, Some(EventOutcome::Expired));
+fn contributions_alone_never_close_the_conflict() {
+    // 목표를 넘겨도 국경전은 점수로 끝나지 않는다: 전쟁 결과나 기한만 종결한다.
+    let t = template("orc_border_conflict").unwrap();
+    let mut e = event("orc_border_conflict", 0);
+    contribute(&mut e, t, WHO, ContributionKind::Hunt, 10, GameTime(60)).unwrap();
+    assert!(e.progress >= e.goal);
+    assert_eq!(settle(&mut e, t, GameTime(60)).unwrap(), None);
+    assert_eq!(e.state, EventState::Active);
 }
 
 #[test]

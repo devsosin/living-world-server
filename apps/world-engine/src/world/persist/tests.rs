@@ -1,3 +1,5 @@
+mod war;
+
 use living_world_domain::EntityId;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{CatchUpReason, EventBody, EventSeq, StateVersion};
