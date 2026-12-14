@@ -22,6 +22,7 @@ impl JobKind {
         match self {
             JobKind::MoveArrival => "move_arrival",
             JobKind::EncounterCheck => "encounter_check",
+            JobKind::NearbyRefresh => "nearby_refresh",
         }
     }
 
@@ -30,6 +31,7 @@ impl JobKind {
         match name {
             "move_arrival" => Some(JobKind::MoveArrival),
             "encounter_check" => Some(JobKind::EncounterCheck),
+            "nearby_refresh" => Some(JobKind::NearbyRefresh),
             _ => None,
         }
     }
