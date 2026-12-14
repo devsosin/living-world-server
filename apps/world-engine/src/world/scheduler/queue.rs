@@ -1,4 +1,5 @@
-//! 예약 작업 큐: 게임 시각이 되면 처리할 작업을 완료 시각 순으로 든다 (메모리, 영속은 PHASE 1).
+//! 예약 작업 큐: 게임 시각이 되면 처리할 작업을 `(만기, 등록 번호)` 순으로 든다. 같은 시각이면 등록 순서라 결정론이다.
+//! 메모리 큐이고, 영속은 `persist` 가 `entries`/`restore` 로 저장소 포트에 맡긴다.
 
 use std::collections::BTreeMap;
 
@@ -14,6 +15,12 @@ pub enum JobKind {
     /// 주변 갱신 (D-010): 멈춰 있어도 게임 10분마다 `nearby_updated` 를 요청한다. 월드가 시작할 때 한 번 예약하면
     /// 처리하면서 스스로 다음을 예약한다. 이동과 무관해 취소하지 않는다.
     NearbyRefresh,
+    /// 세력 틱 (SRV-39): 세력 자원 갱신과 Chief 결정. 처리기가 생기기 전에는 아무 일도 하지 않는다.
+    FactionTick,
+    /// 사건 단계 전환 (SRV-40). 처리기가 생기기 전에는 아무 일도 하지 않는다.
+    EventStage,
+    /// 전쟁 단계 (SRV-41): `rules::war` 한 단계. 처리기가 생기기 전에는 아무 일도 하지 않는다.
+    WarStage,
 }
 
 impl JobKind {
@@ -23,6 +30,9 @@ impl JobKind {
             JobKind::MoveArrival => "move_arrival",
             JobKind::EncounterCheck => "encounter_check",
             JobKind::NearbyRefresh => "nearby_refresh",
+            JobKind::FactionTick => "faction_tick",
+            JobKind::EventStage => "event_stage",
+            JobKind::WarStage => "war_stage",
         }
     }
 
@@ -32,9 +42,20 @@ impl JobKind {
             "move_arrival" => Some(JobKind::MoveArrival),
             "encounter_check" => Some(JobKind::EncounterCheck),
             "nearby_refresh" => Some(JobKind::NearbyRefresh),
+            "faction_tick" => Some(JobKind::FactionTick),
+            "event_stage" => Some(JobKind::EventStage),
+            "war_stage" => Some(JobKind::WarStage),
             _ => None,
         }
     }
+}
+
+/// 예약된 작업 한 건: 만기 게임 시각, 종류, 등록 번호(`seq`, 같은 시각의 타이브레이크).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScheduledJob {
+    pub due: GameTime,
+    pub kind: JobKind,
+    pub seq: u64,
 }
 
 /// 완료 시각 순 작업 큐. 같은 시각이면 등록 순서다.
@@ -61,12 +82,16 @@ impl JobQueue {
     }
 
     /// 완료 시각이 `now` 이하인 가장 이른 작업과 그 예정 시각을 꺼낸다.
-    pub fn pop_due(&mut self, now: GameTime) -> Option<(GameTime, JobKind)> {
+    pub fn pop_due(&mut self, now: GameTime) -> Option<ScheduledJob> {
         let (&key, _) = self.jobs.first_key_value()?;
         if key.0 > now {
             return None;
         }
-        self.jobs.remove(&key).map(|kind| (key.0, kind))
+        self.jobs.remove(&key).map(|kind| ScheduledJob {
+            due: key.0,
+            kind,
+            seq: key.1,
+        })
     }
 
     /// 다음 완료 시각.
@@ -74,11 +99,11 @@ impl JobQueue {
         self.jobs.first_key_value().map(|((due, _), _)| *due)
     }
 
-    /// 대기 중인 작업을 처리 순서대로 `(만기, 등록 번호, 종류)` 로 (영속용).
-    pub fn entries(&self) -> Vec<(GameTime, u64, JobKind)> {
+    /// 대기 중인 작업을 처리 순서대로 `ScheduledJob` 으로 (영속용).
+    pub fn entries(&self) -> Vec<ScheduledJob> {
         self.jobs
             .iter()
-            .map(|(&(due, ordinal), &kind)| (due, ordinal, kind))
+            .map(|(&(due, seq), &kind)| ScheduledJob { due, kind, seq })
             .collect()
     }
 
@@ -88,13 +113,10 @@ impl JobQueue {
     }
 
     /// 저장한 작업과 등록 수로 큐를 되살린다.
-    pub fn restore(
-        entries: impl IntoIterator<Item = (GameTime, u64, JobKind)>,
-        registered: u64,
-    ) -> JobQueue {
+    pub fn restore(entries: impl IntoIterator<Item = ScheduledJob>, registered: u64) -> JobQueue {
         let jobs: BTreeMap<_, _> = entries
             .into_iter()
-            .map(|(due, ordinal, kind)| ((due, ordinal), kind))
+            .map(|job| ((job.due, job.seq), job.kind))
             .collect();
         let registered = jobs
             .keys()
@@ -112,3 +134,6 @@ impl JobQueue {
         self.jobs.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests;

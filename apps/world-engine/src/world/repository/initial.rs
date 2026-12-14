@@ -14,10 +14,10 @@ use tokio::sync::Notify;
 use super::catalog::Catalog;
 use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
-use super::jobs::{JobKind, JobQueue};
 use super::nearby::NearbyBus;
 use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
+use crate::world::scheduler::{JobKind, JobQueue};
 use crate::world::types::WorldState;
 
 /// 정적 월드 한 벌에서 새 월드 상태를 만든다 (복제·변형한 월드도 같은 길로 시작한다).

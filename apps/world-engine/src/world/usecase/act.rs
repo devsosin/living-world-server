@@ -13,8 +13,8 @@ use super::settle::settle_due;
 use super::{army, encounter, moves, nearby, travel_log, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
-use crate::world::repository::JobKind;
 use crate::world::repository::{Lookup, WorldStore};
+use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
 /// 행동 하나를 액터에서 처리한다. 상태가 바뀌는 길은 여기뿐이다.

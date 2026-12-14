@@ -15,7 +15,8 @@ use living_world_rules::movement::Travel;
 use living_world_rules::random::SeededRandom;
 use tokio::sync::Notify;
 
-use super::repository::{Catalog, EventLog, IdempotencyLog, JobQueue, NearbyBus, TravelLog};
+use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, TravelLog};
+use super::scheduler::JobQueue;
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
