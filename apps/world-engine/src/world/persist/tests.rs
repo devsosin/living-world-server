@@ -126,3 +126,50 @@ fn same_state_ignores_the_clock_reading() {
     .unwrap();
     assert!(same_state(&first, &later));
 }
+
+mod catch_up_plan {
+    use living_world_domain::time::GameTime;
+
+    use super::super::SavedClock;
+    use super::super::catch_up::plan;
+
+    const WEEK: u64 = 7 * 24 * 3600;
+
+    fn saved(running: bool) -> SavedClock {
+        SavedClock {
+            game_time: GameTime(1_000),
+            time_scale: 6.0,
+            clock_running: running,
+            saved_at_ms: 10_000,
+        }
+    }
+
+    #[test]
+    fn offline_real_time_becomes_game_time_at_the_current_scale() {
+        let plan = plan(saved(true), 10_000 + 600_000, 6.0);
+        assert_eq!(plan.offline_real_ms, 600_000);
+        assert_eq!(plan.game_seconds, 3_600);
+        assert_eq!(plan.start, GameTime(4_600));
+        assert!(!plan.capped);
+    }
+
+    #[test]
+    fn game_time_is_capped_at_seven_days() {
+        let plan = plan(saved(true), 10_000 + 90 * 24 * 3_600_000, 6.0);
+        assert_eq!(plan.game_seconds, WEEK);
+        assert_eq!(plan.start, GameTime(1_000 + WEEK));
+        assert!(plan.capped);
+    }
+
+    #[test]
+    fn a_clock_saved_while_stopped_does_not_advance() {
+        let plan = plan(saved(false), 10_000 + 600_000, 6.0);
+        assert_eq!(plan.start, GameTime(1_000));
+        assert!(!plan.capped);
+    }
+
+    #[test]
+    fn a_wall_clock_that_went_backwards_does_not_rewind_the_world() {
+        assert_eq!(plan(saved(true), 5, 6.0).start, GameTime(1_000));
+    }
+}
