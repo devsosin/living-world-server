@@ -2,6 +2,7 @@
 
 use living_world_domain::character::Skill;
 use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
+use living_world_domain::item::{DropTable, Item};
 use living_world_domain::monster::{EncounterTable, MonsterSpecies};
 
 /// 시작 때 정해지고 바뀌지 않는 목록.
@@ -11,11 +12,21 @@ pub struct Catalog {
     pub tables: Vec<EncounterTable>,
     /// 레벨업으로 풀리는 스킬 정의.
     pub skills: Vec<Skill>,
+    /// 아이템 정의 (가방·장비·드롭).
+    pub items: Vec<Item>,
+    /// 몬스터 종별 드롭 테이블.
+    pub drop_tables: Vec<DropTable>,
 }
 
 impl Catalog {
     pub fn table(&self, id: &EncounterTableId) -> Option<&EncounterTable> {
         self.tables.iter().find(|table| &table.id == id)
+    }
+
+    pub fn drops(&self, species: &MonsterSpeciesId) -> Option<&DropTable> {
+        self.drop_tables
+            .iter()
+            .find(|table| &table.species == species)
     }
 
     pub fn species(&self, id: &MonsterSpeciesId) -> Option<&MonsterSpecies> {

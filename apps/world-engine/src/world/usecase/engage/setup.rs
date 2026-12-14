@@ -6,6 +6,7 @@ use living_world_domain::unit::{Tactic, Unit, UnitStatus};
 use living_world_protocol::Encounter;
 use living_world_rules::battle::{BattleId, BattleParticipant, BattleSetup, Bounty, Side};
 use living_world_rules::capture::TameProfile;
+use living_world_rules::loot::roll_drops;
 use living_world_rules::random::RandomSource;
 
 use super::super::outcome;
@@ -54,7 +55,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
             .filter(|unit| unit.status == UnitStatus::Ready && unit.hp > 0)
             .map(|unit| ally(unit, state)),
     );
-    participants.push(foe(encounter, species));
+    participants.push(foe(state, id, encounter, species));
     Some(BattleSetup::new(id, seed, participants))
 }
 
@@ -89,7 +90,18 @@ fn ally(unit: &Unit, state: &WorldState) -> BattleParticipant {
     }
 }
 
-fn foe(encounter: &Encounter, species: &MonsterSpecies) -> BattleParticipant {
+/// 적 참가자. 드롭은 월드 시드·전투 ID·개체 ID 에서 파생해 미리 굴린다 (같은 입력이면 같은 드롭, 재시작 뒤 재구성도 같다).
+fn foe(
+    state: &WorldState,
+    id: BattleId,
+    encounter: &Encounter,
+    species: &MonsterSpecies,
+) -> BattleParticipant {
+    let drops = state
+        .catalog
+        .drops(&species.id)
+        .map(|table| roll_drops(table, state.world_seed, id.0, encounter.id))
+        .unwrap_or_default();
     BattleParticipant {
         id: encounter.id,
         side: Side::Hostile,
@@ -103,7 +115,7 @@ fn foe(encounter: &Encounter, species: &MonsterSpecies) -> BattleParticipant {
         bounty: Bounty {
             experience: u32::try_from(species.exp_reward).unwrap_or(u32::MAX),
             gold: species.gold_reward,
-            drops: Vec::new(),
+            drops,
         },
     }
 }
