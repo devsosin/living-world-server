@@ -1,5 +1,6 @@
 //! 검증을 통과한 행동이 낳을 상태 변경(적용 전)과 거절 사유.
 
+use living_world_domain::roamer::RoamerId;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use living_world_protocol::{ErrorCode, EventBody};
@@ -26,6 +27,8 @@ impl Rejection {
 pub(super) enum JobEffect {
     /// 이 이동을 진행 상태로 올리고 도착 작업과 첫 조우 판정을 예약한다.
     StartTravel(Travel),
+    /// 개체에 접근하는 이동: `StartTravel` 과 같고 접근 대상을 함께 올린다.
+    StartApproach(Travel, RoamerId),
     /// 예약된 이동 도착과 조우 판정을 지운다.
     CancelArrival,
     /// 예약 작업을 건드리지 않는다 (부대 관리).

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use living_world_domain::character::Character;
 use living_world_domain::ids::LocationId;
 use living_world_domain::map::GameMap;
-use living_world_domain::roamer::Roamer;
+use living_world_domain::roamer::{Roamer, RoamerId};
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use living_world_protocol::{BattleId, Encounter, StateVersion};
@@ -66,4 +66,8 @@ pub struct WorldState {
     pub nearby: NearbyBus,
     /// 이동 서술 기록 (빈도 제한·이미 말한 것).
     pub travel_log: TravelLog,
+    /// 접근(`approach_nearby`) 중인 개체. 이동이 끝나거나 취소·조우로 멈추면 비운다.
+    pub approach: Option<RoamerId>,
+    /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).
+    pub contact: Option<RoamerId>,
 }

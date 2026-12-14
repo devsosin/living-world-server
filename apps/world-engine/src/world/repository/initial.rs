@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use living_world_domain::time::GameTime;
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::{StaticWorld, WorldError, static_world};
 use living_world_protocol::StateVersion;
@@ -13,7 +14,7 @@ use tokio::sync::Notify;
 use super::catalog::Catalog;
 use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
-use super::jobs::JobQueue;
+use super::jobs::{JobKind, JobQueue};
 use super::nearby::NearbyBus;
 use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
@@ -22,6 +23,9 @@ use crate::world::types::WorldState;
 /// 정적 월드 한 벌에서 새 월드 상태를 만든다 (복제·변형한 월드도 같은 길로 시작한다).
 /// 조우는 상태로만 남는다 (`WorldState::engage` 를 켜야 전투로 이어진다).
 pub fn initial_state(world: StaticWorld) -> WorldState {
+    let mut jobs = JobQueue::new();
+    // 주변 갱신 작업은 월드와 함께 돈다. 첫 처리가 기준 시각을 잡고 다음을 예약한다.
+    jobs.schedule(GameTime(0), JobKind::NearbyRefresh);
     WorldState {
         map: world.map,
         character: world.character,
@@ -32,7 +36,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         last_job: 0,
         events: EventLog::new(),
         idempotency: IdempotencyLog::new(),
-        jobs: JobQueue::new(),
+        jobs,
         travel: None,
         encounter: None,
         battle: None,
@@ -54,6 +58,8 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         world_seed: RNG_SEED,
         nearby: NearbyBus::new(),
         travel_log: TravelLog::default(),
+        approach: None,
+        contact: None,
     }
 }
 

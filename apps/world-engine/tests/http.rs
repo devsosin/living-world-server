@@ -92,7 +92,12 @@ async fn snapshot_shows_initial_state() {
     assert_eq!(body["clock"]["game_time_seconds"], START);
     assert_eq!(
         body["available_actions"],
-        json!(["move_to_location", "move_to_point", "set_tactic"])
+        json!([
+            "move_to_location",
+            "move_to_point",
+            "approach_nearby",
+            "set_tactic"
+        ])
     );
 }
 

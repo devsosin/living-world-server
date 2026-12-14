@@ -10,8 +10,10 @@ use crate::world::usecase::snapshot;
 
 const TEN_MINUTES: u64 = 100;
 
+/// 이동 작업 수 (월드와 함께 도는 주변 갱신 작업 하나는 뺀다).
+/// 이동 작업 수 (월드와 함께 도는 주변 갱신 작업 하나는 뺀다).
 async fn jobs(f: &Fixture) -> usize {
-    f.store.run(|state| state.jobs.len()).await.unwrap()
+    f.store.run(|state| state.jobs.len() - 1).await.unwrap()
 }
 
 #[tokio::test]

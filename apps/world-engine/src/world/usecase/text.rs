@@ -38,6 +38,10 @@ pub(super) fn encounter_started(name: &str) -> String {
     format!("{} 마주쳤다.", attach(name, wa_gwa))
 }
 
+pub(super) fn roamer_met(name: &str) -> String {
+    format!("{} 마주쳐 인사를 나눴다.", attach(name, wa_gwa))
+}
+
 pub(super) fn battle_started() -> String {
     "전투가 시작됐다.".to_owned()
 }

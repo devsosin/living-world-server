@@ -4,6 +4,7 @@ mod act;
 mod army;
 mod battle;
 mod change;
+mod contact;
 mod emit;
 mod encounter;
 mod engage;

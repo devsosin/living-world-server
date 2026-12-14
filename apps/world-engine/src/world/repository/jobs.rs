@@ -11,6 +11,9 @@ pub enum JobKind {
     MoveArrival,
     /// 이동 중 10 게임분 조우 판정 (다음 한 번만 예약해 두고, 처리하면서 다음 것을 예약한다).
     EncounterCheck,
+    /// 주변 갱신 (D-010): 멈춰 있어도 게임 10분마다 `nearby_updated` 를 요청한다. 월드가 시작할 때 한 번 예약하면
+    /// 처리하면서 스스로 다음을 예약한다. 이동과 무관해 취소하지 않는다.
+    NearbyRefresh,
 }
 
 impl JobKind {

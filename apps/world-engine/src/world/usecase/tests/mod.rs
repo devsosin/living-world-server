@@ -4,6 +4,7 @@ mod accepted;
 mod army;
 mod arrival;
 mod checkpoints;
+mod contact;
 mod fixture;
 mod nearby;
 mod outcome;
