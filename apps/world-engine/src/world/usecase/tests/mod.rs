@@ -11,6 +11,7 @@ mod contribute;
 mod danger;
 mod fixture;
 mod interrupted;
+mod investigate;
 mod loot;
 mod low_hp;
 mod nearby;

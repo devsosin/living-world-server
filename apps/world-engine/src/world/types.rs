@@ -91,6 +91,8 @@ pub struct WorldState {
     pub contact: Option<RoamerId>,
     /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
     pub last_trade: Option<String>,
+    /// 흔적 조사에 매인 시각 (조사 20분, 저장하지 않는다). 그 전까지 이동·휴식·조사를 거절한다.
+    pub investigating_until: Option<GameTime>,
     /// 접속이 모두 끊긴 때의 표식 (재접속 요약용, 저장하지 않는다).
     pub away: Option<AwayMark>,
 }

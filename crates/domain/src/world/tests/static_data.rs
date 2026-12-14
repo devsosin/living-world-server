@@ -255,3 +255,35 @@ fn bad_shops_are_rejected() {
         Err(WorldError::Duplicate { .. })
     ));
 }
+
+#[test]
+fn trail_chains_have_three_waypoints_inside_the_map_and_start_near_a_monster_anchor() {
+    let world = world();
+    assert_eq!(world.trails.len(), 5);
+
+    let mut broken = self::world();
+    broken.trails[0].waypoints.pop();
+    assert!(matches!(
+        broken.validate(),
+        Err(WorldError::InvalidTrail(_))
+    ));
+
+    let mut outside = self::world();
+    outside.trails[1].waypoints[2].x = 150.0;
+    assert!(matches!(
+        outside.validate(),
+        Err(WorldError::InvalidTrail(_))
+    ));
+
+    let mut far = self::world();
+    far.trails[2].waypoints[0].x = 90.0;
+    far.trails[2].waypoints[0].y = 90.0;
+    assert!(matches!(far.validate(), Err(WorldError::InvalidTrail(_))));
+
+    let mut twice = self::world();
+    twice.trails[1].id = twice.trails[0].id.clone();
+    assert!(matches!(
+        twice.validate(),
+        Err(WorldError::Duplicate { .. })
+    ));
+}

@@ -8,7 +8,7 @@ use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, avail
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
-use super::{bag, growth, nearby, rest, resume, shop};
+use super::{bag, growth, investigate, nearby, rest, resume, shop};
 use crate::world::faction;
 use crate::world::types::WorldState;
 
@@ -62,6 +62,10 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     ids.extend(bag::available(state));
     // 상점: 상점이 있는 정착지에 정지해 있을 때만.
     ids.extend(shop::available(state));
+    // 흔적: 조사할 수 있는 흔적이 보일 때.
+    if investigate::available(state, now) {
+        ids.push(ActionId::InvestigateSign);
+    }
     // 시작 무기·직업 선택·전직: 후보가 있을 때만.
     ids.extend(growth::available(state));
     // 전술 프리셋은 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용).

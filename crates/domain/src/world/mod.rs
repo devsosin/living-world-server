@@ -5,11 +5,13 @@ mod errors;
 mod loader;
 mod politics;
 mod roamers;
+mod trail;
 mod types;
 mod validate;
 
 pub use errors::WorldError;
 pub use loader::static_world;
+pub use trail::{TRAIL_WAYPOINTS, Trail};
 pub use types::StaticWorld;
 
 #[cfg(test)]

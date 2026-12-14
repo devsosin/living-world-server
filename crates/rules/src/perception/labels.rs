@@ -18,3 +18,8 @@ pub fn far_label(kind: RoamerKind) -> &'static str {
 pub fn sign_label(id: RoamerId) -> &'static str {
     SIGNS[id.0 as usize % SIGNS.len()]
 }
+
+/// 체인 흔적 지점(0 부터)의 이름. 일반 흔적과 같은 이름 목록을 쓴다.
+pub fn trail_sign_label(index: usize) -> &'static str {
+    SIGNS[index % SIGNS.len()]
+}

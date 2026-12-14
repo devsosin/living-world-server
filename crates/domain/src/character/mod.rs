@@ -10,6 +10,7 @@ mod mastery;
 mod progression;
 mod skill;
 mod stamina;
+mod trail;
 mod types;
 
 pub use classes::{CLASSES, ClassDef, ClassKind, ClassRequirement, class_def, granted_skill};
@@ -24,6 +25,7 @@ pub use mastery::{
 };
 pub use skill::{Skill, SkillKind, StatKind, StatRequirement};
 pub use stamina::Stamina;
+pub use trail::TrailProgress;
 pub use types::{Character, ExpGain};
 
 #[cfg(test)]

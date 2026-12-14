@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::trail::Trail;
 use crate::character::{Character, Skill};
 use crate::faction::Faction;
 use crate::ids::LocationId;
@@ -34,6 +35,9 @@ pub struct StaticWorld {
     /// 정착지 상점 (design/23). 옛 데이터에는 없다.
     #[serde(default)]
     pub shops: Vec<Shop>,
+    /// 흔적 체인 (design/22). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub trails: Vec<Trail>,
     /// 세력 (식량·병력·외교, D-008).
     pub factions: Vec<Faction>,
     /// 지역별 초기 통제 상태. 지역마다 정확히 하나.

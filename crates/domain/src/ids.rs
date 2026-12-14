@@ -60,6 +60,11 @@ string_id! {
 }
 
 string_id! {
+    /// 흔적 체인 식별자 (예: `trail_mine`).
+    TrailId
+}
+
+string_id! {
     /// 스킬 식별자.
     SkillId
 }

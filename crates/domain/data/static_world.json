@@ -187,6 +187,13 @@
     { "id": 32, "kind": "patrol", "anchor": { "type": "location", "location": "merchant_post", "radius_km": 4.0 }, "name": "상인 연합 호위대", "size": "few", "attitude": "friendly", "faction": "merchant_league" },
     { "id": 33, "kind": "patrol", "anchor": { "type": "location", "location": "redfang_camp", "radius_km": 4.0 }, "name": "붉은엄니 순찰대", "size": "few", "attitude": "hostile", "faction": "redfang_orcs" }
   ],
+  "trails": [
+    { "id": "trail_mine", "waypoints": [{ "x": 28.0, "y": 62.0 }, { "x": 22.0, "y": 58.0 }, { "x": 19.0, "y": 54.0 }] },
+    { "id": "trail_swamp_cave", "waypoints": [{ "x": 39.0, "y": 79.0 }, { "x": 44.0, "y": 84.0 }, { "x": 47.0, "y": 88.0 }] },
+    { "id": "trail_watchtower", "waypoints": [{ "x": 26.0, "y": 51.0 }, { "x": 21.0, "y": 49.0 }, { "x": 18.0, "y": 46.0 }] },
+    { "id": "trail_crypt", "waypoints": [{ "x": 30.0, "y": 53.0 }, { "x": 27.0, "y": 47.0 }, { "x": 29.0, "y": 42.0 }] },
+    { "id": "trail_fortress", "waypoints": [{ "x": 36.0, "y": 50.0 }, { "x": 40.0, "y": 46.0 }, { "x": 43.0, "y": 42.0 }] }
+  ],
   "factions": [
     { "id": "arden_kingdom", "name": "아르덴 왕국", "resources": { "food": 800, "troops": 600 }, "troops_cap": 1000,
       "diplomacy": [{ "with": "redfang_orcs", "state": "tension" }, { "with": "merchant_league", "state": "peace" }] },

@@ -23,6 +23,7 @@ impl StaticWorld {
         self.validate_shops()?;
         self.validate_politics()?;
         self.validate_roamers()?;
+        self.validate_trails()?;
         self.validate_character()
     }
 
