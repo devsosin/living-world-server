@@ -90,6 +90,7 @@ fn every_kind_roundtrips_and_matches_body() {
                 },
                 source: None,
                 roamer_id: None,
+                dungeon_room: None,
                 position: None,
                 point: None,
             },

@@ -1,0 +1,84 @@
+//! 스냅샷 `character`: 도메인 `Character` 에 PHASE 2 값이 붙는다 (모두 선택).
+
+use living_world_domain::EntityId;
+use living_world_domain::character::{Character, Stamina};
+use living_world_domain::ids::SkillId;
+use living_world_domain::stats::Stats;
+use living_world_domain::time::Position;
+use serde::{Deserialize, Serialize};
+
+use crate::growth::{
+    CharacterJob, ClassOption, FirstWeaponOption, SkillProgress, WeaponProficiency,
+};
+use crate::item::{EquipmentView, InventoryView};
+
+/// 스냅샷 `character`. PHASE 0·1 필드는 그대로이고 `job` 은 와이어 직업 값([`CharacterJob`])이다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CharacterView {
+    pub id: EntityId,
+    pub name: String,
+    pub job: CharacterJob,
+    pub level: u32,
+    pub exp: u64,
+    pub hp: u32,
+    pub mp: u32,
+    pub stats: Stats,
+    pub gold: u32,
+    pub food: u32,
+    pub taming: u32,
+    pub position: Position,
+    /// 발견한 스킬 ID (D-035). 미발견 스킬은 어디에도 없다.
+    pub skills: Vec<SkillId>,
+    pub inventory: InventoryView,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stamina: Option<Stamina>,
+    /// 첫 무기를 이미 골랐는가. 옛 서버·저장본은 생략(`false`).
+    #[serde(default)]
+    pub first_weapon_chosen: bool,
+    /// 첫 무기 선택 대기 중일 때의 후보 (`choose_first_weapon` 의 `target_id`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first_weapon_options: Vec<FirstWeaponOption>,
+    /// 요건을 채운 전직 후보 (`advance_class` 의 `target_id`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub class_options: Vec<ClassOption>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weapon_proficiency: Vec<WeaponProficiency>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment: Option<EquipmentView>,
+    /// 장비·무기 숙련을 반영한 능력치 (서버 계산값).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_stats: Option<Stats>,
+    /// 발견한 스킬의 숙련 진행.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skill_progress: Vec<SkillProgress>,
+}
+
+impl From<&Character> for CharacterView {
+    /// PHASE 2 값은 비운 채 도메인 캐릭터를 옮긴다. 엔진이 알고 있는 값은 이후 채운다.
+    fn from(character: &Character) -> CharacterView {
+        CharacterView {
+            id: character.id,
+            name: character.name.clone(),
+            job: CharacterJob::from(character.job),
+            level: character.level,
+            exp: character.exp,
+            hp: character.hp,
+            mp: character.mp,
+            stats: character.stats,
+            gold: character.gold,
+            food: character.food,
+            taming: character.taming,
+            position: character.position.clone(),
+            skills: character.skills.clone(),
+            inventory: InventoryView::new(&character.inventory, None),
+            stamina: character.stamina,
+            first_weapon_chosen: false,
+            first_weapon_options: Vec::new(),
+            class_options: Vec::new(),
+            weapon_proficiency: Vec::new(),
+            equipment: None,
+            effective_stats: None,
+            skill_progress: Vec::new(),
+        }
+    }
+}

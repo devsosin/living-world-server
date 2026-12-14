@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "SLOT_MISMATCH",
+  "message": "이 장비는 그 칸에 끼울 수 없다.",
+  "state_version": 1300
+}

@@ -8,6 +8,7 @@ use serde_json::json;
 use super::*;
 use crate::action::ActionId;
 use crate::path::MoveMode;
+use crate::squad::ArmyView;
 use crate::version::{EventSeq, PROTOCOL_VERSION, StateVersion};
 use crate::world::WorldView;
 
@@ -22,8 +23,8 @@ fn sample() -> Snapshot {
             server_time_ms: 1_800_000_000_000,
         },
         map: world.map,
-        character: world.character,
-        army: world.army,
+        character: CharacterView::from(&world.character),
+        army: ArmyView::from(&world.army),
         pending_tamed: PendingTamed::default(),
         tactic: Tactic::default(),
         movement: Some(Movement {
@@ -44,6 +45,13 @@ fn sample() -> Snapshot {
         nearby: None,
         rest: None,
         paused_move: None,
+        catalog: None,
+        pending_loot: Vec::new(),
+        places: None,
+        dungeon: None,
+        dungeon_entrances: Vec::new(),
+        shop: None,
+        tavern: None,
     }
 }
 
@@ -140,4 +148,30 @@ fn snapshot_nearby_is_optional_and_roundtrips() {
     let value = serde_json::to_value(&snap).unwrap();
     assert_eq!(value["nearby"]["entries"][0]["id"], "rm_12");
     assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
+}
+
+#[test]
+fn phase1_character_json_reads_into_the_phase2_view_with_defaults() {
+    let raw = include_str!("../../fixtures/world/character_stamina.json");
+    let view: CharacterView = serde_json::from_str(raw).unwrap();
+    assert!(!view.first_weapon_chosen);
+    assert!(view.equipment.is_none() && view.effective_stats.is_none());
+    assert!(view.skill_progress.is_empty() && view.weapon_proficiency.is_empty());
+    assert_eq!(view.inventory.capacity, None);
+}
+
+#[test]
+fn snapshot_omits_every_phase2_field_when_unused() {
+    let value = serde_json::to_value(sample()).unwrap();
+    for key in [
+        "catalog",
+        "pending_loot",
+        "places",
+        "dungeon",
+        "dungeon_entrances",
+        "shop",
+        "tavern",
+    ] {
+        assert!(value.get(key).is_none(), "{key}");
+    }
 }

@@ -1,0 +1,3 @@
+//! 크레이트 전체 계약 테스트.
+
+mod phase2_fixtures;

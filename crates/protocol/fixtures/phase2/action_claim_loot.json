@@ -1,0 +1,6 @@
+{
+  "action_id": "claim_loot",
+  "target_id": "wolf_pelt",
+  "expected_state_version": 1300,
+  "idempotency_key": "claim_loot-1"
+}

@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "방패병의 사기가 떨어졌다.",
+  "kind": "unit_morale_changed",
+  "payload": { "unit_id": 7, "morale": 40, "delta": -15, "reason": "unpaid" }
+}

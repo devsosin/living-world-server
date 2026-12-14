@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "폐광에 들어섰다.",
+  "kind": "dungeon_entered",
+  "payload": { "dungeon_id": "abandoned_mine", "name": "폐광" }
+}

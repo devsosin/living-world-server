@@ -40,6 +40,34 @@ pub enum ErrorCode {
     BattleEnded,
     /// 활성 상태가 아닌 사건에 기여하려 함 (422, 가설).
     EventNotActive,
+    /// 가방에 빈 칸이 없음 (422).
+    BagFull,
+    /// 가방에 그 아이템이 없음 (404).
+    ItemNotFound,
+    /// 장비 착용 레벨 미달 (422).
+    LevelTooLow,
+    /// 장비 칸이 맞지 않음 (422).
+    SlotMismatch,
+    /// 금화 부족 (422).
+    NotEnoughGold,
+    /// 상점이 있는 정착지에 있지 않음 (422).
+    NotAtShop,
+    /// 조사할 흔적이 없거나 체인에 속하지 않음 (422).
+    NothingToInvestigate,
+    /// 던전 재입장 쿨다운 (422).
+    DungeonCooldown,
+    /// 이미 던전 중 (422).
+    AlreadyInDungeon,
+    /// 던전 중이 아님 (422).
+    NotInDungeon,
+    /// 지금 고를 수 없는 방 (422).
+    RoomNotAvailable,
+    /// 첫 무기를 이미 골랐음 (422, D-029).
+    FirstWeaponAlreadyChosen,
+    /// 스킬 사용 스탯 요건 미달 (422). 메시지에 필요한 스탯 값을 담는다 (D-039).
+    SkillRequirementNotMet,
+    /// 전직 요건 미충족 (422).
+    ClassRequirementNotMet,
 }
 
 impl ErrorCode {
@@ -47,7 +75,7 @@ impl ErrorCode {
     pub fn http_status(self) -> u16 {
         match self {
             ErrorCode::StaleStateVersion | ErrorCode::BattleEnded => 409,
-            ErrorCode::TargetNotFound | ErrorCode::BattleNotFound => 404,
+            ErrorCode::TargetNotFound | ErrorCode::BattleNotFound | ErrorCode::ItemNotFound => 404,
             ErrorCode::IdempotencyKeyConflict
             | ErrorCode::InvalidAction
             | ErrorCode::NotAdjacent
@@ -60,7 +88,20 @@ impl ErrorCode {
             | ErrorCode::NotPlayerUnit
             | ErrorCode::NotTameable
             | ErrorCode::Unreachable
-            | ErrorCode::EventNotActive => 422,
+            | ErrorCode::EventNotActive
+            | ErrorCode::BagFull
+            | ErrorCode::LevelTooLow
+            | ErrorCode::SlotMismatch
+            | ErrorCode::NotEnoughGold
+            | ErrorCode::NotAtShop
+            | ErrorCode::NothingToInvestigate
+            | ErrorCode::DungeonCooldown
+            | ErrorCode::AlreadyInDungeon
+            | ErrorCode::NotInDungeon
+            | ErrorCode::RoomNotAvailable
+            | ErrorCode::FirstWeaponAlreadyChosen
+            | ErrorCode::SkillRequirementNotMet
+            | ErrorCode::ClassRequirementNotMet => 422,
         }
     }
 }

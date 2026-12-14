@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "낡은 검을 쥐었다. 전사의 길이 열렸다.",
+  "kind": "first_weapon_chosen",
+  "payload": { "weapon": "worn_sword", "job": "warrior" }
+}

@@ -1,0 +1,5 @@
+{
+  "action_id": "use_rest_room",
+  "expected_state_version": 1300,
+  "idempotency_key": "use_rest_room-1"
+}

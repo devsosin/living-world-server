@@ -1,0 +1,7 @@
+{
+  "action_id": "equip_item",
+  "target_id": "iron_sword",
+  "slot": "weapon",
+  "expected_state_version": 1300,
+  "idempotency_key": "equip_item-1"
+}

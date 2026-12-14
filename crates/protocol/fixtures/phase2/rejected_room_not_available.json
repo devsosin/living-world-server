@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "ROOM_NOT_AVAILABLE",
+  "message": "그 방은 지금 고를 수 없다.",
+  "state_version": 1300
+}

@@ -138,6 +138,7 @@ fn record(
             encounter,
             source: Some(source),
             roamer_id: roamer.map(nearby::roamer_ref),
+            dungeon_room: None,
             position,
             point,
         },

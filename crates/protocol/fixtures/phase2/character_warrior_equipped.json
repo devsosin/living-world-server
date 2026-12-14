@@ -1,0 +1,33 @@
+{
+  "id": 1,
+  "name": "리안",
+  "job": "warrior",
+  "level": 4,
+  "exp": 450,
+  "hp": 118,
+  "mp": 22,
+  "stats": { "max_hp": 121, "max_mp": 23, "attack": 15, "defense": 12, "accuracy": 7, "evasion": 2 },
+  "gold": 120,
+  "food": 14,
+  "taming": 0,
+  "position": { "type": "at_node", "location": "gate" },
+  "skills": ["guard", "scouting"],
+  "inventory": {
+    "capacity": 24,
+    "stacks": [
+      { "item": "health_potion", "count": 3 },
+      { "item": "wolf_pelt", "count": 7 },
+      { "item": "iron_sword", "count": 1 }
+    ]
+  },
+  "first_weapon_chosen": true,
+  "weapon_proficiency": [
+    { "weapon_type": "sword", "level": 2, "progress": 0.35 }
+  ],
+  "equipment": { "weapon": "worn_sword", "armor": "leather_armor", "accessory_1": null, "accessory_2": null },
+  "effective_stats": { "max_hp": 121, "max_mp": 23, "attack": 16, "defense": 14, "accuracy": 7, "evasion": 2 },
+  "skill_progress": [
+    { "skill": "guard", "mastery": 1, "fill": 0.5 },
+    { "skill": "scouting", "mastery": 5 }
+  ]
+}

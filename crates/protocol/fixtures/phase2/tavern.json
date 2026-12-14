@@ -1,0 +1,9 @@
+{
+  "candidates": [
+    {
+      "id": "shield_soldier", "name": "방패병",
+      "stats": { "max_hp": 80, "max_mp": 0, "attack": 6, "defense": 8, "accuracy": 4, "evasion": 2 },
+      "wage": 8, "signing_fee": 60, "required_level": 2
+    }
+  ]
+}

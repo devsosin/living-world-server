@@ -125,3 +125,41 @@ fn replace_request_carries_both_targets() {
     assert_eq!(req.replace_target_id.as_deref(), Some("3"));
     assert_eq!(serde_json::to_value(&req).unwrap(), json);
 }
+
+#[test]
+fn phase2_action_ids_have_snake_case_names() {
+    let ids = [
+        (ActionId::EquipItem, "equip_item"),
+        (ActionId::UnequipItem, "unequip_item"),
+        (ActionId::UseItem, "use_item"),
+        (ActionId::DiscardItem, "discard_item"),
+        (ActionId::ClaimLoot, "claim_loot"),
+        (ActionId::ChooseFirstWeapon, "choose_first_weapon"),
+        (ActionId::AdvanceClass, "advance_class"),
+        (ActionId::InvestigateSign, "investigate_sign"),
+        (ActionId::EnterDungeon, "enter_dungeon"),
+        (ActionId::ChooseRoom, "choose_room"),
+        (ActionId::ResolveTrap, "resolve_trap"),
+        (ActionId::UseRestRoom, "use_rest_room"),
+        (ActionId::LeaveDungeon, "leave_dungeon"),
+        (ActionId::BuyItem, "buy_item"),
+        (ActionId::SellItem, "sell_item"),
+        (ActionId::SellBulk, "sell_bulk"),
+        (ActionId::RecruitMercenary, "recruit_mercenary"),
+        (ActionId::DismissUnit, "dismiss_unit"),
+    ];
+    for (id, name) in ids {
+        assert_eq!(serde_json::to_value(id).unwrap(), Value::from(name));
+    }
+}
+
+#[test]
+fn phase1_request_json_still_parses_with_phase2_fields_absent() {
+    let req: ActionRequest = serde_json::from_value(json!({
+        "action_id": "rest", "expected_state_version": 1, "idempotency_key": "k"
+    }))
+    .unwrap();
+    assert!(
+        req.slot.is_none() && req.count.is_none() && req.choice.is_none() && req.filter.is_none()
+    );
+}

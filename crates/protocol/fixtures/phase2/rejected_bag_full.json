@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "BAG_FULL",
+  "message": "가방에 빈 칸이 없다.",
+  "state_version": 1300
+}

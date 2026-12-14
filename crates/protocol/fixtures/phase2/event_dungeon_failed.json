@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "폐광에서 쓰러졌다.",
+  "kind": "dungeon_failed",
+  "payload": { "dungeon_id": "abandoned_mine" }
+}

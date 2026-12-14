@@ -77,15 +77,15 @@ async fn full_at_covers_the_slowest_and_unit_hp_rises_like_the_character() {
         "{}",
         mid.character.hp
     );
-    assert_eq!(mid.army.units()[0].hp, 15);
-    assert_eq!(mid.army.units()[0].status, UnitStatus::Injured);
+    assert_eq!(mid.army.units[0].unit.hp, 15);
+    assert_eq!(mid.army.units[0].unit.status, UnitStatus::Injured);
     f.time.advance_seconds(100);
     f.settle().await;
     let done = snap(&f).await;
     assert!(done.rest.is_none());
-    assert_eq!((done.character.hp, done.army.units()[0].hp), (100, 30));
+    assert_eq!((done.character.hp, done.army.units[0].unit.hp), (100, 30));
     assert_eq!(
-        done.army.units()[0].status,
+        done.army.units[0].unit.status,
         UnitStatus::Ready,
         "부상이 풀린다"
     );
@@ -116,7 +116,7 @@ async fn units_regain_hp_slowly_while_standing_and_the_value_is_committed() {
     let f = fixture();
     setup(&f, 100, 0).await;
     f.time.advance_seconds(600); // 게임 1 시간: 자연 회복 12% of 30 = 3.6 → 3
-    assert_eq!(snap(&f).await.army.units()[0].hp, 3);
+    assert_eq!(snap(&f).await.army.units[0].unit.hp, 3);
     let stored = f.store.run(|s| s.army.units()[0].hp).await.unwrap();
     assert_eq!(stored, 0, "스냅샷은 확정하지 않는다");
 }

@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "체력 물약을 마셨다.",
+  "kind": "item_used",
+  "payload": { "item": "health_potion", "hp": 40 }
+}

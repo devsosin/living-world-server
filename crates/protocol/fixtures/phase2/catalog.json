@@ -1,0 +1,25 @@
+{
+  "items": [
+    { "id": "health_potion", "name": "체력 물약", "kind": "consumable", "value": 30, "usable": true },
+    { "id": "wolf_pelt", "name": "늑대 가죽", "kind": "material", "value": 8 },
+    {
+      "id": "worn_sword", "name": "낡은 검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword",
+      "rarity": "common", "required_level": 1,
+      "bonus": { "max_hp": 0, "max_mp": 0, "attack": 2, "defense": 0, "accuracy": 0, "evasion": 0 }, "value": 20
+    },
+    {
+      "id": "leather_armor", "name": "가죽 갑옷", "kind": "equipment", "slot": "armor",
+      "rarity": "common", "required_level": 2,
+      "bonus": { "max_hp": 10, "max_mp": 0, "attack": 0, "defense": 2, "accuracy": 0, "evasion": 0 }, "value": 60
+    }
+  ],
+  "skills": [
+    {
+      "id": "guard", "name": "방어", "kind": "active",
+      "description": "HP가 바닥날 때 버텨 내는 기술.",
+      "requirements": { "defense": 5 },
+      "mastery_effects": ["피해 감소율이 오른다."]
+    },
+    { "id": "scouting", "name": "정찰", "kind": "exploration" }
+  ]
+}

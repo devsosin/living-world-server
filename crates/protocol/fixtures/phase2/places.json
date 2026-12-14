@@ -1,0 +1,8 @@
+{
+  "discovered_places": [
+    { "id": "abandoned_mine", "name": "폐광", "kind": "dungeon", "point": { "x": 31.5, "y": 62.0 } }
+  ],
+  "trails": [
+    { "trail_id": "swamp_cave_trail", "clues": 1, "needed": 3, "hint": { "bearing": "ne", "distance_km": 4.0 } }
+  ]
+}

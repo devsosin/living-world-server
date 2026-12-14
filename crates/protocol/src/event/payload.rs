@@ -2,7 +2,8 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::character::Stamina;
-use living_world_domain::ids::{FactionId, LocationId, RegionId, RouteId};
+use living_world_domain::ids::{FactionId, ItemId, LocationId, RegionId, RouteId, SkillId};
+use living_world_domain::item::ItemStack;
 use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
@@ -11,10 +12,16 @@ use serde::{Deserialize, Serialize};
 use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
+use crate::explore::{DiscoveredPlace, RoomResult, RoomView, TrailHint};
+use crate::growth::CharacterJob;
+use crate::ids::{DungeonId, RoomId, TrailId};
+use crate::item::{EquipSlot, ItemSource, WeaponType};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
 use crate::pause::PauseReason;
 use crate::rest::{RestEndReason, RestPlace};
 use crate::snapshot::{Encounter, NearbyId};
+use crate::squad::{MoraleReason, UnitView};
+use crate::trade::TradeKind;
 use crate::world::{
     ChiefActionKind, WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome,
     WorldEventSummary,
@@ -96,6 +103,9 @@ pub enum EventBody {
         /// 개체와의 접촉(`noticed`·`approach`)일 때 그 개체 ID.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         roamer_id: Option<NearbyId>,
+        /// `source: dungeon` 일 때 전투가 열린 방 ID.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dungeon_room: Option<RoomId>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         position: Option<Position>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -158,6 +168,128 @@ pub enum EventBody {
     Narration(Narration),
     /// "자리를 비운 동안" 요약 (D-019). `seq` 는 오르지만 `state_version` 은 오르지 않는다.
     CatchUpCompleted(CatchUp),
+    /// 아이템을 얻었다 (전투·던전 방·상점·보류 수령). 전리품 정산은 한 번의 상태 변경으로 원자적이다.
+    ItemGained {
+        item: ItemId,
+        count: u32,
+        source: ItemSource,
+    },
+    /// 가방이 가득 차 전리품이 `pending_loot` 로 보류됐다.
+    LootPending {
+        item: ItemId,
+        count: u32,
+    },
+    /// 보류가 상한(5묶음)을 넘어 가장 오래된 전리품이 폐기됐다.
+    LootDiscarded {
+        item: ItemId,
+        count: u32,
+    },
+    /// 장비가 바뀌었다 (`from`·`to` 는 아이템 ID 또는 비어 있음).
+    EquipmentChanged {
+        slot: EquipSlot,
+        from: Option<ItemId>,
+        to: Option<ItemId>,
+    },
+    /// 소모품을 썼다. 회복한 만큼만 값이 온다.
+    ItemUsed {
+        item: ItemId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hp: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mp: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        food: Option<u32>,
+    },
+    /// 스킬을 발견했다 (D-035). 발견 즉시 숙련 1. 발견 조건은 어떤 이벤트에도 싣지 않는다.
+    SkillDiscovered {
+        skill: SkillId,
+    },
+    SkillMasteryUp {
+        skill: SkillId,
+        level: u32,
+    },
+    WeaponProficiencyUp {
+        weapon_type: WeaponType,
+        level: u32,
+    },
+    /// 첫 무기를 골라 첫 직업이 정해졌다 (D-029).
+    FirstWeaponChosen {
+        weapon: ItemId,
+        job: CharacterJob,
+    },
+    /// 전직했다. 레벨·경험치는 그대로이고 능력치만 새 곡선으로 다시 계산된다.
+    ClassAdvanced {
+        from: CharacterJob,
+        to: CharacterJob,
+    },
+    /// 흔적 단서가 늘었다.
+    TrailProgressed {
+        trail_id: TrailId,
+        clues: u32,
+        needed: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hint: Option<TrailHint>,
+    },
+    PlaceDiscovered {
+        place: DiscoveredPlace,
+    },
+    DungeonEntered {
+        dungeon_id: DungeonId,
+        name: String,
+    },
+    DungeonRoomEntered {
+        room: RoomView,
+    },
+    DungeonRoomResolved {
+        room: RoomId,
+        result: RoomResult,
+    },
+    DungeonCleared {
+        dungeon_id: DungeonId,
+        rewards: Vec<ItemStack>,
+    },
+    DungeonFailed {
+        dungeon_id: DungeonId,
+    },
+    DungeonLeft {
+        dungeon_id: DungeonId,
+    },
+    /// 상점 거래. `gold_change` 는 금화 변화(구매는 음수). 일괄 판매는 `item`·`count` 가 없다.
+    ShopTraded {
+        kind: TradeKind,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item: Option<ItemId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        count: Option<u32>,
+        gold_change: i64,
+    },
+    /// 일일 정산 결과 (D-033).
+    UpkeepSettled {
+        wage_paid: u32,
+        food_used: u32,
+        /// 체불된 용병.
+        unpaid: Vec<EntityId>,
+        /// 굶은 유닛.
+        starving: Vec<EntityId>,
+    },
+    UnitMoraleChanged {
+        unit_id: EntityId,
+        /// 변화 후 사기 0~100.
+        morale: u32,
+        delta: i32,
+        reason: MoraleReason,
+    },
+    /// 사기가 0 이 돼 이탈했다 (방생과 다른 원인).
+    UnitDeserted {
+        unit_id: EntityId,
+        name: String,
+    },
+    UnitRecruited {
+        unit: UnitView,
+    },
+    UnitDismissed {
+        unit_id: EntityId,
+    },
 }
 
 /// `StateChanged` 의 원인.

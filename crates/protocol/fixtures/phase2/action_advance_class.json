@@ -1,0 +1,6 @@
+{
+  "action_id": "advance_class",
+  "target_id": "merchant",
+  "expected_state_version": 1300,
+  "idempotency_key": "advance_class-1"
+}

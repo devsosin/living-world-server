@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "체력 물약 2개를 샀다.",
+  "kind": "shop_traded",
+  "payload": { "kind": "buy", "item": "health_potion", "count": 2, "gold_change": -60 }
+}

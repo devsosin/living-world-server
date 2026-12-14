@@ -26,6 +26,8 @@ pub enum EncounterSource {
     Noticed,
     /// 플레이어가 `approach_nearby` 로 접근했다.
     Approach,
+    /// 던전 전투 방에서 열렸다 (`dungeon_room` 이 함께 온다).
+    Dungeon,
 }
 
 /// `narration` 페이로드: 계기, 계기에 따른 값, 서버 템플릿 문장.
