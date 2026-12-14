@@ -8,7 +8,7 @@ use living_world_protocol::{
 };
 
 use super::settle::settle_due;
-use super::{effective, growth, nearby, recovery, rest, resume, skills, view};
+use super::{effective, growth, nearby, recovery, rest, resume, shop, skills, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
@@ -56,7 +56,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         places: None,
         dungeon: None,
         dungeon_entrances: Vec::new(),
-        shop: None,
+        shop: shop::view(state),
         tavern: None,
     }
 }

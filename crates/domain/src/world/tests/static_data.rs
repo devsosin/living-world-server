@@ -1,6 +1,7 @@
 use super::*;
 use crate::character::{SkillKind, exp_for_level};
-use crate::ids::{EncounterTableId, LocationId, RouteId, SkillId};
+use crate::ids::{EncounterTableId, ItemId, LocationId, RouteId, SkillId};
+use crate::item::ShopEntry;
 use crate::map::MapError;
 use crate::time::{CalendarTime, Position};
 
@@ -179,5 +180,46 @@ fn starting_position_must_be_a_node() {
     assert!(matches!(
         world.validate(),
         Err(WorldError::InvalidCharacter(_))
+    ));
+}
+
+#[test]
+fn shops_stand_in_at_least_two_settlements_and_never_sell_rare_gear_below_value() {
+    let world = world();
+    assert!(world.shops.len() >= 2);
+    for shop in &world.shops {
+        assert!(!shop.stock.is_empty(), "{}", shop.id);
+        for entry in &shop.stock {
+            let def = world.items.iter().find(|i| i.id == entry.item).unwrap();
+            assert!(entry.price >= def.value, "{}", entry.item.0);
+        }
+    }
+}
+
+#[test]
+fn bad_shops_are_rejected() {
+    let sell_rare = |world: &mut StaticWorld| {
+        world.shops[0].stock.push(ShopEntry {
+            item: ItemId::new("chieftain_greatsword"),
+            price: 999,
+        });
+    };
+    let mut world = self::world();
+    sell_rare(&mut world);
+    assert!(matches!(world.validate(), Err(WorldError::InvalidShop(_))));
+
+    let mut world = self::world();
+    world.shops[0].stock[0].price = 1;
+    assert!(matches!(world.validate(), Err(WorldError::InvalidShop(_))));
+
+    let mut world = self::world();
+    world.shops[0].location = LocationId::new("north_forest");
+    assert!(matches!(world.validate(), Err(WorldError::InvalidShop(_))));
+
+    let mut world = self::world();
+    world.shops[1].location = world.shops[0].location.clone();
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::Duplicate { .. })
     ));
 }

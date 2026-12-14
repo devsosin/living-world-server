@@ -137,6 +137,20 @@
       { "item": "iron_sword", "weight": 1 }, { "item": "oak_staff", "weight": 1 }, { "item": "steel_dagger", "weight": 1 }, { "item": "longbow", "weight": 1 }, { "item": "chain_mail", "weight": 1 }, { "item": "power_band", "weight": 1 } ] }
   ],
 
+  "shops": [
+    { "id": "gate_shop", "location": "gate", "stock": [
+      { "item": "health_potion", "price": 30 }, { "item": "mana_potion", "price": 30 }, { "item": "food_pack", "price": 25 },
+      { "item": "worn_sword", "price": 40 }, { "item": "apprentice_staff", "price": 40 }, { "item": "dagger", "price": 40 }, { "item": "hunting_bow", "price": 40 },
+      { "item": "scout_cloak", "price": 60 }, { "item": "leather_armor", "price": 80 }, { "item": "bone_charm", "price": 60 }, { "item": "iron_sword", "price": 180 } ] },
+    { "id": "arden_farm_shop", "location": "arden_farm", "stock": [
+      { "item": "health_potion", "price": 32 }, { "item": "food_pack", "price": 26 },
+      { "item": "worn_sword", "price": 45 }, { "item": "hunting_bow", "price": 45 }, { "item": "leather_armor", "price": 85 }, { "item": "focus_ring", "price": 160 } ] },
+    { "id": "merchant_post_shop", "location": "merchant_post", "stock": [
+      { "item": "health_potion", "price": 30 }, { "item": "mana_potion", "price": 32 }, { "item": "food_pack", "price": 25 },
+      { "item": "oak_staff", "price": 190 }, { "item": "steel_dagger", "price": 180 }, { "item": "longbow", "price": 200 }, { "item": "mage_robe", "price": 260 },
+      { "item": "chain_mail", "price": 300 }, { "item": "wind_pendant", "price": 170 }, { "item": "power_band", "price": 210 } ] }
+  ],
+
   "roamers": [
     { "id": 1, "kind": "monster_group", "anchor": { "type": "location", "location": "north_forest", "radius_km": 3.0 }, "name": "늑대 무리", "species": "wolf", "size": "few", "attitude": "hostile" },
     { "id": 2, "kind": "monster_group", "anchor": { "type": "location", "location": "north_forest", "radius_km": 3.0 }, "name": "숲멧돼지 무리", "species": "forest_boar", "size": "one", "attitude": "hostile" },

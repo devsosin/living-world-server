@@ -20,6 +20,7 @@ mod rest;
 mod rest_army;
 mod resume;
 mod run;
+mod shop;
 mod skills;
 mod summary;
 mod travel;
