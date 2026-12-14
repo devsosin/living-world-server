@@ -79,8 +79,18 @@
     { "id": "east_road_table", "entries": [{ "species": "forest_boar", "weight": 2 }, { "species": "orc_scout", "weight": 1 }] }
   ],
   "skills": [
-    { "id": "fireball", "name": "화염구", "kind": { "type": "active", "mp_cost": 12 }, "unlock_level": 3 },
-    { "id": "taming", "name": "조련", "kind": { "type": "passive" }, "unlock_level": 1 }
+    { "id": "guard", "name": "방어", "kind": { "type": "active", "mp_cost": 0 }, "requirements": [{ "stat": "defense", "min": 5 }], "mastery_effects": ["피해 감소율이 오른다."] },
+    { "id": "power_strike", "name": "강타", "kind": { "type": "active", "mp_cost": 8 }, "requirements": [{ "stat": "attack", "min": 10 }], "mastery_effects": ["배율이 오른다."] },
+    { "id": "fireball", "name": "화염구", "kind": { "type": "active", "mp_cost": 12 }, "requirements": [{ "stat": "max_mp", "min": 30 }], "mastery_effects": ["배율·사거리가 오른다."] },
+    { "id": "aimed_shot", "name": "조준 사격", "kind": { "type": "active", "mp_cost": 6 }, "requirements": [{ "stat": "accuracy", "min": 7 }], "mastery_effects": ["배율·사거리가 오른다."] },
+    { "id": "iron_skin", "name": "강건", "kind": { "type": "passive" }, "requirements": [{ "stat": "defense", "min": 8 }] },
+    { "id": "scouting", "name": "정찰", "kind": { "type": "passive" }, "requirements": [{ "stat": "accuracy", "min": 6 }] },
+    { "id": "tracking", "name": "추적", "kind": { "type": "passive" }, "requirements": [{ "stat": "accuracy", "min": 8 }] },
+    { "id": "taming", "name": "조련", "kind": { "type": "passive" } },
+    { "id": "field_medicine", "name": "응급처치", "kind": { "type": "passive" }, "requirements": [{ "stat": "max_hp", "min": 80 }] },
+    { "id": "leadership", "name": "통솔", "kind": { "type": "passive" } },
+    { "id": "trade_sense", "name": "거래감", "kind": { "type": "passive" } },
+    { "id": "haggling", "name": "흥정", "kind": { "type": "passive" } }
   ],
   "items": [
     { "id": "health_potion", "name": "체력 물약", "kind": "consumable", "value": 30, "effect": { "hp": 40 } },

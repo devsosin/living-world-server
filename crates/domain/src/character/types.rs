@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::job::Job;
+use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::stamina::Stamina;
 use crate::EntityId;
 use crate::ids::SkillId;
@@ -10,11 +11,10 @@ use crate::item::{Equipment, Inventory};
 use crate::stats::Stats;
 use crate::time::Position;
 
-/// 경험치를 얻은 결과.
+/// 경험치를 얻은 결과. 스킬은 레벨로 풀리지 않는다(발견형, D-035).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExpGain {
     pub levels_gained: u32,
-    pub unlocked_skills: Vec<SkillId>,
 }
 
 /// 플레이어 캐릭터.
@@ -38,10 +38,23 @@ pub struct Character {
     pub position: Position,
     pub skills: Vec<SkillId>,
     pub inventory: Inventory,
+    /// 발견한 스킬의 숙련 진행 (D-035). 옛 저장본에는 없어 `migrate_skills` 가 `skills` 에서 채운다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skill_progress: Vec<SkillProgress>,
+    /// 무기 계열 숙련 (D-038).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weapon_proficiency: Vec<WeaponProficiency>,
+    /// 스킬 발견 조건이 읽는 누적 값 (서버 내부).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub discovery_counters: DiscoveryCounters,
     /// 착용 장비 4칸. 옛 저장본에는 없어 빈 장비로 읽는다.
     #[serde(default, skip_serializing_if = "Equipment::is_empty")]
     pub equipment: Equipment,
     /// 스태미나 (달리기, D-005 A). 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Stamina>,
+}
+
+fn is_default(counters: &DiscoveryCounters) -> bool {
+    *counters == DiscoveryCounters::default()
 }

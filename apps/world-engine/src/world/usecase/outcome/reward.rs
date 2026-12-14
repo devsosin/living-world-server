@@ -10,9 +10,7 @@ pub(super) fn claim(state: &mut WorldState, report: &BattleReport, outcome: &Bat
     let Some(reward) = state.rewards.claim(report.state.battle_id, outcome) else {
         return;
     };
-    state
-        .character
-        .gain_exp(u64::from(reward.experience), &state.catalog.skills);
+    state.character.gain_exp(u64::from(reward.experience));
     state.character.gold = state.character.gold.saturating_add(reward.gold);
     for item in reward.drops {
         state.character.inventory.add(item, 1);

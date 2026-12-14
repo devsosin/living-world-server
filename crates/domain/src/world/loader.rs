@@ -10,7 +10,8 @@ impl StaticWorld {
     /// # Errors
     /// 파싱 실패나 데이터 불일치를 `WorldError` 로 돌려준다.
     pub fn from_json(json: &str) -> Result<StaticWorld, WorldError> {
-        let world: StaticWorld = serde_json::from_str(json)?;
+        let mut world: StaticWorld = serde_json::from_str(json)?;
+        world.character.migrate_skills();
         world.validate()?;
         Ok(world)
     }
