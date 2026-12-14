@@ -19,11 +19,11 @@ pub use errors::WorldError;
 pub use persist::{CatchUpPlan, Opened, PersistError, Persister, SavedClock, open, plan};
 pub use repository::{EventLog, WorldStore, builtin_state, initial_state, playable_state};
 pub use scheduler::spawn as spawn_scheduler;
-pub use types::WorldState;
+pub use types::{AwayMark, WorldState};
 pub(crate) use usecase::spawn_launcher;
 pub use usecase::{
-    CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging, begin_battle, catch_up,
-    finish_battle, resolve_interrupted, subscribe,
+    CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging, away_mark, begin_battle,
+    catch_up, finish_battle, note_away, resolve_interrupted, subscribe, summarize, welcome_back,
 };
 
 /// 경로 표.

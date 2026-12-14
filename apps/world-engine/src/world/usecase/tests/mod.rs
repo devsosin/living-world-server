@@ -9,4 +9,5 @@ mod fixture;
 mod interrupted;
 mod nearby;
 mod outcome;
+mod summary;
 mod travel;

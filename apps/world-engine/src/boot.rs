@@ -5,7 +5,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use living_world_domain::world::static_world;
-use living_world_protocol::EventSeq;
+use living_world_protocol::{CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{PgStorage, WorldStorage};
 
@@ -53,9 +53,11 @@ pub async fn persisted(
     let start = match opened.saved {
         None => fresh_start,
         Some(saved) => {
+            let from = world::away_mark(&opened.state, saved.game_time);
             let saved = resolve_interrupted_battle(&mut opened.state, saved);
             let plan = world::plan(saved, source.unix_ms(), time_scale);
             let report = world::catch_up(&mut opened.state, plan.start);
+            world::summarize(&mut opened.state, from, CatchUpReason::Restart, plan.start);
             tracing::info!(
                 offline_real_ms = plan.offline_real_ms,
                 caught_up_game_seconds = plan.game_seconds,

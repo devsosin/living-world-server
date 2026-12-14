@@ -80,3 +80,9 @@ pub const RESTORE_EVENT_COUNT: u32 = 10_000;
 
 /// 재시작 때 따라잡는 꺼진 시간의 상한: 게임 7일 (D-009). 더 오래 꺼져 있었어도 시계는 이만큼만 앞선다.
 pub const CATCH_UP_CAP_GAME_SECONDS: u64 = 7 * 24 * 60 * 60;
+
+/// 재접속 요약을 내는 최소 부재 시간 (게임 초, D-019, 가설): 이보다 짧게 비우면 요약하지 않는다.
+pub const AWAY_SUMMARY_MIN_GAME_SECONDS: u64 = 3_600;
+
+/// 요약 하이라이트 상한 (D-019).
+pub const SUMMARY_HIGHLIGHT_LIMIT: usize = 5;

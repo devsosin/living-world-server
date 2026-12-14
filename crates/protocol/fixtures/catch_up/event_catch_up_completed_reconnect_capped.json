@@ -1,0 +1,19 @@
+{
+  "seq": 340,
+  "state_version": 1530,
+  "text": "자리를 비운 동안 게임 시간으로 2시간이 흘렀다. 중요한 일 7건.",
+  "kind": "catch_up_completed",
+  "payload": {
+    "reason": "reconnect",
+    "away_game_seconds": 7200,
+    "from_seq": 318,
+    "highlights": [
+      { "kind": "territory_changed", "text": "회색 협곡의 통제권이 레드팽 오크로 넘어갔다.", "importance": 80, "seq": 335 },
+      { "kind": "world_event_resolved", "text": "오크 식량난이 끝났다.", "importance": 80, "seq": 333 },
+      { "kind": "battle_lost", "text": "전투에서 패배해 성문으로 후송되었다.", "importance": 85, "seq": 325 },
+      { "kind": "unit_joined", "text": "늑대가 부대에 합류했다.", "importance": 65, "seq": 322 },
+      { "kind": "arrived", "text": "성문에 도착했다.", "importance": 50, "seq": 319 }
+    ],
+    "omitted": 2
+  }
+}

@@ -22,6 +22,7 @@ pub enum EventKind {
     TerritoryChanged,
     WarReport,
     Narration,
+    CatchUpCompleted,
 }
 
 impl EventBody {
@@ -42,6 +43,7 @@ impl EventBody {
             EventBody::TerritoryChanged { .. } => EventKind::TerritoryChanged,
             EventBody::WarReport { .. } => EventKind::WarReport,
             EventBody::Narration(_) => EventKind::Narration,
+            EventBody::CatchUpCompleted(_) => EventKind::CatchUpCompleted,
         }
     }
 }

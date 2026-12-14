@@ -41,6 +41,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         encounter: None,
         battle: None,
         battle_seed: None,
+        away: None,
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,

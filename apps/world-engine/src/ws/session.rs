@@ -43,9 +43,19 @@ pub async fn run(
 ) {
     // 연결이 있는 동안은 진행 중인 전투가 직접 조종 모드다. 마지막 연결이 닫히면 자동 조종으로 넘어간다 (D-017).
     let (battles, world_id) = (joined.battles.clone(), joined.world_id.clone());
-    battles.connected(&world_id).await;
+    let (store, clock) = (joined.store.clone(), Arc::clone(&joined.clock));
+    if battles.connected(&world_id).await {
+        // 긴 부재 뒤 첫 접속이면 요약을 먼저 남겨 이 연결이 받게 한다 (D-019).
+        if let Err(error) = world::welcome_back(&store, Arc::clone(&clock)).await {
+            tracing::warn!(%error, "재접속 요약을 남기지 못했다");
+        }
+    }
     serve(socket, joined, shutdown, resume).await;
-    battles.disconnected(&world_id).await;
+    if battles.disconnected(&world_id).await
+        && let Err(error) = world::note_away(&store, clock).await
+    {
+        tracing::warn!(%error, "부재 표식을 남기지 못했다");
+    }
 }
 
 async fn serve(

@@ -1,6 +1,6 @@
 use living_world_domain::EntityId;
 use living_world_domain::time::GameTime;
-use living_world_protocol::{EventBody, EventSeq, StateVersion};
+use living_world_protocol::{CatchUpReason, EventBody, EventSeq, StateVersion};
 use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
 use living_world_rules::random::{RandomSource, SeededRandom};
@@ -193,6 +193,25 @@ async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
         .await
         .unwrap();
     assert_eq!((ended, battle, encounter), (1, None, None));
+    // 끊긴 전투의 결과가 요약의 하이라이트로 남는다.
+    let summary = app
+        .world(DEV_WORLD_ID)
+        .unwrap()
+        .run(|world| {
+            world
+                .events
+                .since(EventSeq(0))
+                .into_iter()
+                .find_map(|event| match event.body {
+                    EventBody::CatchUpCompleted(summary) => Some(summary),
+                    _ => None,
+                })
+        })
+        .await
+        .unwrap()
+        .expect("재시작 요약이 있다");
+    assert_eq!(summary.reason, CatchUpReason::Restart);
+    assert!(summary.highlights.iter().any(|h| h.seq.is_some()));
     // 끝난 전투의 이벤트가 저장소에도 쓰였다 (따라잡기 전에 이미 저장소에 있던 순번 뒤부터).
     app.close_persistence().await;
     let stored = storage.recent_events(DEV_WORLD_ID, 50).await.unwrap();
