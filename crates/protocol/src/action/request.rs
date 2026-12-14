@@ -4,7 +4,9 @@ use living_world_domain::map::MapPoint;
 use serde::{Deserialize, Serialize};
 
 use super::id::ActionId;
+use crate::item::EquipSlot;
 use crate::path::MoveMode;
+use crate::trade::BulkFilter;
 use crate::version::{IdempotencyKey, StateVersion};
 use crate::world::ContributionKind;
 
@@ -35,6 +37,26 @@ pub struct ActionRequest {
     /// 이동 명령(`move_to_location`·`move_to_point`)만 쓴다: 전투 뒤 같은 이동을 자동으로 이어 갈지. 생략하면 `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub continue_after_battle: Option<bool>,
+    /// `equip_item`(장신구 칸 선택)·`unequip_item`(벗을 칸).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<EquipSlot>,
+    /// `discard_item`·`buy_item`·`sell_item` 의 수량 (생략하면 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u32>,
+    /// `resolve_trap` 만 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<TrapChoice>,
+    /// `sell_bulk` 만 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<BulkFilter>,
     pub expected_state_version: StateVersion,
     pub idempotency_key: IdempotencyKey,
+}
+
+/// `resolve_trap.choice`: 해제를 시도하거나 무시한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrapChoice {
+    Attempt,
+    Ignore,
 }

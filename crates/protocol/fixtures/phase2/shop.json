@@ -1,0 +1,8 @@
+{
+  "shop_id": "gate_shop",
+  "stock": [
+    { "item": "health_potion", "price": 30 },
+    { "item": "leather_armor", "price": 80 }
+  ],
+  "sell_rate": 0.4
+}

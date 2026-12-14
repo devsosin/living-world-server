@@ -11,15 +11,23 @@ pub mod action;
 pub mod battle;
 pub mod error;
 pub mod event;
+pub mod explore;
+pub mod growth;
+mod ids;
+pub mod item;
 pub mod job;
 pub mod path;
 pub mod pause;
 pub mod rest;
 pub mod snapshot;
+pub mod squad;
+pub mod trade;
 mod version;
 pub mod world;
 
-pub use action::{ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse};
+pub use action::{
+    ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse, TrapChoice,
+};
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleEndInfo, BattleFrame,
     BattleId, BattleInput, BattleMessage, BattleResult, BattleSide, BattleSnapshot,
@@ -30,6 +38,19 @@ pub use event::{
     CatchUp, CatchUpReason, EncounterSource, EventBody, EventKind, EventsPage, EventsQuery,
     Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, StateChangeCause,
     WorldEvent,
+};
+pub use explore::{
+    DiscoveredPlace, DungeonEntrance, DungeonStatus, DungeonView, PlaceKind, PlacesView,
+    RoomChoice, RoomKind, RoomResult, RoomView, TrailHint, TrailView,
+};
+pub use growth::{
+    CharacterJob, ClassOption, MasteryFill, SkillDef, SkillKind, SkillProgress,
+    StartingWeaponOption, StatKey, WeaponProficiency,
+};
+pub use ids::{CandidateId, DungeonId, PlaceId, RoomId, ShopId, TrailId};
+pub use item::{
+    EquipSlot, EquipmentView, InventoryView, ItemDef, ItemKind, ItemRarity, ItemSource,
+    PendingLoot, WeaponType,
 };
 pub use job::{JobId, JobTarget};
 pub use path::{
@@ -42,9 +63,18 @@ pub use snapshot::{
     Attitude, Bearing, Encounter, Movement, NearbyEntry, NearbyId, NearbyKind, NearbySize,
     NearbyTier, NearbyView, Snapshot, Trend, WorldClock,
 };
+pub use snapshot::{Catalog, CharacterView};
+pub use squad::{ArmyView, DEFAULT_MORALE, MoraleReason, UnitView, UpkeepPreview, UpkeepShortfall};
+pub use trade::{
+    BulkFilter, MercenaryCandidate, SHOP_SELL_RATE_DEFAULT, ShopStock, ShopView, TavernView,
+    TradeKind,
+};
 pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};
 pub use world::{
     ChiefActionKind, ContributionKind, ContributionView, FactionView, TerritoryView, WarOutcome,
     WarSide, WarStatus, WorldEventId, WorldEventOutcome, WorldEventState, WorldEventSummary,
     WorldView,
 };
+
+#[cfg(test)]
+mod tests;

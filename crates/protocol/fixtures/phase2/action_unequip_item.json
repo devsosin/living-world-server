@@ -1,0 +1,6 @@
+{
+  "action_id": "unequip_item",
+  "slot": "accessory_2",
+  "expected_state_version": 1300,
+  "idempotency_key": "unequip_item-1"
+}

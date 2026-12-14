@@ -1,0 +1,24 @@
+{
+  "id": 1,
+  "name": "리안",
+  "job": "adventurer",
+  "level": 4,
+  "exp": 450,
+  "hp": 90,
+  "mp": 30,
+  "stats": { "max_hp": 100, "max_mp": 40, "attack": 14, "defense": 7, "accuracy": 8, "evasion": 6 },
+  "gold": 60,
+  "food": 12,
+  "taming": 0,
+  "position": { "type": "at_node", "location": "gate" },
+  "skills": ["power_strike"],
+  "inventory": { "capacity": 24, "stacks": [] },
+  "starting_weapon_chosen": true,
+  "class_options": [{ "job": "warrior" }],
+  "weapon_proficiency": [
+    { "weapon_type": "sword", "level": 3, "progress": 0.1 },
+    { "weapon_type": "bow", "level": 1, "progress": 0.4 }
+  ],
+  "equipment": { "weapon": "worn_sword", "armor": null, "accessory_1": null, "accessory_2": null },
+  "skill_progress": [{ "skill": "power_strike", "mastery": 1, "fill": 0.25 }]
+}

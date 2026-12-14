@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "NOT_ENOUGH_GOLD",
+  "message": "금화가 모자란다.",
+  "state_version": 1300
+}

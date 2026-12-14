@@ -1,0 +1,7 @@
+{
+  "seq": 310,
+  "state_version": 1311,
+  "text": "전사의 길을 택했다.",
+  "kind": "class_chosen",
+  "payload": { "to": "warrior" }
+}

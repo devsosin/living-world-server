@@ -1,0 +1,7 @@
+{
+  "seq": 300,
+  "state_version": 1301,
+  "text": "함정을 풀었다.",
+  "kind": "dungeon_room_resolved",
+  "payload": { "room": "room_2", "result": "trap_disarmed" }
+}

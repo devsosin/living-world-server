@@ -1,0 +1,6 @@
+{
+  "action_id": "choose_room",
+  "target_id": "room_3a",
+  "expected_state_version": 1300,
+  "idempotency_key": "choose_room-1"
+}
