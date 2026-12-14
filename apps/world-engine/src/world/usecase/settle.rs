@@ -31,6 +31,7 @@ pub(super) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTi
         match kind {
             JobKind::MoveArrival => arrive(state),
             JobKind::EncounterCheck => encounter::check(state, due),
+            JobKind::NearbyRefresh => nearby::refresh(state, due, now),
         }
     }
     // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.

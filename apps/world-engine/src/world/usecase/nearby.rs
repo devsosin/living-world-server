@@ -10,6 +10,8 @@ use living_world_rules::perception::{
     Perception, SightKind, Sighting, Subject, TREND_WINDOW_MINUTES, Viewpoint, perceive,
 };
 
+use crate::world::constants::NEARBY_INTERVAL_MINUTES;
+use crate::world::repository::JobKind;
 use crate::world::types::WorldState;
 
 /// `now` 의 주변 목록. 전투 중(시작 직전 포함)이거나 캐릭터 위치를 알 수 없으면 `None`.
@@ -40,6 +42,25 @@ pub(super) fn perceive_at(state: &WorldState, now: GameTime) -> Option<Perceptio
 /// 갱신을 요청한다. `immediate`: 이동 시작·정지·접촉 종료 (간격과 상관없이 즉시 1회).
 pub(super) fn request(state: &mut WorldState, immediate: bool) {
     state.nearby.request(immediate);
+}
+
+/// 주기 갱신 작업 처리: 멈춰 있어도 게임 10분마다 갱신을 요청하고 다음 작업을 예약한다.
+/// 직전 발행 후 10분이 안 됐으면 요청하지 않고 발행할 수 있는 시각으로 다시 예약한다.
+/// 만기가 한참 지났으면(따라잡기) 현재 시각 뒤 첫 시점으로 건너뛴다 (반복·폭주 없음).
+pub(super) fn refresh(state: &mut WorldState, due: GameTime, now: GameTime) {
+    let interval = NEARBY_INTERVAL_MINUTES * SECONDS_PER_MINUTE;
+    let next = match state.nearby.next_allowed() {
+        None => {
+            state.nearby.anchor(now);
+            GameTime(now.0 + interval)
+        }
+        Some(allowed) if allowed > due => allowed,
+        Some(_) => {
+            request(state, false);
+            GameTime(due.0 + (now.0.saturating_sub(due.0) / interval + 1) * interval)
+        }
+    };
+    state.jobs.schedule(next, JobKind::NearbyRefresh);
 }
 
 /// 쌓인 요청을 한 번만 보낸다. 처리하는 동안 만기 작업이 여러 개 지나갔어도 최신 시각 목록 하나다.

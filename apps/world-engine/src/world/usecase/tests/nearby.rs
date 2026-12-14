@@ -192,3 +192,74 @@ async fn the_wire_shape_has_no_coordinates() {
         assert!(!json.contains(key), "{key} in {json}");
     }
 }
+
+#[tokio::test]
+async fn a_stopped_character_is_refreshed_every_ten_game_minutes() {
+    let f = fixture();
+    let mut rx = listen(&f).await;
+    f.settle().await; // 기준 시각을 잡을 뿐 보내지 않는다 (접속 때 스냅샷이 첫 목록이다)
+    assert!(drain(&mut rx).is_empty());
+    f.time.advance_seconds(50); // 게임 5분
+    f.settle().await;
+    assert!(drain(&mut rx).is_empty());
+    f.time.advance_seconds(50); // 게임 10분
+    f.settle().await;
+    let sent = drain(&mut rx);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].as_of_seconds, GameTime(START + 600));
+    assert_eq!(snap(&f).await.nearby, Some(sent[0].clone()));
+    f.time.advance_seconds(100);
+    f.settle().await;
+    assert_eq!(drain(&mut rx).len(), 1);
+}
+
+#[tokio::test]
+async fn the_refresh_changes_neither_version_nor_the_state_log() {
+    let f = fixture();
+    f.settle().await;
+    let before = f
+        .store
+        .run(|s| (s.state_version, s.events.since(EventSeq(0)).len()))
+        .await
+        .unwrap();
+    f.time.advance_seconds(1_000);
+    f.settle().await;
+    let after = f
+        .store
+        .run(|s| (s.state_version, s.events.since(EventSeq(0)).len()))
+        .await
+        .unwrap();
+    assert_eq!(before, after);
+}
+
+#[tokio::test]
+async fn an_immediate_update_keeps_the_next_refresh_ten_minutes_away() {
+    let f = fixture();
+    let mut rx = listen(&f).await;
+    f.settle().await;
+    f.time.advance_seconds(95); // 게임 9분 30초: 아직 주기 전
+    f.store
+        .run(|state| state.nearby.request(true))
+        .await
+        .unwrap();
+    f.settle().await;
+    assert_eq!(drain(&mut rx).len(), 1);
+    f.time.advance_seconds(50); // 직전 발행 뒤 5분: 주기 갱신은 아직 나가지 않는다
+    f.settle().await;
+    assert!(drain(&mut rx).is_empty());
+    f.time.advance_seconds(50);
+    f.settle().await;
+    assert_eq!(drain(&mut rx).len(), 1);
+}
+
+#[tokio::test]
+async fn a_long_stop_catches_up_with_one_update() {
+    let f = fixture();
+    let mut rx = listen(&f).await;
+    f.settle().await;
+    f.time.advance_seconds(6_000); // 게임 10시간이 한꺼번에 밀렸다
+    f.settle().await;
+    let sent = drain(&mut rx);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].as_of_seconds, GameTime(START + 36_000));
+}
