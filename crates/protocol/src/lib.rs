@@ -39,6 +39,7 @@ pub use snapshot::{
 };
 pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};
 pub use world::{
-    ContributionKind, ContributionView, FactionView, TerritoryView, WarOutcome, WarSide, WarStatus,
-    WorldEventId, WorldEventOutcome, WorldEventState, WorldEventSummary, WorldView,
+    ChiefActionKind, ContributionKind, ContributionView, FactionView, TerritoryView, WarOutcome,
+    WarSide, WarStatus, WorldEventId, WorldEventOutcome, WorldEventState, WorldEventSummary,
+    WorldView,
 };

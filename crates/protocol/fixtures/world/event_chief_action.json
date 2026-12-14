@@ -1,0 +1,7 @@
+{
+  "seq": 51,
+  "state_version": 1281,
+  "text": "붉은엄니 부족이 북쪽 숲 지대로 정찰대를 보냈다.",
+  "kind": "chief_action",
+  "payload": { "faction": "redfang_orcs", "action": "scout", "region": "north_woods" }
+}

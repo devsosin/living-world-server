@@ -13,7 +13,8 @@ use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::path::PathView;
 use crate::snapshot::{Encounter, NearbyId};
 use crate::world::{
-    WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome, WorldEventSummary,
+    ChiefActionKind, WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome,
+    WorldEventSummary,
 };
 
 /// `{"kind": "...", "payload": {...}}` 로 직렬화된다.
@@ -92,13 +93,23 @@ pub enum EventBody {
         to: FactionId,
         cause: Option<WorldEventId>,
     },
+    /// 세력 Chief 의 결정 소식 (정찰·공격·보급·협상). `text` 는 서버 템플릿 문장이다. 사건이 아니라 세계의 움직임을 알린다.
+    ChiefAction {
+        faction: FactionId,
+        action: ChiefActionKind,
+        /// 행동이 겨냥한 지역 (공격·정찰: 상대 세력의 영토). 없으면 생략.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        region: Option<RegionId>,
+    },
     /// 국경전 단계 보고. `text` 는 서버 템플릿 문장이다.
     WarReport {
         event_id: WorldEventId,
-        /// 단계 번호.
+        /// 단계 번호 (1 부터).
         phase: u32,
+        /// `sides[0]` 은 언제나 공격측, `sides[1]` 은 방어측이다. 사기는 0~100 정수.
         sides: Vec<WarSide>,
-        /// 전선 위치 0~1.
+        /// 전선 위치 0~1: 공격측(`sides[0]`)이 차지한 전선의 몫. 0.5 에서 시작해 1.0 이면 방어측 거점이 무너져
+        /// 점령(`occupied`), 0.0 이면 공격측이 출발선까지 밀려 방어 성공(`defense_held`)이다.
         front: f64,
         status: WarStatus,
         /// `status: ended` 일 때만.
