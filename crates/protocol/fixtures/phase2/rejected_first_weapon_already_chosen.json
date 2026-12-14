@@ -1,6 +1,0 @@
-{
-  "status": "rejected",
-  "code": "FIRST_WEAPON_ALREADY_CHOSEN",
-  "message": "첫 무기는 이미 골랐다.",
-  "state_version": 1300
-}

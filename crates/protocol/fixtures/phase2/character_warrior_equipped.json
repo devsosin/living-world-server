@@ -20,7 +20,7 @@
       { "item": "iron_sword", "count": 1 }
     ]
   },
-  "first_weapon_chosen": true,
+  "starting_weapon_chosen": true,
   "weapon_proficiency": [
     { "weapon_type": "sword", "level": 2, "progress": 0.35 }
   ],

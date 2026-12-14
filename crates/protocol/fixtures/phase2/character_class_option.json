@@ -13,6 +13,6 @@
   "position": { "type": "at_node", "location": "gate" },
   "skills": ["scouting", "trade_sense"],
   "inventory": { "capacity": 24, "stacks": [] },
-  "first_weapon_chosen": true,
+  "starting_weapon_chosen": true,
   "class_options": [{ "job": "merchant" }]
 }

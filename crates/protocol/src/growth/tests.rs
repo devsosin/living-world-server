@@ -1,5 +1,5 @@
 use living_world_domain::character::Job;
-use living_world_domain::ids::SkillId;
+use living_world_domain::ids::{ItemId, SkillId};
 use serde_json::json;
 
 use super::*;
@@ -60,5 +60,23 @@ fn legacy_adventurer_maps_to_the_adventurer_wire_job() {
     assert_eq!(
         serde_json::to_value(CharacterJob::Merchant).unwrap(),
         json!("merchant")
+    );
+}
+
+#[test]
+fn ranger_job_and_bow_family_exist_and_starting_weapon_option_has_no_job() {
+    use crate::item::WeaponType;
+    assert_eq!(
+        serde_json::to_value(CharacterJob::Ranger).unwrap(),
+        json!("ranger")
+    );
+    assert_eq!(serde_json::to_value(WeaponType::Bow).unwrap(), json!("bow"));
+    let option = StartingWeaponOption {
+        item: ItemId::new("hunting_bow"),
+        weapon_type: WeaponType::Bow,
+    };
+    assert_eq!(
+        serde_json::to_value(option).unwrap(),
+        json!({ "item": "hunting_bow", "weapon_type": "bow" })
     );
 }

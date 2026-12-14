@@ -32,6 +32,7 @@ pub enum WeaponType {
     Sword,
     Staff,
     Dagger,
+    Bow,
 }
 
 /// 장비 등급.

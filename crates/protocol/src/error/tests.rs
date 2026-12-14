@@ -121,8 +121,8 @@ fn phase2_codes_map_to_design_http_statuses() {
         (ErrorCode::NotInDungeon, "NOT_IN_DUNGEON", 422),
         (ErrorCode::RoomNotAvailable, "ROOM_NOT_AVAILABLE", 422),
         (
-            ErrorCode::FirstWeaponAlreadyChosen,
-            "FIRST_WEAPON_ALREADY_CHOSEN",
+            ErrorCode::StartingWeaponAlreadyChosen,
+            "STARTING_WEAPON_ALREADY_CHOSEN",
             422,
         ),
         (

@@ -1,6 +1,0 @@
-{
-  "action_id": "choose_first_weapon",
-  "target_id": "worn_sword",
-  "expected_state_version": 1300,
-  "idempotency_key": "choose_first_weapon-1"
-}

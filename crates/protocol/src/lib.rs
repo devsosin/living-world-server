@@ -44,8 +44,8 @@ pub use explore::{
     RoomChoice, RoomKind, RoomResult, RoomView, TrailHint, TrailView,
 };
 pub use growth::{
-    CharacterJob, ClassOption, FirstWeaponOption, MasteryFill, SkillDef, SkillKind, SkillProgress,
-    StatKey, WeaponProficiency,
+    CharacterJob, ClassOption, MasteryFill, SkillDef, SkillKind, SkillProgress,
+    StartingWeaponOption, StatKey, WeaponProficiency,
 };
 pub use ids::{CandidateId, DungeonId, PlaceId, RoomId, ShopId, TrailId};
 pub use item::{

@@ -13,10 +13,11 @@
   "position": { "type": "at_node", "location": "gate" },
   "skills": [],
   "inventory": { "capacity": 24, "stacks": [] },
-  "first_weapon_chosen": false,
-  "first_weapon_options": [
-    { "item": "worn_sword", "weapon_type": "sword", "job": "warrior" },
-    { "item": "apprentice_staff", "weapon_type": "staff", "job": "mage" },
-    { "item": "dagger", "weapon_type": "dagger", "job": "scout" }
+  "starting_weapon_chosen": false,
+  "starting_weapon_options": [
+    { "item": "worn_sword", "weapon_type": "sword" },
+    { "item": "apprentice_staff", "weapon_type": "staff" },
+    { "item": "dagger", "weapon_type": "dagger" },
+    { "item": "hunting_bow", "weapon_type": "bow" }
   ]
 }

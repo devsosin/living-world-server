@@ -62,8 +62,8 @@ pub enum ErrorCode {
     NotInDungeon,
     /// 지금 고를 수 없는 방 (422).
     RoomNotAvailable,
-    /// 첫 무기를 이미 골랐음 (422, D-029).
-    FirstWeaponAlreadyChosen,
+    /// 시작 무기를 이미 골랐음 (422, D-029 정정).
+    StartingWeaponAlreadyChosen,
     /// 스킬 사용 스탯 요건 미달 (422). 메시지에 필요한 스탯 값을 담는다 (D-039).
     SkillRequirementNotMet,
     /// 전직 요건 미충족 (422).
@@ -99,7 +99,7 @@ impl ErrorCode {
             | ErrorCode::AlreadyInDungeon
             | ErrorCode::NotInDungeon
             | ErrorCode::RoomNotAvailable
-            | ErrorCode::FirstWeaponAlreadyChosen
+            | ErrorCode::StartingWeaponAlreadyChosen
             | ErrorCode::SkillRequirementNotMet
             | ErrorCode::ClassRequirementNotMet => 422,
         }

@@ -154,7 +154,7 @@ fn snapshot_nearby_is_optional_and_roundtrips() {
 fn phase1_character_json_reads_into_the_phase2_view_with_defaults() {
     let raw = include_str!("../../fixtures/world/character_stamina.json");
     let view: CharacterView = serde_json::from_str(raw).unwrap();
-    assert!(!view.first_weapon_chosen);
+    assert!(!view.starting_weapon_chosen);
     assert!(view.equipment.is_none() && view.effective_stats.is_none());
     assert!(view.skill_progress.is_empty() && view.weapon_proficiency.is_empty());
     assert_eq!(view.inventory.capacity, None);

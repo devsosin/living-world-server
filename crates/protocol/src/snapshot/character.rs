@@ -8,7 +8,7 @@ use living_world_domain::time::Position;
 use serde::{Deserialize, Serialize};
 
 use crate::growth::{
-    CharacterJob, ClassOption, FirstWeaponOption, SkillProgress, WeaponProficiency,
+    CharacterJob, ClassOption, SkillProgress, StartingWeaponOption, WeaponProficiency,
 };
 use crate::item::{EquipmentView, InventoryView};
 
@@ -32,13 +32,13 @@ pub struct CharacterView {
     pub inventory: InventoryView,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Stamina>,
-    /// 첫 무기를 이미 골랐는가. 옛 서버·저장본은 생략(`false`).
+    /// 시작 무기를 이미 골랐는가. 옛 서버·저장본은 생략(`false`).
     #[serde(default)]
-    pub first_weapon_chosen: bool,
-    /// 첫 무기 선택 대기 중일 때의 후보 (`choose_first_weapon` 의 `target_id`).
+    pub starting_weapon_chosen: bool,
+    /// 시작 무기 선택 대기 중일 때의 후보 (`choose_starting_weapon` 의 `target_id`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub first_weapon_options: Vec<FirstWeaponOption>,
-    /// 요건을 채운 전직 후보 (`advance_class` 의 `target_id`).
+    pub starting_weapon_options: Vec<StartingWeaponOption>,
+    /// 요건을 채운 직업 후보 (`choose_class`·`advance_class` 의 `target_id`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub class_options: Vec<ClassOption>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -72,8 +72,8 @@ impl From<&Character> for CharacterView {
             skills: character.skills.clone(),
             inventory: InventoryView::new(&character.inventory, None),
             stamina: character.stamina,
-            first_weapon_chosen: false,
-            first_weapon_options: Vec::new(),
+            starting_weapon_chosen: false,
+            starting_weapon_options: Vec::new(),
             class_options: Vec::new(),
             weapon_proficiency: Vec::new(),
             equipment: None,

@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "STARTING_WEAPON_ALREADY_CHOSEN",
+  "message": "시작 무기는 이미 골랐다.",
+  "state_version": 1300
+}

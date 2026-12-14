@@ -40,9 +40,11 @@ pub enum ActionId {
     DiscardItem,
     /// `target_id` = `pending_loot` 항목의 아이템 ID. 칸이 없으면 `BAG_FULL`.
     ClaimLoot,
-    /// `target_id` = 시작 무기 ID(`character.first_weapon_options[].item`). 한 번만, 선택이 곧 첫 직업(D-029).
-    ChooseFirstWeapon,
-    /// `target_id` = 직업 ID(`character.class_options[].job`). 요건을 채운 후보만 나온다.
+    /// `target_id` = 시작 무기 ID(`character.starting_weapon_options[].item`). 한 번만, 직업은 정하지 않는다(D-029 정정).
+    ChooseStartingWeapon,
+    /// `target_id` = 기본 직업 ID(`character.class_options[].job`). `adventurer` 에서 한 번만, 요건을 채운 후보만 나온다.
+    ChooseClass,
+    /// `target_id` = 직업 ID(`character.class_options[].job`). 직업을 고른 뒤의 전직, 요건을 채운 후보만 나온다.
     AdvanceClass,
     /// `target_id` = `nearby.entries[].id`(흔적).
     InvestigateSign,

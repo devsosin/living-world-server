@@ -212,10 +212,13 @@ pub enum EventBody {
         weapon_type: WeaponType,
         level: u32,
     },
-    /// 첫 무기를 골라 첫 직업이 정해졌다 (D-029).
-    FirstWeaponChosen {
+    /// 시작 무기를 골랐다 (직업은 그대로, D-029 정정).
+    StartingWeaponChosen {
         weapon: ItemId,
-        job: CharacterJob,
+    },
+    /// 기본 직업을 골랐다 (`adventurer` → 직업, 한 번만).
+    ClassChosen {
+        to: CharacterJob,
     },
     /// 전직했다. 레벨·경험치는 그대로이고 능력치만 새 곡선으로 다시 계산된다.
     ClassAdvanced {

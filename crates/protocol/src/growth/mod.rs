@@ -6,7 +6,7 @@ mod job;
 mod skill;
 mod weapon;
 
-pub use job::{CharacterJob, ClassOption, FirstWeaponOption};
+pub use job::{CharacterJob, ClassOption, StartingWeaponOption};
 pub use skill::{MasteryFill, SkillDef, SkillKind, SkillProgress, StatKey};
 pub use weapon::WeaponProficiency;
 
