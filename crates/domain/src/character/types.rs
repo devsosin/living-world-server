@@ -6,7 +6,7 @@ use super::job::Job;
 use super::stamina::Stamina;
 use crate::EntityId;
 use crate::ids::SkillId;
-use crate::item::Inventory;
+use crate::item::{Equipment, Inventory};
 use crate::stats::Stats;
 use crate::time::Position;
 
@@ -38,6 +38,9 @@ pub struct Character {
     pub position: Position,
     pub skills: Vec<SkillId>,
     pub inventory: Inventory,
+    /// 착용 장비 4칸. 옛 저장본에는 없어 빈 장비로 읽는다.
+    #[serde(default, skip_serializing_if = "Equipment::is_empty")]
+    pub equipment: Equipment,
     /// 스태미나 (달리기, D-005 A). 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Stamina>,

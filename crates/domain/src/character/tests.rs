@@ -2,7 +2,7 @@ use super::constants::{ADVENTURER_GROWTH_PER_LEVEL, MAX_LEVEL};
 use super::*;
 use crate::EntityId;
 use crate::ids::{LocationId, SkillId};
-use crate::item::Inventory;
+use crate::item::{Equipment, Inventory};
 use crate::time::Position;
 
 fn hero(level: u32) -> Character {
@@ -23,6 +23,7 @@ fn hero(level: u32) -> Character {
         },
         skills: Vec::new(),
         inventory: Inventory::default(),
+        equipment: Equipment::default(),
         stamina: None,
     }
 }

@@ -3,7 +3,7 @@
 use living_world_domain::EntityId;
 use living_world_domain::character::{Character, Job};
 use living_world_domain::ids::{EncounterTableId, LocationId, RegionId, RouteId};
-use living_world_domain::item::Inventory;
+use living_world_domain::item::{Equipment, Inventory};
 use living_world_domain::map::{
     GameMap, Location, LocationKind, MapPoint, Region, Route, TerrainGrid,
 };
@@ -81,6 +81,7 @@ pub fn character_at(location: &str) -> Character {
         },
         skills: Vec::new(),
         inventory: Inventory::default(),
+        equipment: Equipment::default(),
         stamina: None,
     }
 }
