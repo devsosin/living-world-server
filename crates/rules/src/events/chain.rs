@@ -2,7 +2,9 @@
 
 use living_world_domain::event::{EventOutcome, EventTemplate, WorldEvent};
 
-use super::constants::{ESCALATION_PENALTY, TRUCE_MIN_SCORE};
+use super::constants::{
+    ESCALATION_PENALTY, ORC_TARGET_REGION, ORC_TARGET_TEMPLATES, TRUCE_MIN_SCORE,
+};
 
 /// 국경전의 결과 분기 (protocol `WarOutcome` 과 같은 세 값).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +19,8 @@ pub enum ConflictResult {
 pub struct Followup {
     pub template: &'static str,
     pub escalation: u8,
+    /// 후속 사건이 옮겨 가는 지역 (없으면 앞 사건과 같은 지역).
+    pub region: Option<&'static str>,
 }
 
 /// 기한에 못 끝낸 국경전의 분기: 진행도(%)에서 앞 단계 악화 감점을 뺀 점수가 기준 이상이면 휴전, 아니면 점령.
@@ -48,5 +52,8 @@ pub fn followup(
     next.map(|template| Followup {
         template,
         escalation,
+        region: ORC_TARGET_TEMPLATES
+            .contains(&template)
+            .then_some(ORC_TARGET_REGION),
     })
 }

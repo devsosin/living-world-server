@@ -9,6 +9,7 @@ use living_world_rules::movement::{Travel, TravelKind};
 use super::{encounter, nearby, text, travel_log, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
+use crate::world::faction;
 use crate::world::repository::WorldStore;
 use crate::world::scheduler::{JobKind, ScheduledJob};
 use crate::world::types::WorldState;
@@ -31,8 +32,9 @@ pub(super) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTi
             JobKind::MoveArrival => arrive(state),
             JobKind::EncounterCheck => encounter::check(state, due),
             JobKind::NearbyRefresh => nearby::refresh(state, due, now),
-            // 세력·사건·전쟁 처리기는 SRV-39~41 이 채운다. 그 전에는 꺼낸 것만으로 큐에서 빠진다.
-            JobKind::FactionTick | JobKind::EventStage | JobKind::WarStage => {}
+            // 사건 단계·전쟁 처리기는 SRV-41 이 채운다. 그 전에는 꺼낸 것만으로 큐에서 빠진다.
+            JobKind::FactionTick => faction::tick(state, due),
+            JobKind::EventStage | JobKind::WarStage => {}
         }
     }
     // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.

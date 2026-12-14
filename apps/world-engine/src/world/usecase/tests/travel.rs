@@ -59,7 +59,10 @@ async fn lines(f: &Fixture) -> Vec<Narration> {
 
 /// 성문 → 북쪽 숲을 끝까지 걷는다. `jump` 면 게임 10분 단위, 아니면 도착 시각까지 한 번에 건넌다.
 async fn walk(f: &Fixture, scale: f64, jump: bool) -> Vec<Narration> {
-    f.act(go("north_forest", 1, "walk")).await.unwrap();
+    // 시작 시각에 따라 세력 틱이 먼저 지나가 버전이 올라 있을 수 있다: 만기 작업을 먼저 정산하고 버전을 읽는다.
+    f.settle().await;
+    let version = f.version().await.0;
+    f.act(go("north_forest", version, "walk")).await.unwrap();
     let total = f
         .store
         .run(|state| state.travel.as_ref().unwrap().total_seconds())
@@ -383,7 +386,8 @@ async fn nightfall_is_spoken_once_a_day() {
             .any(|key| id(nights[0]).contains(key))
     );
     // 숲에서 되돌아 걷는다: 같은 날의 밤 문장은 반복되지 않는다.
-    f.act(go("gate", 4, "back")).await.unwrap_or(());
+    let version = f.version().await.0;
+    f.act(go("gate", version, "back")).await.unwrap_or(());
     f.time.advance_seconds(3_000);
     f.settle().await;
     let all = lines(&f).await;

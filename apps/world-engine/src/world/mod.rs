@@ -2,6 +2,7 @@
 
 mod constants;
 mod errors;
+mod faction;
 mod handler;
 mod persist;
 mod repository;

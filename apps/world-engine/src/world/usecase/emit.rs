@@ -5,7 +5,7 @@ use living_world_protocol::{EventBody, StateVersion};
 use crate::world::types::WorldState;
 
 /// 상태 변경 하나를 확정한다: 버전을 올리고 이벤트를 남긴다.
-pub(super) fn emit(state: &mut WorldState, text: String, body: EventBody) {
+pub(in crate::world) fn emit(state: &mut WorldState, text: String, body: EventBody) {
     state.state_version = StateVersion(state.state_version.0 + 1);
     state.events.append(state.state_version, text, body);
 }

@@ -9,6 +9,6 @@ mod postgres;
 
 pub use error::StorageError;
 pub use memory::MemoryStorage;
-pub use model::{JobRecord, PersistedWorld, RoamerRecord};
+pub use model::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
 pub use port::WorldStorage;
 pub use postgres::PgStorage;

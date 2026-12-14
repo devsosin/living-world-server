@@ -16,3 +16,11 @@ pub const ORC_FACTION: &str = "redfang_orcs";
 pub const TRUCE_MIN_SCORE: i32 = 40;
 /// 앞 단계를 막지 못한 횟수당 국경전 점수 감점.
 pub const ESCALATION_PENALTY: i32 = 10;
+/// 오크 연쇄가 경비대 습격 단계부터 옮겨 가는 왕국의 국경 지역.
+pub const ORC_TARGET_REGION: &str = "north_woods";
+/// 이 단계부터 사건이 `ORC_TARGET_REGION` 으로 옮겨 간다.
+pub const ORC_TARGET_TEMPLATES: [&str; 3] = [
+    "orc_guard_attack",
+    "orc_border_pressure",
+    "orc_border_conflict",
+];

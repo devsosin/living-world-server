@@ -2,7 +2,7 @@ use living_world_protocol::{EventBody, StateVersion};
 use serde_json::json;
 
 use super::*;
-use crate::model::{JobRecord, RoamerRecord};
+use crate::model::{DocRecord, JobRecord, RoamerRecord};
 
 fn event(seq: u64) -> WorldEvent {
     WorldEvent {
@@ -34,6 +34,13 @@ fn world(last_seq: u64) -> PersistedWorld {
             roamer_id: 3,
             respawn_at: Some(900),
         }],
+        factions: vec![DocRecord {
+            key: "redfang_orcs".into(),
+            tag: String::new(),
+            doc: json!({"food": 10}),
+        }],
+        territories: Vec::new(),
+        incidents: Vec::new(),
     }
 }
 

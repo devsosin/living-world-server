@@ -197,10 +197,14 @@ async fn cancel_stops_at_the_current_point_and_the_stop_is_the_new_start() {
 
     // 취소 뒤 시간이 흘러도 도착하지 않고, 새 경로는 멈춘 지점에서 시작한다.
     w.time.advance_seconds(100_000);
-    assert_eq!(snapshot(&w.app).await["state_version"], 3);
+    // 세력 틱이 버전을 올려도 이동은 도착하지 않고 위치는 멈춘 지점 그대로다.
+    let later = snapshot(&w.app).await;
+    assert_eq!(later["character"]["position"]["point"], stopped);
+    assert_eq!(later["movement"], Value::Null);
+    let version = later["state_version"].as_u64().unwrap();
     let (_, preview) = get(&w.app, "/worlds/dev/path_preview?x=30&y=70").await;
     assert_eq!(preview["path"]["points"][0], stopped);
-    let (status, _) = act(&w.app, to_point(30.0, 70.0, 3, "k3")).await;
+    let (status, _) = act(&w.app, to_point(30.0, 70.0, version, "k3")).await;
     assert_eq!(status, StatusCode::OK);
 }
 

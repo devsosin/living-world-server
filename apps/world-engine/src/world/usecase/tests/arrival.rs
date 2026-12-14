@@ -66,7 +66,7 @@ async fn cancel_stops_on_route_and_drops_the_arrival_job() {
     f.act(request(ActionId::CancelMove, None, 2, "b"))
         .await
         .unwrap();
-    assert_eq!(f.store.run(|state| state.jobs.len() - 1).await.unwrap(), 0);
+    assert_eq!(f.store.run(|state| state.jobs.len() - 2).await.unwrap(), 0);
     f.time.advance_seconds(1_000);
     f.settle().await;
     assert!(matches!(
@@ -101,7 +101,7 @@ async fn replayed_key_does_not_create_a_second_job() {
     f.set_encounter(false).await;
     f.act(go("north_forest", 1, "a")).await.unwrap();
     f.act(go("north_forest", 1, "a")).await.unwrap();
-    assert_eq!(f.store.run(|state| state.jobs.len() - 1).await.unwrap(), 2);
+    assert_eq!(f.store.run(|state| state.jobs.len() - 2).await.unwrap(), 2);
     f.time.advance_seconds(300);
     f.settle().await;
     assert_eq!(f.version().await, StateVersion(3));

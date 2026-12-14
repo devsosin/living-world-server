@@ -5,7 +5,32 @@ use sqlx::{PgConnection, PgPool, Row, query};
 
 use super::numbers::{from_db, to_db};
 use crate::error::StorageError;
-use crate::model::{JobRecord, PersistedWorld, RoamerRecord};
+use crate::model::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
+
+const FACTIONS: DocTable = DocTable {
+    select: "SELECT faction_id AS key, tag, doc FROM world_factions WHERE world_id = $1 ORDER BY ordinal",
+    delete: "DELETE FROM world_factions WHERE world_id = $1",
+    insert: "INSERT INTO world_factions (world_id, faction_id, ordinal, doc, tag) VALUES ($1, $2, $3, $4, $5)",
+};
+
+const TERRITORIES: DocTable = DocTable {
+    select: "SELECT region_id AS key, tag, doc FROM world_territories WHERE world_id = $1 ORDER BY ordinal",
+    delete: "DELETE FROM world_territories WHERE world_id = $1",
+    insert: "INSERT INTO world_territories (world_id, region_id, ordinal, doc, tag) VALUES ($1, $2, $3, $4, $5)",
+};
+
+const INCIDENTS: DocTable = DocTable {
+    select: "SELECT event_id AS key, tag, doc FROM world_incidents WHERE world_id = $1 ORDER BY ordinal",
+    delete: "DELETE FROM world_incidents WHERE world_id = $1",
+    insert: "INSERT INTO world_incidents (world_id, event_id, ordinal, doc, tag) VALUES ($1, $2, $3, $4, $5)",
+};
+
+/// 상태 문서 표 하나의 문장 (세 표가 같은 모양이라 키 열 이름만 다르다).
+struct DocTable {
+    select: &'static str,
+    delete: &'static str,
+    insert: &'static str,
+}
 
 pub(super) async fn load(
     pool: &PgPool,
@@ -64,7 +89,56 @@ pub(super) async fn load(
         state: state.0,
         jobs,
         roamers,
+        factions: load_docs(pool, world_id, &FACTIONS).await?,
+        territories: load_docs(pool, world_id, &TERRITORIES).await?,
+        incidents: load_docs(pool, world_id, &INCIDENTS).await?,
     }))
+}
+
+/// 상태 문서 표 하나를 `ordinal` 순서대로 읽는다.
+async fn load_docs(
+    pool: &PgPool,
+    world_id: &str,
+    table: &DocTable,
+) -> Result<Vec<DocRecord>, StorageError> {
+    query(table.select)
+        .bind(world_id)
+        .fetch_all(pool)
+        .await?
+        .iter()
+        .map(|row| {
+            let doc: Json<serde_json::Value> = row.try_get("doc")?;
+            Ok(DocRecord {
+                key: row.try_get("key")?,
+                tag: row.try_get("tag")?,
+                doc: doc.0,
+            })
+        })
+        .collect()
+}
+
+/// 상태 문서 표 하나를 지우고 다시 쓴다.
+async fn replace_docs(
+    conn: &mut PgConnection,
+    world_id: &str,
+    table: &DocTable,
+    docs: &[DocRecord],
+) -> Result<(), StorageError> {
+    query(table.delete)
+        .bind(world_id)
+        .execute(&mut *conn)
+        .await?;
+    for (ordinal, record) in docs.iter().enumerate() {
+        query(table.insert)
+            .bind(world_id)
+            .bind(&record.key)
+            .bind(to_db(ordinal as u64)?)
+            .bind(Json(&record.doc))
+            .bind(&record.tag)
+            .execute(&mut *conn)
+            .await?;
+    }
+    Ok(())
 }
 
 /// 월드의 저장본을 통째로 바꾼다 (스냅샷 upsert, 작업·개체 상태는 지우고 다시 쓴다).
@@ -115,5 +189,8 @@ pub(super) async fn replace(
             .execute(&mut *conn)
             .await?;
     }
+    replace_docs(conn, world_id, &FACTIONS, &world.factions).await?;
+    replace_docs(conn, world_id, &TERRITORIES, &world.territories).await?;
+    replace_docs(conn, world_id, &INCIDENTS, &world.incidents).await?;
     Ok(())
 }

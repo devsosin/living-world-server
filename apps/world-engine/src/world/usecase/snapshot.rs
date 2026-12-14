@@ -8,6 +8,7 @@ use super::settle::settle_due;
 use super::{nearby, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
+use crate::world::faction::world_view;
 use crate::world::repository::WorldStore;
 use crate::world::types::WorldState;
 
@@ -43,7 +44,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         movement: view::movement_view(state, now.game_time),
         encounter: state.encounter.clone(),
         available_actions: view::available_ids(state, now.game_time),
-        world: None,
+        world: Some(world_view(&state.politics, state.character.id)),
         nearby: nearby::view(state, now.game_time),
     }
 }

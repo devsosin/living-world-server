@@ -15,6 +15,7 @@ use living_world_rules::movement::Travel;
 use living_world_rules::random::SeededRandom;
 use tokio::sync::Notify;
 
+use super::faction::Politics;
 use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, TravelLog};
 use super::scheduler::JobQueue;
 
@@ -45,6 +46,8 @@ pub struct WorldState {
     /// 조우 판정·종 선택용 난수원 (서버 하나, 시드 고정).
     pub rng: SeededRandom,
     pub catalog: Catalog,
+    /// 세력·영토·사건 (SRV-39). 바꾸는 길은 세력 틱·사건 기여·종결 usecase 뿐이다.
+    pub politics: Politics,
     /// 마지막으로 발급한 조우 상대 개체 번호.
     pub last_entity: u64,
     /// 마지막으로 발급한 전투 번호.
