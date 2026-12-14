@@ -2,6 +2,51 @@ use living_world_domain::event::{ContributionKind, EventOutcome, EventState, tem
 use living_world_domain::time::GameTime;
 
 use super::*;
+use crate::war::WarOutcome;
+
+#[test]
+fn war_outcome_maps_to_event_outcome_and_closes_once() {
+    let t = template("orc_border_conflict").unwrap();
+    for (result, outcome, state) in [
+        (
+            WarOutcome::DefenseHeld,
+            EventOutcome::Success,
+            EventState::Resolved,
+        ),
+        (
+            WarOutcome::Occupied,
+            EventOutcome::Failure,
+            EventState::Resolved,
+        ),
+        (
+            WarOutcome::Truce,
+            EventOutcome::Expired,
+            EventState::Expired,
+        ),
+    ] {
+        let mut e = event(t.id, 0);
+        let closing = close_by_war(&mut e, result, GameTime(HOUR)).unwrap();
+        assert_eq!(
+            (closing.outcome, closing.conflict, e.state),
+            (outcome, Some(result), state)
+        );
+        assert_eq!(e.closed_at, Some(GameTime(HOUR)));
+        assert!(close_by_war(&mut e, result, GameTime(2 * HOUR)).is_err());
+    }
+}
+
+#[test]
+fn an_unfinished_war_ends_in_a_truce_at_the_deadline() {
+    let t = template("orc_border_conflict").unwrap();
+    let mut e = event(t.id, 0);
+    let deadline = t.duration_hours * HOUR;
+    assert_eq!(settle(&mut e, t, GameTime(deadline - 1)).unwrap(), None);
+    let closing = settle(&mut e, t, GameTime(deadline)).unwrap().unwrap();
+    assert_eq!(
+        (closing.outcome, closing.conflict),
+        (EventOutcome::Expired, Some(WarOutcome::Truce))
+    );
+}
 
 #[test]
 fn proposed_activates_once_and_cancels_only_while_open() {

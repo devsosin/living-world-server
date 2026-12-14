@@ -10,6 +10,7 @@ use super::constants::TICK_HOURS;
 use super::decision::{commit, policy};
 use super::economy;
 use super::lifecycle::{assist, prune, settle_all, spawn};
+use super::news;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
@@ -50,6 +51,7 @@ fn chief_round(state: &mut WorldState, now: GameTime) {
             &decision.action,
         ) {
             Ok(effect) => {
+                news::announce(state, &id, &decision.action);
                 if matches!(
                     decision.action,
                     ChiefAction::Supply {

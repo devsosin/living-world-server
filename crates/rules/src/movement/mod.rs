@@ -16,11 +16,15 @@ mod travel;
 
 pub use cancel::{CancelOutcome, cancel};
 pub use checkpoint::{Checkpoint, arrival_checkpoint, next_checkpoint};
-pub use constants::ENCOUNTER_COOLDOWN_MINUTES;
+pub use constants::{
+    ENCOUNTER_COOLDOWN_MINUTES, MAX_DANGER, UNSTABLE_DANGER_BONUS, UNSTABLE_STABILITY,
+};
 pub use cooldown::{cooldown_until, in_cooldown};
-pub use encounter::roll_encounter;
+pub use encounter::{roll_encounter, roll_encounter_with};
 pub use errors::MoveError;
-pub use hazard::{danger_at, encounter_table_at};
+pub use hazard::{
+    DangerBonus, danger_at, effective_danger, effective_danger_at, encounter_table_at, region_bonus,
+};
 pub use locate::resting_point;
 pub use pathing::{
     BASE_ROAD_SPEED_KMH, ModeProfile, MovementMode, PathError, PathSample, ROAD_MULTIPLIER,

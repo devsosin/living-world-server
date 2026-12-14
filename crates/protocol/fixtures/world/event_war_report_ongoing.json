@@ -1,16 +1,16 @@
 {
   "seq": 45,
   "state_version": 1275,
-  "text": "국경전 2단계: 전선이 협곡 쪽으로 밀렸다.",
+  "text": "붉은엄니 부족이 북쪽 숲 지대에서 전선을 밀어붙였다 — 전선 60%, 붉은엄니 부족 350명·아르덴 왕국 540명.",
   "kind": "war_report",
   "payload": {
     "event_id": "evt_3",
     "phase": 2,
     "sides": [
-      { "faction": "arden_kingdom", "troops": 540, "morale": 70, "losses": 60 },
-      { "faction": "redfang_orcs", "troops": 350, "morale": 55, "losses": 50 }
+      { "faction": "redfang_orcs", "troops": 350, "morale": 55, "losses": 50 },
+      { "faction": "arden_kingdom", "troops": 540, "morale": 70, "losses": 60 }
     ],
-    "front": 0.4,
+    "front": 0.6,
     "status": "ongoing"
   }
 }

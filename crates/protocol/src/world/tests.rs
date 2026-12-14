@@ -70,6 +70,10 @@ fn event_fixtures_roundtrip_with_their_kinds() {
             EventKind::TerritoryChanged,
         ),
         (
+            include_str!("../../fixtures/world/event_chief_action.json"),
+            EventKind::ChiefAction,
+        ),
+        (
             include_str!("../../fixtures/world/event_war_report_ongoing.json"),
             EventKind::WarReport,
         ),
@@ -118,6 +122,45 @@ fn territory_changed_names_region_sides_and_cause() {
         )
     );
     assert_eq!(cause, Some(WorldEventId("evt_3".into())));
+}
+
+#[test]
+fn chief_action_names_faction_action_and_optional_region() {
+    let parsed = event(include_str!("../../fixtures/world/event_chief_action.json"));
+    let EventBody::ChiefAction {
+        faction,
+        action,
+        region,
+    } = parsed.body
+    else {
+        panic!("chief_action 여야 한다");
+    };
+    assert_eq!(faction, FactionId::new("redfang_orcs"));
+    assert_eq!(action, ChiefActionKind::Scout);
+    assert_eq!(region, Some(RegionId::new("north_woods")));
+    // 지역이 없으면 필드가 생략된다.
+    let json = serde_json::to_value(EventBody::ChiefAction {
+        faction,
+        action: ChiefActionKind::Supply,
+        region: None,
+    })
+    .unwrap();
+    assert_eq!(json["kind"], "chief_action");
+    assert!(json["payload"].get("region").is_none());
+}
+
+#[test]
+fn war_report_front_is_the_attackers_share_zero_to_one() {
+    let ended = event(include_str!(
+        "../../fixtures/world/event_war_report_ended.json"
+    ));
+    let EventBody::WarReport { front, sides, .. } = ended.body else {
+        panic!("war_report 여야 한다");
+    };
+    // 점령으로 끝나면 공격측(sides[0])이 전선을 전부 차지한다.
+    assert!((front - 1.0).abs() < f64::EPSILON);
+    assert_eq!(sides[0].faction, FactionId::new("redfang_orcs"));
+    assert!(sides.iter().all(|side| side.morale <= 100));
 }
 
 #[test]

@@ -40,8 +40,10 @@ pub const MORALE_WINNER_RECOVERY: u32 = 2;
 /// 강공(`Stance::Press`): 전력 비율과 받는 손실 비율.
 pub const PRESS_POWER: u64 = 1_100;
 pub const PRESS_DAMAGE_TAKEN: u64 = 1_150;
-/// 플레이어 개입 전력 보정 상한(%).
+/// 플레이어 개입 전력 보정 상한(%): 사건 진행도가 목표에 닿으면 방어측이 받는 보정 (가설, SRV-41).
 pub const MAX_BOOST_PERCENT: u32 = 50;
+/// 단계 난수 시드를 섞는 값 (조우·세력 난수와 갈라 둔다).
+pub const PHASE_SEED_MIX: u64 = 0x57A6_E5ED_0000_0003;
 
 /// 병종 기본 전력.
 pub fn class_base(class: UnitClass) -> u64 {

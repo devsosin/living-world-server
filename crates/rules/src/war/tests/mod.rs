@@ -2,6 +2,7 @@
 
 mod determinism;
 mod scenario;
+mod setup;
 
 use living_world_domain::ids::FactionId;
 use living_world_domain::map::Terrain;

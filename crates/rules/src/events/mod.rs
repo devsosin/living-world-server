@@ -8,12 +8,12 @@ mod progress;
 mod spawn;
 mod transition;
 
-pub use chain::{ConflictResult, Followup, conflict_result, followup};
+pub use chain::{Followup, followup};
 pub use constants::*;
 pub use errors::EventError;
 pub use progress::contribute;
 pub use spawn::{EventPlan, SpawnContext, SpawnDenied, can_start, plan};
-pub use transition::{Closing, activate, cancel, open, settle};
+pub use transition::{Closing, activate, cancel, close_by_war, open, settle};
 
 #[cfg(test)]
 mod tests;

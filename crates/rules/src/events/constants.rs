@@ -12,10 +12,6 @@ pub const TEMPLATE_COOLDOWN_HOURS: u64 = 24;
 pub const AMBIENT_CHANCE: f64 = 0.25;
 /// 오크 분쟁 연쇄를 여는 세력.
 pub const ORC_FACTION: &str = "redfang_orcs";
-/// 국경전이 기한까지 안 끝났을 때 휴전으로 갈리는 최소 점수 (진행도 % - 단계 악화 × 감점).
-pub const TRUCE_MIN_SCORE: i32 = 40;
-/// 앞 단계를 막지 못한 횟수당 국경전 점수 감점.
-pub const ESCALATION_PENALTY: i32 = 10;
 /// 오크 연쇄가 경비대 습격 단계부터 옮겨 가는 왕국의 국경 지역.
 pub const ORC_TARGET_REGION: &str = "north_woods";
 /// 이 단계부터 사건이 `ORC_TARGET_REGION` 으로 옮겨 간다.

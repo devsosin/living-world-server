@@ -8,15 +8,21 @@ mod ticking;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{EventBody, EventSeq, WorldEvent};
 
-use super::{TICK_SECONDS, tick};
+use super::TICK_SECONDS;
 use crate::world::repository::builtin_state;
 use crate::world::types::WorldState;
+use crate::world::usecase::settle::settle_due;
 
 /// 월드 시작 시각 (정적 월드의 `start_time`).
 pub(super) const START: u64 = 63_189_600;
 
 pub(super) fn world() -> WorldState {
     builtin_state().unwrap()
+}
+
+/// 게임 시각 `now` 까지 만기가 된 작업(세력 틱·전쟁 단계)을 스케줄러와 같은 길로 처리한다.
+pub(super) fn tick(state: &mut WorldState, now: GameTime) {
+    settle_due(state, now);
 }
 
 /// 틱 `count` 번을 정해진 시각에 돌린다 (게임 6시간 간격).

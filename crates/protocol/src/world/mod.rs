@@ -2,6 +2,7 @@
 //!
 //! 모든 새 필드는 선택이라 PHASE 0 클라이언트가 그대로 읽는다 (`PROTOCOL_VERSION` 유지).
 
+mod chief;
 mod event;
 mod faction;
 mod ids;
@@ -9,6 +10,7 @@ mod territory;
 mod view;
 mod war;
 
+pub use chief::ChiefActionKind;
 pub use event::{
     ContributionKind, ContributionView, WorldEventOutcome, WorldEventState, WorldEventSummary,
 };

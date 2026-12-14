@@ -1,5 +1,5 @@
 use living_world_domain::character::Character;
-use living_world_domain::ids::EncounterTableId;
+use living_world_domain::ids::{EncounterTableId, RegionId};
 use living_world_domain::map::GameMap;
 use living_world_domain::time::GameTime;
 
@@ -91,6 +91,46 @@ fn encounter_uses_route_danger_per_full_interval() {
     let cp = next_checkpoint(&plan, T0).unwrap();
     assert!(roll_encounter(&map, &plan, &cp, &mut Fixed(0.29)).is_some());
     assert!(roll_encounter(&map, &plan, &cp, &mut Fixed(0.30)).is_none());
+}
+
+#[test]
+fn region_bonus_raises_the_encounter_rate_up_to_the_cap() {
+    let map = map_with(30);
+    let plan = plan_of(30, "a", "b"); // 경로 위험도 3 → 30%
+    let cp = next_checkpoint(&plan, T0).unwrap();
+    let point = plan.path.sample_at(cp.elapsed_seconds).point;
+    let region = map.region_at(point).unwrap().id.clone();
+    let bonus = |bonus| {
+        [DangerBonus {
+            region: region.clone(),
+            bonus,
+        }]
+    };
+    // 가산 1 → 위험도 4 → 40%: 0.30~0.39 도 조우, 가산 없을 때는 아니다.
+    assert!(roll_encounter_with(&map, &plan, &cp, &bonus(1), &mut Fixed(0.39)).is_some());
+    assert!(roll_encounter_with(&map, &plan, &cp, &bonus(1), &mut Fixed(0.40)).is_none());
+    assert!(roll_encounter_with(&map, &plan, &cp, &[], &mut Fixed(0.35)).is_none());
+    // 큰 가산도 위험도 상한 5 → 50% 에서 멈춘다.
+    assert!(roll_encounter_with(&map, &plan, &cp, &bonus(9), &mut Fixed(0.49)).is_some());
+    assert!(roll_encounter_with(&map, &plan, &cp, &bonus(9), &mut Fixed(0.50)).is_none());
+    // 다른 지역의 가산은 영향이 없다.
+    let other = [DangerBonus {
+        region: RegionId::new("elsewhere"),
+        bonus: 2,
+    }];
+    assert!(roll_encounter_with(&map, &plan, &cp, &other, &mut Fixed(0.30)).is_none());
+}
+
+#[test]
+fn region_bonus_adds_event_risk_and_instability() {
+    assert_eq!(region_bonus(0, 55), 0);
+    assert_eq!(region_bonus(2, 55), 2);
+    assert_eq!(
+        region_bonus(0, UNSTABLE_STABILITY - 1),
+        UNSTABLE_DANGER_BONUS
+    );
+    assert_eq!(region_bonus(0, UNSTABLE_STABILITY), 0);
+    assert_eq!(effective_danger(4, 3), MAX_DANGER);
 }
 
 #[test]

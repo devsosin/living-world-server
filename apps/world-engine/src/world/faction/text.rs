@@ -4,7 +4,8 @@ use living_world_domain::event::{ContributionKind, EventOutcome, WorldEvent, tem
 use living_world_domain::faction::Faction;
 use living_world_domain::ids::{FactionId, RegionId};
 use living_world_domain::map::Region;
-use living_world_rules::events::ConflictResult;
+use living_world_protocol::ChiefActionKind;
+use living_world_rules::war::WarOutcome;
 
 use crate::world::usecase::josa::{attach, eul_reul, euro, i_ga, wa_gwa};
 
@@ -83,7 +84,7 @@ pub(super) fn resolved(
     names: Names<'_>,
     event: &WorldEvent,
     outcome: EventOutcome,
-    conflict: Option<ConflictResult>,
+    conflict: Option<WarOutcome>,
 ) -> String {
     let region = names.region(&event.region);
     let who = event
@@ -96,17 +97,17 @@ pub(super) fn resolved(
         .map_or_else(|| "방어측".to_owned(), |id| names.faction(id));
     let success = outcome == EventOutcome::Success;
     match (event.template.0.as_str(), conflict) {
-        (_, Some(ConflictResult::DefenseHeld)) => {
+        (_, Some(WarOutcome::DefenseHeld)) => {
             format!("{} {}의 방어에 성공했다.", attach(&defender, i_ga), region)
         }
-        (_, Some(ConflictResult::Occupied)) => {
+        (_, Some(WarOutcome::Occupied)) => {
             format!(
                 "{} {} 점령했다.",
                 attach(&who, i_ga),
                 attach(&region, eul_reul)
             )
         }
-        (_, Some(ConflictResult::Truce)) => format!(
+        (_, Some(WarOutcome::Truce)) => format!(
             "{} {} {region}에서 휴전에 합의했다.",
             attach(&who, wa_gwa),
             attach(&defender, i_ga)
@@ -137,6 +138,50 @@ pub(super) fn resolved(
         ("wounded_traveler", _) if success => format!("{region}에서 발견된 부상자가 구조되었다."),
         ("wounded_traveler", _) => format!("{region}의 부상자는 끝내 도움을 받지 못했다."),
         (other, _) => format!("{region}의 {other} 사건이 끝났다."),
+    }
+}
+
+/// Chief 의 결정 소식: 누가 누구(어느 지역)에게 무엇을 했는지.
+pub(super) fn chief_action(
+    names: Names<'_>,
+    faction: &FactionId,
+    kind: ChiefActionKind,
+    target: Option<&FactionId>,
+    region: Option<&RegionId>,
+) -> String {
+    let who = names.faction(faction);
+    let other = target.map_or_else(String::new, |id| names.faction(id));
+    let place = region.map(|id| names.region(id));
+    match (kind, place) {
+        (ChiefActionKind::Scout, Some(place)) => {
+            format!(
+                "{} {} 정찰대를 보냈다.",
+                attach(&who, i_ga),
+                attach(&place, euro)
+            )
+        }
+        (ChiefActionKind::Scout, None) => {
+            format!("{} {other} 쪽으로 정찰대를 보냈다.", attach(&who, i_ga))
+        }
+        (ChiefActionKind::Attack, Some(place)) => format!(
+            "{} {}의 {} 공격했다.",
+            attach(&who, i_ga),
+            other,
+            attach(&place, eul_reul)
+        ),
+        (ChiefActionKind::Attack, None) => {
+            format!(
+                "{} {} 공격했다.",
+                attach(&who, i_ga),
+                attach(&other, eul_reul)
+            )
+        }
+        (ChiefActionKind::Negotiate, _) => format!(
+            "{} {} 협상에 나섰다.",
+            attach(&who, i_ga),
+            attach(&other, wa_gwa)
+        ),
+        (ChiefActionKind::Supply, _) => format!("{} 보급에 나섰다.", attach(&who, i_ga)),
     }
 }
 

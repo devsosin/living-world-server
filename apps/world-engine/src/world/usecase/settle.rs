@@ -13,6 +13,7 @@ use crate::world::faction;
 use crate::world::repository::WorldStore;
 use crate::world::scheduler::{JobKind, ScheduledJob};
 use crate::world::types::WorldState;
+use crate::world::war;
 
 /// 스케줄러가 액터에 보내는 명령: 지금까지 만기가 된 작업을 처리하고 다음 만기 시각을 돌려준다.
 pub(in crate::world) async fn settle(
@@ -26,15 +27,16 @@ pub(in crate::world) async fn settle(
 
 /// `now` 까지 만기가 된 작업을 만기 순으로 처리한다. 다음 만기 시각을 돌려준다.
 /// 행동·스냅샷도 먼저 이것을 불러, 스케줄러가 늦어도 요청이 낡은 위치를 보지 않는다.
-pub(super) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTime> {
+pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTime> {
     while let Some(ScheduledJob { due, kind, .. }) = state.jobs.pop_due(now) {
         match kind {
             JobKind::MoveArrival => arrive(state),
             JobKind::EncounterCheck => encounter::check(state, due),
             JobKind::NearbyRefresh => nearby::refresh(state, due, now),
-            // 사건 단계·전쟁 처리기는 SRV-41 이 채운다. 그 전에는 꺼낸 것만으로 큐에서 빠진다.
             JobKind::FactionTick => faction::tick(state, due),
-            JobKind::EventStage | JobKind::WarStage => {}
+            // 전쟁 단계 (SRV-41): 만기가 된 전쟁을 한 단계씩 푼다. 사건 단계 전환은 아직 처리기가 없어 꺼내기만 한다.
+            JobKind::WarStage => war::run(state, due),
+            JobKind::EventStage => {}
         }
     }
     // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.

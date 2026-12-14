@@ -97,7 +97,7 @@ fn next_tick_is_scheduled_and_state_version_rises_once_per_tick() {
     let queued = state.jobs.len();
     run_ticks(&mut state, 1);
     // 처리한 틱을 빼고 다음 틱을 더했으니 같은 수다 (주변 갱신은 그대로).
-    assert_eq!(state.jobs.len(), queued + 1);
+    assert_eq!(state.jobs.len(), queued);
 }
 
 #[test]
@@ -113,4 +113,23 @@ fn catching_up_in_one_go_equals_ticking_one_by_one() {
     assert_eq!(at_once.politics.factions, stepwise.politics.factions);
     assert_eq!(at_once.politics.events, stepwise.politics.events);
     assert_eq!(logged(&at_once), logged(&stepwise));
+}
+
+#[test]
+fn committed_chief_decisions_become_chief_action_news() {
+    let mut state = world();
+    run_ticks(&mut state, 8);
+    let news: Vec<_> = logged(&state)
+        .into_iter()
+        .filter_map(|e| match e.body {
+            EventBody::ChiefAction { faction, .. } => Some((faction, e.text)),
+            _ => None,
+        })
+        .collect();
+    assert!(!news.is_empty(), "Chief 결정 소식이 있어야 한다");
+    for (faction, text) in &news {
+        assert!(text.ends_with('.') && !text.contains('{'), "{text}");
+        let name = &state.politics.faction(faction).unwrap().name;
+        assert!(text.starts_with(name.as_str()), "{text}");
+    }
 }
