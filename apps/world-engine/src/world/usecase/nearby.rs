@@ -2,7 +2,7 @@
 //! 스냅샷 `nearby` 와 비버전 메시지 `nearby_updated` 로 내보낸다. 목록은 저장하지 않는다.
 
 use living_world_domain::map::{MapPoint, Terrain};
-use living_world_domain::roamer::RoamerKind;
+use living_world_domain::roamer::{RoamerId, RoamerKind, Tier};
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_protocol::{NearbyEntry, NearbyId, NearbyKind, NearbyMessage, NearbyView};
 use living_world_rules::movement::resting_point;
@@ -13,6 +13,8 @@ use living_world_rules::perception::{
 use crate::world::constants::NEARBY_INTERVAL_MINUTES;
 use crate::world::repository::JobKind;
 use crate::world::types::WorldState;
+
+const ROAMER_PREFIX: &str = "rm_";
 
 /// `now` 의 주변 목록. 전투 중(시작 직전 포함)이거나 캐릭터 위치를 알 수 없으면 `None`.
 pub(super) fn view(state: &WorldState, now: GameTime) -> Option<NearbyView> {
@@ -96,6 +98,36 @@ fn character_point(state: &WorldState, at: GameTime) -> Option<MapPoint> {
     }
 }
 
+/// 개체의 주변 항목 ID (`rm_<번호>`).
+pub(super) fn roamer_ref(id: RoamerId) -> NearbyId {
+    NearbyId(format!("{ROAMER_PREFIX}{}", id.0))
+}
+
+/// 주변 항목 ID 에서 개체 번호를 읽는다 (개체가 아니면 `None`).
+pub(super) fn roamer_from_ref(id: &str) -> Option<RoamerId> {
+    id.strip_prefix(ROAMER_PREFIX)?.parse().ok().map(RoamerId)
+}
+
+/// `now` 에 다가갈 수 있는(가까움·먼 곳 단계) 개체를 찾는다. 흔적(`Sign`)은 개체를 드러내지 않아 뺀다.
+pub(super) fn approachable(state: &WorldState, now: GameTime, id: RoamerId) -> bool {
+    perceive_at(state, now).is_some_and(|perception| {
+        perception
+            .sightings
+            .iter()
+            .any(|s| s.subject == Subject::Roamer(id) && s.tier != Tier::Sign)
+    })
+}
+
+/// 다가갈 수 있는 개체가 하나라도 있는가.
+pub(super) fn any_approachable(state: &WorldState, now: GameTime) -> bool {
+    perceive_at(state, now).is_some_and(|perception| {
+        perception
+            .sightings
+            .iter()
+            .any(|s| matches!(s.subject, Subject::Roamer(_)) && s.tier != Tier::Sign)
+    })
+}
+
 fn to_view(perception: Perception, now: GameTime) -> NearbyView {
     NearbyView {
         radius_km: perception.radius_km,
@@ -106,7 +138,7 @@ fn to_view(perception: Perception, now: GameTime) -> NearbyView {
 
 fn entry(sighting: Sighting) -> NearbyEntry {
     let (id, location_id) = match &sighting.subject {
-        Subject::Roamer(id) => (NearbyId(format!("rm_{}", id.0)), None),
+        Subject::Roamer(id) => (roamer_ref(*id), None),
         Subject::Landmark(id) => (NearbyId(format!("loc_{}", id.0)), Some(id.clone())),
     };
     NearbyEntry {

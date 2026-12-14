@@ -1,16 +1,17 @@
 //! 이동 중 조우: 10 게임분 판정 작업을 예약·처리하고, 조우하면 경로 위에서 멈춰 조우를 시작한다.
 //! 전투 런타임 연결은 server#18 이다. 여기서는 정지 위치와 `encounter_started` 까지만 만든다.
 
-use living_world_domain::EntityId;
 use living_world_domain::ids::EncounterTableId;
 use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, Position};
-use living_world_protocol::{Encounter, EventBody, StateVersion};
+use living_world_protocol::{Encounter, EncounterSource, EventBody, StateVersion};
 use living_world_rules::movement::{
-    TravelKind, cancel, in_cooldown, next_checkpoint, roll_encounter,
+    Checkpoint, Travel, TravelKind, arrival_checkpoint, cancel, in_cooldown, next_checkpoint,
+    roll_encounter,
 };
 use living_world_rules::random::RandomSource;
 
+use super::contact::{self, Contact};
 use super::{engage, nearby, text, travel_log};
 use crate::world::repository::JobKind;
 use crate::world::types::WorldState;
@@ -39,11 +40,11 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     };
     // 판정 시각까지 지나온 길의 서술을 먼저 남긴다 (조우로 멈춰도 거기까지는 지나왔다).
     travel_log::evaluate(state, checkpoint.at);
-    // 전투 직후 쿨다운 중이면 굴리지 않고(난수도 쓰지 않는다) 다음 판정으로 넘어간다.
-    let table = (!in_cooldown(state.encounter_cooldown_until, checkpoint.at))
-        .then(|| roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng))
-        .flatten();
-    let Some(encounter) = table.and_then(|table| draw_encounter(state, &table)) else {
+    // 개체 접촉(접근 확정·먼저 발견) → 기습 순. 쿨다운은 먼저 발견·기습만 건너뛴다(난수도 쓰지 않는다).
+    let point = travel.sample(checkpoint.at).point;
+    let found =
+        contact::find(state, point, checkpoint.at).or_else(|| ambush(state, &travel, &checkpoint));
+    let Some(found) = found else {
         nearby::request(state, false);
         schedule_next_check(state, due);
         return;
@@ -54,6 +55,7 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     state.jobs.cancel(JobKind::MoveArrival);
     state.jobs.cancel(JobKind::EncounterCheck);
     state.travel = None;
+    state.approach = None;
     state.character.position = stop.position;
     nearby::request(state, true);
     state.state_version = StateVersion(state.state_version.0 + 1);
@@ -62,32 +64,60 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
         TravelKind::Route { .. } => (Some(state.character.position.clone()), None),
         TravelKind::Free => (None, Some(stop.point)),
     };
-    record(state, encounter, Some(stopped));
+    record(state, found, Some(stopped));
 }
 
-/// 도착 지점의 마지막 판정으로 조우가 나왔을 때 조우를 기록한다 (위치는 이미 도착지다).
-pub(super) fn start_at_arrival(state: &mut WorldState, table: &EncounterTableId) {
-    if let Some(encounter) = draw_encounter(state, table) {
-        record(state, encounter, None);
+/// 도착 지점의 마지막 판정: 접근 확정·먼저 발견·기습 순. 접근은 도착으로 끝난다.
+pub(super) fn arrival_contact(state: &mut WorldState, travel: &Travel) -> Option<Contact> {
+    let found = contact::find(state, travel.destination(), travel.arrives_at());
+    state.approach = None;
+    found.or_else(|| {
+        let checkpoint = arrival_checkpoint(travel)?;
+        ambush(state, travel, &checkpoint)
+    })
+}
+
+/// 도착 때 나온 조우를 기록한다 (위치는 이미 도착지다).
+pub(super) fn start_at_arrival(state: &mut WorldState, found: Contact) {
+    record(state, found, None);
+}
+
+/// 개체 없는 기습: 쿨다운 중이면 굴리지 않는다. 경로 위험도 난수로 일시적 무리를 만든다.
+fn ambush(state: &mut WorldState, travel: &Travel, checkpoint: &Checkpoint) -> Option<Contact> {
+    if in_cooldown(state.encounter_cooldown_until, checkpoint.at) {
+        return None;
     }
+    let table = roll_encounter(&state.map, travel, checkpoint, &mut state.rng)?;
+    let encounter = draw_encounter(state, &table)?;
+    Some(Contact {
+        encounter,
+        source: EncounterSource::Ambush,
+        roamer: None,
+    })
 }
 
 /// 조우를 상태에 올리고 `encounter_started` 를 남긴다. 이동 중 조우면 멈춘 위치를 함께 싣는다.
 fn record(
     state: &mut WorldState,
-    encounter: Encounter,
+    found: Contact,
     stopped: Option<(Option<Position>, Option<MapPoint>)>,
 ) {
+    let Contact {
+        encounter,
+        source,
+        roamer,
+    } = found;
     let text = text::encounter_started(&encounter.name);
     let (position, point) = stopped.unwrap_or((None, None));
     state.encounter = Some(encounter.clone());
+    state.contact = roamer;
     state.events.append(
         state.state_version,
         text,
         EventBody::EncounterStarted {
             encounter,
-            source: None,
-            roamer_id: None,
+            source: Some(source),
+            roamer_id: roamer.map(nearby::roamer_ref),
             position,
             point,
         },
@@ -107,13 +137,6 @@ fn draw_encounter(state: &mut WorldState, table: &EncounterTableId) -> Option<En
         pick -= f64::from(entry.weight);
         pick < 0.0
     })?;
-    let species = state.catalog.species(&chosen.species)?;
-    let encounter = Encounter {
-        id: EntityId(state.last_entity + 1),
-        species: species.id.clone(),
-        name: species.name.clone(),
-        tameable: species.capturable,
-    };
-    state.last_entity += 1;
-    Some(encounter)
+    let species = chosen.species.clone();
+    contact::spawn(state, &species)
 }

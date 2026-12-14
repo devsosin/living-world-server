@@ -4,9 +4,7 @@ use std::sync::Arc;
 
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{EventBody, StateVersion};
-use living_world_rules::movement::{
-    Travel, TravelKind, arrival_checkpoint, in_cooldown, roll_encounter,
-};
+use living_world_rules::movement::{Travel, TravelKind};
 
 use super::{encounter, nearby, text, travel_log, view};
 use crate::clock::Clock;
@@ -50,9 +48,7 @@ fn arrive(state: &mut WorldState) {
         return;
     };
     nearby::request(state, true);
-    let table = arrival_checkpoint(&travel)
-        .filter(|checkpoint| !in_cooldown(state.encounter_cooldown_until, checkpoint.at))
-        .and_then(|checkpoint| roll_encounter(&state.map, &travel, &checkpoint, &mut state.rng));
+    let found = encounter::arrival_contact(state, &travel);
     state.jobs.cancel(JobKind::EncounterCheck);
     let (position, location, point, text) = match &travel.kind {
         TravelKind::Route { to, .. } => (
@@ -99,7 +95,7 @@ fn arrive(state: &mut WorldState) {
         text,
         EventBody::MoveCompleted { location, point },
     );
-    if let Some(table) = table {
-        encounter::start_at_arrival(state, &table);
+    if let Some(found) = found {
+        encounter::start_at_arrival(state, found);
     }
 }

@@ -3,9 +3,10 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{BattleEndInfo, BattleStartInfo, ErrorCode, EventBody};
+use living_world_protocol::{BattleEndInfo, BattleResult, BattleStartInfo, ErrorCode, EventBody};
 use living_world_rules::movement::cooldown_until;
 
+use super::contact;
 use super::emit::emit;
 use super::settle::settle_due;
 use super::text;
@@ -67,8 +68,10 @@ where
 {
     store
         .run(move |state| {
+            let now = clock.now().game_time;
+            let victory = matches!(end.result, BattleResult::Victory { .. });
             state.battle = None;
-            state.encounter_cooldown_until = Some(cooldown_until(clock.now().game_time));
+            state.encounter_cooldown_until = Some(cooldown_until(now));
             let foe = state
                 .encounter
                 .as_ref()
@@ -76,6 +79,7 @@ where
             let text = narration::battle_ended(&end, foe);
             emit(state, text, EventBody::BattleEnded(end));
             apply(state);
+            contact::settle_battle(state, victory, now);
             // 접촉 종료: 주변을 즉시 1회 갱신한다 (멈춘 게임 시각 기준).
             nearby::request(state, true);
             nearby::flush(state, clock.now().game_time);

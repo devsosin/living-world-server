@@ -2,9 +2,11 @@
 
 use std::sync::Arc;
 
+use living_world_domain::roamer::RoamerId;
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, StateVersion,
 };
+use living_world_rules::movement::Travel;
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
@@ -80,6 +82,7 @@ fn apply(
     let change = match request.action_id {
         ActionId::MoveToLocation => moves::move_to(state, now.game_time, request),
         ActionId::MoveToPoint => moves::move_to_point(state, now.game_time, request),
+        ActionId::ApproachNearby => moves::approach(state, now.game_time, request),
         ActionId::CancelMove => moves::cancel_move(state, now.game_time),
         ActionId::EnlistUnit => army::enlist(state, request),
         ActionId::ReleaseUnit => army::release_unit(state, request),
@@ -115,18 +118,14 @@ fn commit(
     }
     let moves = !matches!(change.job, JobEffect::None);
     match change.job {
-        JobEffect::StartTravel(travel) => {
-            state.encounter = None;
-            state
-                .jobs
-                .schedule(travel.arrives_at(), JobKind::MoveArrival);
-            state.travel = Some(travel);
-            travel_log::begin(state, now.game_time);
-            encounter::schedule_next_check(state, now.game_time);
+        JobEffect::StartTravel(travel) => start_travel(state, now, travel, None),
+        JobEffect::StartApproach(travel, roamer) => {
+            start_travel(state, now, travel, Some(roamer));
         }
         JobEffect::CancelArrival => {
             travel_log::evaluate(state, now.game_time);
             state.travel = None;
+            state.approach = None;
             state.jobs.cancel(JobKind::MoveArrival);
             state.jobs.cancel(JobKind::EncounterCheck);
         }
@@ -156,6 +155,23 @@ fn commit(
     state.idempotency.record(request.clone(), accepted.clone());
     nearby::flush(state, now.game_time);
     accepted
+}
+
+/// 이동을 진행 상태로 올린다: 도착 작업·첫 조우 판정 예약, 접근 대상(있으면) 기록.
+fn start_travel(
+    state: &mut WorldState,
+    now: ClockReading,
+    travel: Travel,
+    approach: Option<RoamerId>,
+) {
+    state.encounter = None;
+    state.approach = approach;
+    state
+        .jobs
+        .schedule(travel.arrives_at(), JobKind::MoveArrival);
+    state.travel = Some(travel);
+    travel_log::begin(state, now.game_time);
+    encounter::schedule_next_check(state, now.game_time);
 }
 
 /// 게임 초 → 실제 초 (배속으로 나눠 올림).
