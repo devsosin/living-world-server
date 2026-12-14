@@ -12,6 +12,7 @@ mod locate;
 mod pathing;
 mod plan;
 mod resume;
+mod timeline;
 mod travel;
 
 pub use cancel::{CancelOutcome, cancel};
@@ -28,11 +29,12 @@ pub use hazard::{
 pub use locate::resting_point;
 pub use pathing::{
     BASE_ROAD_SPEED_KMH, ModeProfile, MovementMode, PathError, PathSample, ROAD_MULTIPLIER,
-    TravelPath, TravelSegment, find_path, find_path_with, road_route_at, road_seconds, route_path,
-    route_seconds,
+    RUN_SPEED_FACTOR, TravelPath, TravelSegment, find_path, find_path_with, road_route_at,
+    road_seconds, route_path, route_seconds,
 };
 pub use plan::{plan_free_move, plan_move};
 pub use resume::{Stop, resume_options};
+pub use timeline::ModeChange;
 pub use travel::{Travel, TravelKind};
 
 #[cfg(test)]

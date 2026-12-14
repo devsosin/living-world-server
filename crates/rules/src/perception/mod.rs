@@ -7,15 +7,20 @@ mod labels;
 mod perceive;
 mod position;
 mod radius;
+mod trace;
 
-pub use constants::{BASE_RADIUS_KM, MAX_RADIUS_KM, MIN_RADIUS_KM, TREND_WINDOW_MINUTES};
+pub use constants::{
+    BASE_RADIUS_KM, MAX_RADIUS_KM, MIN_RADIUS_KM, RUN_TRACE_DISCOVERY_FACTOR, TREND_WINDOW_MINUTES,
+};
 pub use contact::{approach_reached, notices, respawn_at};
 pub use labels::{far_label, sign_label};
 pub use perceive::{
-    Perception, SightKind, Sighting, Subject, Viewpoint, perceive, roamer_tier, round_for,
+    Perception, SightKind, Sighting, Subject, Viewpoint, perceive, perceive_with, roamer_tier,
+    round_for,
 };
 pub use position::roamer_point;
 pub use radius::{DayPhase, effective_radius_km, terrain_multiplier};
+pub use trace::{trace_discovered, trace_discovery_factor};
 
 #[cfg(test)]
 mod tests;

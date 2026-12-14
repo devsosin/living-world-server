@@ -21,3 +21,6 @@ pub const SMOOTHING_TOLERANCE_SECONDS: f64 = 1e-6;
 
 /// 시간(시)을 초로.
 pub const SECONDS_PER_HOUR: f64 = 3600.0;
+
+/// 달리기 속도 배율 (걷기 대비, 가설). 지형 규칙은 걷기와 같다 (D-005).
+pub const RUN_SPEED_FACTOR: f64 = 1.5;

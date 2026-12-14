@@ -46,3 +46,7 @@ pub const APPROACH_CONTACT_KM: f64 = 0.5;
 
 /// 쓰러뜨린 무리가 다시 나타나기까지 (게임 시간).
 pub const RESPAWN_HOURS: u64 = 6;
+
+/// 달리는 중 흔적(sign 단계)을 발견할 확률 배율 (D-005, 가설). 걷기는 1.0 이다.
+/// 속도와 맞바꾸는 대가라 계측 후 조정한다.
+pub const RUN_TRACE_DISCOVERY_FACTOR: f64 = 0.5;

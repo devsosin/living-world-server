@@ -28,13 +28,13 @@ pub fn cancel(travel: &Travel, now: GameTime) -> Result<CancelOutcome, MoveError
     if elapsed_seconds >= travel.total_seconds() {
         return Err(MoveError::AlreadyArrived);
     }
-    let sample = travel.path.sample_at(elapsed_seconds);
+    let sample = travel.sample_elapsed(elapsed_seconds);
     let position = match &travel.kind {
         TravelKind::Route { route, from, to } => Position::StoppedOnRoute {
             route: route.clone(),
             from: from.clone(),
             to: to.clone(),
-            traveled_seconds: elapsed_seconds,
+            traveled_seconds: travel.walk_seconds_at(elapsed_seconds),
         },
         TravelKind::Free => Position::AtPoint {
             point: sample.point,

@@ -1,0 +1,11 @@
+//! 스태미나 규칙 (D-005): 달리면 줄고 걷거나 쉬면 찬다. 바닥나는 시각은 계산으로 미리 안다
+//! (거절 없이 자동으로 걷기로 돌아가는 근거). 시각·난수 없이 초 단위 길이만 받는 순수 함수다.
+
+mod constants;
+mod pace;
+
+pub use constants::{IDLE_RECOVERY_PER_MINUTE, RUN_DRAIN_PER_MINUTE, WALK_RECOVERY_PER_MINUTE};
+pub use pace::{Pace, run_seconds_until_empty, stamina_after};
+
+#[cfg(test)]
+mod tests;

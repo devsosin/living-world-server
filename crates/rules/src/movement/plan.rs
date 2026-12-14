@@ -1,6 +1,6 @@
 //! 이동 가능 여부 판정과 계획 생성: 인접 장소(노선)와 지도 위 지점(길찾기) 둘 다 `Travel` 을 만든다.
 
-use living_world_domain::character::Character;
+use living_world_domain::character::{Character, Stamina};
 use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::map::{GameMap, MapPoint};
 use living_world_domain::time::{GameTime, Position};
@@ -31,7 +31,7 @@ pub fn plan_move(
         Position::OnRoute { .. } | Position::OnPath { .. } => return Err(MoveError::AlreadyMoving),
         Position::AtPoint { .. } => return Err(MoveError::NotAtNode),
         Position::StoppedOnRoute { .. } => {
-            return resume_from_stop(map, &character.position, target, now);
+            return resume_from_stop(map, character, target, now);
         }
         Position::AtNode { location } => location,
     };
@@ -52,7 +52,7 @@ pub fn plan_move(
     if route.blocked {
         return Err(MoveError::RouteBlocked(route.id.clone()));
     }
-    route_travel(map, &route.id, from, now)
+    route_travel(map, &route.id, from, now, character.stamina_or_full())
 }
 
 /// 지도 위 지점으로 가는 이동 계획을 만든다: 현재 위치(노드·지점·경로 위 정지)에서 길찾기로 꺾은선
@@ -90,7 +90,10 @@ pub fn plan_free_move(
         kind: TravelKind::Free,
         path,
         departed_at: now,
-    })
+        mode_changes: Vec::new(),
+        start_stamina: Some(character.stamina_or_full()),
+    }
+    .with_exhaustion_planned())
 }
 
 /// `route` 위를 `from` 에서 반대편으로 가는 이동 (`departed_at` 출발).
@@ -99,6 +102,7 @@ pub(super) fn route_travel(
     route_id: &RouteId,
     from: &LocationId,
     departed_at: GameTime,
+    stamina: Stamina,
 ) -> Result<Travel, MoveError> {
     let route = map.route(route_id).ok_or(MoveError::InconsistentPosition)?;
     let to = route
@@ -115,19 +119,21 @@ pub(super) fn route_travel(
         },
         path,
         departed_at,
+        mode_changes: Vec::new(),
+        start_stamina: Some(stamina),
     })
 }
 
 /// 정지 지점에서 `target`(경로 양 끝 중 하나)으로 다시 가는 계획.
 fn resume_from_stop(
     map: &GameMap,
-    position: &Position,
+    character: &Character,
     target: &LocationId,
     now: GameTime,
 ) -> Result<Travel, MoveError> {
-    let stop = Stop::of(position).ok_or(MoveError::InconsistentPosition)?;
+    let stop = Stop::of(&character.position).ok_or(MoveError::InconsistentPosition)?;
     if map.location(target).is_none() {
         return Err(MoveError::UnknownLocation(target.clone()));
     }
-    resume_plan(map, &stop, target, now)
+    resume_plan(map, &stop, target, now, character.stamina_or_full())
 }

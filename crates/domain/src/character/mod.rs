@@ -5,12 +5,15 @@ mod job;
 mod level;
 mod progression;
 mod skill;
+mod stamina;
 mod types;
 
+pub use constants::BASE_STAMINA_MAX;
 pub use job::Job;
 pub use level::{exp_for_level, level_for_exp};
 pub use skill::{Skill, SkillKind};
-pub use types::{Character, ExpGain, Stamina};
+pub use stamina::Stamina;
+pub use types::{Character, ExpGain};
 
 #[cfg(test)]
 mod tests;

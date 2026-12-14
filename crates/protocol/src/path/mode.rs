@@ -17,6 +17,7 @@ impl From<MovementMode> for MoveMode {
     fn from(mode: MovementMode) -> MoveMode {
         match mode {
             MovementMode::Walk => MoveMode::Walk,
+            MovementMode::Run => MoveMode::Run,
         }
     }
 }
