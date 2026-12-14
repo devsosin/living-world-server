@@ -10,6 +10,7 @@ pub mod perception;
 pub mod probability;
 pub mod random;
 pub mod state;
+pub mod war;
 
 pub use living_world_domain::EntityId;
 pub use probability::clamp_probability;
