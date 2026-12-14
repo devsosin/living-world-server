@@ -11,6 +11,7 @@ use living_world_rules::movement::{ResumeMove, Travel};
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
+use super::trip_stats::{self, TripEnd};
 use super::{
     army, contribute, encounter, mode, moves, nearby, rest, resume, stamina, travel_log, view,
 };
@@ -45,7 +46,7 @@ pub(in crate::world) async fn malformed(store: &WorldStore, detail: String) -> W
 /// 검증 순서: 멱등 키(재전송이면 첫 응답) → `expected_state_version` → 규칙.
 /// 키를 먼저 보는 이유: 수락된 요청을 다시 보내면 버전이 이미 올라 있어, 버전을 먼저 보면
 /// 재전송이 항상 409 가 되어 "첫 응답 반환"이 불가능하기 때문이다.
-fn apply(
+pub(super) fn apply(
     state: &mut WorldState,
     now: ClockReading,
     request: &ActionRequest,
@@ -151,6 +152,9 @@ fn commit(
         }
         JobEffect::CancelArrival => {
             travel_log::evaluate(state, now.game_time);
+            if let Some(travel) = &state.travel {
+                trip_stats::ended(travel, now.game_time, TripEnd::Cancelled);
+            }
             stamina::settle(state, now.game_time);
             state.travel = None;
             state.resume = None;
@@ -196,6 +200,7 @@ pub(super) fn start_travel(
     approach: Option<RoamerId>,
     resume: Option<ResumeMove>,
 ) {
+    trip_stats::started(&travel, state.resume.is_some());
     state.resume = resume;
     state.encounter = None;
     state.approach = approach;

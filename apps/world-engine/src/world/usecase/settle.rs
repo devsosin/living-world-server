@@ -6,6 +6,7 @@ use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{EventBody, StateVersion};
 use living_world_rules::movement::{Travel, TravelKind};
 
+use super::trip_stats::{self, TripEnd};
 use super::{encounter, mode, nearby, rest, stamina, text, travel_log, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
@@ -66,6 +67,11 @@ fn arrive(state: &mut WorldState) {
     state.resume = None;
     nearby::request(state, true);
     let found = encounter::arrival_contact(state, &travel);
+    trip_stats::ended(
+        &travel,
+        travel.arrives_at(),
+        TripEnd::Arrived(found.as_ref().map(|found| found.source)),
+    );
     state.jobs.cancel(JobKind::EncounterCheck);
     let (position, location, point, text) = match &travel.kind {
         TravelKind::Route { to, .. } => (
