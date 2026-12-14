@@ -29,6 +29,15 @@ pub struct SavedClock {
 }
 
 impl SavedClock {
+    /// 끊긴 전투를 다시 돌려 마친 뒤의 시계: 전투가 멈춰 있던 시간(`paused_ms`)만큼 저장 시각을 미루고 시계는 흐르는 것으로 본다.
+    pub fn after_battle(self, paused_ms: u64) -> SavedClock {
+        SavedClock {
+            clock_running: true,
+            saved_at_ms: self.saved_at_ms.saturating_add(paused_ms),
+            ..self
+        }
+    }
+
     fn of(saved: &PersistedWorld) -> SavedClock {
         SavedClock {
             game_time: GameTime(saved.game_time),

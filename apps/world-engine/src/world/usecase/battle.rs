@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use living_world_domain::time::GameTime;
 use living_world_protocol::{BattleEndInfo, BattleResult, BattleStartInfo, ErrorCode, EventBody};
 use living_world_rules::movement::cooldown_until;
 
@@ -68,24 +69,33 @@ where
 {
     store
         .run(move |state| {
-            let now = clock.now().game_time;
-            let victory = matches!(end.result, BattleResult::Victory { .. });
-            state.battle = None;
-            state.encounter_cooldown_until = Some(cooldown_until(now));
-            let foe = state
-                .encounter
-                .as_ref()
-                .map_or(UNKNOWN_FOE, |encounter| encounter.name.as_str());
-            let text = narration::battle_ended(&end, foe);
-            emit(state, text, EventBody::BattleEnded(end));
-            apply(state);
-            contact::settle_battle(state, victory, now);
-            // 접촉 종료: 주변을 즉시 1회 갱신한다 (멈춘 게임 시각 기준).
-            nearby::request(state, true);
-            nearby::flush(state, clock.now().game_time);
+            conclude(state, clock.now().game_time, end, apply);
             clock.resume();
         })
         .await?;
     store.wake();
     Ok(())
+}
+
+/// 전투 종료의 월드 쪽 확정 (시계는 건드리지 않는다): 전투 해제, 쿨다운, `battle_ended` 이벤트,
+/// 결과 반영, 접촉 정리, 주변 갱신. 접속 중 종료와 재시작 때 끊긴 전투 종결이 같은 길을 쓴다.
+pub(super) fn conclude<F>(state: &mut WorldState, now: GameTime, end: BattleEndInfo, apply: F)
+where
+    F: FnOnce(&mut WorldState),
+{
+    let victory = matches!(end.result, BattleResult::Victory { .. });
+    state.battle = None;
+    state.battle_seed = None;
+    state.encounter_cooldown_until = Some(cooldown_until(now));
+    let foe = state
+        .encounter
+        .as_ref()
+        .map_or(UNKNOWN_FOE, |encounter| encounter.name.as_str());
+    let text = narration::battle_ended(&end, foe);
+    emit(state, text, EventBody::BattleEnded(end));
+    apply(state);
+    contact::settle_battle(state, victory, now);
+    // 접촉 종료: 주변을 즉시 1회 갱신한다 (멈춘 게임 시각 기준).
+    nearby::request(state, true);
+    nearby::flush(state, now);
 }

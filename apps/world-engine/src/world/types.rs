@@ -39,6 +39,8 @@ pub struct WorldState {
     pub encounter: Option<Encounter>,
     /// 진행 중인 전투 (한 월드에 하나). 있는 동안 월드 시계는 멈추고 월드 행동은 거절한다.
     pub battle: Option<BattleId>,
+    /// 진행 중인 전투의 시드. 전투 시작 때 정해 저장하고, 재시작 뒤 같은 전투를 재현하는 데 쓴다 (전투가 끝나면 비운다).
+    pub battle_seed: Option<u64>,
     /// 조우 판정·종 선택용 난수원 (서버 하나, 시드 고정).
     pub rng: SeededRandom,
     pub catalog: Catalog,

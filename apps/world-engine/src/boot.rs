@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use living_world_domain::world::static_world;
 use living_world_protocol::EventSeq;
+use living_world_rules::battle::BattleConfig;
 use living_world_storage::{PgStorage, WorldStorage};
 
 use crate::app::AppState;
 use crate::clock::{Clock, RealTime, ScaledClock, SystemTime};
 use crate::config::Config;
-use crate::world::{self, DEV_WORLD_ID, Persister};
+use crate::world::{self, DEV_WORLD_ID, Persister, SavedClock, WorldState};
 
 /// 설정대로 앱 상태를 만든다 (tokio 런타임 안에서 부른다). `DATABASE_URL` 이 있으면 영속 모드다.
 ///
@@ -47,9 +48,12 @@ pub async fn persisted(
     let fresh_start = static_world()?.start_time;
     let base = world::playable_state(seed)?;
     let mut opened = world::open(&storage, DEV_WORLD_ID, base).await?;
+    // 저장소가 이미 가진 마지막 이벤트: 따라잡기·전투 종결로 새로 생기는 이벤트는 이 뒤부터 저장한다.
+    let stored_seq = EventSeq(opened.state.events.last_seq().0);
     let start = match opened.saved {
         None => fresh_start,
         Some(saved) => {
+            let saved = resolve_interrupted_battle(&mut opened.state, saved);
             let plan = world::plan(saved, source.unix_ms(), time_scale);
             let report = world::catch_up(&mut opened.state, plan.start);
             tracing::info!(
@@ -64,16 +68,30 @@ pub async fn persisted(
         }
     };
     let clock: Arc<dyn Clock> = Arc::new(ScaledClock::new(source, start, time_scale));
-    let last_seq = EventSeq(opened.state.events.last_seq().0);
     let persister = Persister::spawn(
         DEV_WORLD_ID.to_owned(),
         storage,
         Arc::clone(&clock),
-        last_seq,
+        stored_seq,
     );
     Ok(AppState::playable_with(
         clock,
         opened.state,
         Some(persister),
     ))
+}
+
+/// 재시작으로 끊긴 전투가 있으면 자동 조종으로 끝까지 다시 돌려 확정한다 (D-018). 따라잡기는 그 뒤에 잇는다.
+/// 전투가 멈춰 있던 시간(틱 수 × 틱 간격)은 오프라인 시간에서 뺀 시계를 돌려준다.
+fn resolve_interrupted_battle(state: &mut WorldState, saved: SavedClock) -> SavedClock {
+    let Some(report) = world::resolve_interrupted(state, saved.game_time) else {
+        return saved;
+    };
+    let config = BattleConfig::default();
+    let tick_ms = 1_000 / u64::from(config.ticks_per_second.max(1));
+    tracing::info!(
+        ticks = report.ticks,
+        "끊긴 전투를 끝까지 다시 돌려 확정했다"
+    );
+    saved.after_battle(u64::from(report.ticks) * tick_ms)
 }

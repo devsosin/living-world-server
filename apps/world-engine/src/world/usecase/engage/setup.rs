@@ -28,10 +28,23 @@ fn build(state: &mut WorldState) -> Option<StartBattle> {
     if state.battle.is_some() {
         return None;
     }
-    let encounter = state.encounter.clone()?;
-    let species = state.catalog.species(&encounter.species)?.clone();
+    let encounter = state.encounter.as_ref()?;
+    state.catalog.species(&encounter.species)?;
     state.last_battle += 1;
     let seed = (state.rng.next_unit() * (1u64 << SEED_BITS) as f64) as u64;
+    state.battle_seed = Some(seed);
+    let setup = setup_for(state, BattleId(state.last_battle), seed)?;
+    Some(StartBattle::new(setup).on_end(Box::new(outcome::apply)))
+}
+
+/// 재시작으로 끊긴 전투의 설정을 저장된 ID·시드와 (전투 중 멈춰 있던) 월드 상태에서 다시 만든다.
+pub(in crate::world::usecase) fn rebuild(state: &WorldState) -> Option<BattleSetup> {
+    setup_for(state, BattleId(state.battle?.0), state.battle_seed?)
+}
+
+fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup> {
+    let encounter = state.encounter.as_ref()?;
+    let species = state.catalog.species(&encounter.species)?;
     let mut participants = vec![player(state)];
     participants.extend(
         state
@@ -41,9 +54,8 @@ fn build(state: &mut WorldState) -> Option<StartBattle> {
             .filter(|unit| unit.status == UnitStatus::Ready && unit.hp > 0)
             .map(|unit| ally(unit, state)),
     );
-    participants.push(foe(&encounter, &species));
-    let setup = BattleSetup::new(BattleId(state.last_battle), seed, participants);
-    Some(StartBattle::new(setup).on_end(Box::new(outcome::apply)))
+    participants.push(foe(encounter, species));
+    Some(BattleSetup::new(id, seed, participants))
 }
 
 fn player(state: &WorldState) -> BattleParticipant {
