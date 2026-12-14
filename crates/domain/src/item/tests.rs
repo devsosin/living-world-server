@@ -179,7 +179,8 @@ fn validation_flags_inconsistent_definitions() {
 fn static_item_list_matches_the_design_counts() {
     let items = static_world().unwrap().items;
     let count = |pred: &dyn Fn(&Item) -> bool| items.iter().filter(|i| pred(i)).count();
-    assert_eq!(count(&|i| i.kind == ItemKind::Consumable), 3);
+    // 소모품: 물약 2 + 식량 꾸러미 + 치유 약초(PHASE 1 이월, design/25 의 소모품 4종).
+    assert_eq!(count(&|i| i.kind == ItemKind::Consumable), 4);
     assert_eq!(count(&|i| i.kind == ItemKind::Material), 6);
     assert_eq!(count(&|i| i.slot == Some(ItemSlot::Weapon)), 12);
     assert_eq!(count(&|i| i.slot == Some(ItemSlot::Armor)), 4);
