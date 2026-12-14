@@ -15,6 +15,8 @@ pub enum ChiefError {
     SelfTarget,
     #[error("외교 상태가 맞지 않는다")]
     WrongDiplomacy,
+    #[error("상대가 굶주린 약탈 세력이라 협상을 받지 않는다")]
+    Refused,
     #[error("병력이 상한에 가깝다: 더 모집할 수 없다")]
     TroopsAtCap,
 }
