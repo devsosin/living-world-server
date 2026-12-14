@@ -12,6 +12,7 @@ mod interrupted;
 mod low_hp;
 mod nearby;
 mod outcome;
+mod pace;
 mod rest;
 mod resume;
 mod run;

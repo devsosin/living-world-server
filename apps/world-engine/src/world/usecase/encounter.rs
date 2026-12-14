@@ -12,6 +12,7 @@ use living_world_rules::movement::{
 use living_world_rules::random::RandomSource;
 
 use super::contact::{self, Contact};
+use super::trip_stats::{self, TripEnd};
 use super::{engage, nearby, recovery, resume, stamina, text, travel_log};
 use crate::world::faction::danger_bonuses;
 use crate::world::scheduler::JobKind;
@@ -70,8 +71,10 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     if found.source != EncounterSource::Approach
         && resume::pause_before_contact(state, checkpoint.at)
     {
+        trip_stats::ended(&travel, checkpoint.at, TripEnd::LowHpPause);
         return;
     }
+    trip_stats::ended(&travel, checkpoint.at, TripEnd::Encounter(found.source));
     // 노선 위에서 멈추면 `position`(경로 위 정지), 지점 이동이면 `point`(멈춘 좌표).
     let stopped = match travel.kind {
         TravelKind::Route { .. } => (Some(state.character.position.clone()), None),

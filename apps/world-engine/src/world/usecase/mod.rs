@@ -31,6 +31,7 @@ mod text;
 mod travel_log;
 mod travel_text;
 mod travel_triggers;
+mod trip_stats;
 mod view;
 
 pub(super) use act::{act, malformed};

@@ -19,7 +19,8 @@ mod travel;
 pub use cancel::{CancelOutcome, cancel};
 pub use checkpoint::{Checkpoint, arrival_checkpoint, next_checkpoint};
 pub use constants::{
-    ENCOUNTER_COOLDOWN_MINUTES, MAX_DANGER, UNSTABLE_DANGER_BONUS, UNSTABLE_STABILITY,
+    ENCOUNTER_COOLDOWN_MINUTES, ENCOUNTER_PERCENT_PER_DANGER, MAX_DANGER, UNSTABLE_DANGER_BONUS,
+    UNSTABLE_STABILITY,
 };
 pub use continuation::{
     AfterBattle, Ending, PauseReason, RESUME_MIN_HP_PERCENT, ResumeMove, after_battle, is_low_hp,
