@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::*;
 use crate::action::ActionId;
+use crate::path::MoveMode;
 use crate::version::{EventSeq, PROTOCOL_VERSION, StateVersion};
 use crate::world::WorldView;
 
@@ -34,6 +35,8 @@ fn sample() -> Snapshot {
             arrives_at_seconds: GameTime(1900),
             progress: 0.0,
             point: MapPoint { x: 10.0, y: 20.0 },
+            mode: MoveMode::Walk,
+            mode_switch: None,
         }),
         encounter: None,
         available_actions: vec![ActionId::CancelMove],
@@ -60,7 +63,7 @@ fn snapshot_exposes_clock_and_movement_fields() {
         json!({
             "route": "r1", "from": "gate", "to": "north_forest",
             "started_at_seconds": 100, "arrives_at_seconds": 1900,
-            "progress": 0.0, "point": {"x": 10.0, "y": 20.0}
+            "progress": 0.0, "point": {"x": 10.0, "y": 20.0}, "mode": "walk"
         })
     );
     assert_eq!(value["encounter"], json!(null));

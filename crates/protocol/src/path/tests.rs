@@ -160,8 +160,8 @@ fn travel_path_converts_with_totals() {
     assert_eq!(view.points, travel.points);
     assert_eq!(view.total_seconds, 4500);
     assert_eq!(view.total_distance_km, 5.0);
-    assert_eq!(MovementMode::try_from(view.mode), Ok(MovementMode::Walk));
-    assert!(MovementMode::try_from(MoveMode::Run).is_err());
+    assert_eq!(MovementMode::from(view.mode), MovementMode::Walk);
+    assert_eq!(MovementMode::from(MoveMode::Run), MovementMode::Run);
 }
 
 #[test]
@@ -196,4 +196,50 @@ fn path_errors_map_to_rejection_codes() {
         ErrorCode::from(&PathError::OutOfBounds(p)),
         ErrorCode::InvalidAction
     );
+}
+
+#[test]
+fn set_move_mode_action_and_mode_events_roundtrip() {
+    let request: ActionRequest = roundtrip(include_str!(
+        "../../fixtures/path/action_set_move_mode.json"
+    ));
+    assert_eq!(request.action_id, ActionId::SetMoveMode);
+    assert_eq!(request.mode, Some(MoveMode::Run));
+    let player: WorldEvent = roundtrip(include_str!(
+        "../../fixtures/path/event_move_mode_changed_run.json"
+    ));
+    assert!(matches!(
+        player.body,
+        EventBody::MoveModeChanged {
+            mode: MoveMode::Run,
+            reason: MoveModeReason::Player,
+            mode_switch: Some(_),
+            ..
+        }
+    ));
+    let depleted: WorldEvent = roundtrip(include_str!(
+        "../../fixtures/path/event_move_mode_changed_depleted.json"
+    ));
+    assert!(matches!(
+        depleted.body,
+        EventBody::MoveModeChanged {
+            mode: MoveMode::Walk,
+            reason: MoveModeReason::StaminaDepleted,
+            mode_switch: None,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn running_movement_exposes_mode_and_planned_switch_and_old_movement_defaults_to_walk() {
+    let running: Movement = roundtrip(include_str!("../../fixtures/path/movement_running.json"));
+    assert_eq!(running.mode, MoveMode::Run);
+    assert_eq!(running.mode_switch.unwrap().mode, MoveMode::Walk);
+    let mut old = serde_json::to_value(&running).unwrap();
+    old.as_object_mut().unwrap().remove("mode");
+    old.as_object_mut().unwrap().remove("mode_switch");
+    let parsed: Movement = serde_json::from_value(old).unwrap();
+    assert_eq!(parsed.mode, MoveMode::Walk);
+    assert!(parsed.mode_switch.is_none());
 }

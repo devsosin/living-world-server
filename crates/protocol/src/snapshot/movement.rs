@@ -5,7 +5,7 @@ use living_world_domain::map::MapPoint;
 use living_world_domain::time::GameTime;
 use serde::{Deserialize, Serialize};
 
-use crate::path::PathView;
+use crate::path::{ModeSwitch, MoveMode, PathView};
 
 /// 진행 중인 이동. 도착 판정은 서버가 한다. `progress`·`point` 는 스냅샷을 만든 시각의 값이고,
 /// 클라이언트는 그 뒤를 `clock` 과 두 시각으로 보간해 그린다.
@@ -29,4 +29,11 @@ pub struct Movement {
     pub progress: f64,
     /// 스냅샷 시점의 지도 위 좌표.
     pub point: MapPoint,
+    /// 스냅샷 시점에 쓰는 이동 수단. 도착 시각(`arrives_at_seconds`)은 이 수단과 `mode_switch` 를 반영한 값이고,
+    /// `path.segments[*].seconds` 는 출발 때 수단 기준이라 전환 뒤에는 그대로 믿지 않는다. 옛 서버는 생략(= `walk`).
+    #[serde(default)]
+    pub mode: MoveMode,
+    /// 달리는 중 스태미나가 바닥나 걷기로 돌아갈 예정이면 그 시각. 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode_switch: Option<ModeSwitch>,
 }

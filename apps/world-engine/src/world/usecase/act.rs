@@ -10,7 +10,7 @@ use living_world_rules::movement::Travel;
 
 use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
-use super::{army, contribute, encounter, moves, nearby, travel_log, view};
+use super::{army, contribute, encounter, mode, moves, nearby, stamina, travel_log, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::{Lookup, WorldStore};
@@ -90,6 +90,7 @@ fn apply(
         ActionId::MoveToPoint => moves::move_to_point(state, now.game_time, request),
         ActionId::ApproachNearby => moves::approach(state, now.game_time, request),
         ActionId::CancelMove => moves::cancel_move(state, now.game_time),
+        ActionId::SetMoveMode => mode::set(state, now.game_time, request),
         ActionId::EnlistUnit => army::enlist(state, request),
         ActionId::ReleaseUnit => army::release_unit(state, request),
         ActionId::ReplaceUnit => army::replace_unit(state, request),
@@ -130,11 +131,14 @@ fn commit(
         }
         JobEffect::CancelArrival => {
             travel_log::evaluate(state, now.game_time);
+            stamina::settle(state, now.game_time);
             state.travel = None;
             state.approach = None;
             state.jobs.cancel(JobKind::MoveArrival);
             state.jobs.cancel(JobKind::EncounterCheck);
+            state.jobs.cancel(JobKind::ModeSwitch);
         }
+        JobEffect::ChangeMode(travel) => mode::apply(state, now.game_time, travel),
         JobEffect::None => {}
     }
     if moves {
@@ -178,6 +182,7 @@ fn start_travel(
     state.travel = Some(travel);
     travel_log::begin(state, now.game_time);
     encounter::schedule_next_check(state, now.game_time);
+    mode::schedule_switch(state, now.game_time);
 }
 
 /// 게임 초 → 실제 초 (배속으로 나눠 올림).

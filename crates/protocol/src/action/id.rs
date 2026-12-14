@@ -26,4 +26,6 @@ pub enum ActionId {
     ContributeEvent,
     /// `target_id` = 주변 항목 ID(`nearby.entries[].id`). 서버가 그 개체의 현재 위치로 길찾기해 이동을 시작한다(응답은 `move_to_point` 와 같다). 더는 보이지 않으면 `TARGET_NOT_FOUND`.
     ApproachNearby,
+    /// `mode` = `walk` | `run`. 이동 중에만 쓴다(아니면 `INVALID_ACTION`). 경로를 다시 찾지 않고 남은 구간의 속도·도착 시각만 다시 계산한다.
+    SetMoveMode,
 }

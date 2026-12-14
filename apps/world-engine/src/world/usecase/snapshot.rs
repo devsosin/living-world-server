@@ -5,7 +5,7 @@ use std::sync::Arc;
 use living_world_protocol::{Snapshot, WorldClock};
 
 use super::settle::settle_due;
-use super::{nearby, view};
+use super::{nearby, stamina, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
@@ -37,7 +37,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
             server_time_ms: now.server_time_ms,
         },
         map: state.map.clone(),
-        character: state.character.clone(),
+        character: stamina::character_at(state, now.game_time),
         army: state.army.clone(),
         pending_tamed: state.pending.clone(),
         tactic: state.tactic,

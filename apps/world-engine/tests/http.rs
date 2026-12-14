@@ -114,7 +114,7 @@ async fn move_is_accepted_and_goes_on_route() {
     assert_eq!(body["real_duration_seconds"], 1500);
     assert_eq!(
         body["available_actions"],
-        json!(["cancel_move", "set_tactic"])
+        json!(["cancel_move", "set_move_mode", "set_tactic"])
     );
     let snap = snapshot(&app).await;
     assert_eq!(snap["state_version"], 2);
@@ -123,7 +123,7 @@ async fn move_is_accepted_and_goes_on_route() {
     assert_eq!(snap["character"]["position"]["type"], "on_route");
     assert_eq!(
         snap["available_actions"],
-        json!(["cancel_move", "set_tactic"])
+        json!(["cancel_move", "set_move_mode", "set_tactic"])
     );
 }
 

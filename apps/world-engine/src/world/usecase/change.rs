@@ -29,6 +29,8 @@ pub(super) enum JobEffect {
     StartTravel(Travel),
     /// 개체에 접근하는 이동: `StartTravel` 과 같고 접근 대상을 함께 올린다.
     StartApproach(Travel, RoamerId),
+    /// 진행 중인 이동의 수단을 바꾼다: 새 시간표로 도착·조우 판정·전환 예약을 다시 건다.
+    ChangeMode(Travel),
     /// 예약된 이동 도착과 조우 판정을 지운다.
     CancelArrival,
     /// 예약 작업을 건드리지 않는다 (부대 관리).

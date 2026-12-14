@@ -1,0 +1,6 @@
+{
+  "action_id": "set_move_mode",
+  "mode": "run",
+  "expected_state_version": 1250,
+  "idempotency_key": "unique-request-id"
+}
