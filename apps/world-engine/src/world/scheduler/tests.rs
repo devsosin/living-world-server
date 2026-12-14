@@ -45,6 +45,7 @@ async fn scheduler_submits_arrival_without_any_request() {
         mode: None,
         kind: None,
         amount: None,
+        continue_after_battle: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey("k".into()),
     };
@@ -83,6 +84,7 @@ async fn scheduler_stops_the_move_at_a_checkpoint_without_any_request() {
         mode: None,
         kind: None,
         amount: None,
+        continue_after_battle: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey("k".into()),
     };
@@ -112,6 +114,7 @@ fn move_request() -> ActionRequest {
         mode: None,
         kind: None,
         amount: None,
+        continue_after_battle: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey("k".into()),
     }

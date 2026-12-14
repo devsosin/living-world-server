@@ -54,6 +54,10 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
         return;
     };
     stamina::settle(state, checkpoint.at);
+    // 전투 뒤 이어 갈 때 이 수단(달리다 바닥나 걷기로 돌아왔으면 걷기)으로 다시 간다.
+    if let Some(resume) = &mut state.resume {
+        resume.mode = travel.mode_at(checkpoint.at);
+    }
     state.jobs.cancel(JobKind::ModeSwitch);
     state.jobs.cancel(JobKind::MoveArrival);
     state.jobs.cancel(JobKind::EncounterCheck);

@@ -1,0 +1,5 @@
+{
+  "action_id": "resume_move",
+  "expected_state_version": 1270,
+  "idempotency_key": "resume-1"
+}

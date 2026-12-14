@@ -5,7 +5,7 @@ use std::sync::Arc;
 use living_world_protocol::{Snapshot, WorldClock};
 
 use super::settle::settle_due;
-use super::{nearby, recovery, rest, view};
+use super::{nearby, recovery, rest, resume, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
@@ -47,5 +47,6 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         world: Some(world_view(&state.politics, state.character.id)),
         nearby: nearby::view(state, now.game_time),
         rest: rest::view(state),
+        paused_move: resume::paused_view(state),
     }
 }

@@ -21,6 +21,7 @@ mod preview;
 mod recent;
 mod recovery;
 mod rest;
+mod resume;
 pub(in crate::world) mod settle;
 mod snapshot;
 mod stamina;

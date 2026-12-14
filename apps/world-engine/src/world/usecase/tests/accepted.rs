@@ -19,6 +19,7 @@ fn request(key: &str, version: u64) -> ActionRequest {
         mode: None,
         kind: None,
         amount: None,
+        continue_after_battle: None,
         expected_state_version: StateVersion(version),
         idempotency_key: IdempotencyKey(key.into()),
     }

@@ -13,7 +13,7 @@ use super::contact;
 use super::emit::emit;
 use super::settle::settle_due;
 use super::text;
-use super::{narration, nearby, recovery, rest};
+use super::{narration, nearby, recovery, rest, resume};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::faction;
@@ -89,6 +89,7 @@ where
     F: FnOnce(&mut WorldState),
 {
     let victory = matches!(end.result, BattleResult::Victory { .. });
+    let result = end.result.clone();
     state.battle = None;
     state.battle_seed = None;
     state.encounter_cooldown_until = Some(cooldown_until(now));
@@ -101,6 +102,8 @@ where
     apply(state);
     // 전투가 바꾼 HP 가 새 기준이다: 멈춘 시계의 지금부터 회복을 센다.
     recovery::touch(state, now);
+    // 끊긴 이동이 있으면 이어 가거나 멈춘다 (HP 는 전투 결과가 반영된 값이다).
+    resume::after(state, now, &result);
     // 승리했으면 그 자리의 사건에 토벌 기여를 남긴다.
     if victory {
         faction::hunt(state, now);

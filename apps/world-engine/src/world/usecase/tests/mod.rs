@@ -12,6 +12,7 @@ mod interrupted;
 mod nearby;
 mod outcome;
 mod rest;
+mod resume;
 mod run;
 mod summary;
 mod travel;
