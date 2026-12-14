@@ -4,6 +4,7 @@ pub mod actions;
 pub mod army;
 pub mod battle;
 pub mod capture;
+pub mod chief;
 pub mod movement;
 pub mod perception;
 pub mod probability;

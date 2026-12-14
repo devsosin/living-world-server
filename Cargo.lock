@@ -820,6 +820,7 @@ version = "0.1.0"
 dependencies = [
  "living-world-domain",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 
