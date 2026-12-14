@@ -9,7 +9,7 @@ use living_world_rules::capture::TameProfile;
 use living_world_rules::loot::roll_drops;
 use living_world_rules::random::RandomSource;
 
-use super::super::outcome;
+use super::super::{effective, outcome};
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
 
@@ -65,7 +65,7 @@ fn player(state: &WorldState) -> BattleParticipant {
         id: character.id,
         side: Side::Allied,
         is_player_character: true,
-        stats: character.stats,
+        stats: effective::stats(state),
         hp: character.hp,
         mp: character.mp,
         tactic: state.tactic,

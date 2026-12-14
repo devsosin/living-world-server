@@ -265,3 +265,22 @@ fn equipment_and_missing_items_cannot_be_used() {
         Err(ItemCommandError::NotInBag(id("health_potion")))
     );
 }
+
+#[test]
+fn discard_removes_the_count_and_rejects_shortfalls_and_battle() {
+    let hero = hero(1, &["health_potion", "health_potion", "health_potion"]);
+    let next = discard(&hero, &id("health_potion"), 2, Situation::Free).unwrap();
+    assert_eq!(next.inventory.count(&id("health_potion")), 1);
+    assert_eq!(
+        discard(&hero, &id("health_potion"), 4, Situation::Free),
+        Err(ItemCommandError::NotInBag(id("health_potion")))
+    );
+    assert_eq!(
+        discard(&hero, &id("health_potion"), 0, Situation::Free),
+        Err(ItemCommandError::NotInBag(id("health_potion")))
+    );
+    assert_eq!(
+        discard(&hero, &id("health_potion"), 1, Situation::InBattle),
+        Err(ItemCommandError::InBattle)
+    );
+}

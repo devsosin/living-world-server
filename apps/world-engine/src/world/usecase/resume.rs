@@ -13,7 +13,7 @@ use living_world_rules::state::Engagement;
 use super::act::start_travel;
 use super::change::{Change, Rejection};
 use super::emit::emit;
-use super::{moves, nearby, recovery, stamina, text};
+use super::{effective, moves, nearby, recovery, stamina, text};
 use crate::world::types::WorldState;
 
 /// `resume_move`: 멈춰 선택을 기다리는 이동을 이어 간다. 멈춘 이동이 없으면 `INVALID_ACTION`.
@@ -59,7 +59,7 @@ pub(super) fn after(state: &mut WorldState, now: GameTime, result: &BattleResult
         state.resume = None;
         return;
     }
-    let max_hp = state.character.stats.max_hp;
+    let max_hp = effective::stats(state).max_hp;
     match after_battle(ending(result), state.character.hp, max_hp) {
         AfterBattle::Resume => continue_move(state, now, &resume),
         AfterBattle::Pause(reason) => pause(state, resume, reason),

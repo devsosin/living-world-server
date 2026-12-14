@@ -127,6 +127,31 @@ pub(super) fn loot_discarded(name: &str, count: u32) -> String {
     )
 }
 
+/// 장비를 착용했다.
+pub(super) fn equipped(name: &str) -> String {
+    format!("{} 착용했다.", attach(name, eul_reul))
+}
+
+/// 장비를 벗었다.
+pub(super) fn unequipped(name: &str) -> String {
+    format!("{} 벗었다.", attach(name, eul_reul))
+}
+
+/// 소모품을 썼다. `effects` 는 "HP +40" 같은 조각.
+pub(super) fn item_used(name: &str, effects: &[String]) -> String {
+    format!("{} 썼다. {}", attach(name, eul_reul), effects.join(", "))
+}
+
+/// 아이템을 버렸다.
+pub(super) fn item_discarded(name: &str, count: u32) -> String {
+    format!("{} {count}개를 버렸다.", attach(name, eul_reul))
+}
+
+/// 보류 전리품을 가져왔다.
+pub(super) fn loot_claimed(name: &str, count: u32) -> String {
+    format!("두고 온 {} {count}개를 가져왔다.", attach(name, eul_reul))
+}
+
 #[cfg(test)]
 mod tests {
     use living_world_domain::EntityId;

@@ -2,11 +2,13 @@
 
 mod act;
 mod army;
+mod bag;
 mod battle;
 mod catch_up;
 mod change;
 mod contact;
 mod contribute;
+mod effective;
 pub(in crate::world) mod emit;
 mod encounter;
 mod engage;

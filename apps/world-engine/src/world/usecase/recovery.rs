@@ -7,12 +7,12 @@ use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, UnitStatus};
 use living_world_rules::recovery::{NATURAL_PERMILLE, Vitals, unit_vitals, vitals_after};
 
-use super::stamina;
+use super::{effective, stamina};
 use crate::world::types::WorldState;
 
 /// `now` 의 HP·MP 와 최대치.
 pub(in crate::world) fn current(state: &WorldState, now: GameTime) -> Vitals {
-    let stats = state.character.stats;
+    let stats = effective::stats(state);
     let base = Vitals {
         hp: state.character.hp,
         mp: state.character.mp,

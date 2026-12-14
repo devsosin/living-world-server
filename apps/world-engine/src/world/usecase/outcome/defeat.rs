@@ -3,15 +3,17 @@
 use living_world_domain::time::Position;
 use living_world_rules::battle::{DefeatPenalty, experience_after_defeat};
 
+use super::super::effective;
 use crate::world::types::WorldState;
 
 /// 부대 부상은 `roster::sync` 가 기록으로 이미 반영했다.
 pub(super) fn apply(state: &mut WorldState, penalty: &DefeatPenalty) {
+    let max_hp = effective::stats(state).max_hp;
     let character = &mut state.character;
     character.position = Position::AtNode {
         location: state.home.clone(),
     };
-    character.hp = recovered_hp(character.stats.max_hp, penalty.hp_recovery_ratio);
+    character.hp = recovered_hp(max_hp, penalty.hp_recovery_ratio);
     let exp = u32::try_from(character.exp).unwrap_or(u32::MAX);
     let kept = experience_after_defeat(exp, 0, penalty.experience_loss_ratio);
     character.lose_exp(u64::from(exp - kept));
