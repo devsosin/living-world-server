@@ -20,6 +20,19 @@ pub struct PersistedWorld {
     pub state: Value,
     pub jobs: Vec<JobRecord>,
     pub roamers: Vec<RoamerRecord>,
+    /// 세력·영토·사건 상태 (SRV-39). 문서의 모양은 엔진이 정한다.
+    pub factions: Vec<DocRecord>,
+    pub territories: Vec<DocRecord>,
+    pub incidents: Vec<DocRecord>,
+}
+
+/// 키로 찾는 상태 문서 한 건 (세력·영토·사건). 목록 순서는 `ordinal` 이 지킨다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DocRecord {
+    pub key: String,
+    /// 사건 상태처럼 인덱스로 찾을 짧은 표식 (없으면 빈 문자열).
+    pub tag: String,
+    pub doc: Value,
 }
 
 /// 예약 작업 한 건. `(due, ordinal)` 순서로 처리한다.

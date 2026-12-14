@@ -11,6 +11,7 @@ use living_world_rules::capture::TameLedger;
 use living_world_rules::random::SeededRandom;
 use tokio::sync::Notify;
 
+use super::super::faction::{Politics, TICK_SECONDS};
 use super::catalog::Catalog;
 use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
@@ -26,6 +27,11 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
     let mut jobs = JobQueue::new();
     // 주변 갱신 작업은 월드와 함께 돈다. 첫 처리가 기준 시각을 잡고 다음을 예약한다.
     jobs.schedule(GameTime(0), JobKind::NearbyRefresh);
+    // 세력 틱은 시작 시각 + 6 게임시간에 처음 돈다. 처리하면서 스스로 다음을 예약한다.
+    jobs.schedule(
+        GameTime(world.start_time.0 + TICK_SECONDS),
+        JobKind::FactionTick,
+    );
     WorldState {
         map: world.map,
         character: world.character,
@@ -48,6 +54,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             tables: world.encounter_tables,
             skills: world.skills,
         },
+        politics: Politics::new(world.factions, world.territories, RNG_SEED),
         last_entity: INITIAL_ENTITY_ID,
         last_battle: 0,
         home: world.start_location,
@@ -82,6 +89,7 @@ pub fn playable_state(seed: Option<u64>) -> Result<WorldState, WorldError> {
     if let Some(seed) = seed {
         state.rng = SeededRandom::new(seed);
         state.world_seed = seed;
+        state.politics.reseed(seed);
     }
     state.engage = Some(Arc::new(Notify::new()));
     Ok(state)

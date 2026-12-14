@@ -223,6 +223,51 @@ async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
     );
 }
 
+#[test]
+fn politics_survive_the_round_trip_and_continue_identically() {
+    use crate::world::faction::{TICK_SECONDS, tick};
+    const START: u64 = 63_189_600;
+    let mut state = base();
+    for n in 1..=30 {
+        tick(&mut state, GameTime(START + n * TICK_SECONDS));
+    }
+    let saved = capture(&state, NOW).unwrap();
+    assert_eq!(saved.factions.len(), 3);
+    assert_eq!(saved.territories.len(), 5);
+    assert_eq!(saved.incidents.len(), state.politics.events.len());
+    let mut restored = restore(base(), &saved, state.events.since(EventSeq(0))).unwrap();
+    assert_eq!(restored.politics.factions, state.politics.factions);
+    assert_eq!(restored.politics.territories, state.politics.territories);
+    assert_eq!(restored.politics.events, state.politics.events);
+    assert_eq!(restored.politics.last_event, state.politics.last_event);
+    // 이어서 돌려도 같은 결과다 (세력 난수 상태까지 복원됐다).
+    for n in 31..=40 {
+        tick(&mut state, GameTime(START + n * TICK_SECONDS));
+        tick(&mut restored, GameTime(START + n * TICK_SECONDS));
+    }
+    assert_eq!(restored.politics.factions, state.politics.factions);
+    assert_eq!(restored.politics.events, state.politics.events);
+}
+
+#[test]
+fn a_save_from_before_factions_keeps_the_starting_world_and_gets_a_tick() {
+    let state = base();
+    let mut saved = capture(&state, NOW).unwrap();
+    saved.factions.clear();
+    saved.territories.clear();
+    saved.incidents.clear();
+    saved.jobs.retain(|job| job.kind != "faction_tick");
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.politics.factions, base().politics.factions);
+    assert!(
+        restored
+            .jobs
+            .entries()
+            .iter()
+            .any(|job| job.kind == JobKind::FactionTick)
+    );
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 

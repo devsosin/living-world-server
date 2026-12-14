@@ -2,7 +2,10 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::character::Character;
+use living_world_domain::event::WorldEvent as Incident;
+use living_world_domain::faction::Faction;
 use living_world_domain::ids::LocationId;
+use living_world_domain::territory::Territory;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
 use living_world_protocol::{
@@ -12,11 +15,12 @@ use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::Travel;
 use living_world_rules::random::SeededRandom;
-use living_world_storage::{JobRecord, PersistedWorld, RoamerRecord};
+use living_world_storage::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
 use serde::{Deserialize, Serialize};
 
 use super::errors::PersistError;
 use crate::clock::ClockReading;
+use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::EventLog;
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
@@ -43,6 +47,11 @@ struct StateDoc {
     /// 진행 중이던 전투 `(전투 ID, 시드)`. 재시작하면 같은 전투를 자동 조종으로 끝까지 다시 돌려 확정한다 (D-018).
     #[serde(default)]
     battle: Option<(u64, u64)>,
+    /// 마지막으로 발급한 사건 번호와 세력 난수 상태 (SRV-39). 옛 저장본에는 없다.
+    #[serde(default)]
+    last_event: u64,
+    #[serde(default)]
+    politics_rng: Option<u64>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -76,6 +85,8 @@ pub(super) fn capture(
             .battle
             .zip(state.battle_seed)
             .map(|(id, seed)| (id.0, seed)),
+        last_event: state.politics.last_event,
+        politics_rng: Some(state.politics.rng.state()),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -105,7 +116,48 @@ pub(super) fn capture(
                 respawn_at: roamer.respawn_at.map(|at| at.0),
             })
             .collect(),
+        factions: docs(&state.politics.factions, |f| {
+            (f.id.0.clone(), String::new())
+        })?,
+        territories: docs(&state.politics.territories, |t| {
+            (t.region.0.clone(), String::new())
+        })?,
+        incidents: docs(&state.politics.events, |e| (e.id.0.clone(), state_tag(e)))?,
     })
+}
+
+fn state_tag(event: &Incident) -> String {
+    serde_json::to_value(event.state)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// 값 목록을 `(키, 표식)` 이 붙은 문서 목록으로 만든다 (저장 순서 = 목록 순서).
+fn docs<T: Serialize>(
+    items: &[T],
+    key: impl Fn(&T) -> (String, String),
+) -> Result<Vec<DocRecord>, PersistError> {
+    items
+        .iter()
+        .map(|item| {
+            let (key, tag) = key(item);
+            let doc = serde_json::to_value(item)
+                .map_err(|error| PersistError::Corrupt(error.to_string()))?;
+            Ok(DocRecord { key, tag, doc })
+        })
+        .collect()
+}
+
+/// 문서 목록에서 값 목록을 되살린다.
+fn undocs<T: for<'de> Deserialize<'de>>(records: &[DocRecord]) -> Result<Vec<T>, PersistError> {
+    records
+        .iter()
+        .map(|record| {
+            serde_json::from_value(record.doc.clone())
+                .map_err(|error| PersistError::Corrupt(format!("{}: {error}", record.key)))
+        })
+        .collect()
 }
 
 /// 저장본에서 상태를 되살린다. `base` 는 같은 정적 월드로 새로 만든 상태(지도·카탈로그·알림 채널)이고
@@ -138,6 +190,15 @@ pub(super) fn restore(
     base.last_job = doc.last_job;
     base.last_entity = doc.last_entity;
     base.last_battle = doc.last_battle;
+    // 세력 틱이 생기기 전의 저장본에는 틱 예약이 없다: 저장 시각 뒤 한 주기로 이어 붙인다.
+    if entries.iter().all(|job| job.kind != JobKind::FactionTick) {
+        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
+        entries.push(ScheduledJob {
+            due: GameTime(saved.game_time + TICK_SECONDS),
+            kind: JobKind::FactionTick,
+            seq: registered,
+        });
+    }
     base.jobs = JobQueue::restore(entries, doc.jobs_registered);
     base.rng = SeededRandom::from_state(doc.rng);
     base.world_seed = doc.world_seed;
@@ -158,6 +219,16 @@ pub(super) fn restore(
             .and_then(|record| record.respawn_at)
             .map(GameTime);
     }
+    // 세력 저장이 없던 옛 저장본은 정적 월드의 시작 세력을 그대로 둔다.
+    if !saved.factions.is_empty() {
+        base.politics.factions = undocs::<Faction>(&saved.factions)?;
+        base.politics.territories = undocs::<Territory>(&saved.territories)?;
+        base.politics.events = undocs::<Incident>(&saved.incidents)?;
+        base.politics.last_event = doc.last_event;
+    }
+    if let Some(rng) = doc.politics_rng {
+        base.politics.rng = SeededRandom::from_state(rng);
+    }
     base.events = EventLog::restore(events, EventSeq(saved.last_seq));
     Ok(base)
 }
@@ -170,4 +241,7 @@ pub(super) fn same_state(a: &PersistedWorld, b: &PersistedWorld) -> bool {
         && a.state == b.state
         && a.jobs == b.jobs
         && a.roamers == b.roamers
+        && a.factions == b.factions
+        && a.territories == b.territories
+        && a.incidents == b.incidents
 }

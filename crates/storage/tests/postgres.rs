@@ -3,7 +3,7 @@
 
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_storage::{
-    JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError, WorldStorage,
+    DocRecord, JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError, WorldStorage,
 };
 use serde_json::json;
 use sqlx::PgPool;
@@ -51,6 +51,21 @@ fn world(last_seq: u64) -> PersistedWorld {
                 respawn_at: Some(900),
             },
         ],
+        factions: vec![DocRecord {
+            key: "redfang_orcs".into(),
+            tag: String::new(),
+            doc: json!({"food": 10, "troops": 4}),
+        }],
+        territories: vec![DocRecord {
+            key: "gray_borderlands".into(),
+            tag: String::new(),
+            doc: json!({"stability": 45}),
+        }],
+        incidents: vec![DocRecord {
+            key: "evt_1".into(),
+            tag: "active".into(),
+            doc: json!({"progress": 3}),
+        }],
     }
 }
 
@@ -87,6 +102,8 @@ async fn later_commit_replaces_snapshot_jobs_and_roamers(pool: PgPool) {
     let mut next = world(2);
     next.jobs.truncate(1);
     next.roamers.clear();
+    next.factions[0].doc = json!({"food": 99, "troops": 1});
+    next.incidents.clear();
     storage.commit("dev", &[event(2)], &next).await.unwrap();
     assert_eq!(storage.load("dev").await.unwrap(), Some(sorted(next)));
 }

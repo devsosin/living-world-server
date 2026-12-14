@@ -16,22 +16,22 @@ enum Batchim {
 }
 
 /// 을/를
-pub(super) fn eul_reul(word: &str) -> &'static str {
+pub(in crate::world) fn eul_reul(word: &str) -> &'static str {
     pick(word, "를", "을")
 }
 
 /// 이/가
-pub(super) fn i_ga(word: &str) -> &'static str {
+pub(in crate::world) fn i_ga(word: &str) -> &'static str {
     pick(word, "가", "이")
 }
 
 /// 와/과
-pub(super) fn wa_gwa(word: &str) -> &'static str {
+pub(in crate::world) fn wa_gwa(word: &str) -> &'static str {
     pick(word, "와", "과")
 }
 
 /// (으)로: 받침 없음·ㄹ 받침이면 "로", 그 외 "으로".
-pub(super) fn euro(word: &str) -> &'static str {
+pub(in crate::world) fn euro(word: &str) -> &'static str {
     match batchim(word) {
         Batchim::None | Batchim::Rieul => "로",
         Batchim::Other => "으로",
@@ -39,7 +39,7 @@ pub(super) fn euro(word: &str) -> &'static str {
 }
 
 /// 앞말 + 조사 (공백 없이 붙인 문자열).
-pub(super) fn attach(word: &str, josa: fn(&str) -> &'static str) -> String {
+pub(in crate::world) fn attach(word: &str, josa: fn(&str) -> &'static str) -> String {
     format!("{word}{}", josa(word))
 }
 

@@ -1,0 +1,99 @@
+//! 플레이어 없이 오크 분쟁이 생성·진행·종결까지 간다.
+
+use living_world_domain::event::EventState;
+use living_world_domain::ids::{FactionId, RegionId};
+
+use super::*;
+
+#[test]
+fn an_unattended_orc_conflict_runs_to_an_end() {
+    let mut state = world();
+    run_ticks(&mut state, 60);
+    let templates: Vec<_> = state
+        .politics
+        .events
+        .iter()
+        .map(|e| e.template.0.as_str())
+        .collect();
+    let started_templates: Vec<String> = logged(&state)
+        .iter()
+        .filter_map(|e| match &e.body {
+            EventBody::WorldEventStarted { event } => Some(event.template.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        started_templates.iter().any(|t| t == "orc_food_shortage"),
+        "{started_templates:?}"
+    );
+    // 연쇄가 이어졌다면 최종 국경전까지 가서 끝나거나, 중간에 세력 보급으로 풀렸다. 어느 쪽이든 끝난 사건이 있다.
+    let finished = state
+        .politics
+        .events
+        .iter()
+        .filter(|e| e.state.is_terminal())
+        .count();
+    assert!(finished >= 1, "{templates:?}");
+    assert!(
+        state
+            .politics
+            .events
+            .iter()
+            .all(|e| e.state != EventState::Proposed)
+    );
+}
+
+#[test]
+fn the_whole_orc_chain_runs_and_the_orcs_take_the_border_when_nobody_helps() {
+    let mut state = world();
+    run_ticks(&mut state, 40);
+    let started: Vec<String> = logged(&state)
+        .iter()
+        .filter_map(|e| match &e.body {
+            EventBody::WorldEventStarted { event } if event.template.starts_with("orc_") => {
+                Some(event.template.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        started,
+        [
+            "orc_food_shortage",
+            "orc_scout_party",
+            "orc_guard_attack",
+            "orc_border_pressure",
+            "orc_border_conflict"
+        ]
+    );
+    let north = state
+        .politics
+        .territory(&RegionId::new("north_woods"))
+        .unwrap();
+    assert_eq!(north.controller, FactionId::new("redfang_orcs"));
+    let shifts = kinds(&state).iter().filter(|k| **k == "territory").count();
+    assert_eq!(shifts, 1);
+    let line = logged(&state)
+        .into_iter()
+        .find(|e| matches!(e.body, EventBody::TerritoryChanged { .. }))
+        .unwrap();
+    assert_eq!(
+        line.text,
+        "북쪽 숲 지대 통제권이 아르덴 왕국에서 붉은엄니 부족으로 넘어갔다."
+    );
+}
+
+#[test]
+fn every_resolved_line_is_korean_news_text() {
+    let mut state = world();
+    run_ticks(&mut state, 80);
+    for event in logged(&state) {
+        assert!(event.text.ends_with('.'), "{}", event.text);
+        assert!(
+            event.text.chars().any(|c| ('가'..='힣').contains(&c)),
+            "{}",
+            event.text
+        );
+        assert!(!event.text.contains('{'), "{}", event.text);
+    }
+}
