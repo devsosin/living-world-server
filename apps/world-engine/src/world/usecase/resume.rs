@@ -6,14 +6,14 @@ use living_world_domain::time::GameTime;
 use living_world_protocol::{BattleResult, ErrorCode, EventBody, MoveMode, PausedMove};
 use living_world_rules::movement::{
     AfterBattle, Ending, MoveError, MovementMode, PauseReason, ResumeMove, Travel, after_battle,
-    plan_free_move, plan_move,
+    cooldown_until, is_low_hp, plan_free_move, plan_move,
 };
 use living_world_rules::state::Engagement;
 
 use super::act::start_travel;
 use super::change::{Change, Rejection};
 use super::emit::emit;
-use super::{moves, nearby, stamina, text};
+use super::{moves, nearby, recovery, stamina, text};
 use crate::world::types::WorldState;
 
 /// `resume_move`: 멈춰 선택을 기다리는 이동을 이어 간다. 멈춘 이동이 없으면 `INVALID_ACTION`.
@@ -89,6 +89,26 @@ fn continue_move(state: &mut WorldState, now: GameTime, resume: &ResumeMove) {
     start_travel(state, now, travel, None, Some(resume.clone()));
     nearby::request(state, true);
     emit(state, text::move_resumed(&change.text), change.body);
+}
+
+/// 이동 중 접촉 전에 멈출 때다 (D-024): HP 가 아주 낮고 이동을 이어 갈 수 있으면 접촉 대신 `low_hp` 로 멈춘다.
+/// 멈추면 조우 쿨다운을 걸고(도주와 같다) `true`. 이어 갈 이동이 없거나 꺼져 있으면 `false` (예전처럼 전투).
+pub(super) fn pause_before_contact(state: &mut WorldState, at: GameTime) -> bool {
+    let vitals = recovery::current(state, at);
+    if !is_low_hp(vitals.hp, vitals.max_hp) {
+        return false;
+    }
+    let Some(resume) = state
+        .resume
+        .clone()
+        .filter(|resume| resume.continue_after_battle)
+    else {
+        return false;
+    };
+    recovery::commit(state, at);
+    state.encounter_cooldown_until = Some(cooldown_until(at));
+    pause(state, resume, PauseReason::LowHp);
+    true
 }
 
 fn pause(state: &mut WorldState, mut resume: ResumeMove, reason: PauseReason) {

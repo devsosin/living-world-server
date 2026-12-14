@@ -9,6 +9,7 @@ mod contribute;
 mod danger;
 mod fixture;
 mod interrupted;
+mod low_hp;
 mod nearby;
 mod outcome;
 mod rest;

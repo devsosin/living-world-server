@@ -12,7 +12,7 @@ use living_world_rules::movement::{
 use living_world_rules::random::RandomSource;
 
 use super::contact::{self, Contact};
-use super::{engage, nearby, recovery, stamina, text, travel_log};
+use super::{engage, nearby, recovery, resume, stamina, text, travel_log};
 use crate::world::faction::danger_bonuses;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
@@ -66,6 +66,12 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     state.character.position = stop.position;
     nearby::request(state, true);
     state.state_version = StateVersion(state.state_version.0 + 1);
+    // 아주 낮은 HP 로 기습·먼저 발견을 만나면 전투 없이 접촉 전에 멈춘다 (D-024). 접근은 플레이어가 고른 접촉이라 그대로다.
+    if found.source != EncounterSource::Approach
+        && resume::pause_before_contact(state, checkpoint.at)
+    {
+        return;
+    }
     // 노선 위에서 멈추면 `position`(경로 위 정지), 지점 이동이면 `point`(멈춘 좌표).
     let stopped = match travel.kind {
         TravelKind::Route { .. } => (Some(state.character.position.clone()), None),
