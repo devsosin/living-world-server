@@ -44,7 +44,12 @@ impl Travel {
         self.mode_changes
             .iter()
             .find(|change| change.at_seconds > elapsed && change.at_seconds < total)
-            .map(|change| (GameTime(self.departed_at.0 + change.at_seconds), change.mode))
+            .map(|change| {
+                (
+                    GameTime(self.departed_at.0 + change.at_seconds),
+                    change.mode,
+                )
+            })
     }
 
     /// `now` 에 이동 수단을 `mode` 로 바꾼 이동 (이동 중 달리기 토글). 경로는 그대로이고 남은 구간의
@@ -60,7 +65,8 @@ impl Travel {
             return Err(MoveError::AlreadyArrived);
         }
         let mut next = self.clone();
-        next.mode_changes.retain(|change| change.at_seconds < elapsed);
+        next.mode_changes
+            .retain(|change| change.at_seconds < elapsed);
         let wanted = if mode == MovementMode::Run && next.stamina_at_elapsed(elapsed).is_empty() {
             MovementMode::Walk
         } else {

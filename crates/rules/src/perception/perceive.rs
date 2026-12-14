@@ -15,6 +15,7 @@ use super::constants::{
 use super::labels::{far_label, sign_label};
 use super::position::roamer_point;
 use super::radius::effective_radius_km;
+use super::trace::trace_discovered;
 
 /// 보는 쪽: 지금 선 지점·시각과, 직전 판정(`TREND_WINDOW_MINUTES` 전)에 서 있던 지점.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -61,7 +62,7 @@ pub struct Perception {
     pub sightings: Vec<Sighting>,
 }
 
-/// `viewpoint` 에서 보이는 것을 계산한다. 같은 입력이면 같은 결과다.
+/// `viewpoint` 에서 보이는 것을 계산한다 (걷기: 흔적을 늘 본다). 같은 입력이면 같은 결과다.
 /// `terrain` 은 캐릭터가 선 칸의 지형이다.
 pub fn perceive(
     map: &GameMap,
@@ -70,10 +71,24 @@ pub fn perceive(
     viewpoint: Viewpoint,
     terrain: Terrain,
 ) -> Perception {
+    perceive_with(map, roamers, world_seed, viewpoint, terrain, 1.0)
+}
+
+/// `perceive` 에 흔적 발견 배율(`trace_discovery_factor`)을 더한 것. 배율 미만으로 굴려 안 걸린
+/// 흔적(sign 단계)은 목록에서 빠진다. 가까움·먼 곳 단계는 영향이 없다 (조우 확률도 그대로다).
+pub fn perceive_with(
+    map: &GameMap,
+    roamers: &[Roamer],
+    world_seed: u64,
+    viewpoint: Viewpoint,
+    terrain: Terrain,
+    trace_factor: f64,
+) -> Perception {
     let radius = effective_radius_km(terrain, viewpoint.now);
     let mut found: Vec<(f64, u64, Sighting)> = Vec::new();
     for roamer in roamers {
-        if let Some((distance, sighting)) = sight_roamer(map, roamer, world_seed, viewpoint, radius)
+        if let Some((distance, sighting)) =
+            sight_roamer(map, roamer, world_seed, viewpoint, radius, trace_factor)
         {
             found.push((distance, u64::from(roamer.id.0), sighting));
         }
@@ -117,10 +132,14 @@ fn sight_roamer(
     world_seed: u64,
     view: Viewpoint,
     radius: f64,
+    trace_factor: f64,
 ) -> Option<(f64, Sighting)> {
     let at = roamer_point(map, roamer, world_seed, view.now)?;
     let distance = view.point.distance(at);
     let tier = roamer_tier(roamer.kind, distance, radius)?;
+    if tier == Tier::Sign && !trace_discovered(world_seed, roamer.id, view.now, trace_factor) {
+        return None;
+    }
     let near = tier == Tier::Near;
     let (kind, label) = match tier {
         Tier::Sign => (SightKind::Sign, sign_label(roamer.id).to_owned()),
