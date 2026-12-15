@@ -5,6 +5,7 @@ use living_world_domain::character::Stamina;
 use living_world_domain::ids::{FactionId, ItemId, LocationId, RegionId, RouteId, SkillId};
 use living_world_domain::item::ItemStack;
 use living_world_domain::map::MapPoint;
+use living_world_domain::stats::Stats;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
 use serde::{Deserialize, Serialize};
@@ -20,7 +21,7 @@ use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
 use crate::pause::PauseReason;
 use crate::rest::{RestEndReason, RestPlace};
 use crate::snapshot::{Encounter, NearbyId};
-use crate::squad::{MoraleReason, UnitView};
+use crate::squad::{BondReason, MoraleReason, UnitView};
 use crate::trade::TradeKind;
 use crate::world::{
     ChiefActionKind, WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome,
@@ -298,6 +299,38 @@ pub enum EventBody {
     },
     UnitDismissed {
         unit_id: EntityId,
+    },
+    /// 포획 몬스터가 전투 경험치를 받았다 (승리 정산 뒤). 상한 때문에 못 받았으면 `capped`.
+    UnitXpGained {
+        unit_id: EntityId,
+        amount: u64,
+        /// 변화 후 누적 경험치.
+        xp: u64,
+        level: u32,
+        capped: bool,
+    },
+    /// 포획 몬스터가 레벨 업했다. 한 번에 여러 레벨이 오를 수 있다.
+    UnitLevelUp {
+        unit_id: EntityId,
+        from: u32,
+        to: u32,
+        /// 변경 후 능력치.
+        stats: Stats,
+        /// 이 레벨 업으로 해금된 스킬 ID.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        new_skills: Vec<String>,
+    },
+    UnitSkillUnlocked {
+        unit_id: EntityId,
+        skill: String,
+    },
+    /// 유대감 변화. `unit_morale_changed` 의 변화량은 유대감이 반영된 값이다.
+    BondChanged {
+        unit_id: EntityId,
+        delta: i32,
+        /// 변화 후 유대감 0~100.
+        bond: u32,
+        reason: BondReason,
     },
 }
 

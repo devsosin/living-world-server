@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::id::{BattleId, BattleSide};
 use crate::growth::CharacterJob;
 use crate::item::WeaponType;
+use crate::squad::UnitSkillState;
 
 /// 전투 맵 크기 (단위, 좌표는 `0..=width`, `0..=height`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -45,6 +46,12 @@ pub struct BattleUnitInfo {
     /// 외형 단서. 모르면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appearance: Option<UnitAppearance>,
+    /// 포획 몬스터(아군)의 레벨. 아니면 생략한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<u32>,
+    /// 해금한 고유 스킬. 전투 시작 때 쿨다운은 모두 0 이라 `cooldown` 은 생략한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<UnitSkillState>,
 }
 
 /// `battle_started` 본문. 월드 이벤트라 `state_version` 이 오른다.

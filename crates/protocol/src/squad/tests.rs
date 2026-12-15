@@ -39,3 +39,22 @@ fn phase1_army_json_reads_without_phase2_fields() {
     assert!(view.slots_cap.is_none() && view.upkeep_preview.is_none());
     assert_eq!(DEFAULT_MORALE, 70);
 }
+
+#[test]
+fn tamed_growth_fields_stay_off_the_wire_for_non_monsters() {
+    let mut army = Army::empty();
+    army.try_add(unit()).unwrap();
+    let value = serde_json::to_value(ArmyView::from(&army)).unwrap();
+    for key in [
+        "species",
+        "level",
+        "xp",
+        "xp_to_next",
+        "level_cap",
+        "bond",
+        "skills",
+    ] {
+        assert!(value["units"][0].get(key).is_none(), "{key}");
+    }
+    assert_eq!(DEFAULT_BOND, 20);
+}

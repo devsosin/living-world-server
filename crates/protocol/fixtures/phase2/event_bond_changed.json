@@ -1,0 +1,7 @@
+{
+  "seq": 305,
+  "state_version": 1306,
+  "text": "늑대와 더 가까워졌다.",
+  "kind": "bond_changed",
+  "payload": { "unit_id": 9, "delta": 2, "bond": 30, "reason": "battle_won" }
+}

@@ -1,0 +1,7 @@
+{
+  "seq": 307,
+  "state_version": 1308,
+  "text": "늑대가 쓰러져 마음이 멀어졌다.",
+  "kind": "bond_changed",
+  "payload": { "unit_id": 9, "delta": -3, "bond": 27, "reason": "downed" }
+}

@@ -134,3 +134,26 @@ fn appearance_is_optional_and_an_old_event_without_it_still_parses() {
     assert!(info.units.iter().all(|unit| unit.appearance.is_none()));
     assert_eq!(crate::PROTOCOL_VERSION, 1);
 }
+
+#[test]
+fn tamed_growth_fields_are_optional_and_skill_use_is_a_frame_event() {
+    let started: WorldEvent = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_started_with_tamed_growth_event.json"
+    ));
+    let EventBody::BattleStarted(info) = started.body else {
+        panic!("battle_started 이어야 한다");
+    };
+    assert_eq!(info.units[1].level, Some(3));
+    assert_eq!(info.units[1].skills[0].id, "pack_hunt");
+    assert!(info.units[0].level.is_none() && info.units[0].skills.is_empty());
+    let message: BattleMessage = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_frame_unit_skill_used.json"
+    ));
+    let BattleMessage::BattleFrame(frame) = message else {
+        panic!("battle_frame 이어야 한다");
+    };
+    assert!(matches!(
+        &frame.events[0],
+        FrameEvent::UnitSkillUsed { unit, skill, tick: 20, .. } if unit.0 == 9 && skill == "pack_hunt"
+    ));
+}

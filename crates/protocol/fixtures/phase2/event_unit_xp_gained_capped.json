@@ -1,0 +1,7 @@
+{
+  "seq": 302,
+  "state_version": 1303,
+  "text": "늑대는 더 성장하려면 주인의 레벨이 필요하다.",
+  "kind": "unit_xp_gained",
+  "payload": { "unit_id": 9, "amount": 0, "xp": 450, "level": 4, "capped": true }
+}

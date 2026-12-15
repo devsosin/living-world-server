@@ -1,0 +1,7 @@
+{
+  "seq": 304,
+  "state_version": 1305,
+  "text": "늑대가 무리 사냥을 익혔다.",
+  "kind": "unit_skill_unlocked",
+  "payload": { "unit_id": 9, "skill": "pack_hunt" }
+}
