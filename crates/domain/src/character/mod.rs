@@ -16,7 +16,7 @@ mod stamina;
 mod trail;
 mod types;
 
-pub use classes::{CLASSES, ClassDef, ClassKind, ClassRequirement, class_def, granted_skill};
+pub use classes::{ClassDef, ClassKind, ClassRequirement, class_def};
 pub use codex::Codex;
 pub use constants::{BASE_STAMINA_MAX, MAX_LEVEL};
 pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};

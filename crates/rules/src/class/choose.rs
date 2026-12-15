@@ -1,6 +1,6 @@
 //! `choose_class`·`advance_class`: 요건을 채운 후보만 고를 수 있다.
 
-use living_world_domain::character::{Character, Job, class_def, granted_skill};
+use living_world_domain::character::{Character, ClassDef, Job, class_def};
 use living_world_domain::ids::SkillId;
 use thiserror::Error;
 
@@ -34,33 +34,41 @@ pub enum ClassError {
 ///
 /// # Errors
 /// 이미 골랐거나 요건 미충족.
-pub fn choose_class(character: &Character, target: Job) -> Result<ClassChange, ClassError> {
+pub fn choose_class(
+    classes: &[ClassDef],
+    character: &Character,
+    target: Job,
+) -> Result<ClassChange, ClassError> {
     if character.job != Job::Adventurer {
         return Err(ClassError::AlreadyChosen);
     }
-    if !basic_options(character).contains(&target) {
+    if !basic_options(classes, character).contains(&target) {
         return Err(ClassError::RequirementNotMet);
     }
-    Ok(apply(character, target))
+    Ok(apply(classes, character, target))
 }
 
 /// 기본 직업에서 전직한다 (부모 곡선을 이어받고 직업이 부여하는 스킬을 얻는다).
 ///
 /// # Errors
 /// 기본 직업 전이거나 요건 미충족.
-pub fn advance_class(character: &Character, target: Job) -> Result<ClassChange, ClassError> {
+pub fn advance_class(
+    classes: &[ClassDef],
+    character: &Character,
+    target: Job,
+) -> Result<ClassChange, ClassError> {
     if character.job == Job::Adventurer {
         return Err(ClassError::NoBaseClass);
     }
-    let reachable = advance_options(character).contains(&target)
-        && class_def(target).is_some_and(|def| met(character, def));
+    let reachable = advance_options(classes, character).contains(&target)
+        && class_def(classes, target).is_some_and(|def| met(character, def));
     if !reachable {
         return Err(ClassError::RequirementNotMet);
     }
-    Ok(apply(character, target))
+    Ok(apply(classes, character, target))
 }
 
-fn apply(character: &Character, target: Job) -> ClassChange {
+fn apply(classes: &[ClassDef], character: &Character, target: Job) -> ClassChange {
     let mut next = character.clone();
     let from = next.job;
     if target.is_basic() {
@@ -70,8 +78,8 @@ fn apply(character: &Character, target: Job) -> ClassChange {
     }
     next.job = target;
     next.stats = next.base_stats(next.level);
-    let granted = granted_skill(target)
-        .map(SkillId::new)
+    let granted = class_def(classes, target)
+        .and_then(|def| def.grants_skill.clone())
         .filter(|skill| next.discover_skill(skill.clone()));
     ClassChange {
         character: next,
