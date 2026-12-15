@@ -8,6 +8,7 @@ pub mod chief;
 pub mod class;
 pub mod dungeon;
 pub mod events;
+pub mod growth;
 pub mod item;
 pub mod loot;
 pub mod movement;

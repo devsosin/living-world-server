@@ -30,6 +30,7 @@ pub(super) fn wolf() -> MonsterSpecies {
         stats: stats(30),
         exp_reward: 10,
         gold_reward: 5,
+        growth: None,
     }
 }
 
@@ -43,6 +44,7 @@ pub(super) fn unit(id: u64) -> Unit {
         stats: stats(30),
         hp: 30,
         status: UnitStatus::Ready,
+        growth: Default::default(),
     }
 }
 

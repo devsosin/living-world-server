@@ -1,9 +1,13 @@
 //! 몬스터 종과 조우 테이블.
 
+mod growth;
+
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{EncounterTableId, MonsterSpeciesId};
 use crate::stats::Stats;
+
+pub use growth::SpeciesGrowth;
 
 /// 몬스터 종 정의.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -21,6 +25,9 @@ pub struct MonsterSpecies {
     pub exp_reward: u64,
     /// 처치 시 골드.
     pub gold_reward: u32,
+    /// 포획 몬스터 성장표. 포획 가능 종은 반드시 있다 (테스트가 검사).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub growth: Option<SpeciesGrowth>,
 }
 
 /// 조우 테이블의 한 줄: 종과 가중치.

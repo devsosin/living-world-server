@@ -499,6 +499,7 @@ fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark()
             },
             hp: 0,
             status: UnitStatus::Injured,
+            growth: Default::default(),
         })
         .unwrap();
     let rest = RestState {

@@ -1,0 +1,81 @@
+//! 경험치 분배·레벨 상한·레벨 업.
+
+use living_world_domain::character::{MAX_LEVEL, exp_for_level, level_for_exp};
+use living_world_domain::monster::SpeciesGrowth;
+use living_world_domain::stats::Stats;
+use living_world_domain::unit::Unit;
+
+use super::constants::MONSTER_XP_PERCENT;
+
+/// 한 번의 경험치 지급 결과.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct XpGain {
+    /// 실제로 쌓인 경험치 (상한에 막힌 만큼은 빠진다).
+    pub received: u64,
+    /// 상한 때문에 일부 또는 전부를 받지 못했다.
+    pub capped: bool,
+    pub level_from: u32,
+    pub level_to: u32,
+    /// 지급 뒤 누적 경험치.
+    pub xp: u64,
+    /// 레벨이 올랐을 때만 변경 후 능력치.
+    pub new_stats: Option<Stats>,
+}
+
+/// 참가 몬스터 한 마리의 몫: 플레이어가 받는 경험치의 50% (소수 버림).
+pub fn monster_xp_share(player_xp: u64) -> u64 {
+    player_xp * MONSTER_XP_PERCENT / 100
+}
+
+/// 승리 전투에서 끝까지 남았는가. 호출자는 전투 시작 때 출전 명단(부상·사기 20 미만 불참 제외)에 있던
+/// 유닛만 넘긴다. 패배·도주 전투나 쓰러진 유닛은 받지 않는다.
+pub fn is_xp_eligible(victory: bool, hp_at_end: u32) -> bool {
+    victory && hp_at_end > 0
+}
+
+/// 몬스터 레벨 상한: 플레이어의 현재 레벨 (최대 `MAX_LEVEL`).
+pub fn level_cap(player_level: u32) -> u32 {
+    player_level.clamp(1, MAX_LEVEL)
+}
+
+/// 레벨 상한에서 쌓을 수 있는 최대 누적 경험치: 상한 다음 레벨의 시작 직전.
+/// 최고 레벨은 그 레벨의 시작 값이다.
+pub fn xp_ceiling(cap: u32) -> u64 {
+    if cap >= MAX_LEVEL {
+        exp_for_level(MAX_LEVEL)
+    } else {
+        exp_for_level(cap + 1) - 1
+    }
+}
+
+/// 유닛에게 경험치를 지급한다. 상한을 넘는 몫은 사라진다. 레벨이 오르면 능력치를 성장표대로
+/// 다시 계산하고 최대 HP 가 늘어난 만큼 현재 HP 도 늘린다 (전부 회복은 아니다).
+/// 같은 입력이면 같은 결과다.
+pub fn grant_xp(unit: &mut Unit, growth: &SpeciesGrowth, amount: u64, cap: u32) -> XpGain {
+    let cap = cap.clamp(1, MAX_LEVEL);
+    let xp_before = unit.growth.xp_or_default();
+    let level_from = unit.growth.level_or_default();
+    let xp = xp_before
+        .saturating_add(amount)
+        .min(xp_ceiling(cap))
+        .max(xp_before);
+    let level_to = level_for_exp(xp).max(level_from);
+    unit.growth.xp = Some(xp);
+    unit.growth.level = Some(level_to);
+    let mut new_stats = None;
+    if level_to > level_from {
+        let stats = growth.stats_at(level_to);
+        let hp_gain = stats.max_hp.saturating_sub(unit.stats.max_hp);
+        unit.stats = stats;
+        unit.hp = unit.hp.saturating_add(hp_gain).min(stats.max_hp);
+        new_stats = Some(stats);
+    }
+    XpGain {
+        received: xp - xp_before,
+        capped: xp - xp_before < amount,
+        level_from,
+        level_to,
+        xp,
+        new_stats,
+    }
+}

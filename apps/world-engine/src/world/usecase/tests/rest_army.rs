@@ -37,6 +37,7 @@ async fn setup(f: &Fixture, character_hp: u32, unit_hp: u32) {
                     stats: STATS,
                     hp: unit_hp,
                     status: UnitStatus::Injured,
+                    growth: Default::default(),
                 })
                 .unwrap();
         })

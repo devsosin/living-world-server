@@ -1,6 +1,7 @@
 use living_world_domain::EntityId;
+use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::stats::Stats;
-use living_world_domain::unit::{Army, Unit, UnitKind, UnitStatus};
+use living_world_domain::unit::{Army, Unit, UnitGrowth, UnitKind, UnitStatus};
 use serde_json::json;
 
 use super::*;
@@ -20,6 +21,7 @@ fn unit() -> Unit {
         },
         hp: 80,
         status: UnitStatus::Ready,
+        growth: Default::default(),
     }
 }
 
@@ -57,4 +59,27 @@ fn tamed_growth_fields_stay_off_the_wire_for_non_monsters() {
         assert!(value["units"][0].get(key).is_none(), "{key}");
     }
     assert_eq!(DEFAULT_BOND, 20);
+}
+
+#[test]
+fn tamed_unit_view_carries_growth_flat_with_species_and_xp_to_next() {
+    let mut tamed = unit();
+    tamed.kind = UnitKind::CapturedMonster {
+        species: MonsterSpeciesId::new("wolf"),
+    };
+    tamed.growth = UnitGrowth::fresh();
+    tamed.growth.xp = Some(20);
+    let value = serde_json::to_value(UnitView::from(&tamed)).unwrap();
+    assert_eq!(value["species"], json!("wolf"));
+    assert_eq!(
+        (
+            value["level"].clone(),
+            value["xp"].clone(),
+            value["xp_to_next"].clone(),
+            value["bond"].clone()
+        ),
+        (json!(1), json!(20), json!(30), json!(20))
+    );
+    let back: UnitView = serde_json::from_value(value).unwrap();
+    assert_eq!(back.unit.growth.xp, Some(20));
 }

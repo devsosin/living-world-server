@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::growth::UnitGrowth;
 use crate::EntityId;
 use crate::ids::MonsterSpeciesId;
 use crate::stats::Stats;
@@ -35,4 +36,7 @@ pub struct Unit {
     pub stats: Stats,
     pub hp: u32,
     pub status: UnitStatus,
+    /// 포획 몬스터의 레벨·경험치·유대감·스킬 (design/26). 그 밖의 유닛은 비어 있다.
+    #[serde(flatten)]
+    pub growth: UnitGrowth,
 }
