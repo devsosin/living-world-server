@@ -1,0 +1,12 @@
+{
+  "items": [],
+  "skills": [],
+  "unit_traits": [
+    { "id": "one_eyed", "species": "wolf", "name": "외눈", "description": "치명타 확률이 8%p 높다." },
+    { "id": "swift", "species": "wolf", "name": "날쌘", "description": "이동 속도가 10% 빠르다." },
+    { "id": "pack_leader", "species": "wolf", "name": "무리의 우두머리", "description": "무리 사냥 위력이 0.2 높다." },
+    { "id": "thick_hide", "species": "forest_boar", "name": "두꺼운 가죽", "description": "방어가 15% 높다." },
+    { "id": "rampage", "species": "forest_boar", "name": "광폭", "description": "돌진 첫 타 위력이 0.2 높다." },
+    { "id": "gorer", "species": "forest_boar", "name": "들이받기", "description": "돌진 재사용 대기가 15% 짧다." }
+  ]
+}

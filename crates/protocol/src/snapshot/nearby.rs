@@ -50,6 +50,9 @@ pub struct NearbyEntry {
     /// `landmark` 만: 해당 장소 ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location_id: Option<LocationId>,
+    /// 가까움 단계 몬스터 무리에 특이 이상 개체가 있다는 힌트 (D-045, V3-A). 등급·칭호·특성·편차는 접촉 전에 알 수 없다. 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notable: Option<bool>,
 }
 
 /// 주변 목록 전체. 스냅샷 `nearby` 와 `nearby_updated` 페이로드가 같은 모양이다.

@@ -2,7 +2,7 @@
   "radius_km": 3.5,
   "entries": [
     { "id": "rm_12", "kind": "monster_group", "tier": "near", "label": "고블린 무리", "size": "few",
-      "attitude": "hostile", "bearing": "ne", "distance_km": 1.0, "trend": "approaching" },
+      "attitude": "hostile", "bearing": "ne", "distance_km": 1.0, "trend": "approaching", "notable": true },
     { "id": "rm_7", "kind": "traveller", "tier": "far", "label": "사람", "size": "one",
       "attitude": "unknown", "bearing": "e", "distance_km": 3.0, "trend": "steady" },
     { "id": "rm_20", "kind": "sign", "tier": "sign", "label": "발자국",

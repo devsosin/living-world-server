@@ -2,6 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::{ItemId, MonsterSpeciesId};
+use living_world_domain::monster::Variant;
 use serde::{Deserialize, Serialize};
 
 use super::id::{BattleId, BattleSide};
@@ -37,6 +38,9 @@ pub struct TamedInfo {
     /// 포획 시점의 HP.
     pub hp: u32,
     pub max_hp: u32,
+    /// 개체 변이 (D-045). 일반 개체(옛 저장본)는 생략한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<Variant>,
 }
 
 /// 유닛 한 명의 전투 기록. 전투가 끝날 때 `battle_ended` 와 함께 낸다.

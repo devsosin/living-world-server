@@ -36,6 +36,7 @@ impl From<&rules::BattleState> for BattleStartInfo {
                     max_mp: u.stats.max_mp,
                     appearance: u.look.as_ref().map(UnitAppearance::from),
                     level: u.level,
+                    variant: None,
                     skills: u
                         .unit_skills
                         .iter()

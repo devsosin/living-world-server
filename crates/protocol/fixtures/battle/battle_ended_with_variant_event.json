@@ -1,0 +1,17 @@
+{
+  "seq": 70,
+  "state_version": 1340,
+  "text": "전투에서 승리했다.",
+  "kind": "battle_ended",
+  "payload": {
+    "battle_id": 9,
+    "tick": 63,
+    "result": { "type": "victory", "experience": 36, "gold": 0, "drops": [] },
+    "tamed": [
+      { "id": 1000003, "species": "wolf", "hp": 20, "max_hp": 41,
+        "variant": { "rarity": "uncommon", "title": "날쌘 늑대",
+          "traits": [{ "id": "swift", "name": "날쌘", "description": "이동 속도가 10% 빠르다." }],
+          "stat_rolls": { "max_hp": 2, "attack": 1, "defense": 0, "accuracy": -3, "evasion": 5 } } }
+    ]
+  }
+}

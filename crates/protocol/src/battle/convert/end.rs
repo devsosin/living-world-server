@@ -31,6 +31,7 @@ impl From<&TamedMonster> for TamedInfo {
             species: monster.species.clone(),
             hp: monster.hp,
             max_hp: monster.stats.max_hp,
+            variant: None,
         }
     }
 }

@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::monster::Variant;
+
 /// `Unit` 에 평평하게 놓이는 성장 필드. 비어 있으면(옛 저장본 포함) 레벨 1·경험치 0·유대감 20 으로 본다.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnitGrowth {
@@ -20,6 +22,9 @@ pub struct UnitGrowth {
     /// 마지막으로 수동 급식(`feed_unit`)을 한 게임 날짜 (`게임 초 ÷ 86400`). 하루 한 번 제한에 쓴다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fed_day: Option<u64>,
+    /// 개체 변이 (D-045). 없으면 편차 0 의 일반 개체다. 한 번 정해지면 바뀌지 않고 포획·편입·보류에서 그대로 이어진다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<Variant>,
 }
 
 impl UnitGrowth {
@@ -31,6 +36,7 @@ impl UnitGrowth {
             bond: Some(super::constants::DEFAULT_BOND),
             skills: Vec::new(),
             fed_day: None,
+            variant: None,
         }
     }
 

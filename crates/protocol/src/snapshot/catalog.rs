@@ -1,5 +1,6 @@
 //! 스냅샷 `catalog`: 정의를 한 번 싣고 나머지는 ID 로 가리킨다.
 
+use living_world_domain::monster::UnitTraitDef;
 use serde::{Deserialize, Serialize};
 
 use crate::growth::SkillDef;
@@ -16,4 +17,7 @@ pub struct Catalog {
     /// 포획 몬스터 종별 고유 스킬 정의. 해금 레벨은 미리 보여도 된다 (design/26).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unit_skills: Vec<UnitSkillDef>,
+    /// 개체 변이 특성 정의 (종별, D-045). 개체의 `variant.traits[]` 가 가리킨다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unit_traits: Vec<UnitTraitDef>,
 }

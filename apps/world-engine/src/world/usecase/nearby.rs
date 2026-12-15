@@ -204,6 +204,7 @@ fn entry(sighting: Sighting) -> NearbyEntry {
         distance_km: sighting.distance_km,
         trend: sighting.trend,
         location_id,
+        notable: None,
     }
 }
 

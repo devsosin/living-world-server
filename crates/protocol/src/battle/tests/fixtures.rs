@@ -157,3 +157,44 @@ fn tamed_growth_fields_are_optional_and_skill_use_is_a_frame_event() {
         FrameEvent::UnitSkillUsed { unit, skill, tick: 20, .. } if unit.0 == 9 && skill == "pack_hunt"
     ));
 }
+
+#[test]
+fn variant_fields_are_optional_and_travel_with_battle_units_and_tamed_records() {
+    use living_world_domain::monster::Rarity;
+
+    let started: WorldEvent = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_started_with_variants_event.json"
+    ));
+    let EventBody::BattleStarted(info) = started.body else {
+        panic!("battle_started 이어야 한다");
+    };
+    assert!(info.units[0].variant.is_none());
+    let rarity = |index: usize| info.units[index].variant.as_ref().and_then(|v| v.rarity);
+    assert_eq!(rarity(1), Some(Rarity::Uncommon));
+    // 일반 개체는 등급 없이 편차만 가진다 (V1-A).
+    let normal = info.units[2].variant.as_ref().unwrap();
+    assert!(normal.rarity.is_none() && normal.traits.is_empty() && normal.stat_rolls.is_some());
+    assert!(!normal.is_notable());
+    assert_eq!(rarity(3), Some(Rarity::Legendary));
+    assert_eq!(info.units[3].variant.as_ref().unwrap().traits.len(), 2);
+
+    let ended: WorldEvent = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_ended_with_variant_event.json"
+    ));
+    let EventBody::BattleEnded(end) = ended.body else {
+        panic!("battle_ended 이어야 한다");
+    };
+    assert_eq!(
+        end.tamed[0].variant.as_ref().unwrap().title.as_deref(),
+        Some("날쌘 늑대")
+    );
+    // 값이 없는 기존 fixture 는 일반 개체(변이 없음)로 읽힌다.
+    let old: WorldEvent = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_started_with_tamed_growth_event.json"
+    ));
+    let EventBody::BattleStarted(old) = old.body else {
+        panic!("battle_started 이어야 한다");
+    };
+    assert!(old.units.iter().all(|unit| unit.variant.is_none()));
+    assert_eq!(crate::PROTOCOL_VERSION, 1);
+}

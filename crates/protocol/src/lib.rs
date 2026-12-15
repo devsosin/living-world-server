@@ -55,6 +55,7 @@ pub use item::{
     PendingLoot, WeaponType,
 };
 pub use job::{JobId, JobTarget};
+pub use living_world_domain::monster::{Rarity, StatRolls, TraitInfo, UnitTraitDef, Variant};
 pub use path::{
     ModeSwitch, MoveMode, MoveModeReason, PathPreview, PathPreviewQuery, PathPreviewResponse,
     PathSegment, PathView,

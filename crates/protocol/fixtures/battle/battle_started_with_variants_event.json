@@ -1,0 +1,28 @@
+{
+  "seq": 61,
+  "state_version": 1310,
+  "text": "전투가 시작되었다.",
+  "kind": "battle_started",
+  "payload": {
+    "battle_id": 9,
+    "map": { "width": 48.0, "height": 32.0 },
+    "tick_ms": 200,
+    "max_ticks": 150,
+    "units": [
+      { "id": 1, "side": "allied", "is_player": true, "max_hp": 100, "max_mp": 40 },
+      { "id": 22, "side": "allied", "is_player": false, "max_hp": 41, "max_mp": 0, "appearance": { "species": "wolf" }, "level": 1,
+        "variant": { "rarity": "uncommon", "title": "외눈 늑대",
+          "traits": [{ "id": "one_eyed", "name": "외눈", "description": "치명타 확률이 8%p 높다." }],
+          "stat_rolls": { "max_hp": 2, "attack": 8, "defense": -4, "accuracy": 0, "evasion": 3 } } },
+      { "id": 1000001, "side": "hostile", "is_player": false, "max_hp": 70, "max_mp": 0, "appearance": { "species": "orc_scout" },
+        "variant": { "stat_rolls": { "max_hp": -6, "attack": 2, "defense": 0, "accuracy": 7, "evasion": -1 } } },
+      { "id": 1000002, "side": "hostile", "is_player": false, "max_hp": 86, "max_mp": 0, "appearance": { "species": "orc_scout" },
+        "variant": { "rarity": "legendary", "title": "척후대장 오크 정찰병",
+          "traits": [
+            { "id": "scout_captain", "name": "척후대장", "description": "처치하면 골드를 60% 더 준다." },
+            { "id": "veteran", "name": "노련", "description": "최대 HP 가 30% 높다." }
+          ],
+          "stat_rolls": { "max_hp": 7, "attack": 3, "defense": -2, "accuracy": 0, "evasion": 4 } } }
+    ]
+  }
+}
