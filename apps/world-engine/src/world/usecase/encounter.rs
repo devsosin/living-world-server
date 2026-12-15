@@ -3,6 +3,7 @@
 
 use living_world_domain::ids::EncounterTableId;
 use living_world_domain::map::MapPoint;
+use living_world_domain::roamer::RoamerKind;
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{Encounter, EncounterSource, EventBody, StateVersion};
 use living_world_rules::movement::{
@@ -127,6 +128,12 @@ fn record(
     } = found;
     // 전투가 이 시점의 HP·MP 로 시작한다: 그 사이 자연 회복을 확정해 둔다.
     recovery::commit(state, at);
+    let npc = roamer.is_some_and(|id| {
+        state
+            .roamers
+            .iter()
+            .any(|r| r.id == id && r.kind != RoamerKind::MonsterGroup)
+    });
     let text = text::encounter_started(&encounter.name);
     let (position, point) = stopped.unwrap_or((None, None));
     state.encounter = Some(encounter.clone());
@@ -139,6 +146,7 @@ fn record(
             source: Some(source),
             roamer_id: roamer.map(nearby::roamer_ref),
             dungeon_room: None,
+            npc,
             position,
             point,
         },
