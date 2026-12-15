@@ -1,0 +1,7 @@
+[
+{"id":"mage","kind":"basic","name":"마법사","order":2,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"staff"},{"skill":"fireball","type":"skill_discovered"}]},
+{"id":"merchant","grants_skill":"haggling","kind":"advanced","name":"상인","order":5,"requirements":[{"skill":"trade_sense","type":"skill_discovered"}]},
+{"id":"ranger","kind":"basic","name":"사수","order":4,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"bow"},{"skill":"aimed_shot","type":"skill_discovered"}]},
+{"id":"scout","kind":"basic","name":"정찰자","order":3,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"dagger"},{"skill":"scouting","type":"skill_discovered"}]},
+{"id":"warrior","kind":"basic","name":"전사","order":1,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"sword"},{"skill":"power_strike","type":"skill_discovered"}]}
+]

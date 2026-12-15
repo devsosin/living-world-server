@@ -1,9 +1,15 @@
-use living_world_domain::character::{Character, Job, MASTERY_THRESHOLDS, WeaponProficiency};
+use living_world_domain::character::{
+    Character, ClassDef, Job, MASTERY_THRESHOLDS, WeaponProficiency,
+};
 use living_world_domain::ids::{ItemId, SkillId};
 use living_world_domain::item::{Item, WeaponType};
 use living_world_domain::world::static_world;
 
 use super::*;
+
+fn classes() -> Vec<ClassDef> {
+    static_world().unwrap().classes
+}
 
 fn catalog() -> Vec<Item> {
     static_world().unwrap().items
@@ -35,20 +41,20 @@ fn knows(mut hero: Character, skill: &str) -> Character {
 
 #[test]
 fn a_new_adventurer_has_no_class_options() {
-    assert!(basic_options(&hero()).is_empty());
+    assert!(basic_options(&classes(), &hero()).is_empty());
 }
 
 #[test]
 fn weapon_proficiency_and_the_related_skill_unlock_a_class_but_either_alone_does_not() {
     let proficient = trained(hero(), WeaponType::Sword, 3);
-    assert!(basic_options(&proficient).is_empty());
+    assert!(basic_options(&classes(), &proficient).is_empty());
     let skilled = knows(hero(), "power_strike");
-    assert!(basic_options(&skilled).is_empty());
+    assert!(basic_options(&classes(), &skilled).is_empty());
     let both = knows(proficient, "power_strike");
-    assert_eq!(basic_options(&both), vec![Job::Warrior]);
+    assert_eq!(basic_options(&classes(), &both), vec![Job::Warrior]);
     // 숙련 2단계로는 부족하다.
     let low = knows(trained(hero(), WeaponType::Sword, 2), "power_strike");
-    assert!(basic_options(&low).is_empty());
+    assert!(basic_options(&classes(), &low).is_empty());
 }
 
 #[test]
@@ -60,11 +66,14 @@ fn several_classes_can_open_at_once_and_only_one_is_chosen() {
         ),
         "aimed_shot",
     );
-    assert_eq!(basic_options(&both), vec![Job::Warrior, Job::Ranger]);
-    let chosen = choose_class(&both, Job::Ranger).unwrap();
+    assert_eq!(
+        basic_options(&classes(), &both),
+        vec![Job::Warrior, Job::Ranger]
+    );
+    let chosen = choose_class(&classes(), &both, Job::Ranger).unwrap();
     assert_eq!((chosen.from, chosen.to), (Job::Adventurer, Job::Ranger));
     assert_eq!(
-        choose_class(&chosen.character, Job::Warrior),
+        choose_class(&classes(), &chosen.character, Job::Warrior),
         Err(ClassError::AlreadyChosen)
     );
 }
@@ -73,11 +82,11 @@ fn several_classes_can_open_at_once_and_only_one_is_chosen() {
 fn an_unmet_class_is_rejected_without_revealing_requirements() {
     let hero = hero();
     assert_eq!(
-        choose_class(&hero, Job::Mage),
+        choose_class(&classes(), &hero, Job::Mage),
         Err(ClassError::RequirementNotMet)
     );
     assert_eq!(
-        choose_class(&hero, Job::Merchant),
+        choose_class(&classes(), &hero, Job::Merchant),
         Err(ClassError::RequirementNotMet)
     );
 }
@@ -85,7 +94,7 @@ fn an_unmet_class_is_rejected_without_revealing_requirements() {
 #[test]
 fn choosing_a_class_switches_the_curve_and_keeps_level_and_exp() {
     let ready = knows(trained(hero(), WeaponType::Staff, 3), "fireball");
-    let change = choose_class(&ready, Job::Mage).unwrap();
+    let change = choose_class(&classes(), &ready, Job::Mage).unwrap();
     let after = change.character;
     assert_eq!((after.level, after.exp), (ready.level, ready.exp));
     assert_eq!(after.stats, Job::Mage.stats_at(after.level));
@@ -95,11 +104,13 @@ fn choosing_a_class_switches_the_curve_and_keeps_level_and_exp() {
 #[test]
 fn merchant_advances_from_any_basic_class_keeps_its_curve_and_grants_haggling() {
     let ready = knows(trained(hero(), WeaponType::Staff, 3), "fireball");
-    let mage = choose_class(&ready, Job::Mage).unwrap().character;
-    assert!(advance_options(&mage).is_empty());
+    let mage = choose_class(&classes(), &ready, Job::Mage)
+        .unwrap()
+        .character;
+    assert!(advance_options(&classes(), &mage).is_empty());
     let trader = knows(mage, "trade_sense");
-    assert_eq!(advance_options(&trader), vec![Job::Merchant]);
-    let change = advance_class(&trader, Job::Merchant).unwrap();
+    assert_eq!(advance_options(&classes(), &trader), vec![Job::Merchant]);
+    let change = advance_class(&classes(), &trader, Job::Merchant).unwrap();
     assert_eq!((change.from, change.to), (Job::Mage, Job::Merchant));
     assert_eq!(change.granted, Some(SkillId::new("haggling")));
     assert!(change.character.has_skill(&SkillId::new("haggling")));
@@ -114,9 +125,9 @@ fn merchant_advances_from_any_basic_class_keeps_its_curve_and_grants_haggling() 
         Job::Mage.stats_at(change.character.level)
     );
     // 이미 상인이면 더 갈 곳이 없다.
-    assert!(advance_options(&change.character).is_empty());
+    assert!(advance_options(&classes(), &change.character).is_empty());
     assert_eq!(
-        advance_class(&change.character, Job::Merchant),
+        advance_class(&classes(), &change.character, Job::Merchant),
         Err(ClassError::RequirementNotMet)
     );
 }
@@ -125,7 +136,7 @@ fn merchant_advances_from_any_basic_class_keeps_its_curve_and_grants_haggling() 
 fn advancing_before_choosing_a_basic_class_is_rejected() {
     let trader = knows(hero(), "trade_sense");
     assert_eq!(
-        advance_class(&trader, Job::Merchant),
+        advance_class(&classes(), &trader, Job::Merchant),
         Err(ClassError::NoBaseClass)
     );
 }
