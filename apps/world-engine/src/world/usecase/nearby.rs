@@ -13,6 +13,7 @@ use living_world_rules::perception::{
 };
 use living_world_rules::trail::{scouting_radius_factor, trail_signs};
 
+use super::engage::variants;
 use super::investigate::{SCOUTING, TRACKING};
 use crate::world::constants::NEARBY_INTERVAL_MINUTES;
 use crate::world::scheduler::JobKind;
@@ -26,7 +27,7 @@ pub(super) fn view(state: &WorldState, now: GameTime) -> Option<NearbyView> {
     if state.battle.is_some() || state.engaging {
         return None;
     }
-    Some(to_view(perceive_at(state, now)?, now))
+    Some(to_view(state, perceive_at(state, now)?, now))
 }
 
 /// `now` 에 캐릭터가 지각하는 것 (전투 여부는 보지 않는다). 이동 서술도 같은 계산을 쓴다.
@@ -179,12 +180,36 @@ pub(super) fn any_approachable(state: &WorldState, now: GameTime) -> bool {
     })
 }
 
-fn to_view(perception: Perception, now: GameTime) -> NearbyView {
+fn to_view(state: &WorldState, perception: Perception, now: GameTime) -> NearbyView {
     NearbyView {
         radius_km: perception.radius_km,
-        entries: perception.sightings.into_iter().map(entry).collect(),
+        entries: perception
+            .sightings
+            .into_iter()
+            .map(|sighting| {
+                let notable = notable(state, &sighting);
+                NearbyEntry {
+                    notable,
+                    ..entry(sighting)
+                }
+            })
+            .collect(),
         as_of_seconds: now,
     }
+}
+
+/// 가까운 몬스터 무리의 대표 개체(0번 자리)가 특이 이상이면 `Some(true)` (D-045, V3-A). 등급·칭호는 싣지 않는다.
+pub(super) fn notable(state: &WorldState, sighting: &Sighting) -> Option<bool> {
+    let (Subject::Roamer(id), Tier::Near) = (&sighting.subject, sighting.tier) else {
+        return None;
+    };
+    let roamer = state.roamers.iter().find(|roamer| roamer.id == *id)?;
+    if roamer.kind != RoamerKind::MonsterGroup {
+        return None;
+    }
+    variants::roamer_lead(state, roamer)
+        .is_some_and(|variant| variant.is_notable())
+        .then_some(true)
 }
 
 fn entry(sighting: Sighting) -> NearbyEntry {

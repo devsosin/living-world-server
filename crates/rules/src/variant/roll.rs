@@ -110,3 +110,13 @@ pub(super) fn rarity_index(rarity: Rarity) -> usize {
         Rarity::Legendary => 2,
     }
 }
+
+/// 배회 무리의 `index` 번째 개체의 변이 키 (V3-A): 배회 개체 번호와 세대(`generation`: 직전에 쓰러져 되살아난 시각, 처음엔 0)와
+/// 자리 번호에서 정한다. 같은 무리는 접촉 전(주변 힌트)과 후(전투)에 같은 개체이고, 쓰러졌다 되살아난 무리는 새 개체다.
+pub fn roamer_member_key(roamer: u32, generation: u64, index: u32) -> u64 {
+    hash(
+        u64::from(roamer) | (u64::from(index) << 32),
+        generation,
+        "roamer_member",
+    )
+}

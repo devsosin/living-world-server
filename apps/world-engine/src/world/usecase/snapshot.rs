@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use living_world_domain::monster::UnitTraitDef;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::UNIT_SKILLS;
 use living_world_protocol::{
@@ -9,6 +10,7 @@ use living_world_protocol::{
     Snapshot, UnitSkillDef, WorldClock,
 };
 use living_world_rules::growth::level_cap;
+use living_world_rules::variant::describe;
 
 use super::settle::settle_due;
 use super::{
@@ -115,11 +117,21 @@ fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
 }
 
 /// 정의 묶음: 아이템 전부 (발견한 스킬 정의는 스킬 서비스가 채운다).
-fn catalog_view(state: &WorldState) -> Catalog {
+pub(super) fn catalog_view(state: &WorldState) -> Catalog {
     Catalog {
         items: state.catalog.items.iter().map(ItemDef::from).collect(),
         skills: skills::catalog_view(state),
         unit_skills: UNIT_SKILLS.iter().map(UnitSkillDef::from).collect(),
-        unit_traits: Vec::new(),
+        unit_traits: state
+            .catalog
+            .variant_traits
+            .iter()
+            .map(|def| UnitTraitDef {
+                id: def.id.clone(),
+                species: def.species.clone(),
+                name: def.name.clone(),
+                description: describe(def, None),
+            })
+            .collect(),
     }
 }

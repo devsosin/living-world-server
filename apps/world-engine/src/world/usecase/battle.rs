@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use living_world_domain::time::GameTime;
 use living_world_protocol::{
-    BattleEndInfo, BattleResult, BattleStartInfo, ErrorCode, EventBody, RestEndReason,
+    BattleEndInfo, BattleResult, BattleSide, BattleStartInfo, ErrorCode, EventBody, RestEndReason,
 };
 use living_world_rules::movement::cooldown_until;
 
@@ -43,11 +43,17 @@ pub async fn begin_battle(
             }
             // 쉬던 중이면 끊고 회복한 만큼 확정한다 (조우가 없던 헤드리스 전투 대비).
             rest::interrupt(state, clock.now().game_time, RestEndReason::Battle);
+            let notables: Vec<String> = start
+                .units
+                .iter()
+                .filter(|unit| unit.side == BattleSide::Hostile)
+                .filter_map(|unit| unit.variant.as_ref()?.title.clone())
+                .collect();
             state.battle = Some(start.battle_id);
             state.engaging = false;
             emit(
                 state,
-                text::battle_started(),
+                text::battle_started(&notables),
                 EventBody::BattleStarted(start),
             );
             clock.pause();

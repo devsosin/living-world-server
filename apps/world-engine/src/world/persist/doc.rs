@@ -6,6 +6,7 @@ use living_world_domain::event::WorldEvent as Incident;
 use living_world_domain::faction::Faction;
 use living_world_domain::ids::LocationId;
 use living_world_domain::item::PendingLoot;
+use living_world_domain::roamer::RoamerId;
 use living_world_domain::territory::Territory;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
@@ -55,6 +56,9 @@ struct StateDoc {
     /// 진행 중이던 전투 `(전투 ID, 시드)`. 재시작하면 같은 전투를 자동 조종으로 끝까지 다시 돌려 확정한다 (D-018).
     #[serde(default)]
     battle: Option<(u64, u64)>,
+    /// 진행 중인 조우가 배회 개체에서 온 것이면 그 번호 (재시작 뒤에도 같은 개체 변이를 다시 만들려고 저장한다). 옛 저장본에는 없다.
+    #[serde(default)]
+    contact: Option<u32>,
     /// 마지막으로 발급한 사건 번호와 세력 난수 상태 (SRV-39). 옛 저장본에는 없다.
     #[serde(default)]
     last_event: u64,
@@ -116,6 +120,7 @@ pub(super) fn capture(
         encounter_cooldown_until: state.encounter_cooldown_until,
         rewards: state.rewards.paid().into_iter().map(|id| id.0).collect(),
         tames: state.tames.issued().into_iter().map(|id| id.0).collect(),
+        contact: state.contact.map(|id| id.0),
         battle: state
             .battle
             .zip(state.battle_seed)
@@ -277,6 +282,7 @@ pub(super) fn restore(
     base.rewards = RewardLedger::from_paid(doc.rewards.into_iter().map(BattleId));
     base.tames = TameLedger::from_issued(doc.tames.into_iter().map(EntityId));
     base.battle = doc.battle.map(|(id, _)| ProtocolBattleId(id));
+    base.contact = doc.contact.map(RoamerId);
     base.battle_seed = doc.battle.map(|(_, seed)| seed);
     base.engaging = false;
     for roamer in &mut base.roamers {
