@@ -212,6 +212,7 @@ async fn snapshot_and_events_never_reveal_undiscovered_skills() {
     fx.store
         .run(|state| {
             state.character.skills.clear();
+            state.codex = Default::default();
             state.character.skill_progress.clear();
             state.character.discover_skill(SkillId::new("fireball"));
         })

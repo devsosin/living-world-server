@@ -1,0 +1,7 @@
+{
+  "seq": 301,
+  "state_version": 1302,
+  "text": "적이 손끝에서 불덩이를 쏘아 내는 것을 보았다. 화염구라는 기술이다.",
+  "kind": "skill_seen",
+  "payload": { "skill": "fireball", "source": "enemy" }
+}

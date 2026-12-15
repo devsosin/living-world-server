@@ -45,6 +45,9 @@ pub struct SkillDef {
     /// 아이콘 해시 12자리. 없으면 생략 (클라이언트는 일반 아이콘).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// 익혔는가 (사용 가능). `false` 면 도감에서 본 적만 있는 스킬이라 쓸 수 없다 (D-068). 생략하면 익힘(옛 서버 호환).
+    #[serde(default = "learned_default")]
+    pub learned: bool,
 }
 
 /// 다음 숙련 단계까지의 모호한 채움: 0·0.25·0.5·0.75 (D-037). 카운터·임계는 보내지 않는다.
@@ -72,4 +75,8 @@ pub struct SkillProgress {
     pub mastery: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<MasteryFill>,
+}
+
+fn learned_default() -> bool {
+    true
 }
