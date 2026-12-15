@@ -8,7 +8,7 @@ use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, avail
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
-use super::{bag, feed, growth, investigate, nearby, rest, resume, shop};
+use super::{bag, dungeon, feed, growth, investigate, nearby, rest, resume, shop};
 use crate::world::faction;
 use crate::world::types::WorldState;
 
@@ -20,6 +20,13 @@ const NEAR_KM: f64 = 1.0;
 pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> {
     if state.battle.is_some() || state.engaging {
         return Vec::new();
+    }
+    // 던전 런 중에는 던전 행동·가방·전술만 남는다 (월드 이동·휴식·거래·조사는 잠긴다).
+    if dungeon::in_run(state) {
+        let mut ids = dungeon::available(state, now);
+        ids.extend(bag::available(state));
+        ids.push(ActionId::SetTactic);
+        return ids;
     }
     let context = ActionContext {
         map: &state.map,
@@ -60,6 +67,8 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     }
     // 가방·장비: 낄 장비·벗을 장비·쓸 소모품·버릴 아이템·가져올 보류 전리품이 있을 때.
     ids.extend(bag::available(state));
+    // 던전: 발견한 입구에 서 있으면 입장할 수 있다.
+    ids.extend(dungeon::available(state, now));
     // 상점: 상점이 있는 정착지에 정지해 있을 때만.
     ids.extend(shop::available(state));
     // 흔적: 조사할 수 있는 흔적이 보일 때.

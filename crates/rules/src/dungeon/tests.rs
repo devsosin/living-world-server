@@ -21,6 +21,11 @@ fn room(id: &str) -> RoomId {
     RoomId::new(id)
 }
 
+fn rest(hero: &mut Character, dungeon: &Dungeon) -> Result<(u32, u32), DungeonError> {
+    let (max_hp, max_mp) = (hero.stats.max_hp, hero.stats.max_mp);
+    use_rest(hero, dungeon, max_hp, max_mp)
+}
+
 #[test]
 fn entering_needs_the_entrance_and_no_active_run_and_no_cooldown() {
     let (dungeon, mut hero) = mine();
@@ -89,7 +94,7 @@ fn a_full_run_clears_at_the_boss_and_starts_the_cooldown() {
         }
         choose_room(&mut hero, &dungeon, &room(next)).unwrap();
         if next == "room_5" {
-            use_rest(&mut hero, &dungeon).unwrap();
+            rest(&mut hero, &dungeon).unwrap();
         }
     }
     let outcome = resolve_room(&mut hero, &dungeon).unwrap();
@@ -135,19 +140,19 @@ fn the_rest_room_heals_half_once_per_run() {
     hero.mp = 0;
     enter(&mut hero, &dungeon, 1, true, NOW).unwrap();
     assert_eq!(
-        use_rest(&mut hero, &dungeon),
+        rest(&mut hero, &dungeon),
         Err(DungeonError::RestUnavailable)
     );
     for next in ["room_2", "room_4", "room_5"] {
         resolve_room(&mut hero, &dungeon).unwrap();
         choose_room(&mut hero, &dungeon, &room(next)).unwrap();
     }
-    let (hp, mp) = use_rest(&mut hero, &dungeon).unwrap();
+    let (hp, mp) = rest(&mut hero, &dungeon).unwrap();
     assert_eq!(hp, hero.stats.max_hp / 2);
     assert_eq!(mp, hero.stats.max_mp / 2);
     assert_eq!(hero.hp, 10 + hp);
     assert_eq!(
-        use_rest(&mut hero, &dungeon),
+        rest(&mut hero, &dungeon),
         Err(DungeonError::RestUnavailable)
     );
 }

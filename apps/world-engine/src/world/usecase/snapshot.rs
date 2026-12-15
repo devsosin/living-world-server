@@ -11,7 +11,9 @@ use living_world_protocol::{
 use living_world_rules::growth::level_cap;
 
 use super::settle::settle_due;
-use super::{discover, effective, growth, nearby, recovery, rest, resume, shop, skills, view};
+use super::{
+    discover, dungeon, effective, growth, nearby, recovery, rest, resume, shop, skills, view,
+};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
@@ -69,8 +71,8 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         catalog: Some(catalog_view(state)),
         pending_loot: pending_loot_view(state),
         places: discover::places_view(state, now.game_time),
-        dungeon: None,
-        dungeon_entrances: discover::entrances_view(state, now.game_time),
+        dungeon: dungeon::snapshot(state),
+        dungeon_entrances: dungeon::entrances(state, now.game_time),
         shop: shop::view(state),
         tavern: None,
         codex_rev: Some(state.codex.rev()),

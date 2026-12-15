@@ -85,6 +85,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         approach: None,
         contact: None,
         last_trade: None,
+        last_run: 0,
         codex: Codex::default(),
         investigating_until: None,
     };

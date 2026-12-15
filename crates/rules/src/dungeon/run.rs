@@ -143,13 +143,16 @@ pub fn resolve_room(
     })
 }
 
-/// 휴식 방에서 쉰다: 런당 1회, HP·MP 를 최대치의 50% 만큼 회복하고 방을 해결한 것으로 본다. 회복량을 돌려준다.
+/// 휴식 방에서 쉰다: 런당 1회, HP·MP 를 최대치(`max_hp`·`max_mp`, 장비 반영)의 50% 만큼 회복하고 방을 해결한 것으로 본다. 회복량을 돌려준다.
 ///
 /// # Errors
 /// 휴식 방이 아님·이미 썼음·이미 해결.
-pub fn use_rest(character: &mut Character, dungeon: &Dungeon) -> Result<(u32, u32), DungeonError> {
-    let max_hp = character.stats.max_hp;
-    let max_mp = character.stats.max_mp;
+pub fn use_rest(
+    character: &mut Character,
+    dungeon: &Dungeon,
+    max_hp: u32,
+    max_mp: u32,
+) -> Result<(u32, u32), DungeonError> {
     let (hp, mp) = (character.hp, character.mp);
     let run = active_run(character, dungeon)?;
     let is_rest = dungeon

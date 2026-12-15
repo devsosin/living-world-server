@@ -10,6 +10,7 @@ mod contact;
 mod contribute;
 mod danger;
 mod discover;
+mod dungeon;
 mod feed;
 mod fixture;
 mod group;
