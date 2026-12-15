@@ -8,8 +8,13 @@ use living_world_rules::loot::{deposit, hold};
 use super::narration;
 use crate::world::types::WorldState;
 
-/// 전투 드롭을 정산한다. 넣은 것은 `item_gained`, 못 넣은 것은 `loot_pending`, 폐기된 것은 `loot_discarded`.
+/// 전투 드롭을 정산한다 (`item_gained.source` = `battle`).
 pub(super) fn settle_battle_drops(state: &mut WorldState, drops: &[(ItemId, u32)]) {
+    settle_drops(state, drops, ItemSource::Battle);
+}
+
+/// 드롭을 정산한다. 넣은 것은 `item_gained`, 못 넣은 것은 `loot_pending`, 폐기된 것은 `loot_discarded`.
+pub(super) fn settle_drops(state: &mut WorldState, drops: &[(ItemId, u32)], source: ItemSource) {
     if drops.is_empty() {
         return;
     }
@@ -28,7 +33,7 @@ pub(super) fn settle_battle_drops(state: &mut WorldState, drops: &[(ItemId, u32)
                 EventBody::ItemGained {
                     item: item.clone(),
                     count: outcome.added,
-                    source: ItemSource::Battle,
+                    source,
                     rarity: item_rarity(state, item),
                 },
             );

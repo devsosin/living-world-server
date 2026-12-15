@@ -13,8 +13,8 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, bag, contribute, encounter, feed, growth, investigate, mode, moves, nearby, recovery,
-    rest, resume, shop, stamina, travel_log, view,
+    army, bag, contribute, dungeon, encounter, feed, growth, investigate, mode, moves, nearby,
+    recovery, rest, resume, shop, stamina, travel_log, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -102,12 +102,20 @@ pub(super) fn apply(
             Rejection::new(ErrorCode::InvalidAction, "흔적을 살피는 중이다"),
         ));
     }
+    // 던전 중에는 월드 이동·휴식·조사·사건 기여가 잠긴다 (design/22).
+    if dungeon::locks(state, request.action_id) {
+        return Err(reject(
+            state,
+            Rejection::new(ErrorCode::InvalidAction, "던전 안에서는 할 수 없다"),
+        ));
+    }
     // 사건 기여·휴식은 위치·예약 이동을 건드리지 않고 각자 이벤트가 상태 변경을 확정한다.
     let direct = match request.action_id {
         ActionId::ContributeEvent => Some(contribute::apply(state, now, request)),
         ActionId::Rest => Some(rest::apply(state, now)),
         action if investigate::handles(action) => Some(investigate::apply(state, now, request)),
         action if bag::handles(action) => Some(bag::apply(state, now, request)),
+        action if dungeon::handles(action) => Some(dungeon::apply(state, now, request)),
         action if shop::handles(action) => Some(shop::apply(state, now, request)),
         action if growth::handles(action) => Some(growth::apply(state, now, request)),
         action if feed::handles(action) => Some(feed::apply(state, now, request)),

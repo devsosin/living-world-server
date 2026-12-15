@@ -195,6 +195,42 @@ fn pending_loot_survives_a_restart_and_old_saves_load_without_it() {
 }
 
 #[test]
+fn a_dungeon_run_and_its_counter_survive_a_restart_and_old_saves_load_without_them() {
+    use living_world_domain::character::{DungeonCooldown, DungeonRun, RunStatus};
+    use living_world_domain::ids::{DungeonId, RoomId};
+
+    let mut state = base();
+    state.last_run = 3;
+    state.character.dungeon_run = Some(DungeonRun {
+        dungeon: DungeonId::new("abandoned_mine"),
+        run_id: 3,
+        current_room: RoomId::new("room_3"),
+        room_resolved: true,
+        cleared_rooms: vec![RoomId::new("room_1"), RoomId::new("room_3")],
+        rest_used: true,
+        status: RunStatus::Active,
+    });
+    state.character.dungeon_cooldowns.push(DungeonCooldown {
+        dungeon: DungeonId::new("swamp_cave"),
+        until: GameTime(90_000),
+    });
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.last_run, 3);
+    assert_eq!(restored.character.dungeon_run, state.character.dungeon_run);
+    assert_eq!(
+        restored.character.dungeon_cooldowns,
+        state.character.dungeon_cooldowns
+    );
+    // 런 번호 필드가 없던 옛 저장본은 0 으로 읽고 런 없이 연다.
+    let mut old = capture(&base(), NOW).unwrap();
+    old.state.as_object_mut().unwrap().remove("last_run");
+    let opened = restore(base(), &old, Vec::new()).unwrap();
+    assert_eq!(opened.last_run, 0);
+    assert!(opened.character.dungeon_run.is_none());
+}
+
+#[test]
 fn a_battle_in_progress_is_dropped_and_the_clock_is_saved_as_stopped() {
     let mut state = changed();
     state.engaging = true;

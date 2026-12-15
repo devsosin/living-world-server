@@ -76,6 +76,9 @@ struct StateDoc {
     /// 마지막 거래 키 (SRV-96). 옛 저장본에는 없다.
     #[serde(default)]
     last_trade: Option<String>,
+    /// 마지막으로 시작한 던전 런 번호 (SRV-97). 옛 저장본에는 없다.
+    #[serde(default)]
+    last_run: u64,
     /// 도감 발견 기록 (SRV-129). 옛 저장본에는 없다 (가진 것에서 파생해 채운다).
     #[serde(default)]
     codex: Codex,
@@ -121,6 +124,7 @@ pub(super) fn capture(
         resume: state.resume.clone(),
         pending_loot: state.pending_loot.clone(),
         last_trade: state.last_trade.clone(),
+        last_run: state.last_run,
         codex: state.codex.clone(),
     };
     let doc =
@@ -246,6 +250,7 @@ pub(super) fn restore(
     base.resume = doc.resume;
     base.pending_loot = doc.pending_loot;
     base.last_trade = doc.last_trade;
+    base.last_run = doc.last_run;
     base.codex = doc.codex;
     backfill_codex(&mut base);
     base.vitals_mark = doc.vitals_mark.unwrap_or(GameTime(saved.game_time));

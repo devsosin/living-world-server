@@ -92,6 +92,8 @@ pub struct WorldState {
     pub contact: Option<RoamerId>,
     /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
     pub last_trade: Option<String>,
+    /// 마지막으로 시작한 던전 런 번호 (런 ID 는 방 구성·함정 난수를 재현하는 시드의 일부, SRV-97).
+    pub last_run: u64,
     /// 도감 발견 기록 (design/27, SRV-129). 저장본에 함께 저장된다.
     pub codex: Codex,
     /// 흔적 조사에 매인 시각 (조사 20분, 저장하지 않는다). 그 전까지 이동·휴식·조사를 거절한다.

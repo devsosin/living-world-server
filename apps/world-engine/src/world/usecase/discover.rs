@@ -6,10 +6,9 @@ use living_world_domain::map::MapPoint;
 use living_world_domain::time::GameTime;
 use living_world_domain::world::HiddenLocation;
 use living_world_protocol::{
-    DiscoveredPlace, DungeonEntrance, DungeonId as WireDungeonId, EventBody, PlaceId, PlaceKind,
-    PlacesView, TrailHint, TrailId as WireTrailId, TrailView,
+    DiscoveredPlace, EventBody, PlaceId, PlaceKind, PlacesView, TrailHint, TrailId as WireTrailId,
+    TrailView,
 };
-use living_world_rules::dungeon::ENTRANCE_RANGE_KM;
 use living_world_rules::skill::SkillEvent;
 use living_world_rules::trail::{clues_needed, next_hint};
 
@@ -118,33 +117,6 @@ pub(super) fn places_view(state: &WorldState, now: GameTime) -> Option<PlacesVie
         discovered_places,
         trails,
     })
-}
-
-/// 스냅샷 `dungeon_entrances`: 발견한 입구에 서 있을 때만 그 던전.
-pub(super) fn entrances_view(state: &WorldState, now: GameTime) -> Vec<DungeonEntrance> {
-    let Some(here) = nearby::character_point(state, now) else {
-        return Vec::new();
-    };
-    state
-        .catalog
-        .dungeons
-        .iter()
-        .filter(|dungeon| {
-            discovered_point(state, &dungeon.entrance)
-                .is_some_and(|point| point.distance(here) <= ENTRANCE_RANGE_KM)
-        })
-        .map(|dungeon| DungeonEntrance {
-            dungeon_id: WireDungeonId::new(dungeon.id.0.clone()),
-            name: dungeon.name.clone(),
-            recommended_level: dungeon.recommended_level,
-            cooldown_until_seconds: state
-                .character
-                .dungeon_cooldowns
-                .iter()
-                .find(|c| c.dungeon == dungeon.id && now < c.until)
-                .map(|c| c.until),
-        })
-        .collect()
 }
 
 fn hidden<'a>(state: &'a WorldState, id: &LocationId) -> Option<&'a HiddenLocation> {

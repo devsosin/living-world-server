@@ -132,7 +132,7 @@ fn settle(
 
 /// 지금 서 있는 정착지의 상점: 정지해 있을 때만 있다.
 fn shop_here(state: &WorldState) -> Option<&Shop> {
-    if state.travel.is_some() {
+    if state.travel.is_some() || state.character.dungeon_run.is_some() {
         return None;
     }
     let Position::AtNode { location } = &state.character.position else {

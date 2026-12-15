@@ -11,6 +11,7 @@ mod codex_view;
 mod contact;
 mod contribute;
 mod discover;
+mod dungeon;
 mod effective;
 pub(in crate::world) mod emit;
 mod encounter;
