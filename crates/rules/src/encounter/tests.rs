@@ -167,11 +167,14 @@ fn depth_grows_with_distance_from_settlements() {
 
 #[test]
 fn a_stronghold_makes_its_surroundings_the_core() {
-    // 붉은엄니 야영지(34,52) 반경 6km.
-    assert_eq!(tier(34.0, 52.0), DepthTier::Core);
-    assert_eq!(tier(32.0, 55.0), DepthTier::Core);
-    assert_eq!(tier(37.0, 53.0), DepthTier::Core);
-    assert_ne!(tier(34.0, 40.0), DepthTier::Core);
+    // 붉은엄니 야영지(62,18) 반경 6km (D-075 로 옮겼다). 길목 고개(54,24)·협곡(42,36)은 정착지에서 멀어 깊음이다.
+    assert_eq!(tier(62.0, 18.0), DepthTier::Core);
+    assert_eq!(tier(58.0, 18.0), DepthTier::Core);
+    assert_eq!(tier(62.0, 23.0), DepthTier::Core);
+    assert_eq!(tier(54.0, 24.0), DepthTier::Deep);
+    assert_eq!(tier(42.0, 36.0), DepthTier::Deep);
+    // 옛 야영지 자리(34,52)는 이제 성문에서 18 km 의 중간이다.
+    assert_eq!(tier(34.0, 52.0), DepthTier::Mid);
 }
 
 #[test]

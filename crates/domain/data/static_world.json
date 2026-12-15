@@ -3,20 +3,20 @@
   "map": {
     "regions": [
       { "id": "arden_kingdom", "name": "아르덴 왕국", "danger": 1, "contested": false, "area": [{ "x": [0, 30], "y": [64, 99] }] },
-      { "id": "north_woods", "name": "북쪽 숲 지대", "danger": 2, "contested": false, "area": [{ "x": [0, 30], "y": [0, 63] }] },
-      { "id": "gray_borderlands", "name": "회색 협곡 지대", "danger": 4, "contested": true, "area": [{ "x": [31, 99], "y": [0, 58] }] },
-      { "id": "east_trade_region", "name": "동부 교역로 지대", "danger": 2, "contested": false, "area": [{ "x": [31, 99], "y": [59, 79] }] },
+      { "id": "north_woods", "name": "북쪽 숲 지대", "danger": 2, "contested": false, "area": [{ "x": [0, 30], "y": [0, 63] }, { "x": [31, 47], "y": [39, 58] }] },
+      { "id": "gray_borderlands", "name": "회색 협곡 지대", "danger": 4, "contested": true, "area": [{ "x": [31, 99], "y": [0, 38] }] },
+      { "id": "east_trade_region", "name": "동부 교역로 지대", "danger": 2, "contested": false, "area": [{ "x": [31, 99], "y": [59, 79] }, { "x": [48, 99], "y": [39, 58] }] },
       { "id": "south_marsh", "name": "남부 늪지", "danger": 3, "contested": false, "area": [{ "x": [31, 99], "y": [80, 99] }] }
     ],
     "locations": [
       { "id": "gate", "name": "아르덴 성문", "region": "arden_kingdom", "kind": "settlement", "danger": 1, "encounter_table": null, "point": { "x": 30.0, "y": 70.0 } },
       { "id": "north_forest", "name": "북쪽 숲", "region": "north_woods", "kind": "wilderness", "danger": 2, "encounter_table": "north_forest_table", "point": { "x": 30.0, "y": 60.0 } },
       { "id": "ruined_watchtower", "name": "무너진 망루", "region": "north_woods", "kind": "wilderness", "danger": 2, "encounter_table": "north_forest_table", "point": { "x": 24.0, "y": 53.0 } },
-      { "id": "gray_gorge", "name": "회색 협곡", "region": "gray_borderlands", "kind": "wilderness", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 32.0, "y": 55.0 } },
-      { "id": "redfang_camp", "name": "붉은엄니 야영지", "region": "gray_borderlands", "kind": "stronghold", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 34.0, "y": 52.0 } },
+      { "id": "gray_gorge", "name": "회색 협곡", "region": "gray_borderlands", "kind": "wilderness", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 42.0, "y": 36.0 } },
+      { "id": "redfang_camp", "name": "붉은엄니 야영지", "region": "gray_borderlands", "kind": "stronghold", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 62.0, "y": 18.0 } },
       { "id": "east_trade_road", "name": "동부 교역로", "region": "east_trade_region", "kind": "trade_road", "danger": 2, "encounter_table": "east_road_table", "point": { "x": 40.0, "y": 66.0 } },
       { "id": "arden_farm", "name": "아르덴 농장", "region": "arden_kingdom", "kind": "settlement", "danger": 1, "encounter_table": null, "point": { "x": 22.0, "y": 78.0 } },
-      { "id": "gray_pass", "name": "회색 고개", "region": "gray_borderlands", "kind": "wilderness", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 37.0, "y": 53.0 } },
+      { "id": "gray_pass", "name": "회색 고개", "region": "gray_borderlands", "kind": "wilderness", "danger": 4, "encounter_table": "gray_gorge_table", "point": { "x": 54.0, "y": 24.0 } },
       { "id": "merchant_post", "name": "상인 연합 교역소", "region": "east_trade_region", "kind": "settlement", "danger": 2, "encounter_table": null, "point": { "x": 44.0, "y": 74.0 } },
       { "id": "marsh_hamlet", "name": "늪가 마을", "region": "south_marsh", "kind": "wilderness", "danger": 3, "encounter_table": "east_road_table", "point": { "x": 40.0, "y": 82.0 } }
     ],
@@ -115,15 +115,15 @@
     { "id": "trail_mine", "hidden_location": "hidden_abandoned_mine", "waypoints": [{ "x": 28.0, "y": 62.0 }, { "x": 22.0, "y": 58.0 }, { "x": 19.0, "y": 54.0 }] },
     { "id": "trail_swamp_cave", "hidden_location": "hidden_swamp_cave", "waypoints": [{ "x": 39.0, "y": 79.0 }, { "x": 44.0, "y": 84.0 }, { "x": 47.0, "y": 88.0 }] },
     { "id": "trail_watchtower", "hidden_location": "hidden_collapsed_tower", "waypoints": [{ "x": 26.0, "y": 51.0 }, { "x": 21.0, "y": 49.0 }, { "x": 18.0, "y": 46.0 }] },
-    { "id": "trail_crypt", "hidden_location": "hidden_ancient_crypt", "waypoints": [{ "x": 30.0, "y": 53.0 }, { "x": 27.0, "y": 47.0 }, { "x": 29.0, "y": 42.0 }] },
-    { "id": "trail_fortress", "hidden_location": "hidden_orc_fortress", "waypoints": [{ "x": 36.0, "y": 50.0 }, { "x": 40.0, "y": 46.0 }, { "x": 43.0, "y": 42.0 }] }
+    { "id": "trail_crypt", "hidden_location": "hidden_ancient_crypt", "waypoints": [{ "x": 30.0, "y": 57.0 }, { "x": 27.0, "y": 48.0 }, { "x": 29.0, "y": 42.0 }] },
+    { "id": "trail_fortress", "hidden_location": "hidden_orc_fortress", "waypoints": [{ "x": 54.0, "y": 27.0 }, { "x": 58.0, "y": 22.0 }, { "x": 62.0, "y": 17.0 }] }
   ],
   "hidden_locations": [
     { "id": "hidden_abandoned_mine", "name": "숲 속 오래된 광산", "point": { "x": 18.0, "y": 52.0 } },
     { "id": "hidden_swamp_cave", "name": "안개 낀 늪 동굴", "point": { "x": 49.0, "y": 90.0 } },
     { "id": "hidden_collapsed_tower", "name": "무너진 망루의 지하실", "point": { "x": 16.0, "y": 44.0 } },
     { "id": "hidden_ancient_crypt", "name": "고대 지하 묘지", "point": { "x": 30.0, "y": 40.0 } },
-    { "id": "hidden_orc_fortress", "name": "오크 요새 지하 입구", "point": { "x": 45.0, "y": 40.0 } }
+    { "id": "hidden_orc_fortress", "name": "오크 요새 지하 입구", "point": { "x": 64.0, "y": 15.0 } }
   ],
   "factions": [
     { "id": "arden_kingdom", "name": "아르덴 왕국", "resources": { "food": 800, "troops": 600 }, "troops_cap": 1000,
