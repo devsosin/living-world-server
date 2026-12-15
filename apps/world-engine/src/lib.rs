@@ -12,4 +12,4 @@ pub mod world;
 mod ws;
 
 pub use app::{AppState, router, run};
-pub use boot::{build, persisted};
+pub use boot::{build, load_catalog_world, persisted, persisted_with};

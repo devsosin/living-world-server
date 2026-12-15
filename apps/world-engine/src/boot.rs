@@ -4,7 +4,9 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use living_world_domain::world::{seed_rows, static_world};
+use living_world_domain::world::{
+    StaticWorld, seed_rows, static_world, static_world_from_rows, static_world_from_seed,
+};
 use living_world_protocol::{CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{CatalogStore, PgStorage, WorldStorage};
@@ -26,17 +28,9 @@ pub async fn build(config: &Config) -> Result<AppState, Box<dyn Error>> {
     };
     let storage = PgStorage::connect(url).await?;
     storage.migrate().await?;
-    let seed = seed_rows()?;
-    let report = storage
-        .apply_catalog(&seed, config.source_commit.as_deref())
-        .await?;
-    tracing::info!(
-        catalog_version = report.catalog_version,
-        content_hash = %report.content_hash,
-        changed_rows = report.changes.len(),
-        "카탈로그 시드를 적용했다 (catalog 스키마만 바뀐다)"
-    );
-    persisted(
+    let catalog = load_catalog_world(&storage, config.source_commit.as_deref()).await?;
+    persisted_with(
+        catalog,
         Arc::new(storage),
         Arc::new(SystemTime::new()),
         config.time_scale,
@@ -55,8 +49,22 @@ pub async fn persisted(
     time_scale: f64,
     seed: Option<u64>,
 ) -> Result<AppState, Box<dyn Error>> {
-    let fresh_start = static_world()?.start_time;
-    let base = world::playable_state(seed)?;
+    persisted_with(static_world()?, storage, source, time_scale, seed).await
+}
+
+/// `persisted` 와 같되 정적 월드(카탈로그)를 주입한다. 엔진은 DB 에서 읽은 카탈로그로 부른다.
+///
+/// # Errors
+/// 월드 데이터나 저장본 복원 오류.
+pub async fn persisted_with(
+    catalog: StaticWorld,
+    storage: Arc<dyn WorldStorage>,
+    source: Arc<dyn RealTime>,
+    time_scale: f64,
+    seed: Option<u64>,
+) -> Result<AppState, Box<dyn Error>> {
+    let fresh_start = catalog.start_time;
+    let base = world::playable_state_from(catalog, seed)?;
     let mut opened = world::open(&storage, DEV_WORLD_ID, base).await?;
     // 저장소가 이미 가진 마지막 이벤트: 따라잡기·전투 종결로 새로 생기는 이벤트는 이 뒤부터 저장한다.
     let stored_seq = EventSeq(opened.state.events.last_seq().0);
@@ -106,4 +114,30 @@ fn resolve_interrupted_battle(state: &mut WorldState, saved: SavedClock) -> Save
         "끊긴 전투를 끝까지 다시 돌려 확정했다"
     );
     saved.after_battle(u64::from(report.ticks) * tick_ms)
+}
+
+/// 시드를 DB 에 멱등 적용한 뒤 DB 에서 카탈로그를 읽어 정적 월드를 만든다 (design/27, D-046 B).
+/// 요청마다 DB 를 읽지 않는다: 시작 때 한 번만 읽고, 바뀐 값은 재시작 뒤 반영된다.
+///
+/// # Errors
+/// 시드·DB 오류, 또는 DB 의 카탈로그가 나머지 월드 데이터와 맞지 않을 때.
+pub async fn load_catalog_world<S>(
+    storage: &S,
+    source_commit: Option<&str>,
+) -> Result<StaticWorld, Box<dyn Error>>
+where
+    S: CatalogStore + ?Sized,
+{
+    // 시드가 먼저 온전한 월드를 이루는지 확인해, 깨진 시드는 DB 에 쓰기 전에 막는다.
+    static_world_from_seed()?;
+    let report = storage.apply_catalog(&seed_rows()?, source_commit).await?;
+    let snapshot = storage.load_catalog().await?;
+    let world = static_world_from_rows(&snapshot.world_rows())?;
+    tracing::info!(
+        catalog_version = snapshot.catalog_version,
+        content_hash = %snapshot.content_hash,
+        changed_rows = report.changes.len(),
+        "DB 카탈로그를 읽어 정적 월드를 만들었다"
+    );
+    Ok(world)
 }

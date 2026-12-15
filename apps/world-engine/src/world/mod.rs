@@ -19,7 +19,9 @@ use crate::app::AppState;
 pub use constants::DEV_WORLD_ID;
 pub use errors::WorldError;
 pub use persist::{CatchUpPlan, Opened, PersistError, Persister, SavedClock, open, plan};
-pub use repository::{EventLog, WorldStore, builtin_state, initial_state, playable_state};
+pub use repository::{
+    EventLog, WorldStore, builtin_state, initial_state, playable_state, playable_state_from,
+};
 pub use scheduler::spawn as spawn_scheduler;
 pub use types::{AwayMark, WorldState};
 pub(crate) use usecase::spawn_launcher;

@@ -98,7 +98,18 @@ pub fn builtin_state() -> Result<WorldState, WorldError> {
 /// # Errors
 /// 내장 데이터가 깨졌을 때 `WorldError`.
 pub fn playable_state(seed: Option<u64>) -> Result<WorldState, WorldError> {
-    let mut state = builtin_state()?;
+    playable_state_from(static_world()?, seed)
+}
+
+/// 주어진 정적 월드(예: DB 카탈로그에서 만든 것)로 `playable_state` 와 같은 상태를 만든다.
+///
+/// # Errors
+/// 현재는 실패하지 않지만 `playable_state` 와 같은 모양을 유지한다.
+pub fn playable_state_from(
+    world: StaticWorld,
+    seed: Option<u64>,
+) -> Result<WorldState, WorldError> {
+    let mut state = initial_state(world);
     if let Some(seed) = seed {
         state.rng = SeededRandom::new(seed);
         state.world_seed = seed;

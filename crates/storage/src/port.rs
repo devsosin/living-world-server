@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
 use living_world_protocol::{EventSeq, WorldEvent};
 
-use crate::catalog::ApplyReport;
+use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::error::StorageError;
 use crate::model::PersistedWorld;
 
@@ -65,4 +65,10 @@ pub trait CatalogStore: Send + Sync + Debug {
         seed: &CatalogRows,
         source_commit: Option<&str>,
     ) -> Result<ApplyReport, StorageError>;
+
+    /// 적용된 카탈로그를 읽는다 (엔진이 시작 때 한 번 읽어 메모리에 올린다).
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn load_catalog(&self) -> Result<CatalogSnapshot, StorageError>;
 }
