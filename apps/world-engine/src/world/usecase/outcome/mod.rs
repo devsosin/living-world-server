@@ -2,6 +2,7 @@
 //! 패배 처리, 포획 개체 편입. 같은 전투 ID 의 보상·같은 개체의 지급은 장부가 한 번만 낸다.
 
 mod defeat;
+mod monsters;
 mod reward;
 mod roster;
 mod tamed;
@@ -17,12 +18,17 @@ use crate::world::types::WorldState;
 pub(super) fn apply(state: &mut WorldState, report: &BattleReport) {
     state.encounter = None;
     roster::sync(state, report);
+    let mut player_xp = None;
     // 규칙이 판정을 내지 못하고 끝난 전투(`outcome` 없음)는 보상 없는 무승부다.
     match &report.state.outcome {
-        Some(outcome @ BattleOutcome::Victory(_)) => reward::claim(state, report, outcome),
+        Some(outcome @ BattleOutcome::Victory(_)) => {
+            player_xp = reward::claim(state, report, outcome);
+        }
         Some(BattleOutcome::Defeat(penalty)) => defeat::apply(state, penalty),
         Some(BattleOutcome::Fled | BattleOutcome::Draw) | None => {}
     }
+    // 포획 몬스터 경험치·레벨·유대감 (승리 정산 직후, 전투 ID 당 한 번).
+    monsters::settle(state, report, player_xp);
     tamed::settle(state, report);
     // 전투에서 쌓은 사용·적중이 스킬 숙련·무기 숙련·새 스킬 발견이 된다 (한 번의 상태 변경).
     skills::after_battle(state, report);
