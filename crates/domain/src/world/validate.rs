@@ -4,7 +4,9 @@ use std::collections::HashSet;
 
 use super::errors::WorldError;
 use super::types::StaticWorld;
-use crate::character::{ClassKind, ClassRequirement, Job, class_def, level_for_exp};
+use crate::character::{
+    ClassKind, ClassRequirement, Job, LearnCondition, class_def, level_for_exp,
+};
 use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
 use crate::item::{Item, ItemKind, ItemRarity};
 use crate::map::LocationKind;
@@ -33,6 +35,7 @@ impl StaticWorld {
         ensure_unique("몬스터 종", self.species.iter().map(|s| &s.id.0))?;
         ensure_unique("조우 테이블", self.encounter_tables.iter().map(|t| &t.id.0))?;
         ensure_unique("스킬", self.skills.iter().map(|s| &s.id.0))?;
+        self.validate_learn_conditions()?;
         ensure_unique("아이템", self.items.iter().map(|i| &i.id.0))?;
         self.items.iter().try_for_each(Item::validate)?;
         ensure_unique("드롭 테이블", self.drop_tables.iter().map(|t| &t.species.0))?;
@@ -183,6 +186,27 @@ impl StaticWorld {
         } else {
             Err(unknown("몬스터 종", &id.0))
         }
+    }
+
+    /// 익힘 조건(D-080)이 가리키는 스킬·지역이 있는지 본다.
+    fn validate_learn_conditions(&self) -> Result<(), WorldError> {
+        for learn in self.skills.iter().filter_map(|skill| skill.learn.as_ref()) {
+            for condition in &learn.conditions {
+                match condition {
+                    LearnCondition::RelatedMastery { skill, .. } => self.require_skill(skill)?,
+                    LearnCondition::InRegion { region } => {
+                        if !self.map.regions.iter().any(|r| &r.id == region) {
+                            return Err(unknown("지역", &region.0));
+                        }
+                    }
+                    LearnCondition::SurvivedSkill { .. }
+                    | LearnCondition::DefeatUser { .. }
+                    | LearnCondition::NearDeath { .. }
+                    | LearnCondition::StatAtLeast { .. } => {}
+                }
+            }
+        }
+        Ok(())
     }
 
     fn require_skill(&self, id: &SkillId) -> Result<(), WorldError> {

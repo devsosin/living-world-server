@@ -8,6 +8,7 @@ mod discovery;
 mod dungeon_run;
 mod effective;
 mod job;
+mod learn;
 mod level;
 mod mastery;
 mod progression;
@@ -23,6 +24,7 @@ pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
 pub use dungeon_run::{DungeonCooldown, DungeonRun, RunStatus};
 pub use effective::ProficiencyBonus;
 pub use job::Job;
+pub use learn::{LearnCondition, LearnCounter, SkillLearn};
 pub use level::{exp_for_level, level_for_exp};
 pub use mastery::{
     DiscoveryCounters, MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress, WeaponProficiency,

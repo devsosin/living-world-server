@@ -21,6 +21,7 @@ use living_world_storage::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
 use serde::{Deserialize, Serialize};
 
 use super::errors::PersistError;
+use super::relocate::{MAP_REVISION, relocate};
 use crate::clock::ClockReading;
 use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::EventLog;
@@ -32,6 +33,9 @@ use crate::world::war::ActiveWar;
 /// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
 #[derive(Debug, Serialize, Deserialize)]
 struct StateDoc {
+    /// 지도 개정 번호 (D-075). 옛 저장본에는 없어 0 이고, 읽을 때 한 번 위치를 옮긴다.
+    #[serde(default)]
+    map_revision: u32,
     character: Character,
     army: Army,
     pending: PendingTamed,
@@ -95,6 +99,7 @@ pub(super) fn capture(
 ) -> Result<PersistedWorld, PersistError> {
     let interrupted = state.battle.is_some() || state.engaging;
     let doc = StateDoc {
+        map_revision: MAP_REVISION,
         character: state.character.clone(),
         army: state.army.clone(),
         pending: state.pending.clone(),
@@ -248,6 +253,9 @@ pub(super) fn restore(
     base.stamina_mark = doc.stamina_mark.unwrap_or(GameTime(saved.game_time));
     base.rest = doc.rest;
     base.resume = doc.resume;
+    if doc.map_revision < MAP_REVISION {
+        relocate(&mut base);
+    }
     base.pending_loot = doc.pending_loot;
     base.last_trade = doc.last_trade;
     base.last_run = doc.last_run;

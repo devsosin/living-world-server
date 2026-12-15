@@ -282,3 +282,138 @@ fn fireball_is_discovered_at_mastery_one_for_the_starting_character() {
     assert_eq!(character.mastery_of(&skill("fireball")), Some(1));
     assert_eq!(mastery_fill(0), Some(0.0));
 }
+
+mod learn {
+    use living_world_domain::character::{LearnCondition, Skill, SkillKind, SkillLearn, StatKind};
+    use living_world_domain::ids::RegionId;
+    use living_world_domain::stats::Stats;
+
+    use super::{hero, skill};
+    use crate::skill::{LearnContext, learn_met};
+
+    fn def(conditions: Vec<LearnCondition>) -> Skill {
+        Skill {
+            id: skill("guard"),
+            name: "방어".into(),
+            kind: SkillKind::Passive,
+            requirements: Vec::new(),
+            mastery_effects: Vec::new(),
+            icon: None,
+            learn: Some(SkillLearn {
+                hint: "…".into(),
+                conditions,
+            }),
+        }
+    }
+
+    fn context<'a>() -> LearnContext<'a> {
+        LearnContext {
+            enemy_uses: 0,
+            survived: true,
+            won: true,
+            user_defeated: false,
+            lowest_hp_percent: 100,
+            region: None,
+            stats: Stats {
+                max_hp: 50,
+                max_mp: 10,
+                attack: 5,
+                defense: 5,
+                accuracy: 5,
+                evasion: 5,
+            },
+        }
+    }
+
+    #[test]
+    fn surviving_the_skill_counts_uses_across_battles_and_needs_survival() {
+        let mut hero = hero();
+        let guard = def(vec![LearnCondition::SurvivedSkill { times: 3 }]);
+        let mut ctx = context();
+        ctx.enemy_uses = 2;
+        assert!(!learn_met(&mut hero, &guard, &ctx));
+        ctx.survived = false;
+        assert!(!learn_met(&mut hero, &guard, &ctx), "쓰러지면 세지 않는다");
+        ctx.survived = true;
+        ctx.enemy_uses = 1;
+        assert!(learn_met(&mut hero, &guard, &ctx));
+    }
+
+    #[test]
+    fn defeating_the_user_needs_a_win_over_the_user() {
+        let mut hero = hero();
+        let guard = def(vec![LearnCondition::DefeatUser { times: 1 }]);
+        let mut ctx = context();
+        ctx.enemy_uses = 1;
+        assert!(!learn_met(&mut hero, &guard, &ctx));
+        ctx.user_defeated = true;
+        ctx.won = false;
+        assert!(!learn_met(&mut hero, &guard, &ctx));
+        ctx.won = true;
+        assert!(learn_met(&mut hero, &guard, &ctx));
+    }
+
+    #[test]
+    fn near_death_needs_the_skill_used_and_survival_under_the_threshold() {
+        let mut hero = hero();
+        let guard = def(vec![LearnCondition::NearDeath { hp_percent: 20 }]);
+        let mut ctx = context();
+        ctx.lowest_hp_percent = 10;
+        assert!(
+            !learn_met(&mut hero, &guard, &ctx),
+            "그 스킬을 쓴 적이 없다"
+        );
+        ctx.enemy_uses = 1;
+        assert!(learn_met(&mut hero, &guard, &ctx));
+        ctx.lowest_hp_percent = 30;
+        assert!(!learn_met(&mut hero, &guard, &ctx));
+    }
+
+    #[test]
+    fn state_conditions_read_mastery_stats_and_region_and_any_one_suffices() {
+        let mut hero = hero();
+        hero.discover_skill(skill("scouting"));
+        let by_mastery = def(vec![LearnCondition::RelatedMastery {
+            skill: skill("scouting"),
+            level: 1,
+        }]);
+        assert!(learn_met(&mut hero, &by_mastery, &context()));
+        let too_much = def(vec![LearnCondition::RelatedMastery {
+            skill: skill("scouting"),
+            level: 3,
+        }]);
+        assert!(!learn_met(&mut hero, &too_much, &context()));
+        let stat = def(vec![LearnCondition::StatAtLeast {
+            stat: StatKind::MaxHp,
+            min: 50,
+        }]);
+        assert!(learn_met(&mut hero, &stat, &context()));
+        let region = RegionId::new("north_woods");
+        let place = def(vec![LearnCondition::InRegion {
+            region: region.clone(),
+        }]);
+        let mut ctx = context();
+        assert!(!learn_met(&mut hero, &place, &ctx));
+        ctx.region = Some(&region);
+        assert!(learn_met(&mut hero, &place, &ctx));
+        let either = def(vec![
+            LearnCondition::InRegion {
+                region: RegionId::new("south_marsh"),
+            },
+            LearnCondition::StatAtLeast {
+                stat: StatKind::MaxHp,
+                min: 50,
+            },
+        ]);
+        assert!(learn_met(&mut hero, &either, &context()));
+    }
+
+    #[test]
+    fn a_skill_without_learn_data_is_never_learned_and_unknown_types_are_rejected() {
+        let mut hero = hero();
+        let mut none = def(Vec::new());
+        none.learn = None;
+        assert!(!learn_met(&mut hero, &none, &context()));
+        assert!(serde_json::from_str::<LearnCondition>(r#"{"type":"nope"}"#).is_err());
+    }
+}

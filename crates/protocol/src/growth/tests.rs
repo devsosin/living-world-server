@@ -44,11 +44,31 @@ fn skill_requirements_serialize_as_a_stat_map() {
         description: String::new(),
         requirements: [(StatKey::Attack, 10)].into(),
         mastery_effects: Vec::new(),
+        icon: None,
+        hint: None,
+        learned: true,
     };
     assert_eq!(
         serde_json::to_value(def).unwrap()["requirements"],
         json!({ "attack": 10 })
     );
+}
+
+#[test]
+fn skill_def_learned_defaults_to_true_and_icon_is_optional() {
+    let old: SkillDef =
+        serde_json::from_value(json!({ "id": "guard", "name": "방어", "kind": "active" })).unwrap();
+    assert!(old.learned);
+    assert_eq!(old.icon, None);
+    let seen = SkillDef {
+        learned: false,
+        icon: Some("55238e32b3c3".into()),
+        ..old
+    };
+    let value = serde_json::to_value(&seen).unwrap();
+    assert_eq!(value["learned"], json!(false));
+    assert_eq!(value["icon"], json!("55238e32b3c3"));
+    assert_eq!(serde_json::from_value::<SkillDef>(value).unwrap(), seen);
 }
 
 #[test]

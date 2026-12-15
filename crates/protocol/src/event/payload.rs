@@ -211,6 +211,15 @@ pub enum EventBody {
     SkillDiscovered {
         skill: SkillId,
     },
+    /// 적이 쓴 스킬을 목격했다 (D-068). 도감에만 더해지고 익힌 것은 아니다 (`skill_progress` 에 들어가지 않는다).
+    SkillSeen {
+        skill: SkillId,
+        source: SkillSeenSource,
+    },
+    /// 본 적만 있던 스킬을 익혔다 (D-074). 숙련 1 로 `skill_progress` 에 들어가고 사용할 수 있다. 조건은 싣지 않는다.
+    SkillLearned {
+        skill: SkillId,
+    },
     SkillMasteryUp {
         skill: SkillId,
         level: u32,
@@ -338,6 +347,14 @@ pub enum EventBody {
         bond: u32,
         reason: BondReason,
     },
+}
+
+/// `skill_seen` 이 스킬을 본 경로.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillSeenSource {
+    /// 적이 플레이어(또는 부대)에게 쓴 스킬.
+    Enemy,
 }
 
 /// `StateChanged` 의 원인.

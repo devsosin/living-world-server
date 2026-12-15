@@ -4,6 +4,7 @@ mod catch_up;
 mod doc;
 mod errors;
 mod persister;
+mod relocate;
 mod start;
 
 pub use catch_up::{CatchUpPlan, plan};

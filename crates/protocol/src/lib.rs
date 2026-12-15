@@ -38,8 +38,8 @@ pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, Cod
 pub use error::{ApiError, ErrorCode};
 pub use event::{
     CatchUp, CatchUpReason, EncounterSource, EventBody, EventKind, EventsPage, EventsQuery,
-    Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, StateChangeCause,
-    WorldEvent,
+    Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, SkillSeenSource,
+    StateChangeCause, WorldEvent,
 };
 pub use explore::{
     DiscoveredPlace, DungeonEntrance, DungeonStatus, DungeonSummary, DungeonView, PlaceKind,

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::dungeon_run::{DungeonCooldown, DungeonRun};
 use super::job::Job;
+use super::learn::LearnCounter;
 use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::stamina::Stamina;
 use super::trail::TrailProgress;
@@ -47,6 +48,9 @@ pub struct Character {
     /// 무기 계열 숙련 (D-038).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weapon_proficiency: Vec<WeaponProficiency>,
+    /// 발견만 한 스킬의 익힘 조건 카운터 (D-080, 서버 내부, 클라이언트에는 보내지 않는다).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub learn_counters: Vec<LearnCounter>,
     /// 스킬 발견 조건이 읽는 누적 값 (서버 내부).
     #[serde(default, skip_serializing_if = "is_default")]
     pub discovery_counters: DiscoveryCounters,
