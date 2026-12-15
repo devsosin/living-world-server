@@ -111,3 +111,36 @@ fn army_variants_fixture_carries_every_rarity_and_old_units_read_as_normal() {
     assert!(old.units.iter().all(|v| v.unit.growth.variant.is_none()));
     assert!(!serde_json::to_string(&old).unwrap().contains("variant"));
 }
+
+#[test]
+fn battle_ready_follows_the_roster_rule_and_is_always_on_the_wire() {
+    let ready = |unit: &Unit| {
+        ArmyView::from(&{
+            let mut army = Army::empty();
+            army.try_add(unit.clone()).unwrap();
+            army
+        })
+    };
+    let mut subject = unit();
+    assert!(ready(&subject).units[0].battle_ready);
+    let value = serde_json::to_value(ready(&subject)).unwrap();
+    assert_eq!(value["units"][0]["battle_ready"], json!(true));
+
+    subject.upkeep.morale = Some(19);
+    assert!(
+        !ready(&subject).units[0].battle_ready,
+        "사기 20 미만은 불참"
+    );
+    subject.upkeep.morale = Some(20);
+    assert!(ready(&subject).units[0].battle_ready);
+    subject.status = UnitStatus::Injured;
+    assert!(!ready(&subject).units[0].battle_ready, "부상은 불참");
+}
+
+#[test]
+fn a_unit_json_without_battle_ready_still_reads() {
+    let mut value = serde_json::to_value(UnitView::from(&unit())).unwrap();
+    value.as_object_mut().unwrap().remove("battle_ready");
+    let view: UnitView = serde_json::from_value(value).unwrap();
+    assert!(!view.battle_ready);
+}
