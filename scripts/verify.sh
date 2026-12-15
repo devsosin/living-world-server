@@ -182,6 +182,9 @@ if [ "$USE_DB" = 1 ]; then
   step "DB tests" cargo test "${WORKSPACE[@]}" -- --ignored --test-threads=1
   add "cargo test ${WORKSPACE[*]} -- --ignored --test-threads=1" "$(test_counts)"
 
+  step "Catalog dump" env CATALOG_CHECK_CONTAINER="$DB_NAME" scripts/catalog-check.sh
+  add "scripts/catalog-check.sh (seed applied to $PG_IMAGE → dump = catalog/catalog.dump.sql, restore keeps public)" ok
+
   if [ "$USE_SQLX" = 1 ]; then
     if ! cargo sqlx --version >/dev/null 2>&1; then
       step "Install sqlx-cli $SQLX_CLI_VERSION" cargo install sqlx-cli --version "$SQLX_CLI_VERSION" --locked \
