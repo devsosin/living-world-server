@@ -25,6 +25,7 @@ fn hero(level: u32) -> Character {
         skills: Vec::new(),
         inventory: Inventory::default(),
         skill_progress: Vec::new(),
+        learn_counters: Vec::new(),
         weapon_proficiency: Vec::new(),
         discovery_counters: DiscoveryCounters::default(),
         trail_progress: Vec::new(),
@@ -140,6 +141,7 @@ fn skill_and_progress_json_carry_no_discovery_conditions() {
         }],
         mastery_effects: Vec::new(),
         icon: None,
+        learn: None,
     };
     let mut character = hero(1);
     character.discover_skill(SkillId::new("guard"));

@@ -4,11 +4,13 @@
 //! 프로토콜로 나가지 않는다. 클라이언트에는 발견한 스킬의 숙련 단계와 양자화된 `fill` 만 간다.
 
 mod discovery;
+mod learn;
 mod mastery;
 mod proficiency;
 mod requirements;
 
 pub use discovery::{SkillEvent, apply_event};
+pub use learn::{LearnContext, learn_met};
 pub use mastery::{mastery_fill, train_skill};
 pub use proficiency::{
     PROFICIENCY_PERCENT_PER_LEVEL, effective_stats, proficiency_bonus, proficiency_progress,

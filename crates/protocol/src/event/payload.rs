@@ -216,6 +216,10 @@ pub enum EventBody {
         skill: SkillId,
         source: SkillSeenSource,
     },
+    /// 본 적만 있던 스킬을 익혔다 (D-074). 숙련 1 로 `skill_progress` 에 들어가고 사용할 수 있다. 조건은 싣지 않는다.
+    SkillLearned {
+        skill: SkillId,
+    },
     SkillMasteryUp {
         skill: SkillId,
         level: u32,

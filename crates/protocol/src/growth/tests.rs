@@ -45,6 +45,7 @@ fn skill_requirements_serialize_as_a_stat_map() {
         requirements: [(StatKey::Attack, 10)].into(),
         mastery_effects: Vec::new(),
         icon: None,
+        hint: None,
         learned: true,
     };
     assert_eq!(
