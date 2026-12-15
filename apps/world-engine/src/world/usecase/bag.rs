@@ -218,6 +218,7 @@ fn claim_loot(
         ClaimError::NotPending(_) => Rejection::new(ErrorCode::ItemNotFound, error.to_string()),
         ClaimError::BagFull => Rejection::new(ErrorCode::BagFull, error.to_string()),
     })?;
+    let rarity = loot::item_rarity(state, &item);
     let name = loot::item_name(state, &item);
     emit(
         state,
@@ -226,6 +227,7 @@ fn claim_loot(
             item,
             count: outcome.claimed,
             source: ItemSource::Claim,
+            rarity,
         },
     );
     Ok(())
