@@ -1,12 +1,14 @@
 //! 적 무리 점검: 시드 고정 전투를 여럿 돌려 부대 규모별 승률·전투 길이·플레이어 HP 손실을 낸다 (D-053 수치 조정용).
 //! 표 출력: `cargo test -p living-world-rules group_balance -- --ignored --nocapture`.
 
+use living_world_domain::character::exp_for_level;
 use living_world_domain::monster::PackRange;
 use living_world_domain::stats::Stats;
 
 use super::fixtures::*;
 use crate::battle::*;
 use crate::encounter::{GroupInput, PackPick, group_size};
+use crate::growth::xp_split;
 
 const BATTLES: u64 = 100;
 
@@ -110,7 +112,7 @@ fn print_group_balance_table() {
     println!("-- 현재(적 1마리)");
     print("Lv1 solo vs wolf x1", &fight(1, 0, &[wolf(1)]));
     print("Lv5 +7 tamed wolf vs wolf x1", &fight(5, 7, &[wolf(1)]));
-    print("Lv9 +11 tamed wolf vs boar x1", &fight(9, 11, &[boar()]));
+    print("Lv9 +11 tamed wolf vs boar x1", &fight(9, 8, &[boar()]));
     println!("-- 무리");
     for n in 1..=5 {
         print(
@@ -127,7 +129,7 @@ fn print_group_balance_table() {
     for n in [4usize, 6, 8, 10, 12] {
         print(
             &format!("Lv9 +11 tamed vs wolf x{n}"),
-            &fight(9, 11, &vec![wolf(1); n]),
+            &fight(9, 8, &vec![wolf(1); n]),
         );
     }
 }
@@ -172,11 +174,11 @@ fn print_scaled_group_table() {
         (5, 0, 1),
         (3, 2, 1),
         (5, 4, 1),
-        (5, 7, 1),
-        (5, 7, 4),
-        (9, 11, 1),
-        (9, 11, 3),
-        (9, 11, 5),
+        (5, 8, 1),
+        (5, 8, 4),
+        (9, 8, 1),
+        (9, 8, 3),
+        (9, 8, 5),
     ] {
         let (count, row) = scaled(level, tamed, danger, wolf(1), wolf_pack);
         print(
@@ -187,6 +189,56 @@ fn print_scaled_group_table() {
                 player_loss: row.player_loss / 2.0,
                 side_loss: row.side_loss / 2.0,
             },
+        );
+    }
+}
+
+/// 레벨 `level` 에서 다음 레벨까지 필요한 전투 수 (플레이어 몫 `per_fight` 경험치, 올림).
+fn fights_to_next(level: u32, per_fight: u64) -> u64 {
+    let need = exp_for_level(level + 1) - exp_for_level(level);
+    need.div_ceil(per_fight.max(1))
+}
+
+/// 늑대 무리와의 한 전투에서 플레이어가 받는 경험치 (분할 전, 후). 아군은 플레이어 + 같은 레벨 포획 늑대 `tamed` 마리.
+fn xp_per_fight(level: u32, tamed: u64) -> (u64, u64, u32) {
+    let mut allies = vec![adventurer(level - 1)];
+    allies.extend((0..tamed).map(|_| wolf(level)));
+    let count = group_size(&GroupInput {
+        foe: wolf(1),
+        pack: Some(PackRange {
+            min: 2,
+            max: 3,
+            cap: 12,
+        }),
+        allies: &allies,
+        danger: 1,
+        pick: PackPick::Roll(0.5),
+    });
+    let total = u64::from(count) * 30;
+    (30, xp_split(total, 1 + tamed), count)
+}
+
+#[test]
+#[ignore = "밸런스 표 출력용"]
+fn print_leveling_table() {
+    println!(
+        "레벨 | 혼자(전→후, 적 수) | 부대 4(전→후) | 부대 8(전→후)  — 칸은 '다음 레벨까지 전투 수'"
+    );
+    for level in 1..=9 {
+        let cell = |tamed: u64| {
+            let (before, after, count) = xp_per_fight(level, tamed);
+            format!(
+                "{:>3}→{:>3} (적{count:>2}, 몫 {after:>2})",
+                fights_to_next(level, before),
+                fights_to_next(level, after)
+            )
+        };
+        println!(
+            "Lv{level}→{} | {} | {} | {}",
+            level + 1,
+            cell(0),
+            cell(4),
+            cell(8)
         );
     }
 }

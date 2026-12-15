@@ -2,7 +2,8 @@
 
 use living_world_domain::ids::ItemId;
 use living_world_domain::unit::UnitKind;
-use living_world_rules::battle::{BattleOutcome, Side};
+use living_world_protocol::{BattleEndInfo, BattleResult, BattleSide};
+use living_world_rules::battle::BattleOutcome;
 use living_world_rules::growth::xp_split;
 
 use super::super::loot;
@@ -18,26 +19,34 @@ pub(super) fn claim(
     outcome: &BattleOutcome,
 ) -> Option<u64> {
     let reward = state.rewards.claim(report.state.battle_id, outcome)?;
-    let experience = xp_split(u64::from(reward.experience), sharers(state, report));
+    let experience = xp_split(u64::from(reward.experience), sharers(state, &report.end));
     state.character.gain_exp(experience);
     state.character.gold = state.character.gold.saturating_add(reward.gold);
     loot::settle_battle_drops(state, &stacks(reward.drops));
     Some(experience)
 }
 
+/// 승리 전투에서 플레이어가 받게 될 경험치 몫 (전투 종료 문장용). 승리가 아니면 `None`.
+pub(in crate::world::usecase) fn player_share(
+    state: &WorldState,
+    end: &BattleEndInfo,
+) -> Option<u64> {
+    let BattleResult::Victory { experience, .. } = &end.result else {
+        return None;
+    };
+    Some(xp_split(u64::from(*experience), sharers(state, end)))
+}
+
 /// 경험치를 나눠 받는 출전자 수: 플레이어 1 + 이탈하지 않은 포획 몬스터 아군 (쓰러진 몫은 남은 이에게 가지 않는다).
-fn sharers(state: &WorldState, report: &BattleReport) -> u64 {
-    let tamed = report
-        .state
-        .units
+fn sharers(state: &WorldState, end: &BattleEndInfo) -> u64 {
+    let tamed = end
+        .unit_records
         .iter()
-        .filter(|unit| {
-            unit.side == Side::Allied && !unit.is_player_character && !unit.is_withdrawn()
-        })
-        .filter(|unit| {
+        .filter(|record| record.side == BattleSide::Allied && !record.withdrawn)
+        .filter(|record| {
             state
                 .army
-                .get(unit.id)
+                .get(record.id)
                 .is_some_and(|unit| matches!(unit.kind, UnitKind::CapturedMonster { .. }))
         })
         .count();
