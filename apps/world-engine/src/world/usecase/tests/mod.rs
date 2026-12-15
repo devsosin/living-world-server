@@ -15,6 +15,7 @@ mod dungeon_combat;
 mod enemy_skills;
 mod feed;
 mod fixture;
+mod formation;
 mod group;
 mod interrupted;
 mod investigate;

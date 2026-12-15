@@ -18,6 +18,7 @@ pub(in crate::world) mod emit;
 mod encounter;
 mod engage;
 mod feed;
+mod formation;
 mod growth;
 mod interrupted;
 mod investigate;

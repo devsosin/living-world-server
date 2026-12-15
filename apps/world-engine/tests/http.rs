@@ -102,7 +102,8 @@ async fn snapshot_shows_initial_state() {
             "buy_item",
             "sell_item",
             "choose_starting_weapon",
-            "set_tactic"
+            "set_tactic",
+            "set_formation"
         ])
     );
 }
@@ -126,7 +127,8 @@ async fn move_is_accepted_and_goes_on_route() {
             "use_item",
             "discard_item",
             "choose_starting_weapon",
-            "set_tactic"
+            "set_tactic",
+            "set_formation"
         ])
     );
     let snap = snapshot(&app).await;
@@ -142,7 +144,8 @@ async fn move_is_accepted_and_goes_on_route() {
             "use_item",
             "discard_item",
             "choose_starting_weapon",
-            "set_tactic"
+            "set_tactic",
+            "set_formation"
         ])
     );
 }
@@ -416,4 +419,44 @@ async fn undiscovered_items_never_appear_in_the_codex() {
     assert!(!all_ids.contains(&"bloodfang_dagger"));
     let (_, dungeons) = get(&app, "/api/codex/dungeons").await;
     assert!(dungeons["entries"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn set_formation_is_stored_and_shown_in_the_snapshot_and_bad_input_is_invalid_action() {
+    let (app, _) = app();
+    let snap = snapshot(&app).await;
+    assert_eq!(snap["formation"]["grid"]["cols"], 12);
+    assert_eq!(
+        snap["formation"]["grid"]["allowed"]
+            .as_array()
+            .unwrap()
+            .len(),
+        24
+    );
+    assert_eq!(snap["formation"]["cells"], json!([]));
+    let me = snap["character"]["id"].clone();
+    let (status, body) = act(
+        &app,
+        json!({"action_id": "set_formation",
+               "formation": {"cells": [{"unit_id": me, "col": 3, "row": 2}]},
+               "expected_state_version": 1, "idempotency_key": "f1"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body["game_start_seconds"].is_null() && body["game_end_seconds"].is_null());
+    let snap = snapshot(&app).await;
+    assert_eq!(
+        snap["formation"]["cells"],
+        json!([{"unit_id": me, "col": 3, "row": 2}])
+    );
+    let (status, body) = act(
+        &app,
+        json!({"action_id": "set_formation",
+               "formation": {"cells": [{"unit_id": me, "col": 0, "row": 2}]},
+               "expected_state_version": 2, "idempotency_key": "f2"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "INVALID_ACTION");
+    assert_eq!(snapshot(&app).await["state_version"], 2);
 }

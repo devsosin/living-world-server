@@ -112,6 +112,15 @@ pub(super) fn tactic_set(label: &str) -> String {
     format!("부대 전술을 {} 정했다.", attach(label, euro))
 }
 
+/// 진형을 저장했다 (`cells` 0 이면 해제).
+pub(super) fn formation_set(cells: u32) -> String {
+    if cells == 0 {
+        "진형을 해제했다. 전투 위치는 자동 배치로 돌아간다.".to_owned()
+    } else {
+        format!("진형을 정했다. {cells}칸이 전투 시작 위치가 된다.")
+    }
+}
+
 /// 전리품을 가방에 넣었다.
 pub(super) fn item_gained(name: &str, count: u32) -> String {
     format!("{} {count}개를 얻었다.", attach(name, eul_reul))

@@ -19,7 +19,7 @@ use living_world_rules::movement::resting_point;
 use living_world_rules::random::RandomSource;
 use living_world_rules::variant::{TraitEffects, resolve_effects, scaled_xp, variant_stats};
 
-use super::super::{dungeon, effective, outcome, skills};
+use super::super::{dungeon, effective, formation, outcome, skills};
 use super::variants;
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
@@ -140,6 +140,14 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_variants(state, &hostile, &foe_variants, &mut setup);
     add_speeds(state, &hostile, &mut setup);
     setup.terrain = terrain(state);
+    // 진형: 이번에 나가는 아군(플레이어 + 준비된 부대 유닛)의 칸만. 못 나가는 유닛의 칸은 건너뛴다 (D-086).
+    let allied: Vec<EntityId> = setup
+        .participants
+        .iter()
+        .filter(|p| p.side == Side::Allied)
+        .map(|p| p.id)
+        .collect();
+    setup.formation = formation::for_battle(state, &allied);
     Some(setup)
 }
 

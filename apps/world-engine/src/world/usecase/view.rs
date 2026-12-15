@@ -26,6 +26,7 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
         let mut ids = dungeon::available(state, now);
         ids.extend(bag::available(state));
         ids.push(ActionId::SetTactic);
+        ids.push(ActionId::SetFormation);
         return ids;
     }
     let context = ActionContext {
@@ -83,6 +84,8 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     ids.extend(growth::available(state));
     // 전술 프리셋은 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용).
     ids.push(ActionId::SetTactic);
+    // 진형도 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용, design/28).
+    ids.push(ActionId::SetFormation);
     ids
 }
 

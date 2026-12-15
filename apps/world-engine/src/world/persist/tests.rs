@@ -754,6 +754,36 @@ fn a_variant_unit_and_the_contact_survive_a_restart_and_old_saves_read_as_normal
     );
 }
 
+#[test]
+fn a_formation_survives_a_restart_and_old_saves_open_without_one() {
+    use living_world_domain::unit::FormationCell;
+    let mut state = base();
+    state.formation = vec![
+        FormationCell {
+            unit_id: state.character.id,
+            col: 2,
+            row: 3,
+        },
+        FormationCell {
+            unit_id: EntityId(1_000_001),
+            col: 4,
+            row: 6,
+        },
+    ];
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.formation, state.formation);
+    // 진형 필드가 없던 옛 저장본은 진형 없음(자동 배치)으로 그대로 열린다.
+    let mut old = saved;
+    old.state.as_object_mut().unwrap().remove("formation");
+    assert!(
+        restore(base(), &old, Vec::new())
+            .unwrap()
+            .formation
+            .is_empty()
+    );
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 

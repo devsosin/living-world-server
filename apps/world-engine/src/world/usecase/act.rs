@@ -13,8 +13,8 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, bag, contribute, dungeon, encounter, feed, growth, investigate, mode, moves, nearby,
-    recovery, rest, resume, shop, stamina, travel_log, view,
+    army, bag, contribute, dungeon, encounter, feed, formation, growth, investigate, mode, moves,
+    nearby, recovery, rest, resume, shop, stamina, travel_log, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -144,6 +144,7 @@ pub(super) fn apply(
         ActionId::ReleaseUnit => army::release_unit(state, request),
         ActionId::ReplaceUnit => army::replace_unit(state, request),
         ActionId::SetTactic => army::set_tactic(state, request),
+        ActionId::SetFormation => formation::set(state, request),
         other => Err(Rejection::new(
             ErrorCode::InvalidAction,
             format!("아직 지원하지 않는 행동이다: {other:?}"),
@@ -165,12 +166,19 @@ fn commit(
     change: Change,
 ) -> ActionAccepted {
     state.character.position = change.position;
+    let roster_changed = change.roster.is_some();
     if let Some(roster) = change.roster {
         state.army = roster.army;
         state.pending = roster.pending;
     }
     if let Some(tactic) = change.tactic {
         state.tactic = tactic;
+    }
+    if let Some(cells) = change.formation {
+        state.formation = cells;
+    }
+    if roster_changed {
+        formation::prune(state);
     }
     // 이동을 시작하면 쉬던 것이 끊긴다 (회복한 만큼 확정하고 `rest_ended`).
     if matches!(
