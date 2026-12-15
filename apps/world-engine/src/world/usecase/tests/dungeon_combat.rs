@@ -14,9 +14,12 @@ use living_world_rules::encounter::DepthTier;
 
 use super::dungeon::{act, at_entrance, bodies, choose, code, enter, resolved, snap};
 use super::fixture::{Fixture, START, fixture, request};
+use super::monsters::wolf;
+use super::outcome::fight;
 use crate::world::errors::WorldError;
 use crate::world::usecase::dungeon::{after_battle, foes};
 use crate::world::usecase::engage::setup::prepare;
+use crate::world::usecase::outcome::apply;
 use crate::world::usecase::resolve_interrupted;
 
 fn victory(gold: u32, drops: &[&str]) -> BattleResult {
@@ -192,7 +195,6 @@ async fn clearing_the_boss_settles_rewards_starts_the_cooldown_and_summarises_th
         .await
         .unwrap();
     choose(&fx, "room_6", "c6").await.unwrap();
-    let before_exp = fx.store.run(|s| s.character.exp).await.unwrap();
     finish(&fx, victory(20, &["iron_ore"]), 60).await;
     // 확정 보상·경험치·런 종료
     let state = fx
@@ -209,11 +211,11 @@ async fn clearing_the_boss_settles_rewards_starts_the_cooldown_and_summarises_th
             .iter()
             .any(|stack| stack.item.0 == "watcher_bow")
     );
-    assert!(state.0.exp > before_exp);
     let (summary, rewards) = summary_of(&fx, true).await;
     assert_eq!(rewards, vec!["watcher_bow".to_owned()]);
     assert_eq!(summary.rooms_cleared, 5);
-    assert_eq!(summary.exp, 50 + 40 + 60 + 300);
+    // 보스 경험치는 보스 방 전투 보상 총량에 들어가 분배된다: 요약의 경험치는 방마다 받은 몫의 합이다.
+    assert_eq!(summary.exp, 50 + 40 + 60);
     assert_eq!(summary.gold, 5 + 7 + 20);
     let count = |item: &str| {
         summary
@@ -356,4 +358,76 @@ async fn a_restart_during_a_room_battle_finishes_it_into_the_run() {
     // 이기면 방이 해결돼 런이 이어지고, 지면 런이 끝난다 (둘 중 하나는 반드시 반영된다).
     assert!(won != failed, "won={won} failed={failed}");
     assert_eq!(events.1.is_none(), failed);
+}
+
+/// 보스 방 직전까지 간 월드에서 보스 전투를 끝까지 돌려 정산하고 플레이어가 받은 경험치와 늑대의 경험치 이벤트를 돌려준다.
+async fn boss_fight(with_tamed: bool) -> (u64, Vec<u64>, u64) {
+    let fx = fixture();
+    enter_run(&fx).await;
+    finish(&fx, victory(0, &[]), 0).await;
+    choose(&fx, "room_3", "c3").await.unwrap();
+    let mut ignore = request(ActionId::ResolveTrap, None, 0, "t");
+    ignore.choice = Some(TrapChoice::Ignore);
+    act(&fx, ignore).await.unwrap();
+    choose(&fx, "room_4", "c4").await.unwrap();
+    finish(&fx, victory(0, &[]), 0).await;
+    choose(&fx, "room_5", "c5").await.unwrap();
+    act(&fx, request(ActionId::UseRestRoom, None, 0, "r"))
+        .await
+        .unwrap();
+    choose(&fx, "room_6", "c6").await.unwrap();
+    fx.store
+        .run(move |state| {
+            for def in &mut state.catalog.species {
+                def.stats.max_hp = 5;
+            }
+            state.character.exp = 0;
+            state.character.level = 20;
+            state.character.hp = 100_000;
+            if with_tamed {
+                let mut unit = wolf(state);
+                unit.stats.max_hp = 5000;
+                unit.hp = 5000;
+                state.army.try_add(unit).unwrap();
+            }
+            let boss = state.catalog.dungeons[0].reward_table.boss_exp;
+            let report = fight(state, &[]);
+            let base = match &report.end.result {
+                BattleResult::Victory { experience, .. } => u64::from(*experience),
+                other => panic!("보스전에서 이겨야 한다: {other:?}"),
+            };
+            apply(state, &report);
+            let gained: Vec<u64> = state
+                .events
+                .since(living_world_protocol::EventSeq(0))
+                .into_iter()
+                .filter_map(|event| match event.body {
+                    EventBody::UnitXpGained { amount, .. } => Some(amount),
+                    _ => None,
+                })
+                .collect();
+            (state.character.exp, gained, base + boss)
+        })
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn boss_exp_is_split_like_a_normal_battle_with_the_party_multiplier() {
+    use living_world_rules::growth::{monster_xp_share, party_xp_share};
+    let (solo, units, total) = boss_fight(false).await;
+    assert!(units.is_empty());
+    assert_eq!(
+        solo,
+        party_xp_share(total, 1),
+        "혼자는 보스 경험치도 D-055 50% 배수"
+    );
+    let (with_wolf, units, total) = boss_fight(true).await;
+    let expected = party_xp_share(total, 2);
+    assert_eq!(with_wolf, expected, "둘이 나눠 받는다(D-053·D-055)");
+    assert_eq!(
+        units,
+        vec![monster_xp_share(expected)],
+        "포획 몬스터는 플레이어 몫의 50%"
+    );
 }

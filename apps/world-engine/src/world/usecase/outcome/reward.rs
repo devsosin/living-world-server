@@ -6,11 +6,12 @@ use living_world_protocol::{BattleEndInfo, BattleResult, BattleSide};
 use living_world_rules::battle::BattleOutcome;
 use living_world_rules::growth::party_xp_share;
 
-use super::super::loot;
+use super::super::{dungeon, loot};
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
 /// 장부에 없는 전투의 보상만 지급하고 플레이어가 받은 경험치를 돌려준다(이미 지급했으면 `None`). 같은 전투를 다시 반영해도 두 번 주지 않는다.
+/// 던전 보스 방이면 보스 경험치(`boss_exp`)를 총량에 더해 같은 분할을 탄다(D-053·D-055, 포획 몬스터 몫 50%·레벨 상한은 `monsters::settle`).
 /// 경험치는 총량에 파티 규모 배수(D-055)를 곱해 출전자(플레이어와 출전한 포획 몬스터, D-053)에게 균등 분할하고 플레이어 몫만 준다. 골드·드롭은 쓰러뜨린 적 전부의 합이다.
 /// 드롭은 한 번의 상태 변경(같은 `state_version`)으로 가방·보류에 나뉘어 들어간다.
 pub(super) fn claim(
@@ -19,7 +20,8 @@ pub(super) fn claim(
     outcome: &BattleOutcome,
 ) -> Option<u64> {
     let reward = state.rewards.claim(report.state.battle_id, outcome)?;
-    let experience = party_xp_share(u64::from(reward.experience), sharers(state, &report.end));
+    let total = u64::from(reward.experience) + dungeon::boss_exp(state);
+    let experience = party_xp_share(total, sharers(state, &report.end));
     state.character.gain_exp(experience);
     state.character.gold = state.character.gold.saturating_add(reward.gold);
     loot::settle_battle_drops(state, &stacks(reward.drops));
@@ -34,7 +36,8 @@ pub(in crate::world::usecase) fn player_share(
     let BattleResult::Victory { experience, .. } = &end.result else {
         return None;
     };
-    Some(party_xp_share(u64::from(*experience), sharers(state, end)))
+    let total = u64::from(*experience) + dungeon::boss_exp(state);
+    Some(party_xp_share(total, sharers(state, end)))
 }
 
 /// 경험치를 나눠 받는 출전자 수: 플레이어 1 + 이탈하지 않은 포획 몬스터 아군 (쓰러진 몫은 남은 이에게 가지 않는다).
