@@ -9,7 +9,8 @@ pub use constants::{
     XP_PERCENT,
 };
 pub use effect::{
-    capture_percent, describe, effect_value, scaled, scaled_xp, variant_stats, xp_percent,
+    TraitEffects, capture_percent, describe, effect_value, resolve_effects, scaled, scaled_xp,
+    variant_stats, xp_percent,
 };
 pub use roll::{hash, roll_rarity, roll_stat_rolls, roll_variant};
 

@@ -12,6 +12,7 @@ use super::loadout::SkillLoadout;
 use super::look::UnitLook;
 use super::skills::Ability;
 use crate::capture::TameProfile;
+use crate::variant::TraitEffects;
 
 /// 전투 시작 후 지난 틱 번호 (첫 틱은 1).
 pub type Tick = u32;
@@ -74,6 +75,8 @@ pub struct BattleSetup {
     pub unit_speeds: Vec<(EntityId, u32)>,
     /// 유닛별 개체 변이 (적 몬스터·포획 몬스터 아군, 없으면 비어 있다). 효과는 `unit_traits` 가 따로 싣는다.
     pub unit_variants: Vec<(EntityId, Variant)>,
+    /// 유닛별 특성 전투 효과 (`resolve_effects`). 없는 유닛은 효과가 없다.
+    pub unit_traits: Vec<(EntityId, TraitEffects)>,
     /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
     pub terrain: Option<BattleTerrain>,
 }
@@ -96,6 +99,7 @@ impl BattleSetup {
             unit_levels: Vec::new(),
             unit_speeds: Vec::new(),
             unit_variants: Vec::new(),
+            unit_traits: Vec::new(),
             terrain: None,
         }
     }

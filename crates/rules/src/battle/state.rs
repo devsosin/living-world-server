@@ -24,6 +24,7 @@ use super::skills::Cooldowns;
 use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
 use crate::capture::{TameProfile, TamedMonster};
 use crate::random::SeededRandom;
+use crate::variant::TraitEffects;
 
 /// 한 줄에 놓는 최대 인원. 9명부터는 첫 유닛이 도주 구역(경계 3 이내)에 든다 (32 ÷ 10 < 3.2 아래로).
 const ROWS_PER_COLUMN: usize = 8;
@@ -81,6 +82,8 @@ pub struct Combatant {
     pub speed_percent: u32,
     /// 개체 변이 (D-045). 적 몬스터와 포획 몬스터 아군에게 있고 일반 개체(옛 입력)는 `None`.
     pub variant: Option<Variant>,
+    /// 개체 특성의 전투 효과 (`resolve_effects` 결과). 특성이 없으면 모두 0.
+    pub traits: TraitEffects,
     /// 돌진으로 달려든 뒤 아직 치지 않았다면 다음 일반 공격이 강화된다.
     pub charge_primed: bool,
     pub withdrawn_at: Option<Tick>,
@@ -225,6 +228,7 @@ struct PerUnit<'a> {
     unit_levels: &'a [(EntityId, u32)],
     unit_speeds: &'a [(EntityId, u32)],
     unit_variants: &'a [(EntityId, Variant)],
+    unit_traits: &'a [(EntityId, TraitEffects)],
 }
 
 /// 참가자를 검증하고 진영별 시작 위치에 놓아 전투를 시작한다.
@@ -240,6 +244,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_levels: &setup.unit_levels,
             unit_speeds: &setup.unit_speeds,
             unit_variants: &setup.unit_variants,
+            unit_traits: &setup.unit_traits,
         },
     );
     Ok(BattleState {
@@ -291,6 +296,7 @@ fn place(
         unit_levels,
         unit_speeds,
         unit_variants,
+        unit_traits,
     } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
@@ -349,6 +355,10 @@ fn place(
                     .iter()
                     .find(|(id, _)| *id == p.id)
                     .map(|(_, variant)| variant.clone()),
+                traits: unit_traits
+                    .iter()
+                    .find(|(id, _)| *id == p.id)
+                    .map_or_else(TraitEffects::default, |(_, effects)| *effects),
                 level: unit_levels
                     .iter()
                     .find(|(id, _)| *id == p.id)

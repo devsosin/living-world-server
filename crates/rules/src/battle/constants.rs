@@ -1,7 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-pub const RULE_VERSION: u32 = 12;
+pub const RULE_VERSION: u32 = 13;
 
 /// 초당 틱 수 (200ms).
 pub const TICKS_PER_SECOND: u32 = 5;
@@ -109,3 +109,8 @@ pub const MASTERY_RANGE_BONUS: f64 = 0.25;
 
 /// 적이 쓰는 방패 방어의 방어 가산 (D-081, 가설). 플레이어(`GUARD_DEFENSE_BONUS`)보다 작다: 무리 전체가 쓰면 전투가 너무 늘어진다.
 pub const ENEMY_GUARD_DEFENSE_BONUS: u32 = 3;
+
+/// 치명타 피해 배율 (%). 치명타 확률은 개체 특성(`TraitEffects::crit_points`)만 올리고 기본은 0 이다 (V2-A).
+pub const CRITICAL_DAMAGE_PERCENT: u64 = 150;
+/// 재사용 대기 감소 상한 (%): 특성을 아무리 쌓아도 이 값을 넘지 않는다.
+pub const MAX_COOLDOWN_CUT_PERCENT: u32 = 80;

@@ -18,6 +18,8 @@ pub enum BattleEvent {
         target: EntityId,
         hit: bool,
         damage: u32,
+        /// 치명타였는가 (개체 특성 `crit_chance`).
+        critical: bool,
         target_hp: u32,
     },
     /// 유닛이 쓰러졌다.
