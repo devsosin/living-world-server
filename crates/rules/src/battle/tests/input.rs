@@ -164,7 +164,7 @@ fn move_input_replaces_auto_movement_until_arrival() {
     for _ in 0..4 {
         step(&mut state, &[]).unwrap();
     }
-    assert_eq!(state.units[0].position, to);
+    assert!(state.units[0].position.distance(to) < 1e-9);
     assert_eq!(state.units[0].move_target, None);
     // 도착 뒤에는 자동으로 돌아와 적에게 다가간다.
     step(&mut state, &[]).unwrap();

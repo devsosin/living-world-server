@@ -5,7 +5,7 @@
   "kind": "battle_started",
   "payload": {
     "battle_id": 7,
-    "map": { "width": 24.0, "height": 16.0 },
+    "map": { "width": 48.0, "height": 32.0 },
     "tick_ms": 200,
     "max_ticks": 150,
     "units": [
