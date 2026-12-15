@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use super::errors::WorldError;
 use super::types::StaticWorld;
-use crate::character::level_for_exp;
+use crate::character::{ClassKind, ClassRequirement, Job, class_def, level_for_exp};
 use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
 use crate::item::{Item, ItemKind, ItemRarity};
 use crate::map::LocationKind;
@@ -19,6 +19,7 @@ impl StaticWorld {
     pub fn validate(&self) -> Result<(), WorldError> {
         self.map.validate(&self.start_location)?;
         self.validate_catalogs()?;
+        self.validate_classes()?;
         self.validate_references()?;
         self.validate_shops()?;
         self.validate_politics()?;
@@ -36,6 +37,47 @@ impl StaticWorld {
         self.items.iter().try_for_each(Item::validate)?;
         ensure_unique("드롭 테이블", self.drop_tables.iter().map(|t| &t.species.0))?;
         Ok(())
+    }
+
+    /// 직업 정의: ID 중복·모험가 정의·없는 스킬 참조·0 단계 숙련 요건을 막는다.
+    /// 정의가 있으면 모험가 외 모든 직업이 빠짐없이 있어야 한다 (시작 실패로 시드 누락을 알린다).
+    fn validate_classes(&self) -> Result<(), WorldError> {
+        let ids: Vec<String> = self
+            .classes
+            .iter()
+            .map(|def| format!("{:?}", def.id))
+            .collect();
+        ensure_unique("직업", ids.iter())?;
+        for def in &self.classes {
+            if def.id == Job::Adventurer || def.kind == ClassKind::Basic && !def.id.is_basic() {
+                return Err(WorldError::InvalidClass(format!("{:?}", def.id)));
+            }
+            if let Some(skill) = &def.grants_skill {
+                self.require_skill(skill)?;
+            }
+            for requirement in &def.requirements {
+                match requirement {
+                    ClassRequirement::WeaponProficiency { level, .. } if *level == 0 => {
+                        return Err(WorldError::InvalidClass(format!("{:?}: 단계 0", def.id)));
+                    }
+                    ClassRequirement::WeaponProficiency { .. } => {}
+                    ClassRequirement::SkillDiscovered { skill } => self.require_skill(skill)?,
+                }
+            }
+        }
+        let missing = [
+            Job::Warrior,
+            Job::Mage,
+            Job::Scout,
+            Job::Ranger,
+            Job::Merchant,
+        ]
+        .into_iter()
+        .find(|job| !self.classes.is_empty() && class_def(&self.classes, *job).is_none());
+        match missing {
+            Some(job) => Err(WorldError::InvalidClass(format!("{job:?}: 정의 없음"))),
+            None => Ok(()),
+        }
     }
 
     fn validate_references(&self) -> Result<(), WorldError> {

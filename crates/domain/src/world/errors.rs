@@ -40,6 +40,8 @@ pub enum WorldError {
     InvalidRoamer(&'static str),
     #[error("드롭 테이블이 올바르지 않다: {0}")]
     InvalidDrops(String),
+    #[error("직업 정의가 올바르지 않다: {0}")]
+    InvalidClass(String),
     #[error("상점 데이터가 올바르지 않다: {0}")]
     InvalidShop(String),
     #[error("던전·숨은 장소가 올바르지 않다: {0}")]

@@ -4,12 +4,12 @@ use serde::{Deserialize, Serialize};
 
 use super::dungeon::{Dungeon, HiddenLocation};
 use super::trail::Trail;
-use crate::character::{Character, Skill};
+use crate::character::{Character, ClassDef, Skill};
 use crate::faction::Faction;
 use crate::ids::LocationId;
 use crate::item::{DropTable, Item, Shop};
 use crate::map::GameMap;
-use crate::monster::{EncounterTable, MonsterSpecies};
+use crate::monster::{EncounterTable, MonsterSpecies, VariantTitleDef, VariantTraitDef};
 use crate::roamer::Roamer;
 use crate::territory::Territory;
 use crate::time::GameTime;
@@ -45,6 +45,15 @@ pub struct StaticWorld {
     /// 던전 정의 (D-030). 옛 데이터에는 없다.
     #[serde(default)]
     pub dungeons: Vec<Dungeon>,
+    /// 직업 정의와 선택 요건 (design/27, 유형별 행). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub classes: Vec<ClassDef>,
+    /// 개체 변이 칭호 (D-045, 표 모양만). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub variant_titles: Vec<VariantTitleDef>,
+    /// 개체 변이 특성 (D-045, 표 모양만). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub variant_traits: Vec<VariantTraitDef>,
     /// 세력 (식량·병력·외교, D-008).
     pub factions: Vec<Faction>,
     /// 지역별 초기 통제 상태. 지역마다 정확히 하나.

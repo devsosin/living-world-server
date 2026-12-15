@@ -1,6 +1,6 @@
 //! 월드 규칙이 읽는 정적 목록: 몬스터 종과 조우 테이블.
 
-use living_world_domain::character::Skill;
+use living_world_domain::character::{ClassDef, Skill};
 use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
 use living_world_domain::item::{DropTable, Item, Shop};
 use living_world_domain::monster::{EncounterTable, MonsterSpecies};
@@ -24,6 +24,8 @@ pub struct Catalog {
     /// 숨은 장소와 던전 (design/22).
     pub hidden_locations: Vec<HiddenLocation>,
     pub dungeons: Vec<Dungeon>,
+    /// 직업 정의와 선택 요건 (design/27, 유형별 행).
+    pub classes: Vec<ClassDef>,
 }
 
 impl Catalog {

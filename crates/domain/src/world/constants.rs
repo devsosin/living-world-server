@@ -37,6 +37,21 @@ pub const CATALOG_TABLES: &[CatalogTable] = &[
         "id",
         include_str!("../../../../catalog/seed/dungeons.json"),
     ),
+    table(
+        "classes",
+        "id",
+        include_str!("../../../../catalog/seed/classes.json"),
+    ),
+    table(
+        "variant_titles",
+        "id",
+        include_str!("../../../../catalog/seed/variant_titles.json"),
+    ),
+    table(
+        "variant_traits",
+        "id",
+        include_str!("../../../../catalog/seed/variant_traits.json"),
+    ),
 ];
 
 const fn table(name: &'static str, id_key: &'static str, seed: &'static str) -> CatalogTable {
