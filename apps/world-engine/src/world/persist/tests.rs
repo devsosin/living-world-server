@@ -48,6 +48,13 @@ fn changed() -> WorldState {
     state
 }
 
+/// 옛 저장본(`map_revision` 없음)으로 만든다.
+fn legacy(state: &WorldState) -> living_world_storage::PersistedWorld {
+    let mut saved = capture(state, NOW).unwrap();
+    saved.state.as_object_mut().unwrap().remove("map_revision");
+    saved
+}
+
 #[test]
 fn capture_then_restore_gives_the_same_mutable_state() {
     let state = changed();
@@ -170,6 +177,7 @@ fn a_phase1_save_restores_its_skills_as_discovered() {
         restored.character.skill_progress
     );
 }
+
 #[test]
 fn pending_loot_survives_a_restart_and_old_saves_load_without_it() {
     use living_world_domain::ids::ItemId;
@@ -590,6 +598,72 @@ fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark()
     let after = |seconds| vitals_after(base, rest.place.permille(), seconds).hp;
     assert_eq!(after(600), 15);
     assert_eq!(after(1_200), 30);
+}
+
+#[test]
+fn a_save_standing_at_the_old_orc_camp_stays_put_as_a_point_after_the_map_move() {
+    use living_world_domain::ids::LocationId;
+    use living_world_domain::map::MapPoint;
+    use living_world_domain::time::Position;
+    let mut state = base();
+    state.character.position = Position::AtNode {
+        location: LocationId::new("redfang_camp"),
+    };
+    let restored = restore(base(), &legacy(&state), Vec::new()).unwrap();
+    assert_eq!(
+        restored.character.position,
+        Position::AtPoint {
+            point: MapPoint { x: 34.0, y: 52.0 }
+        }
+    );
+    // 새 지도에서 야영지는 북쪽 구릉이다.
+    let camp = restored
+        .map
+        .locations
+        .iter()
+        .find(|l| l.id.0 == "redfang_camp")
+        .unwrap();
+    assert_eq!((camp.point.x, camp.point.y), (62.0, 18.0));
+}
+
+#[test]
+fn a_save_on_a_moved_route_returns_to_the_leg_start_and_drops_the_stale_travel() {
+    use living_world_domain::ids::{LocationId, RouteId};
+    use living_world_domain::map::MapPoint;
+    use living_world_domain::time::Position;
+    let mut state = base();
+    state.character.position = Position::StoppedOnRoute {
+        route: RouteId::new("gorge_redfang_camp"),
+        from: LocationId::new("gray_gorge"),
+        to: LocationId::new("redfang_camp"),
+        traveled_seconds: 600,
+    };
+    let restored = restore(base(), &legacy(&state), Vec::new()).unwrap();
+    assert_eq!(
+        restored.character.position,
+        Position::AtPoint {
+            point: MapPoint { x: 32.0, y: 55.0 }
+        }
+    );
+    assert!(restored.travel.is_none() && restored.resume.is_none());
+}
+
+#[test]
+fn a_current_save_at_the_moved_places_is_not_relocated_and_other_positions_are_untouched() {
+    use living_world_domain::ids::LocationId;
+    use living_world_domain::time::Position;
+    let mut state = base();
+    state.character.position = Position::AtNode {
+        location: LocationId::new("gray_gorge"),
+    };
+    let restored = restore(base(), &capture(&state, NOW).unwrap(), Vec::new()).unwrap();
+    assert_eq!(restored.character.position, state.character.position);
+    let mut gate = base();
+    gate.character.position = Position::AtNode {
+        location: LocationId::new("gate"),
+    };
+    let restored = restore(base(), &legacy(&gate), Vec::new()).unwrap();
+    assert_eq!(restored.character.position, gate.character.position);
 }
 
 mod catch_up_plan {

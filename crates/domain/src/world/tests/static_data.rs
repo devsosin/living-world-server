@@ -47,7 +47,7 @@ fn start_time_is_year_3_day_12_morning() {
 }
 
 #[test]
-fn map_is_phase1_sized_with_every_location_10_to_20_km_from_the_start() {
+fn map_is_phase1_sized_with_every_location_10_to_20_km_from_the_start_except_the_orc_land() {
     let world = world();
     assert!(world.map.regions.len() == 5);
     assert!((9..=11).contains(&world.map.locations.len()));
@@ -59,8 +59,14 @@ fn map_is_phase1_sized_with_every_location_10_to_20_km_from_the_start() {
         .filter(|l| l.id != world.start_location)
     {
         let km = start.distance(location.point);
+        // 오크 영토(`gray_borderlands`)는 정착지에서 멀리 둔다 (D-075): 시작에서 30 km 이상.
+        let range = if location.region.0 == "gray_borderlands" {
+            30.0..=100.0
+        } else {
+            10.0..=20.0
+        };
         assert!(
-            (10.0..=20.0).contains(&km),
+            range.contains(&km),
             "{} 는 시작에서 {km:.1} km",
             location.id.0
         );
