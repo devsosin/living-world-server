@@ -17,6 +17,9 @@ pub struct UnitGrowth {
     /// 해금한 고유 스킬 ID.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<String>,
+    /// 마지막으로 수동 급식(`feed_unit`)을 한 게임 날짜 (`게임 초 ÷ 86400`). 하루 한 번 제한에 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fed_day: Option<u64>,
 }
 
 impl UnitGrowth {
@@ -27,6 +30,7 @@ impl UnitGrowth {
             xp: Some(0),
             bond: Some(super::constants::DEFAULT_BOND),
             skills: Vec::new(),
+            fed_day: None,
         }
     }
 

@@ -8,7 +8,7 @@ use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, avail
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
-use super::{bag, growth, investigate, nearby, rest, resume, shop};
+use super::{bag, feed, growth, investigate, nearby, rest, resume, shop};
 use crate::world::faction;
 use crate::world::types::WorldState;
 
@@ -65,6 +65,10 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     // 흔적: 조사할 수 있는 흔적이 보일 때.
     if investigate::available(state, now) {
         ids.push(ActionId::InvestigateSign);
+    }
+    // 급식: 오늘 먹일 수 있는 포획 몬스터가 있고 식량이 있을 때.
+    if feed::available(state, now) {
+        ids.push(ActionId::FeedUnit);
     }
     // 시작 무기·직업 선택·전직: 후보가 있을 때만.
     ids.extend(growth::available(state));
