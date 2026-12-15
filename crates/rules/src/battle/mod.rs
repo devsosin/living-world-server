@@ -24,6 +24,7 @@ mod state;
 mod step;
 mod tame;
 mod types;
+mod unit_skill;
 mod withdraw;
 
 pub use attack::{damage, hit_chance};

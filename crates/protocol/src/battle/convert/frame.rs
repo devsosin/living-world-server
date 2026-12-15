@@ -8,6 +8,24 @@ use super::super::frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitStat
 const POSITION_SCALE: f64 = 100.0;
 
 impl FrameEvent {
+    /// `from_rules` 와 같지만 포획 몬스터의 고유 스킬 발동은 틱을 담은 `unit_skill_used` 로 바꾼다.
+    pub fn from_rules_at(event: &rules::BattleEvent, tick: u32) -> FrameEvent {
+        match *event {
+            rules::BattleEvent::SkillUsed {
+                unit,
+                skill,
+                target,
+                ..
+            } if skill.is_unit_skill() => FrameEvent::UnitSkillUsed {
+                unit,
+                skill: skill.id().to_owned(),
+                target,
+                tick,
+            },
+            _ => FrameEvent::from_rules(event),
+        }
+    }
+
     /// 프레임에 실을 이벤트.
     pub fn from_rules(event: &rules::BattleEvent) -> FrameEvent {
         match *event {
@@ -65,7 +83,11 @@ impl BattleFrame {
                     rules::BattleEvent::Attacked { attacker, .. } if !wanted_cast => {
                         Some(*attacker)
                     }
-                    rules::BattleEvent::SkillUsed { unit, .. } if wanted_cast => Some(*unit),
+                    rules::BattleEvent::SkillUsed { unit, skill, .. }
+                        if wanted_cast && !skill.is_unit_skill() =>
+                    {
+                        Some(*unit)
+                    }
                     _ => None,
                 })
                 .collect()
@@ -100,7 +122,11 @@ impl BattleFrame {
             battle_id: battle_id.into(),
             tick: result.tick,
             units,
-            events: result.events.iter().map(FrameEvent::from_rules).collect(),
+            events: result
+                .events
+                .iter()
+                .map(|event| FrameEvent::from_rules_at(event, result.tick))
+                .collect(),
             available_actions: Vec::new(),
         }
     }

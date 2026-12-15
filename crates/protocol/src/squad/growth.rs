@@ -3,6 +3,7 @@
 //! 전투 종료 이벤트 순서: 승리 정산 → `unit_xp_gained` → `unit_level_up` → `unit_skill_unlocked` → `bond_changed`.
 //! 같은 전투 ID 의 정산은 한 번이다. 몬스터 스킬 발동은 이벤트가 아니라 전투 프레임 이벤트 `unit_skill_used` 다.
 
+use living_world_domain::unit::UnitSkillDef as DomainSkillDef;
 use serde::{Deserialize, Serialize};
 
 /// `bond_changed.reason`.
@@ -39,6 +40,23 @@ pub struct UnitSkillDef {
     pub kind: UnitSkillKind,
     pub unlock_level: u32,
     pub description: String,
+}
+
+impl From<&DomainSkillDef> for UnitSkillDef {
+    fn from(def: &DomainSkillDef) -> UnitSkillDef {
+        UnitSkillDef {
+            id: def.id.to_owned(),
+            species: def.species.to_owned(),
+            name: def.name.to_owned(),
+            kind: if def.active {
+                UnitSkillKind::Active
+            } else {
+                UnitSkillKind::Passive
+            },
+            unlock_level: def.unlock_level,
+            description: def.description.to_owned(),
+        }
+    }
 }
 
 /// 전투 유닛 정보의 스킬 한 줄. 쿨다운이 돌고 있으면 남은 틱.

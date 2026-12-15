@@ -5,6 +5,7 @@ mod constants;
 mod errors;
 mod growth;
 mod pending;
+mod skill;
 mod tactic;
 mod types;
 
@@ -13,6 +14,7 @@ pub use constants::{DEFAULT_BOND, PENDING_LIMIT};
 pub use errors::ArmyError;
 pub use growth::UnitGrowth;
 pub use pending::PendingTamed;
+pub use skill::{UNIT_SKILLS, UnitSkillDef, unit_skill_of, unlocked_skill_ids};
 pub use tactic::Tactic;
 pub use types::{Unit, UnitKind, UnitStatus};
 

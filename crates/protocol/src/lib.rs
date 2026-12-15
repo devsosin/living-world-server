@@ -64,7 +64,10 @@ pub use snapshot::{
     NearbyTier, NearbyView, Snapshot, Trend, WorldClock,
 };
 pub use snapshot::{Catalog, CharacterView};
-pub use squad::{ArmyView, DEFAULT_MORALE, MoraleReason, UnitView, UpkeepPreview, UpkeepShortfall};
+pub use squad::{
+    ArmyView, BondReason, DEFAULT_MORALE, MoraleReason, UnitSkillDef, UnitSkillKind,
+    UnitSkillState, UnitView, UpkeepPreview, UpkeepShortfall,
+};
 pub use trade::{
     BulkFilter, MercenaryCandidate, SHOP_SELL_RATE_DEFAULT, ShopStock, ShopView, TavernView,
     TradeKind,

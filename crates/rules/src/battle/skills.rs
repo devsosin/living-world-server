@@ -6,10 +6,11 @@ use living_world_domain::stats::Stats;
 use super::config::BattleConfig;
 use super::constants::{
     AIMED_SHOT_COOLDOWN_TICKS, AIMED_SHOT_MP_COST, AIMED_SHOT_POWER_PERCENT, AIMED_SHOT_RANGE,
-    FIREBALL_COOLDOWN_TICKS, FIREBALL_MP_COST, FIREBALL_POWER_PERCENT, GUARD_COOLDOWN_TICKS,
-    GUARD_DEFENSE_BONUS, MASTERY_POWER_PERCENT, MASTERY_RANGE_BONUS, MIN_DAMAGE,
-    POWER_STRIKE_COOLDOWN_TICKS, POWER_STRIKE_MP_COST, POWER_STRIKE_POWER_PERCENT,
-    TAME_COOLDOWN_TICKS,
+    CHARGE_COOLDOWN_TICKS, CHARGE_POWER_PERCENT, CHARGE_TRIGGER_RANGE, FIREBALL_COOLDOWN_TICKS,
+    FIREBALL_MP_COST, FIREBALL_POWER_PERCENT, GUARD_COOLDOWN_TICKS, GUARD_DEFENSE_BONUS,
+    MASTERY_POWER_PERCENT, MASTERY_RANGE_BONUS, MIN_DAMAGE, PACK_HUNT_COOLDOWN_TICKS,
+    PACK_HUNT_POWER_PERCENT, POWER_STRIKE_COOLDOWN_TICKS, POWER_STRIKE_MP_COST,
+    POWER_STRIKE_POWER_PERCENT, TAME_COOLDOWN_TICKS,
 };
 
 /// 재사용 대기가 있는 전투 능력. 일반 공격은 간격(`attack_interval_ticks`)으로 따로 센다.
@@ -23,15 +24,21 @@ pub enum Ability {
     PowerStrike,
     /// 조준 사격: 먼 거리의 일격 (활 계열에서 발견).
     AimedShot,
+    /// 늑대의 고유 스킬 무리 사냥 (자동 발동, 플레이어 입력으로는 쓸 수 없다).
+    PackHunt,
+    /// 숲멧돼지의 고유 스킬 돌진 (자동 발동).
+    Charge,
 }
 
 impl Ability {
-    pub const ALL: [Ability; 5] = [
+    pub const ALL: [Ability; 7] = [
         Ability::Fireball,
         Ability::Guard,
         Ability::Tame,
         Ability::PowerStrike,
         Ability::AimedShot,
+        Ability::PackHunt,
+        Ability::Charge,
     ];
 
     /// 프레임과 입력에 쓰는 문자열 ID.
@@ -42,6 +49,8 @@ impl Ability {
             Ability::Tame => "tame",
             Ability::PowerStrike => "power_strike",
             Ability::AimedShot => "aimed_shot",
+            Ability::PackHunt => "pack_hunt",
+            Ability::Charge => "charge",
         }
     }
 
@@ -49,8 +58,21 @@ impl Ability {
     pub fn parse_skill(id: &str) -> Option<Ability> {
         Ability::ALL
             .into_iter()
-            .filter(|ability| *ability != Ability::Tame)
+            .filter(|ability| *ability != Ability::Tame && !ability.is_unit_skill())
             .find(|a| a.id() == id)
+    }
+
+    /// 종별 고유 스킬 ID(`pack_hunt`·`charge`)로 능력을 찾는다.
+    pub fn parse_unit_skill(id: &str) -> Option<Ability> {
+        Ability::ALL
+            .into_iter()
+            .filter(|ability| ability.is_unit_skill())
+            .find(|a| a.id() == id)
+    }
+
+    /// 포획 몬스터의 자동 발동 고유 스킬인가.
+    pub fn is_unit_skill(self) -> bool {
+        matches!(self, Ability::PackHunt | Ability::Charge)
     }
 
     /// 피해를 주는 스킬(대상이 적 한 명)인가.
@@ -96,6 +118,16 @@ impl Ability {
                 cooldown_ticks: AIMED_SHOT_COOLDOWN_TICKS,
                 range: Some(AIMED_SHOT_RANGE + range_bonus),
             },
+            Ability::PackHunt => AbilitySpec {
+                mp_cost: 0,
+                cooldown_ticks: PACK_HUNT_COOLDOWN_TICKS,
+                range: Some(config.melee_range),
+            },
+            Ability::Charge => AbilitySpec {
+                mp_cost: 0,
+                cooldown_ticks: CHARGE_COOLDOWN_TICKS,
+                range: Some(CHARGE_TRIGGER_RANGE),
+            },
         }
     }
 
@@ -105,6 +137,8 @@ impl Ability {
             Ability::Fireball => FIREBALL_POWER_PERCENT,
             Ability::PowerStrike => POWER_STRIKE_POWER_PERCENT,
             Ability::AimedShot => AIMED_SHOT_POWER_PERCENT,
+            Ability::PackHunt => PACK_HUNT_POWER_PERCENT,
+            Ability::Charge => CHARGE_POWER_PERCENT,
             Ability::Guard | Ability::Tame => 0,
         };
         base + u64::from(mastery.clamp(1, 5) - 1) * MASTERY_POWER_PERCENT

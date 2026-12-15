@@ -66,6 +66,10 @@ pub struct Combatant {
     pub morale: f64,
     /// 도주 중인지. 한 번 시작하면 가장자리로 이동하고 공격하지 않으며 표적은 된다.
     pub fleeing: bool,
+    /// 해금한 고유 스킬(자동 발동, design/26). 포획 몬스터 아군에게만 있다.
+    pub unit_skills: Vec<Ability>,
+    /// 돌진으로 달려든 뒤 아직 치지 않았다면 다음 일반 공격이 강화된다.
+    pub charge_primed: bool,
     pub withdrawn_at: Option<Tick>,
 }
 
@@ -197,6 +201,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         setup.participants,
         setup.loadout,
         &setup.looks,
+        &setup.unit_skills,
     );
     Ok(BattleState {
         battle_id: setup.battle_id,
@@ -238,6 +243,7 @@ fn place(
     participants: Vec<BattleParticipant>,
     loadout: Option<SkillLoadout>,
     looks: &[(EntityId, UnitLook)],
+    unit_skills: &[(EntityId, Vec<Ability>)],
 ) -> Vec<Combatant> {
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
@@ -285,6 +291,12 @@ fn place(
                 withdrawn_at: None,
                 morale: MORALE_MAX,
                 fleeing: false,
+                unit_skills: unit_skills
+                    .iter()
+                    .find(|(id, _)| *id == p.id)
+                    .map(|(_, skills)| skills.clone())
+                    .unwrap_or_default(),
+                charge_primed: false,
             }
         })
         .collect()

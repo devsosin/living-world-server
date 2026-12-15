@@ -12,6 +12,7 @@ use super::policy::{Action, decide};
 use super::record::{record_damage, unit_records};
 use super::state::BattleState;
 use super::types::Tick;
+use super::unit_skill;
 use super::withdraw::check_withdrawal;
 use crate::random::RandomSource;
 
@@ -71,22 +72,38 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
     unit.guard_ticks = unit.guard_ticks.saturating_sub(1);
     unit.cooldowns.tick_down();
     roll_flee(state, index);
-    match direct::decide(state, index).unwrap_or_else(|| decide(state, index)) {
+    let action = match direct::decide(state, index) {
+        Some(action) => action,
+        None => unit_skill::charge(state, index, events).unwrap_or_else(|| decide(state, index)),
+    };
+    match action {
         Action::Idle => {}
         Action::Move(to) => {
             state.units[index].position = to;
             direct::arrive(state, index);
         }
-        Action::Attack(target) => attack(state, index, target, events),
+        Action::Attack(target) => {
+            let power = unit_skill::attack_power(state, index, target, events);
+            attack(state, index, target, power, events);
+        }
     }
     check_withdrawal(state, index, events);
 }
 
-fn attack(state: &mut BattleState, index: usize, target: usize, events: &mut Vec<BattleEvent>) {
-    let (attacker_stats, defender_stats) = (
+/// 일반 공격. `power_percent` 는 공격력 대비 % (보통 100, 고유 스킬이 올린다).
+fn attack(
+    state: &mut BattleState,
+    index: usize,
+    target: usize,
+    power_percent: u64,
+    events: &mut Vec<BattleEvent>,
+) {
+    let (mut attacker_stats, defender_stats) = (
         state.units[index].stats,
         state.units[target].effective_stats(),
     );
+    attacker_stats.attack =
+        u32::try_from(u64::from(attacker_stats.attack) * power_percent / 100).unwrap_or(u32::MAX);
     let chance = hit_chance(
         state.config.base_hit_chance,
         &attacker_stats,

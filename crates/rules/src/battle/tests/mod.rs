@@ -8,4 +8,5 @@ mod loadout;
 mod policy;
 mod skills;
 mod tame;
+mod unit_skills;
 mod withdraw;
