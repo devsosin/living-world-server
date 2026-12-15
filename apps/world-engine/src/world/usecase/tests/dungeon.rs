@@ -1,11 +1,11 @@
 //! 던전 런 (design/22, SRV-97): 입장 조건, 방 진행(보물·함정·휴식), 런 중 잠금, 포기, 같은 시드 같은 결과.
 
 use living_world_domain::ids::{LocationId, RoomId};
-use living_world_domain::map::MapPoint;
 use living_world_domain::time::Position;
 use living_world_protocol::{
     ActionId, ActionRequest, ErrorCode, EventBody, EventSeq, RoomKind, RoomResult, TrapChoice,
 };
+use living_world_rules::dungeon::resolve_room;
 
 use super::fixture::{Fixture, fixture, request};
 use crate::world::errors::WorldError;
@@ -65,7 +65,7 @@ async fn win_room(fx: &Fixture) {
     fx.store
         .run(|state| {
             let dungeon = state.catalog.dungeons[0].clone();
-            living_world_rules::dungeon::resolve_room(&mut state.character, &dungeon).unwrap();
+            resolve_room(&mut state.character, &dungeon).unwrap();
         })
         .await
         .unwrap();
