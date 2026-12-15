@@ -12,7 +12,8 @@ pub use bearing::Bearing;
 pub use errors::MapError;
 pub use graph::GameMap;
 pub use terrain::{
-    CellRect, MAP_SIZE, MAX_GRID_SIZE, Terrain, TerrainGrid, TerrainRect, TerrainSpec,
+    BattleTerrain, CellRect, MAP_SIZE, MAX_GRID_SIZE, Terrain, TerrainGrid, TerrainRect,
+    TerrainSpec,
 };
 pub use types::{Location, LocationKind, MapPoint, Region, Route};
 

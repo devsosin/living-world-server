@@ -27,6 +27,24 @@ impl Terrain {
     ];
 }
 
+/// 전투 배경 종류: 클라이언트가 고르는 전투 배경 8장의 키 (`setting.terrain`).
+/// 지형(`Terrain`)에 장소 종류·던전 여부를 더한 표시용 값이라 전투 규칙에는 영향이 없다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BattleTerrain {
+    Plain,
+    Forest,
+    Hills,
+    Mountains,
+    Swamp,
+    /// 물에 인접한 땅.
+    Waterside,
+    /// 교역로 장소 근처.
+    TradeRoad,
+    /// 던전 방.
+    Dungeon,
+}
+
 /// 칸 인덱스 닫힌 구간 사각형: `x`·`y` 는 `[처음, 끝]` 칸 (양 끝 포함).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CellRect {

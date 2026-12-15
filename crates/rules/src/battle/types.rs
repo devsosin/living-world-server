@@ -2,6 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::ItemId;
+use living_world_domain::map::BattleTerrain;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 
@@ -70,6 +71,8 @@ pub struct BattleSetup {
     pub unit_levels: Vec<(EntityId, u32)>,
     /// 유닛별 이동 속도 (기준 100 의 %, D-056). 없는 유닛은 100 이다.
     pub unit_speeds: Vec<(EntityId, u32)>,
+    /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
+    pub terrain: Option<BattleTerrain>,
 }
 
 impl BattleSetup {
@@ -89,6 +92,7 @@ impl BattleSetup {
             unit_skills: Vec::new(),
             unit_levels: Vec::new(),
             unit_speeds: Vec::new(),
+            terrain: None,
         }
     }
 }

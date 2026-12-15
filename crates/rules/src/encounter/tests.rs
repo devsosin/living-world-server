@@ -233,3 +233,104 @@ fn tier_indexes_roundtrip() {
     }
     assert_eq!(DepthTier::from_index(9), DepthTier::Edge);
 }
+
+mod backdrop {
+    use living_world_domain::ids::{LocationId, RegionId};
+    use living_world_domain::map::{
+        BattleTerrain, GameMap, Location, LocationKind, MapPoint, Terrain, TerrainGrid,
+    };
+
+    use super::super::battle_terrain;
+
+    fn map(cells: &[(u32, u32, Terrain)], road_at: Option<MapPoint>) -> GameMap {
+        let mut terrain = TerrainGrid::plain();
+        for &(x, y, kind) in cells {
+            terrain.set(x, y, kind);
+        }
+        let locations = road_at
+            .map(|point| Location {
+                id: LocationId::new("road"),
+                name: "교역로".to_owned(),
+                region: RegionId::new("r"),
+                kind: LocationKind::TradeRoad,
+                danger: 1,
+                encounter_table: None,
+                point,
+            })
+            .into_iter()
+            .collect();
+        GameMap {
+            regions: Vec::new(),
+            locations,
+            routes: Vec::new(),
+            terrain,
+        }
+    }
+
+    fn at(x: f64, y: f64) -> MapPoint {
+        MapPoint { x, y }
+    }
+
+    #[test]
+    fn plain_cell_terrains_map_one_to_one() {
+        let map = map(
+            &[
+                (10, 10, Terrain::Forest),
+                (20, 20, Terrain::Hills),
+                (30, 30, Terrain::Mountains),
+                (40, 40, Terrain::Swamp),
+            ],
+            None,
+        );
+        let pick = |x, y| battle_terrain(&map, at(x, y), false);
+        assert_eq!(pick(10.5, 10.5), Some(BattleTerrain::Forest));
+        assert_eq!(pick(20.5, 20.5), Some(BattleTerrain::Hills));
+        assert_eq!(pick(30.5, 30.5), Some(BattleTerrain::Mountains));
+        assert_eq!(pick(40.5, 40.5), Some(BattleTerrain::Swamp));
+        assert_eq!(pick(50.5, 50.5), Some(BattleTerrain::Plain));
+    }
+
+    #[test]
+    fn land_beside_water_is_waterside_but_hills_keep_their_look() {
+        let map = map(
+            &[
+                (10, 10, Terrain::Water),
+                (11, 10, Terrain::Forest),
+                (10, 11, Terrain::Hills),
+            ],
+            None,
+        );
+        let pick = |x, y| battle_terrain(&map, at(x, y), false);
+        assert_eq!(pick(10.5, 10.5), Some(BattleTerrain::Waterside));
+        assert_eq!(pick(9.5, 10.5), Some(BattleTerrain::Waterside));
+        assert_eq!(pick(11.5, 10.5), Some(BattleTerrain::Waterside));
+        assert_eq!(pick(10.5, 11.5), Some(BattleTerrain::Hills));
+    }
+
+    #[test]
+    fn dungeon_and_trade_road_beat_the_cell_terrain() {
+        let map = map(&[(10, 10, Terrain::Forest)], Some(at(11.0, 10.5)));
+        assert_eq!(
+            battle_terrain(&map, at(10.5, 10.5), false),
+            Some(BattleTerrain::TradeRoad)
+        );
+        assert_eq!(
+            battle_terrain(&map, at(10.5, 10.5), true),
+            Some(BattleTerrain::Dungeon)
+        );
+        assert_eq!(
+            battle_terrain(&map, at(60.5, 60.5), false),
+            Some(BattleTerrain::Plain)
+        );
+    }
+
+    #[test]
+    fn point_outside_the_grid_has_no_terrain() {
+        let map = map(&[], None);
+        assert_eq!(battle_terrain(&map, at(-1.0, 5.0), false), None);
+        assert_eq!(
+            battle_terrain(&map, at(-1.0, 5.0), true),
+            Some(BattleTerrain::Dungeon)
+        );
+    }
+}

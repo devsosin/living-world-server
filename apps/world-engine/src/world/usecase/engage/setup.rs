@@ -3,6 +3,7 @@
 use living_world_domain::EntityId;
 use living_world_domain::character::Character;
 use living_world_domain::item::WeaponType;
+use living_world_domain::map::BattleTerrain;
 use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE};
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
@@ -11,8 +12,9 @@ use living_world_rules::battle::{
     Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitLook,
 };
 use living_world_rules::capture::TameProfile;
-use living_world_rules::encounter::{DepthTier, leader_stats, scaled_reward};
+use living_world_rules::encounter::{DepthTier, battle_terrain, leader_stats, scaled_reward};
 use living_world_rules::loot::roll_drops;
+use living_world_rules::movement::resting_point;
 use living_world_rules::random::RandomSource;
 
 use super::super::{effective, outcome, skills};
@@ -77,7 +79,15 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     setup.looks = looks(state, &setup.participants, species);
     add_growth(state, &mut setup);
     add_speeds(state, species, &mut setup);
+    setup.terrain = terrain(state);
     Some(setup)
+}
+
+/// 전투 배경 지형: 멈춘 캐릭터 좌표에서 정한다 (SRV-131). 던전 방 전투는 아직 월드 조우로 이어지지 않아 항상 던전이 아니다.
+/// 좌표를 알 수 없으면 `None` (와이어에서 생략).
+fn terrain(state: &WorldState) -> Option<BattleTerrain> {
+    let point = resting_point(&state.map, &state.character.position)?;
+    battle_terrain(&state.map, point, false)
 }
 
 /// 출전하는 포획 몬스터 아군의 레벨과 해금한 고유 스킬 (전투 시작 정보와 자동 발동에 쓴다).

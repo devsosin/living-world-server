@@ -4,7 +4,9 @@ use living_world_rules::battle as rules;
 
 use super::super::frame::{BattleFrame, UnitState};
 use super::super::message::BattleSnapshot;
-use super::super::start::{BattleMap, BattleStartInfo, BattleUnitInfo, UnitAppearance};
+use super::super::start::{
+    BattleMap, BattleSetting, BattleStartInfo, BattleUnitInfo, UnitAppearance,
+};
 use super::frame::{cooldowns, frame_unit};
 use crate::squad::UnitSkillState;
 
@@ -22,6 +24,7 @@ impl From<&rules::BattleState> for BattleStartInfo {
             },
             tick_ms: MILLIS_PER_SECOND / config.ticks_per_second.max(1),
             max_ticks: config.max_ticks,
+            setting: state.terrain.map(|terrain| BattleSetting { terrain }),
             units: state
                 .units
                 .iter()

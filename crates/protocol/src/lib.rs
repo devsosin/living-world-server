@@ -31,7 +31,7 @@ pub use action::{
 };
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleEndInfo, BattleFrame,
-    BattleId, BattleInput, BattleMessage, BattleResult, BattleSide, BattleSnapshot,
+    BattleId, BattleInput, BattleMessage, BattleResult, BattleSetting, BattleSide, BattleSnapshot,
     BattleStartInfo, TamedInfo, UnitAppearance, UnitRecordInfo,
 };
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};

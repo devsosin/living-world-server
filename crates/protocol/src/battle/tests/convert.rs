@@ -2,6 +2,7 @@ use living_world_domain::EntityId;
 use living_world_domain::character::Job;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::item as domain;
+use living_world_domain::map::BattleTerrain;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 use living_world_rules::battle as rules;
@@ -295,4 +296,29 @@ fn a_monster_skill_is_framed_as_unit_skill_used_with_the_tick() {
         FrameEvent::from_rules_at(&fireball, 20),
         FrameEvent::SkillUsed { .. }
     ));
+}
+
+#[test]
+fn setting_terrain_is_optional_on_the_wire() {
+    let state = rules::start_battle(setup()).unwrap();
+    let info = BattleStartInfo::from(&state);
+    assert_eq!(info.setting, None);
+    let json = serde_json::to_value(&info).unwrap();
+    assert!(json.get("setting").is_none());
+    // 필드가 없는 옛 JSON 도 읽힌다.
+    let old: BattleStartInfo = serde_json::from_value(json).unwrap();
+    assert_eq!(old, info);
+
+    let mut with_terrain = setup();
+    with_terrain.terrain = Some(BattleTerrain::TradeRoad);
+    let info = BattleStartInfo::from(&rules::start_battle(with_terrain).unwrap());
+    let json = serde_json::to_value(&info).unwrap();
+    assert_eq!(
+        json["setting"],
+        serde_json::json!({"terrain": "trade_road"})
+    );
+    assert_eq!(
+        serde_json::from_value::<BattleStartInfo>(json).unwrap(),
+        info
+    );
 }
