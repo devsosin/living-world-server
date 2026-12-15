@@ -18,32 +18,6 @@ pub struct Codex {
     entries: BTreeMap<String, BTreeMap<String, u64>>,
 }
 
-/// 표 하나의 저장 형식: 개정 번호가 생기기 전(SRV-129)에는 ID 배열이었다.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum SavedIds {
-    Revs(BTreeMap<String, u64>),
-    Legacy(Vec<String>),
-}
-
-/// 옛 저장본(ID 배열)도 읽는다: 개정 번호는 0 (처음부터 있던 항목)으로 채운다.
-fn entries_compat<'de, D>(de: D) -> Result<BTreeMap<String, BTreeMap<String, u64>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let saved = BTreeMap::<String, SavedIds>::deserialize(de)?;
-    Ok(saved
-        .into_iter()
-        .map(|(table, ids)| {
-            let ids = match ids {
-                SavedIds::Revs(revs) => revs,
-                SavedIds::Legacy(ids) => ids.into_iter().map(|id| (id, 0)).collect(),
-            };
-            (table, ids)
-        })
-        .collect())
-}
-
 impl Codex {
     /// 항목을 기록한다. 새로 기록했으면 `true`.
     pub fn record(&mut self, table: &str, id: &str) -> bool {
@@ -85,6 +59,32 @@ impl Codex {
     pub fn rev(&self) -> u64 {
         self.rev
     }
+}
+
+/// 표 하나의 저장 형식: 개정 번호가 생기기 전(SRV-129)에는 ID 배열이었다.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SavedIds {
+    Revs(BTreeMap<String, u64>),
+    Legacy(Vec<String>),
+}
+
+/// 옛 저장본(ID 배열)도 읽는다: 개정 번호는 0 (처음부터 있던 항목)으로 채운다.
+fn entries_compat<'de, D>(de: D) -> Result<BTreeMap<String, BTreeMap<String, u64>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let saved = BTreeMap::<String, SavedIds>::deserialize(de)?;
+    Ok(saved
+        .into_iter()
+        .map(|(table, ids)| {
+            let ids = match ids {
+                SavedIds::Revs(revs) => revs,
+                SavedIds::Legacy(ids) => ids.into_iter().map(|id| (id, 0)).collect(),
+            };
+            (table, ids)
+        })
+        .collect())
 }
 
 #[cfg(test)]
