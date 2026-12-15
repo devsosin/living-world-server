@@ -22,6 +22,7 @@ fn unit() -> Unit {
         hp: 80,
         status: UnitStatus::Ready,
         growth: Default::default(),
+        upkeep: Default::default(),
     }
 }
 

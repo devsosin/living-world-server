@@ -7,20 +7,13 @@ use serde::{Deserialize, Serialize};
 
 use super::upkeep::UpkeepPreview;
 
-/// 유닛 사기 기본값 (옛 저장본·포획 직후).
-pub const DEFAULT_MORALE: u32 = 70;
+pub use living_world_domain::unit::DEFAULT_MORALE;
 
-/// 유닛 + 사기·일급. 기존 `Unit` 필드는 그대로 평평하게 놓인다.
+/// 유닛 + 스냅샷 전용 값. `Unit` 필드(사기 `morale`·용병 `wage` 포함)는 그대로 평평하게 놓인다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnitView {
     #[serde(flatten)]
     pub unit: Unit,
-    /// 0~100. 서버가 모르면 생략(읽는 쪽은 70 으로 본다).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub morale: Option<u32>,
-    /// 용병의 일급. 포획 몬스터는 생략.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wage: Option<u32>,
     /// 포획 몬스터의 종 ID. 포획 몬스터가 아니면 성장 필드 전체가 없다 (design/26).
     /// `level`·`xp`·`bond`·`skills` 는 `Unit`(평평하게 놓임)이 싣는다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -46,8 +39,6 @@ impl From<&Unit> for UnitView {
         });
         UnitView {
             unit: unit.clone(),
-            morale: None,
-            wage: None,
             species,
             xp_to_next,
             level_cap: None,

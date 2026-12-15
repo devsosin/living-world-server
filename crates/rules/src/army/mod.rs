@@ -7,6 +7,7 @@ mod errors;
 mod pending;
 mod release;
 mod settle;
+mod upkeep;
 
 pub use convert::unit_from_tamed;
 pub use enlist::enlist;
@@ -14,6 +15,11 @@ pub use errors::{ArmyCommandError, ReplaceCandidate};
 pub use pending::{enlist_pending, release_pending, replace_with_pending};
 pub use release::{release, replace};
 pub use settle::{Settlement, settle_tamed};
+pub use upkeep::{
+    BattleMorale, MORALE_ABSENT_BELOW, MORALE_NORMAL_AT, MoraleCause, MoraleChange, UpkeepInput,
+    UpkeepNeed, UpkeepOutcome, apply_battle_morale, battle_ready, morale_percent, morale_stats,
+    settle_upkeep, upkeep_need,
+};
 
 #[cfg(test)]
 mod tests;

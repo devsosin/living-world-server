@@ -47,6 +47,7 @@ pub(super) fn unit(id: u64) -> Unit {
         hp: 30,
         status: UnitStatus::Ready,
         growth: Default::default(),
+        upkeep: Default::default(),
     }
 }
 

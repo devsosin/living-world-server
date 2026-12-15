@@ -230,6 +230,7 @@ pub(super) fn restore(
     // PHASE 1 저장본은 `skill_progress` 가 없다: `skills` 를 발견한 스킬로 옮긴다 (SRV-95, #145).
     base.character.migrate_skills();
     base.army = doc.army;
+    base.army.set_level(base.character.level);
     base.pending = doc.pending;
     base.tactic = doc.tactic;
     base.state_version = StateVersion(saved.state_version);
