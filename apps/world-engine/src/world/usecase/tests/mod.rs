@@ -34,4 +34,5 @@ mod skills;
 mod summary;
 mod travel;
 mod upkeep;
+mod variant_scenario;
 mod variants;
