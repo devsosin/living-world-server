@@ -1,6 +1,9 @@
 //! 적 무리 점검: 시드 고정 전투를 여럿 돌려 부대 규모별 승률·전투 길이·플레이어 HP 손실을 낸다 (D-053 수치 조정용).
 //! 표 출력: `cargo test -p living-world-rules group_balance -- --ignored --nocapture`.
 
+use std::env::var_os;
+
+use living_world_domain::EntityId;
 use living_world_domain::character::exp_for_level;
 use living_world_domain::monster::PackRange;
 use living_world_domain::stats::Stats;
@@ -28,6 +31,17 @@ struct Species {
     xp: u32,
     growth: bool,
     pack: PackRange,
+    /// 종 이동 속도 % (시드 값, D-056).
+    speed: u32,
+}
+
+/// 시드 속도. 환경 변수 `FLAT_SPEED` 가 있으면 모두 100 (D-056 이전과 같은 비교 기준).
+fn seeded_speed(percent: u32) -> u32 {
+    if var_os("FLAT_SPEED").is_some() {
+        100
+    } else {
+        percent
+    }
 }
 
 /// 레벨 `grown + 1` 모험가 (`domain` 의 성장 값과 같다).
@@ -66,8 +80,14 @@ fn boar() -> Stats {
     }
 }
 
-/// 플레이어 레벨 `player_level` + 같은 레벨 포획 늑대 `tamed` 마리가 `foes` (능력치) 와 싸운다.
+/// 속도를 모두 기준(100)으로 두고 싸운다 (속도 도입 전과 같은 조건의 표용).
 fn fight(player_level: u32, tamed: u64, foes: &[Stats]) -> Row {
+    fight_at(player_level, tamed, foes, [100, 100])
+}
+
+/// 플레이어 레벨 `player_level` + 같은 레벨 포획 늑대 `tamed` 마리가 `foes` (능력치) 와 싸운다.
+/// `speeds` 는 [적, 포획 늑대] 의 이동 속도 %.
+fn fight_at(player_level: u32, tamed: u64, foes: &[Stats], speeds: [u32; 2]) -> Row {
     let mut row = Row::default();
     for seed in 0..BATTLES {
         let mut parts = vec![participant(
@@ -82,7 +102,12 @@ fn fight(player_level: u32, tamed: u64, foes: &[Stats]) -> Row {
         for (i, stats) in foes.iter().enumerate() {
             parts.push(participant(100 + i as u64, Side::Hostile, false, *stats));
         }
-        let (state, ticks) = run(BattleSetup::new(BattleId(seed), seed, parts));
+        let mut setup = BattleSetup::new(BattleId(seed), seed, parts);
+        setup.unit_speeds = (0..tamed)
+            .map(|i| (EntityId(10 + i), speeds[1]))
+            .chain((0..foes.len() as u64).map(|i| (EntityId(100 + i), speeds[0])))
+            .collect();
+        let (state, ticks) = run(setup);
         row.ticks += u64::from(state.tick);
         row.wins += u64::from(matches!(state.outcome, Some(BattleOutcome::Victory(_))));
         let _ = ticks;
@@ -287,7 +312,12 @@ fn tier_row(
     let xp: u32 = (0..count)
         .map(|i| scaled_reward(species.xp, tier, leader && i == 0))
         .sum();
-    let row = fight(player_level, tamed, &foes);
+    let row = fight_at(
+        player_level,
+        tamed,
+        &foes,
+        [seeded_speed(species.speed), seeded_speed(120)],
+    );
     let n = BATTLES as f64;
     println!(
         "{label:<22} {tier:?}: 적 {count:>2}{} Lv{level} 경험치/마리 {} 합 {xp:>3}  승 {:>5.1}%  {:>4.1}초  플레이어 {:>4.1}%  부대 {:>4.1}%",
@@ -323,6 +353,7 @@ fn print_tier_table() {
             max: 3,
             cap: 12,
         },
+        speed: 120,
     };
     let orcs = || Species {
         stats: orc,
@@ -333,6 +364,7 @@ fn print_tier_table() {
             max: 3,
             cap: 8,
         },
+        speed: 90,
     };
     let tiers = [
         DepthTier::Edge,

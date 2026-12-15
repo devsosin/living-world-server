@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use living_world_domain::EntityId;
+use living_world_domain::monster::SPEED_PERCENT_BASE;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 
@@ -75,6 +76,8 @@ pub struct Combatant {
     pub unit_skills: Vec<Ability>,
     /// 포획 몬스터 아군의 레벨 (표시용, 규칙에 영향 없음).
     pub level: Option<u32>,
+    /// 이동 속도 (기준 100 의 %). 이동·도주·돌진 거리에 곱한다 (D-056).
+    pub speed_percent: u32,
     /// 돌진으로 달려든 뒤 아직 치지 않았다면 다음 일반 공격이 강화된다.
     pub charge_primed: bool,
     pub withdrawn_at: Option<Tick>,
@@ -119,6 +122,16 @@ impl Combatant {
     /// 후보로 보여 줄 능력인가: 발견한 스킬(요건 미달 포함)이거나 테이밍.
     pub fn knows(&self, ability: Ability) -> bool {
         !matches!(self.mastery_of(ability), Err(CommandError::InvalidSkill))
+    }
+
+    /// 틱 한 번에 이동하는 거리 (이 유닛의 속도).
+    pub fn step_distance(&self, config: &BattleConfig) -> f64 {
+        config.step_distance() * f64::from(self.speed_percent) / f64::from(SPEED_PERCENT_BASE)
+    }
+
+    /// 도주 중 틱 한 번에 이동하는 거리.
+    pub fn flee_step_distance(&self, config: &BattleConfig) -> f64 {
+        self.step_distance(config) * config.flee_speed_factor
     }
 
     /// 포획 가능 종인지.
@@ -210,6 +223,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         &setup.looks,
         &setup.unit_skills,
         &setup.unit_levels,
+        &setup.unit_speeds,
     );
     Ok(BattleState {
         battle_id: setup.battle_id,
@@ -254,6 +268,7 @@ fn place(
     looks: &[(EntityId, UnitLook)],
     unit_skills: &[(EntityId, Vec<Ability>)],
     unit_levels: &[(EntityId, u32)],
+    unit_speeds: &[(EntityId, u32)],
 ) -> Vec<Combatant> {
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
@@ -312,6 +327,10 @@ fn place(
                     .iter()
                     .find(|(id, _)| *id == p.id)
                     .map(|(_, level)| *level),
+                speed_percent: unit_speeds
+                    .iter()
+                    .find(|(id, _)| *id == p.id)
+                    .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent),
             }
         })
         .collect()

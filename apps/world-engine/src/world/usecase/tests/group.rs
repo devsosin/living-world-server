@@ -218,3 +218,32 @@ fn leaders_are_stronger_and_every_foe_pays_the_tier_reward() {
     assert!(foes[0].stats.max_hp > foes[1].stats.max_hp);
     assert!(foes[0].stats.attack > foes[1].stats.attack);
 }
+
+#[test]
+fn species_speed_reaches_foes_and_tamed_allies_but_not_the_player() {
+    // 적(오크 정찰병 90), 출전한 포획 늑대(120) 의 속도가 전투 시작 입력에 실리고 플레이어·기준 속도는 비어 있다 (D-056).
+    let mut state = world("orc_scout");
+    army_of(&mut state, 1, 3);
+    let request = prepare(&mut state).unwrap();
+    let setup = &request.setup;
+    let speed_of = |id: EntityId| {
+        setup
+            .unit_speeds
+            .iter()
+            .find(|(unit, _)| *unit == id)
+            .map(|(_, percent)| *percent)
+    };
+    let foe = setup
+        .participants
+        .iter()
+        .find(|p| p.side == Side::Hostile)
+        .unwrap();
+    assert_eq!(speed_of(foe.id), Some(90));
+    assert_eq!(speed_of(EntityId(700)), Some(120));
+    let player = setup
+        .participants
+        .iter()
+        .find(|p| p.is_player_character)
+        .unwrap();
+    assert_eq!(speed_of(player.id), None);
+}

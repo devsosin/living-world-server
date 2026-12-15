@@ -11,6 +11,9 @@ use crate::stats::Stats;
 pub use growth::SpeciesGrowth;
 pub use variant::{TraitEffect, VariantTitleDef, VariantTraitDef};
 
+/// 이동 속도 % 의 기준값: 종 `speed_percent` 가 없을 때의 값이고 플레이어·용병·병사의 속도다 (D-056).
+pub const SPEED_PERCENT_BASE: u32 = 100;
+
 /// 몬스터 종 정의.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonsterSpecies {
@@ -33,9 +36,17 @@ pub struct MonsterSpecies {
     /// 야생 무리 크기 (D-053). 없으면 늘 한 마리다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pack: Option<PackRange>,
+    /// 전투 이동 속도 (기준 100 의 %, D-056). 없으면 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed_percent: Option<u32>,
 }
 
 impl MonsterSpecies {
+    /// 전투 이동 속도 (기준 100 의 %).
+    pub fn speed(&self) -> u32 {
+        self.speed_percent.unwrap_or(SPEED_PERCENT_BASE)
+    }
+
     /// 포획 몬스터의 레벨 `level` 능력치: 종 `stats`(야생과 같은 1레벨 값) + 성장표. 성장표가 없으면 종 `stats` 그대로다.
     pub fn stats_at(&self, level: u32) -> Stats {
         self.growth
@@ -65,4 +76,27 @@ pub struct PackRange {
 pub struct EncounterTable {
     pub id: EncounterTableId,
     pub entries: Vec<EncounterEntry>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD_ROW: &str = r#"{"id":"wolf","name":"늑대","capturable":true,"base_capture_rate":0.3,"capture_resistance":0.05,"stats":{"max_hp":40,"max_mp":0,"attack":9,"defense":3,"accuracy":6,"evasion":6},"exp_reward":30,"gold_reward":0}"#;
+
+    #[test]
+    fn a_row_without_speed_reads_as_the_base_speed() {
+        let species: MonsterSpecies = serde_json::from_str(OLD_ROW).unwrap();
+        assert_eq!(species.speed_percent, None);
+        assert_eq!(species.speed(), SPEED_PERCENT_BASE);
+        // 기본값은 다시 쓸 때 나오지 않아 카탈로그 덤프가 바뀌지 않는다.
+        assert!(!serde_json::to_string(&species).unwrap().contains("speed"));
+    }
+
+    #[test]
+    fn a_row_with_speed_keeps_it() {
+        let row = OLD_ROW.replace("\"exp_reward\"", "\"speed_percent\":130,\"exp_reward\"");
+        let species: MonsterSpecies = serde_json::from_str(&row).unwrap();
+        assert_eq!(species.speed(), 130);
+    }
 }

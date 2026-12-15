@@ -38,7 +38,7 @@ pub(super) fn charge(
     {
         return None;
     }
-    let step = state.config.step_distance() * CHARGE_SPEED_FACTOR;
+    let step = unit.step_distance(&state.config) * CHARGE_SPEED_FACTOR;
     let to = unit.position.step_toward(foe.position, step, melee);
     let target_id = foe.id;
     let cooldown = Ability::Charge.spec(&state.config).cooldown_ticks;
