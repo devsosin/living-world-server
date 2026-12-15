@@ -11,6 +11,7 @@ mod contribute;
 mod danger;
 mod discover;
 mod dungeon;
+mod dungeon_combat;
 mod feed;
 mod fixture;
 mod group;

@@ -1,5 +1,6 @@
 //! 던전 스냅샷과 가능한 행동.
 
+use living_world_domain::ids::RoomId;
 use living_world_domain::time::GameTime;
 use living_world_domain::world::{Dungeon, RoomKind};
 use living_world_protocol::{
@@ -32,6 +33,10 @@ pub(in crate::world::usecase) fn available(state: &WorldState, now: GameTime) ->
         if !dungeon.next_rooms(&run.current_room).is_empty() {
             ids.push(ActionId::ChooseRoom);
         }
+    } else if retry_room(state).is_some() {
+        {
+            ids.push(ActionId::ChooseRoom);
+        }
     } else {
         match kind {
             Some(RoomKind::Trap) => ids.push(ActionId::ResolveTrap),
@@ -49,7 +54,7 @@ pub(in crate::world::usecase) fn snapshot(state: &WorldState) -> Option<DungeonV
     let run = state.character.dungeon_run.as_ref()?;
     let room = dungeon.room(&run.current_room)?;
     let scouting = investigate::mastery(state, investigate::SCOUTING);
-    let next_choices = previews(&dungeon, run, scouting)
+    let mut next_choices: Vec<RoomChoice> = previews(&dungeon, run, scouting)
         .into_iter()
         .enumerate()
         .map(|(index, preview)| {
@@ -61,6 +66,14 @@ pub(in crate::world::usecase) fn snapshot(state: &WorldState) -> Option<DungeonV
             }
         })
         .collect();
+    // 도주 뒤에는 같은 방에 다시 맞서는 선택지 하나가 있다 (D-072).
+    if let Some(id) = retry_room(state) {
+        next_choices.push(RoomChoice {
+            room_id: WireRoomId::new(id.0),
+            kind: wire_kind(room.kind),
+            label: text::retry_label(),
+        });
+    }
     Some(DungeonView {
         dungeon_id: WireDungeonId::new(dungeon.id.0.clone()),
         name: dungeon.name.clone(),
@@ -118,4 +131,14 @@ fn kind_hint(kind: WireKind) -> &'static str {
         WireKind::Boss => "압도적인 기운",
         WireKind::Unknown => "희미한 기척",
     }
+}
+
+/// 도주 등으로 전투가 닫힌 해결 전 전투·보스 방: 다시 맞설 수 있다.
+pub(super) fn retry_room(state: &WorldState) -> Option<RoomId> {
+    let dungeon = current_dungeon(state)?;
+    let run = state.character.dungeon_run.as_ref()?;
+    let room = dungeon.room(&run.current_room)?;
+    let fights = matches!(room.kind, RoomKind::Combat | RoomKind::Boss);
+    (fights && !run.room_resolved && state.battle.is_none() && !state.engaging)
+        .then(|| run.current_room.clone())
 }

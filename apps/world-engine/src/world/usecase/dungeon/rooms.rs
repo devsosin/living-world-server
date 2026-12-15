@@ -70,6 +70,13 @@ pub(super) fn choose(
     let dungeon =
         current_dungeon(state).ok_or_else(|| rejection(super::DungeonError::NotInDungeon))?;
     let room = RoomId::new(target);
+    // 도주 뒤 같은 방에 다시 맞선다 (D-072): 해결 전 전투·보스 방을 가리키면 전투를 다시 연다.
+    if super::view::retry_room(state).is_some_and(|id| id == room) {
+        if let Some(here) = dungeon.room(&room).cloned() {
+            super::combat::open(state, &dungeon, &here);
+        }
+        return Ok(());
+    }
     choose_room(&mut state.character, &dungeon, &room).map_err(rejection)?;
     enter_room(state, &dungeon, &room);
     Ok(())
@@ -188,6 +195,7 @@ fn settle(
     if !run_resolved(state) {
         let _ = resolve_room(&mut state.character, dungeon);
     }
+    super::note(state, 0, 0, drops);
     loot::settle_drops(state, drops, ItemSource::DungeonRoom);
     resolved(state, &room, text, result);
 }

@@ -197,7 +197,8 @@ fn pending_loot_survives_a_restart_and_old_saves_load_without_it() {
 #[test]
 fn a_dungeon_run_and_its_counter_survive_a_restart_and_old_saves_load_without_them() {
     use living_world_domain::character::{DungeonCooldown, DungeonRun, RunStatus};
-    use living_world_domain::ids::{DungeonId, RoomId};
+    use living_world_domain::ids::{DungeonId, ItemId, RoomId, SkillId};
+    use living_world_domain::item::ItemStack;
 
     let mut state = base();
     state.last_run = 3;
@@ -208,6 +209,13 @@ fn a_dungeon_run_and_its_counter_survive_a_restart_and_old_saves_load_without_th
         room_resolved: true,
         cleared_rooms: vec![RoomId::new("room_1"), RoomId::new("room_3")],
         rest_used: true,
+        exp_gained: 12,
+        gold_gained: 3,
+        items_gained: vec![ItemStack {
+            item: ItemId::new("bone"),
+            count: 2,
+        }],
+        mastery_at_entry: vec![(SkillId::new("scouting"), 1)],
         status: RunStatus::Active,
     });
     state.character.dungeon_cooldowns.push(DungeonCooldown {

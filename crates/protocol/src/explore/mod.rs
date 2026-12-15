@@ -4,7 +4,8 @@ mod dungeon;
 mod place;
 
 pub use dungeon::{
-    DungeonEntrance, DungeonStatus, DungeonView, RoomChoice, RoomKind, RoomResult, RoomView,
+    DungeonEntrance, DungeonStatus, DungeonSummary, DungeonView, RoomChoice, RoomKind, RoomResult,
+    RoomView, SkillChange,
 };
 pub use place::{DiscoveredPlace, PlaceKind, PlacesView, TrailHint, TrailView};
 

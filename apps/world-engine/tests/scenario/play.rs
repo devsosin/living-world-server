@@ -20,7 +20,7 @@ use tokio::time::timeout;
 use tower::ServiceExt;
 use world_engine::AppState;
 use world_engine::clock::{ManualTime, ScaledClock};
-use world_engine::world::playable_state;
+use world_engine::world::{WorldState, playable_state};
 
 const FRAME_WAIT: Duration = Duration::from_secs(2);
 pub const BATTLE_REAL_MS: u64 = 30_000;
@@ -45,6 +45,11 @@ pub struct Play {
 
 impl Play {
     pub async fn new(seed: u64) -> Play {
+        Play::with(seed, |_| {}).await
+    }
+
+    /// `new` 와 같고, 시작 전에 상태를 손본다 (던전 입구에 세우기 등).
+    pub async fn with(seed: u64, prepare: impl FnOnce(&mut WorldState)) -> Play {
         let mut state = playable_state(Some(seed)).unwrap();
         // 늑대만 나오는 월드, 어디서나 조우가 잘 난다.
         let wolf = MonsterSpeciesId::new("wolf");
@@ -70,6 +75,7 @@ impl Play {
             .regions
             .iter_mut()
             .for_each(|region| region.danger = 5);
+        prepare(&mut state);
         let time = Arc::new(ManualTime::new());
         let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), SCALE));
         let app = AppState::playable_from(clock, state);

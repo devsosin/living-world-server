@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
-use crate::explore::{DiscoveredPlace, RoomResult, RoomView, TrailHint};
+use crate::explore::{DiscoveredPlace, DungeonSummary, RoomResult, RoomView, TrailHint};
 use crate::growth::CharacterJob;
 use crate::ids::{DungeonId, RoomId, TrailId};
 use crate::item::{EquipSlot, ItemRarity, ItemSource, WeaponType};
@@ -254,12 +254,18 @@ pub enum EventBody {
         room: RoomId,
         result: RoomResult,
     },
+    /// 보스를 쓰러뜨려 던전을 정복했다. `rewards` 는 보스 확정 보상, `summary` 는 런 전체 요약 (D-070).
     DungeonCleared {
         dungeon_id: DungeonId,
         rewards: Vec<ItemStack>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        summary: Option<DungeonSummary>,
     },
+    /// 던전 전투에서 쓰러져 거점으로 후송됐다 (쿨다운 없음, 받은 보상은 유지).
     DungeonFailed {
         dungeon_id: DungeonId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        summary: Option<DungeonSummary>,
     },
     DungeonLeft {
         dungeon_id: DungeonId,

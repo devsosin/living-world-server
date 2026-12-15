@@ -14,7 +14,7 @@ use crate::world::usecase::snapshot;
 const HIDDEN: &str = "hidden_abandoned_mine";
 const MINE: &str = "abandoned_mine";
 
-async fn at_entrance(fx: &Fixture) {
+pub(super) async fn at_entrance(fx: &Fixture) {
     fx.store
         .run(|state| {
             let point = state
@@ -34,23 +34,23 @@ async fn at_entrance(fx: &Fixture) {
         .unwrap();
 }
 
-async fn act(fx: &Fixture, mut req: ActionRequest) -> Result<(), WorldError> {
+pub(super) async fn act(fx: &Fixture, mut req: ActionRequest) -> Result<(), WorldError> {
     req.expected_state_version = fx.version().await;
     fx.act(req).await
 }
 
-fn code(result: Result<(), WorldError>) -> ErrorCode {
+pub(super) fn code(result: Result<(), WorldError>) -> ErrorCode {
     match result {
         Err(WorldError::Rejected(error)) => error.code,
         other => panic!("거절이어야 한다: {other:?}"),
     }
 }
 
-async fn enter(fx: &Fixture) -> Result<(), WorldError> {
+pub(super) async fn enter(fx: &Fixture) -> Result<(), WorldError> {
     act(fx, request(ActionId::EnterDungeon, Some(MINE), 0, "enter")).await
 }
 
-async fn choose(fx: &Fixture, room: &str, key: &str) -> Result<(), WorldError> {
+pub(super) async fn choose(fx: &Fixture, room: &str, key: &str) -> Result<(), WorldError> {
     act(fx, request(ActionId::ChooseRoom, Some(room), 0, key)).await
 }
 
@@ -71,7 +71,7 @@ async fn win_room(fx: &Fixture) {
         .unwrap();
 }
 
-async fn bodies(fx: &Fixture) -> Vec<EventBody> {
+pub(super) async fn bodies(fx: &Fixture) -> Vec<EventBody> {
     fx.store
         .run(|state| {
             state
@@ -85,11 +85,11 @@ async fn bodies(fx: &Fixture) -> Vec<EventBody> {
         .unwrap()
 }
 
-async fn snap(fx: &Fixture) -> living_world_protocol::Snapshot {
+pub(super) async fn snap(fx: &Fixture) -> living_world_protocol::Snapshot {
     snapshot(&fx.store, fx.clock.clone()).await.unwrap()
 }
 
-async fn resolved(fx: &Fixture) -> Vec<(String, RoomResult)> {
+pub(super) async fn resolved(fx: &Fixture) -> Vec<(String, RoomResult)> {
     bodies(fx)
         .await
         .into_iter()
@@ -115,10 +115,10 @@ async fn entering_needs_a_discovered_entrance_and_standing_there() {
     let inside = snap(&fx).await;
     let dungeon = inside.dungeon.expect("던전 중이면 스냅샷에 있다");
     assert_eq!(dungeon.current_room.id.0, "room_1");
-    assert!(
-        dungeon.next_choices.is_empty(),
-        "전투 방이 안 풀려 선택지가 없다"
-    );
+    // 전투가 닫혀 있고 방이 안 풀렸으면 같은 방에 다시 맞서는 선택지뿐이다 (D-072).
+    assert_eq!(dungeon.next_choices.len(), 1);
+    assert_eq!(dungeon.next_choices[0].room_id.0, "room_1");
+    assert_eq!(dungeon.next_choices[0].kind, RoomKind::Combat);
     assert!(inside.dungeon_entrances.is_empty());
     assert_eq!(
         code(act(&fx, request(ActionId::EnterDungeon, Some(MINE), 0, "again")).await),

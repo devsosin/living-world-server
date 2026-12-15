@@ -1,0 +1,11 @@
+{
+  "dungeon_id": "abandoned_mine",
+  "name": "폐광",
+  "status": "active",
+  "current_room": { "id": "room_1", "kind": "combat", "text": "갱도 입구에서 인기척이 나더니 길을 막아선다." },
+  "next_choices": [
+    { "room_id": "room_1", "kind": "combat", "label": "다시 맞선다" }
+  ],
+  "cleared_rooms": [],
+  "rest_used": false
+}

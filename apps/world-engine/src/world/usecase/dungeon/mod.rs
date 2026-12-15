@@ -8,21 +8,25 @@ mod rooms;
 mod text;
 mod view;
 
-use living_world_domain::ids::DungeonId;
+use living_world_domain::character::{DungeonRun, RunStatus};
+use living_world_domain::ids::{DungeonId, ItemId};
+use living_world_domain::item::ItemStack;
 use living_world_domain::time::GameTime;
 use living_world_domain::world::Dungeon;
 use living_world_protocol::{
-    ActionAccepted, ActionId, ActionJobId, ActionRequest, DungeonId as WireDungeonId, ErrorCode,
-    EventBody, RestEndReason,
+    ActionAccepted, ActionId, ActionJobId, ActionRequest, DungeonId as WireDungeonId,
+    DungeonSummary, ErrorCode, EventBody, ItemSource, RestEndReason, SkillChange,
 };
-use living_world_rules::dungeon::{DungeonError, ENTRANCE_RANGE_KM, enter, leave};
+use living_world_rules::dungeon::{DungeonError, ENTRANCE_RANGE_KM, end_run, enter, leave};
 
 use super::change::Rejection;
 use super::emit::emit;
-use super::{discover, nearby, recovery, rest, view as action_view};
+use super::{discover, loot, nearby, recovery, rest, view as action_view};
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
 
+pub(super) use combat::after_battle;
+pub(in crate::world::usecase) use combat::foes;
 pub(super) use view::{available, entrances, snapshot};
 
 /// 이 모듈이 처리하는 행동인가.
@@ -103,6 +107,14 @@ fn enter_dungeon(
     let run_id = state.last_run + 1;
     enter(&mut state.character, &dungeon, run_id, at_entrance, now).map_err(rejection)?;
     state.last_run = run_id;
+    if let Some(run) = state.character.dungeon_run.as_mut() {
+        run.mastery_at_entry = state
+            .character
+            .skill_progress
+            .iter()
+            .map(|progress| (progress.skill.clone(), progress.mastery()))
+            .collect();
+    }
     // 쉬던 것은 끊긴다 (회복한 만큼은 이미 확정했다).
     rest::interrupt(state, now, RestEndReason::Moved);
     emit(
@@ -185,4 +197,101 @@ pub(super) fn locks(state: &WorldState, action: ActionId) -> bool {
                 | ActionId::InvestigateSign
                 | ActionId::ContributeEvent
         )
+}
+
+/// 런에 받은 것을 더한다 (클리어·패배 요약, D-070).
+pub(super) fn note(state: &mut WorldState, exp: u64, gold: u64, items: &[(ItemId, u32)]) {
+    let Some(run) = state.character.dungeon_run.as_mut() else {
+        return;
+    };
+    run.exp_gained += exp;
+    run.gold_gained += gold;
+    for (item, count) in items {
+        match run
+            .items_gained
+            .iter_mut()
+            .find(|stack| &stack.item == item)
+        {
+            Some(stack) => stack.count += count,
+            None => run.items_gained.push(ItemStack {
+                item: item.clone(),
+                count: *count,
+            }),
+        }
+    }
+}
+
+/// 보스를 쓰러뜨렸다: 확정 장비와 경험치를 주고 런을 마치며 쿨다운을 시작한다 (`dungeon_cleared`).
+pub(super) fn clear(state: &mut WorldState, dungeon: &Dungeon, now: GameTime) {
+    let rewards = &dungeon.reward_table;
+    state.character.gain_exp(rewards.boss_exp);
+    let boss_item = [(rewards.boss_item.clone(), 1)];
+    loot::settle_drops(state, &boss_item, ItemSource::DungeonRoom);
+    note(state, rewards.boss_exp, 0, &boss_item);
+    let Ok(run) = end_run(&mut state.character, dungeon, RunStatus::Cleared, now) else {
+        return;
+    };
+    let cooldown = GameTime(now.0 + dungeon.cooldown_game_seconds);
+    let summary = summary(state, &run, Some(cooldown));
+    emit(
+        state,
+        text::cleared(&state.character.name, &dungeon.name),
+        EventBody::DungeonCleared {
+            dungeon_id: WireDungeonId::new(dungeon.id.0.clone()),
+            rewards: boss_item
+                .iter()
+                .map(|(item, count)| ItemStack {
+                    item: item.clone(),
+                    count: *count,
+                })
+                .collect(),
+            summary: Some(summary),
+        },
+    );
+}
+
+/// 던전 전투에서 쓰러졌다: 런이 `failed` 로 끝난다 (쿨다운 없음, 받은 보상 유지). 후송은 패배 처리가 이미 했다.
+pub(super) fn fail(state: &mut WorldState, dungeon: &Dungeon, now: GameTime) {
+    let Ok(run) = end_run(&mut state.character, dungeon, RunStatus::Failed, now) else {
+        return;
+    };
+    let summary = summary(state, &run, None);
+    emit(
+        state,
+        text::failed(&dungeon.name),
+        EventBody::DungeonFailed {
+            dungeon_id: WireDungeonId::new(dungeon.id.0.clone()),
+            summary: Some(summary),
+        },
+    );
+}
+
+/// 끝난 런의 요약: 해결한 방 수, 받은 것, 런 동안 오른 숙련.
+fn summary(state: &WorldState, run: &DungeonRun, cooldown: Option<GameTime>) -> DungeonSummary {
+    let skill_changes = state
+        .character
+        .skill_progress
+        .iter()
+        .filter_map(|progress| {
+            let from = run
+                .mastery_at_entry
+                .iter()
+                .find(|(skill, _)| skill == &progress.skill)
+                .map_or(0, |(_, level)| *level);
+            let to = progress.mastery();
+            (to > from).then(|| SkillChange {
+                skill: progress.skill.clone(),
+                from,
+                to,
+            })
+        })
+        .collect();
+    DungeonSummary {
+        rooms_cleared: u32::try_from(run.cleared_rooms.len()).unwrap_or(u32::MAX),
+        exp: run.exp_gained,
+        gold: run.gold_gained,
+        items: run.items_gained.clone(),
+        skill_changes,
+        cooldown_until_seconds: cooldown,
+    }
 }

@@ -3,7 +3,7 @@
 use living_world_domain::EntityId;
 use living_world_domain::character::Character;
 use living_world_domain::item::WeaponType;
-use living_world_domain::map::BattleTerrain;
+use living_world_domain::map::{BattleTerrain, MapPoint};
 use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE};
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
@@ -17,7 +17,7 @@ use living_world_rules::loot::roll_drops;
 use living_world_rules::movement::resting_point;
 use living_world_rules::random::RandomSource;
 
-use super::super::{effective, outcome, skills};
+use super::super::{dungeon, effective, outcome, skills};
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
 
@@ -72,22 +72,49 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     let species = state.catalog.species(&encounter.species)?;
     let mut participants = vec![player(state)];
     participants.extend(ready_units(state).map(|unit| ally(unit, state)));
-    participants
-        .extend((0..encounter.count.max(1)).map(|index| foe(state, id, encounter, species, index)));
+    // 던전 전투 방은 방의 고정 구성이 적이고, 그 밖은 조우의 한 종이다.
+    let dungeon_foes = dungeon::foes(state);
+    let hostile: Vec<(EntityId, &MonsterSpecies)> = match &dungeon_foes {
+        Some(foes) => foes
+            .iter()
+            .enumerate()
+            .map(|(index, foe)| (foe_id(encounter, index), &foe.species))
+            .collect(),
+        None => (0..encounter.count.max(1))
+            .map(|index| (foe_id(encounter, index), species))
+            .collect(),
+    };
+    match &dungeon_foes {
+        Some(foes) => participants.extend(foes.iter().enumerate().map(|(index, foe)| {
+            let params = FoeParams {
+                species: &foe.species,
+                tier: foe.tier,
+                level: foe.level,
+                leader: foe.leader,
+                tameable: false,
+            };
+            build_foe(state, id, foe_id(encounter, index), &params)
+        })),
+        None => participants.extend(
+            (0..encounter.count.max(1)).map(|index| foe(state, id, encounter, species, index)),
+        ),
+    }
     let mut setup = BattleSetup::new(id, seed, participants);
     setup.loadout = Some(skills::loadout(state));
-    setup.looks = looks(state, &setup.participants, species);
+    setup.looks = looks(state, &setup.participants, &hostile);
     add_growth(state, &mut setup);
-    add_speeds(state, species, &mut setup);
+    add_speeds(state, &hostile, &mut setup);
     setup.terrain = terrain(state);
     Some(setup)
 }
 
-/// 전투 배경 지형: 멈춘 캐릭터 좌표에서 정한다 (SRV-131). 던전 방 전투는 아직 월드 조우로 이어지지 않아 항상 던전이 아니다.
+/// 전투 배경 지형: 멈춘 캐릭터 좌표에서 정한다 (SRV-131). 던전 방 전투는 좌표와 무관하게 `dungeon` 이다.
 /// 좌표를 알 수 없으면 `None` (와이어에서 생략).
 fn terrain(state: &WorldState) -> Option<BattleTerrain> {
-    let point = resting_point(&state.map, &state.character.position)?;
-    battle_terrain(&state.map, point, false)
+    let in_dungeon = dungeon::foes(state).is_some();
+    let point = resting_point(&state.map, &state.character.position)
+        .or(in_dungeon.then_some(MapPoint { x: 0.0, y: 0.0 }))?;
+    battle_terrain(&state.map, point, in_dungeon)
 }
 
 /// 출전하는 포획 몬스터 아군의 레벨과 해금한 고유 스킬 (전투 시작 정보와 자동 발동에 쓴다).
@@ -115,10 +142,17 @@ fn add_growth(state: &WorldState, setup: &mut BattleSetup) {
 }
 
 /// 종이 정한 이동 속도를 싣는다 (D-056): 적은 조우 종, 출전한 포획 몬스터는 자기 종의 값. 플레이어·용병·병사는 기준값이다.
-fn add_speeds(state: &WorldState, foe_species: &MonsterSpecies, setup: &mut BattleSetup) {
+fn add_speeds(
+    state: &WorldState,
+    hostile: &[(EntityId, &MonsterSpecies)],
+    setup: &mut BattleSetup,
+) {
     for participant in &setup.participants {
         let species = match participant.side {
-            Side::Hostile => Some(foe_species),
+            Side::Hostile => hostile
+                .iter()
+                .find(|(id, _)| *id == participant.id)
+                .map(|(_, species)| *species),
             Side::Allied => match state.army.get(participant.id).map(|unit| &unit.kind) {
                 Some(UnitKind::CapturedMonster { species }) => state.catalog.species(species),
                 _ => None,
@@ -171,15 +205,51 @@ fn foe(
     species: &MonsterSpecies,
     index: u32,
 ) -> BattleParticipant {
-    let foe_id = EntityId(encounter.id.0 + u64::from(index));
+    let tier = DepthTier::from_index(encounter.depth);
+    let params = FoeParams {
+        species,
+        tier,
+        level: encounter.level,
+        leader: index == 0 && tier.has_leader() && encounter.count > 1,
+        tameable: true,
+    };
+    build_foe(state, id, foe_id(encounter, index), &params)
+}
+
+/// 적 개체 번호: 조우 번호에서 순서대로.
+fn foe_id(encounter: &Encounter, index: impl TryInto<u64>) -> EntityId {
+    EntityId(encounter.id.0 + index.try_into().unwrap_or(0))
+}
+
+/// 적 한 마리를 만드는 값.
+struct FoeParams<'a> {
+    species: &'a MonsterSpecies,
+    tier: DepthTier,
+    level: u32,
+    leader: bool,
+    /// 포획할 수 있는가 (던전은 아니다).
+    tameable: bool,
+}
+
+fn build_foe(
+    state: &WorldState,
+    id: BattleId,
+    foe_id: EntityId,
+    params: &FoeParams<'_>,
+) -> BattleParticipant {
+    let FoeParams {
+        species,
+        tier,
+        level,
+        leader,
+        tameable,
+    } = *params;
     let drops = state
         .catalog
         .drops(&species.id)
         .map(|table| roll_drops(table, state.world_seed, id.0, foe_id))
         .unwrap_or_default();
-    let tier = DepthTier::from_index(encounter.depth);
-    let leader = index == 0 && tier.has_leader() && encounter.count > 1;
-    let base = species.stats_at(encounter.level.max(1));
+    let base = species.stats_at(level.max(1));
     let stats = if leader { leader_stats(base) } else { base };
     BattleParticipant {
         id: foe_id,
@@ -189,7 +259,11 @@ fn foe(
         hp: stats.max_hp,
         mp: stats.max_mp,
         tactic: Tactic::default(),
-        tame: TameProfile::from_species(species),
+        tame: if tameable {
+            TameProfile::from_species(species)
+        } else {
+            None
+        },
         taming_skill: 0,
         bounty: Bounty {
             experience: scaled_reward(
@@ -207,7 +281,7 @@ fn foe(
 fn looks(
     state: &WorldState,
     participants: &[BattleParticipant],
-    foe_species: &MonsterSpecies,
+    hostile: &[(EntityId, &MonsterSpecies)],
 ) -> Vec<(EntityId, UnitLook)> {
     participants
         .iter()
@@ -220,7 +294,10 @@ fn looks(
                 }
             } else if participant.side == Side::Hostile {
                 UnitLook {
-                    species: Some(foe_species.id.clone()),
+                    species: hostile
+                        .iter()
+                        .find(|(id, _)| *id == participant.id)
+                        .map(|(_, species)| species.id.clone()),
                     ..UnitLook::default()
                 }
             } else {
