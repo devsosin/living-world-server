@@ -684,6 +684,76 @@ fn a_save_from_before_upkeep_gets_the_next_midnight_job() {
     assert!(ticks[0].due.0 > saved.game_time);
 }
 
+#[test]
+fn a_variant_unit_and_the_contact_survive_a_restart_and_old_saves_read_as_normal() {
+    use living_world_domain::monster::{Rarity, StatRolls, TraitInfo, Variant};
+    use living_world_domain::roamer::RoamerId;
+    use living_world_domain::unit::{Unit, UnitGrowth, UnitKind, UnitStatus};
+
+    let variant = Variant {
+        rarity: Some(Rarity::Rare),
+        title: Some("철갑 멧돼지".into()),
+        traits: vec![TraitInfo {
+            id: "thick_hide".into(),
+            name: "두꺼운 가죽".into(),
+            description: "방어가 22% 높다.".into(),
+        }],
+        stat_rolls: Some(StatRolls {
+            max_hp: 3,
+            attack: -2,
+            defense: 8,
+            accuracy: 0,
+            evasion: -8,
+        }),
+    };
+    let mut state = base();
+    let stats = state.catalog.species[0].stats;
+    state
+        .army
+        .try_add(Unit {
+            id: EntityId(77),
+            name: "숲멧돼지".into(),
+            kind: UnitKind::CapturedMonster {
+                species: state.catalog.species[0].id.clone(),
+            },
+            stats,
+            hp: stats.max_hp,
+            status: UnitStatus::Ready,
+            growth: UnitGrowth {
+                variant: Some(variant.clone()),
+                ..UnitGrowth::fresh()
+            },
+            upkeep: Default::default(),
+        })
+        .unwrap();
+    state.contact = Some(RoamerId(4));
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.contact, Some(RoamerId(4)));
+    assert_eq!(
+        restored.army.get(EntityId(77)).unwrap().growth.variant,
+        Some(variant)
+    );
+    // 옛 저장본: `contact` 와 `variant` 가 없으면 일반 개체이고 조우 개체 없음으로 열린다.
+    let mut old = saved;
+    let doc = old.state.as_object_mut().unwrap();
+    doc.remove("contact");
+    for unit in doc["army"]["units"].as_array_mut().unwrap() {
+        unit.as_object_mut().unwrap().remove("variant");
+    }
+    let reopened = restore(base(), &old, Vec::new()).unwrap();
+    assert_eq!(reopened.contact, None);
+    assert!(
+        reopened
+            .army
+            .get(EntityId(77))
+            .unwrap()
+            .growth
+            .variant
+            .is_none()
+    );
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 

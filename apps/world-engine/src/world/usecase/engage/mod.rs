@@ -2,6 +2,7 @@
 
 mod launch;
 pub(in crate::world::usecase) mod setup;
+pub(in crate::world::usecase) mod variants;
 
 use crate::world::types::WorldState;
 

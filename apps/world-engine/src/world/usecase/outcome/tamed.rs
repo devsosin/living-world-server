@@ -1,7 +1,7 @@
 //! 포획 개체 정산: 자리가 있으면 부대에 편입하고, 가득 차면 보류하며, 보류가 넘치면 자동 방생한다.
 
 use living_world_domain::EntityId;
-use living_world_domain::unit::{PENDING_LIMIT, PendingTamed};
+use living_world_domain::unit::{PENDING_LIMIT, PendingTamed, Unit};
 use living_world_protocol::{EventBody, StateChangeCause};
 use living_world_rules::army::settle_tamed;
 use living_world_rules::capture::TamedMonster;
@@ -35,7 +35,7 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport) {
     for id in result.enlisted {
         if let Some(unit) = state.army.get(id).cloned() {
             let text = narration::unit_enlisted(
-                &unit.name,
+                display_name(&unit),
                 state.army.used_slots(),
                 state.army.capacity(),
             );
@@ -45,7 +45,7 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport) {
     for id in result.held {
         if let Some(unit) = state.pending.get(id) {
             let held = state.pending.units().len();
-            let text = narration::tamed_pending(&unit.name, held, PENDING_LIMIT);
+            let text = narration::tamed_pending(display_name(unit), held, PENDING_LIMIT);
             emit(
                 state,
                 text,
@@ -62,6 +62,15 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport) {
             cause(StateChangeCause::PendingAutoReleased { unit_id: id }),
         );
     }
+}
+
+/// 알림에 쓰는 이름: 특이 이상 개체는 칭호 ("외눈 늑대"), 아니면 종 이름.
+fn display_name(unit: &Unit) -> &str {
+    unit.growth
+        .variant
+        .as_ref()
+        .and_then(|variant| variant.title.as_deref())
+        .unwrap_or(&unit.name)
 }
 
 fn cause(cause: StateChangeCause) -> EventBody {

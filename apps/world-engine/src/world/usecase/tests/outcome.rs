@@ -28,6 +28,9 @@ pub(super) fn world(species: &str) -> WorldState {
         def.skills.clear();
         def.leader_skills.clear();
     }
+    // 개체 변이 정의가 없는 카탈로그는 모두 일반 개체다 (정산 시험이 수치를 가늠할 수 있게, 변이는 `variants` 시험이 본다).
+    state.catalog.variant_titles.clear();
+    state.catalog.variant_traits.clear();
     meet(&mut state, species, ENEMY_BASE + 1);
     state
 }

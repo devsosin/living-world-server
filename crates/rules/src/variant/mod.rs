@@ -12,7 +12,7 @@ pub use effect::{
     TraitEffects, capture_percent, describe, effect_value, resolve_effects, scaled, scaled_xp,
     variant_stats, xp_percent,
 };
-pub use roll::{hash, roll_rarity, roll_stat_rolls, roll_variant};
+pub use roll::{hash, roamer_member_key, roll_rarity, roll_stat_rolls, roll_variant};
 
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::character::Character;
 use living_world_domain::item::WeaponType;
 use living_world_domain::map::{BattleTerrain, MapPoint};
-use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE};
+use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE, Variant};
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Tactic, Unit, UnitKind};
 use living_world_protocol::Encounter;
@@ -17,8 +17,10 @@ use living_world_rules::encounter::{DepthTier, battle_terrain, leader_stats, sca
 use living_world_rules::loot::roll_drops;
 use living_world_rules::movement::resting_point;
 use living_world_rules::random::RandomSource;
+use living_world_rules::variant::{TraitEffects, resolve_effects, scaled_xp, variant_stats};
 
 use super::super::{dungeon, effective, outcome, skills};
+use super::variants;
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
 
@@ -33,6 +35,8 @@ struct FoeParams<'a> {
     leader: bool,
     /// 포획할 수 있는가 (던전은 아니다).
     tameable: bool,
+    /// 개체 변이 (보스는 없다).
+    variant: Option<&'a Variant>,
 }
 
 /// 조우를 전투 시작 요청으로 만든다. 조우가 없거나 이미 전투 중이면 `None` (잠금도 푼다).
@@ -96,6 +100,20 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
             .map(|index| (foe_id(encounter, index), species))
             .collect(),
     };
+    let foe_variants: Vec<Option<Variant>> = hostile
+        .iter()
+        .enumerate()
+        .map(|(index, (id, species))| {
+            let boss = dungeon_foes.as_ref().is_some_and(|foes| foes[index].leader);
+            variants::foe(
+                state,
+                *id,
+                u32::try_from(index).unwrap_or(u32::MAX),
+                species,
+                boss,
+            )
+        })
+        .collect();
     match &dungeon_foes {
         Some(foes) => participants.extend(foes.iter().enumerate().map(|(index, foe)| {
             let params = FoeParams {
@@ -104,12 +122,14 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
                 level: foe.level,
                 leader: foe.leader,
                 tameable: false,
+                variant: foe_variants[index].as_ref(),
             };
             build_foe(state, id, foe_id(encounter, index), &params)
         })),
-        None => participants.extend(
-            (0..encounter.count.max(1)).map(|index| foe(state, id, encounter, species, index)),
-        ),
+        None => participants.extend((0..encounter.count.max(1)).map(|index| {
+            let variant = foe_variants[index as usize].as_ref();
+            foe(state, id, encounter, species, index, variant)
+        })),
     }
     let foe_skills = foe_skills(encounter, species, dungeon_foes.as_deref());
     let mut setup = BattleSetup::new(id, seed, participants);
@@ -117,6 +137,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     setup.loadout = Some(skills::loadout(state));
     setup.looks = looks(state, &setup.participants, &hostile);
     add_growth(state, &mut setup);
+    add_variants(state, &hostile, &foe_variants, &mut setup);
     add_speeds(state, &hostile, &mut setup);
     setup.terrain = terrain(state);
     Some(setup)
@@ -161,6 +182,7 @@ fn add_speeds(
     hostile: &[(EntityId, &MonsterSpecies)],
     setup: &mut BattleSetup,
 ) {
+    let traits = setup.unit_traits.clone();
     for participant in &setup.participants {
         let species = match participant.side {
             Side::Hostile => hostile
@@ -172,8 +194,14 @@ fn add_speeds(
                 _ => None,
             },
         };
-        if let Some(species) = species.filter(|species| species.speed() != SPEED_PERCENT_BASE) {
-            setup.unit_speeds.push((participant.id, species.speed()));
+        let Some(species) = species else { continue };
+        let effects = traits
+            .iter()
+            .find(|(id, _)| *id == participant.id)
+            .map_or_else(TraitEffects::default, |(_, effects)| *effects);
+        let speed = effects.speed(species.speed());
+        if speed != SPEED_PERCENT_BASE {
+            setup.unit_speeds.push((participant.id, speed));
         }
     }
 }
@@ -218,6 +246,7 @@ fn foe(
     encounter: &Encounter,
     species: &MonsterSpecies,
     index: u32,
+    variant: Option<&Variant>,
 ) -> BattleParticipant {
     let tier = DepthTier::from_index(encounter.depth);
     let params = FoeParams {
@@ -226,6 +255,7 @@ fn foe(
         level: encounter.level,
         leader: is_leader(encounter, tier, index),
         tameable: true,
+        variant,
     };
     build_foe(state, id, foe_id(encounter, index), &params)
 }
@@ -300,13 +330,19 @@ fn build_foe(
         level,
         leader,
         tameable,
+        variant,
     } = *params;
     let drops = state
         .catalog
         .drops(&species.id)
         .map(|table| roll_drops(table, state.world_seed, id.0, foe_id))
         .unwrap_or_default();
-    let base = species.stats_at(level.max(1));
+    let traits = &state.catalog.variant_traits;
+    let effects = variant.map_or_else(TraitEffects::default, |variant| {
+        resolve_effects(variant, traits)
+    });
+    let rarity = variant.and_then(|variant| variant.rarity);
+    let base = variant_stats(species, level.max(1), variant, traits);
     let stats = if leader { leader_stats(base) } else { base };
     BattleParticipant {
         id: foe_id,
@@ -324,11 +360,14 @@ fn build_foe(
         taming_skill: 0,
         bounty: Bounty {
             experience: scaled_reward(
-                u32::try_from(species.exp_reward).unwrap_or(u32::MAX),
+                scaled_xp(
+                    u32::try_from(species.exp_reward).unwrap_or(u32::MAX),
+                    rarity,
+                ),
                 tier,
                 leader,
             ),
-            gold: scaled_reward(species.gold_reward, tier, leader),
+            gold: effects.gold(scaled_reward(species.gold_reward, tier, leader)),
             drops,
         },
     }
@@ -387,4 +426,33 @@ fn equipped_weapon_type(state: &WorldState) -> Option<WeaponType> {
         .iter()
         .find(|item| &item.id == id)
         .and_then(|item| item.weapon_type)
+}
+
+/// 적 몬스터와 출전한 포획 몬스터 아군의 개체 변이와 그 전투 효과를 싣는다 (D-045). 변이 없는 유닛은 싣지 않는다.
+fn add_variants(
+    state: &WorldState,
+    hostile: &[(EntityId, &MonsterSpecies)],
+    foe_variants: &[Option<Variant>],
+    setup: &mut BattleSetup,
+) {
+    let traits = &state.catalog.variant_traits;
+    let mut put = |id: EntityId, variant: &Variant| {
+        setup.unit_variants.push((id, variant.clone()));
+        let effects = resolve_effects(variant, traits);
+        if !effects.is_empty() {
+            setup.unit_traits.push((id, effects));
+        }
+    };
+    for ((id, _), variant) in hostile.iter().zip(foe_variants) {
+        if let Some(variant) = variant {
+            put(*id, variant);
+        }
+    }
+    for unit in
+        ready_units(state).filter(|unit| matches!(unit.kind, UnitKind::CapturedMonster { .. }))
+    {
+        if let Some(variant) = &unit.growth.variant {
+            put(unit.id, variant);
+        }
+    }
 }

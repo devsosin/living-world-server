@@ -46,8 +46,11 @@ pub(super) fn roamer_met(name: &str) -> String {
     format!("{} 마주쳐 인사를 나눴다.", attach(name, wa_gwa))
 }
 
-pub(super) fn battle_started() -> String {
-    "전투가 시작됐다.".to_owned()
+pub(super) fn battle_started(notables: &[String]) -> String {
+    if notables.is_empty() {
+        return "전투가 시작됐다.".to_owned();
+    }
+    format!("전투가 시작됐다.\n특이한 개체: {}", notables.join(", "))
 }
 
 /// 전투 뒤 자동으로 이어 가는 이동의 서술 (`started` 는 `move_started` 의 문장).
