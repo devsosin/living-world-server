@@ -7,4 +7,4 @@ mod target;
 
 pub use data::{AutoPolicy, TargetRule};
 pub(super) use decide::{Action, decide};
-pub(super) use target::nearest_enemy;
+pub(super) use target::{choose as choose_target, nearest_enemy};

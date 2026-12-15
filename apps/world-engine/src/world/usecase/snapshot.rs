@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
+use living_world_domain::unit::UNIT_SKILLS;
 use living_world_protocol::{
     ArmyView, Catalog, CharacterView, EquipmentView, EventSeq, InventoryView, ItemDef, PendingLoot,
-    Snapshot, WorldClock,
+    Snapshot, UnitSkillDef, WorldClock,
 };
 
 use super::settle::settle_due;
@@ -95,6 +96,6 @@ fn catalog_view(state: &WorldState) -> Catalog {
     Catalog {
         items: state.catalog.items.iter().map(ItemDef::from).collect(),
         skills: skills::catalog_view(state),
-        unit_skills: Vec::new(),
+        unit_skills: UNIT_SKILLS.iter().map(UnitSkillDef::from).collect(),
     }
 }

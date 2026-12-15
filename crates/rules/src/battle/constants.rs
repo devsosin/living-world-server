@@ -85,6 +85,15 @@ pub const AUTOPILOT_GUARD_BELOW: f64 = 0.5;
 /// 자동 조종: 포획 대상 HP 비율이 이 값 이하일 때 테이밍을 시도한다 (D-017, 가설).
 pub const AUTOPILOT_TAME_AT_OR_BELOW: f64 = 0.5;
 
+/// 늑대 무리 사냥: 재사용 대기(틱), 위력(%). 표적 주변 근접 거리 안에 다른 아군이 있을 때 쓴다 (D-044 B, 가설).
+pub const PACK_HUNT_COOLDOWN_TICKS: u32 = 50;
+pub const PACK_HUNT_POWER_PERCENT: u64 = 140;
+/// 숲멧돼지 돌진: 재사용 대기(틱), 발동 거리(단위), 이동 속도 배율, 첫 타 위력(%) (D-044 B, 가설).
+pub const CHARGE_COOLDOWN_TICKS: u32 = 75;
+pub const CHARGE_TRIGGER_RANGE: f64 = 4.0;
+pub const CHARGE_SPEED_FACTOR: f64 = 2.0;
+pub const CHARGE_POWER_PERCENT: u64 = 150;
+
 /// 강타: MP 소모, 재사용 대기(틱, 6초), 위력(공격력 대비 %, design/21 배율 1.6~). 사거리는 근접이다.
 pub const POWER_STRIKE_MP_COST: u32 = 8;
 pub const POWER_STRIKE_COOLDOWN_TICKS: u32 = 30;

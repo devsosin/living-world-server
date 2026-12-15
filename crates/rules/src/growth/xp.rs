@@ -3,7 +3,7 @@
 use living_world_domain::character::{MAX_LEVEL, exp_for_level, level_for_exp};
 use living_world_domain::monster::SpeciesGrowth;
 use living_world_domain::stats::Stats;
-use living_world_domain::unit::Unit;
+use living_world_domain::unit::{Unit, UnitKind, unlocked_skill_ids};
 
 use super::constants::MONSTER_XP_PERCENT;
 
@@ -20,6 +20,8 @@ pub struct XpGain {
     pub xp: u64,
     /// 레벨이 올랐을 때만 변경 후 능력치.
     pub new_stats: Option<Stats>,
+    /// 이번 지급으로 새로 해금된 고유 스킬 ID.
+    pub new_skills: Vec<String>,
 }
 
 /// 참가 몬스터 한 마리의 몫: 플레이어가 받는 경험치의 50% (소수 버림).
@@ -63,12 +65,14 @@ pub fn grant_xp(unit: &mut Unit, growth: &SpeciesGrowth, amount: u64, cap: u32) 
     unit.growth.xp = Some(xp);
     unit.growth.level = Some(level_to);
     let mut new_stats = None;
+    let mut new_skills = Vec::new();
     if level_to > level_from {
         let stats = growth.stats_at(level_to);
         let hp_gain = stats.max_hp.saturating_sub(unit.stats.max_hp);
         unit.stats = stats;
         unit.hp = unit.hp.saturating_add(hp_gain).min(stats.max_hp);
         new_stats = Some(stats);
+        new_skills = unlock_skills(unit);
     }
     XpGain {
         received: xp - xp_before,
@@ -77,5 +81,21 @@ pub fn grant_xp(unit: &mut Unit, growth: &SpeciesGrowth, amount: u64, cap: u32) 
         level_to,
         xp,
         new_stats,
+        new_skills,
     }
+}
+
+/// 현재 레벨까지 해금되는 종 고유 스킬 중 아직 없는 것을 유닛에 더하고 새로 더한 ID 를 돌려준다.
+fn unlock_skills(unit: &mut Unit) -> Vec<String> {
+    let UnitKind::CapturedMonster { species } = &unit.kind else {
+        return Vec::new();
+    };
+    let level = unit.growth.level_or_default();
+    let fresh: Vec<String> = unlocked_skill_ids(&species.0, level)
+        .into_iter()
+        .filter(|id| !unit.growth.skills.iter().any(|known| known == id))
+        .map(str::to_owned)
+        .collect();
+    unit.growth.skills.extend(fresh.iter().cloned());
+    fresh
 }

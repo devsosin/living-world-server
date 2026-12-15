@@ -266,3 +266,33 @@ fn start_info_carries_looks_only_when_the_setup_has_them() {
     let json = serde_json::to_value(&info.units[1]).unwrap();
     assert!(json.get("appearance").is_none());
 }
+
+#[test]
+fn a_monster_skill_is_framed_as_unit_skill_used_with_the_tick() {
+    let event = rules::BattleEvent::SkillUsed {
+        unit: EntityId(3),
+        skill: rules::Ability::PackHunt,
+        target: Some(EntityId(2)),
+        damage: 0,
+    };
+    assert_eq!(
+        FrameEvent::from_rules_at(&event, 20),
+        FrameEvent::UnitSkillUsed {
+            unit: EntityId(3),
+            skill: "pack_hunt".to_owned(),
+            target: Some(EntityId(2)),
+            tick: 20,
+        }
+    );
+    // 플레이어 스킬은 그대로 `skill_used` 다.
+    let fireball = rules::BattleEvent::SkillUsed {
+        unit: EntityId(1),
+        skill: rules::Ability::Fireball,
+        target: Some(EntityId(2)),
+        damage: 9,
+    };
+    assert!(matches!(
+        FrameEvent::from_rules_at(&fireball, 20),
+        FrameEvent::SkillUsed { .. }
+    ));
+}

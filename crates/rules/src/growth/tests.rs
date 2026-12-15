@@ -163,3 +163,30 @@ fn the_same_input_gives_the_same_result() {
     );
     assert_eq!(a, b);
 }
+
+#[test]
+fn the_species_skill_unlocks_at_level_three_once() {
+    let growth = species_growth("wolf");
+    let mut unit = tamed(&growth);
+    let gain = grant_xp(&mut unit, &growth, 50, 10);
+    assert_eq!((gain.level_to, gain.new_skills.is_empty()), (2, true));
+    let gain = grant_xp(&mut unit, &growth, 150, 10);
+    assert_eq!(gain.level_to, 3);
+    assert_eq!(gain.new_skills, vec!["pack_hunt".to_owned()]);
+    assert_eq!(unit.growth.skills, vec!["pack_hunt".to_owned()]);
+    let gain = grant_xp(&mut unit, &growth, 500, 10);
+    assert!(gain.level_to > 3 && gain.new_skills.is_empty());
+    assert_eq!(unit.growth.skills.len(), 1);
+}
+
+#[test]
+fn every_capturable_species_skill_is_in_the_table_and_parses_to_an_ability() {
+    use crate::battle::Ability;
+    use living_world_domain::unit::UNIT_SKILLS;
+    let world: StaticWorld = serde_json::from_str(STATIC_WORLD).unwrap();
+    for species in world.species.iter().filter(|s| s.capturable) {
+        let skill = UNIT_SKILLS.iter().find(|s| s.species == species.id.0);
+        assert!(skill.is_some(), "{} 고유 스킬이 없다", species.id.0);
+        assert!(Ability::parse_unit_skill(skill.unwrap().id).is_some());
+    }
+}

@@ -6,7 +6,7 @@ use crate::battle::state::BattleState;
 use crate::battle::types::Side;
 
 /// 이 유닛(`index`)이 정책에 따라 고른 대상.
-pub(super) fn choose(state: &BattleState, index: usize) -> Option<usize> {
+pub(in crate::battle) fn choose(state: &BattleState, index: usize) -> Option<usize> {
     let unit = &state.units[index];
     let rule = match unit.policy.protect_player_below {
         Some(below) if endangered_player(state, index).is_some_and(|r| r < below) => {

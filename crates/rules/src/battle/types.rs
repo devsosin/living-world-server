@@ -8,6 +8,7 @@ use living_world_domain::unit::Tactic;
 use super::config::BattleConfig;
 use super::loadout::SkillLoadout;
 use super::look::UnitLook;
+use super::skills::Ability;
 use crate::capture::TameProfile;
 
 /// 전투 시작 후 지난 틱 번호 (첫 틱은 1).
@@ -63,6 +64,8 @@ pub struct BattleSetup {
     pub loadout: Option<SkillLoadout>,
     /// 유닛별 외형 단서 (참가자 ID 기준, 없으면 비어 있다).
     pub looks: Vec<(EntityId, UnitLook)>,
+    /// 유닛별 해금한 고유 스킬 (포획 몬스터 아군, 없으면 비어 있다).
+    pub unit_skills: Vec<(EntityId, Vec<Ability>)>,
 }
 
 impl BattleSetup {
@@ -79,6 +82,7 @@ impl BattleSetup {
             participants,
             loadout: None,
             looks: Vec::new(),
+            unit_skills: Vec::new(),
         }
     }
 }
