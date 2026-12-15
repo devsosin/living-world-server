@@ -15,7 +15,7 @@ use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::explore::{DiscoveredPlace, RoomResult, RoomView, TrailHint};
 use crate::growth::CharacterJob;
 use crate::ids::{DungeonId, RoomId, TrailId};
-use crate::item::{EquipSlot, ItemSource, WeaponType};
+use crate::item::{EquipSlot, ItemRarity, ItemSource, WeaponType};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
 use crate::pause::PauseReason;
 use crate::rest::{RestEndReason, RestPlace};
@@ -106,6 +106,9 @@ pub enum EventBody {
         /// `source: dungeon` 일 때 전투가 열린 방 ID.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dungeon_room: Option<RoomId>,
+        /// 상대가 NPC(몬스터가 아닌 개체)이면 `true`. 클라이언트 특별 이벤트 카드가 쓴다.
+        #[serde(default, skip_serializing_if = "is_false")]
+        npc: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         position: Option<Position>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -173,6 +176,9 @@ pub enum EventBody {
         item: ItemId,
         count: u32,
         source: ItemSource,
+        /// 아이템 정의의 희귀도. 정의에 없으면 생략.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rarity: Option<ItemRarity>,
     },
     /// 가방이 가득 차 전리품이 `pending_loot` 로 보류됐다.
     LootPending {

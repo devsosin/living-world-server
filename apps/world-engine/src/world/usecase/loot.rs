@@ -2,7 +2,7 @@
 //! 한 정산은 한 번의 상태 변경이다 (`state_version` 한 번, 이벤트 여러 개).
 
 use living_world_domain::ids::ItemId;
-use living_world_protocol::{EventBody, ItemSource, StateVersion};
+use living_world_protocol::{EventBody, ItemRarity, ItemSource, StateVersion};
 use living_world_rules::loot::{deposit, hold};
 
 use super::narration;
@@ -30,6 +30,7 @@ pub(super) fn settle_battle_drops(state: &mut WorldState, drops: &[(ItemId, u32)
                     item: item.clone(),
                     count: outcome.added,
                     source: ItemSource::Battle,
+                    rarity: item_rarity(state, item),
                 },
             );
         }
@@ -72,4 +73,15 @@ pub(super) fn item_name(state: &WorldState, item: &ItemId) -> String {
         .iter()
         .find(|def| &def.id == item)
         .map_or_else(|| item.0.clone(), |def| def.name.clone())
+}
+
+/// 아이템 희귀도 (정의에 없거나 희귀도가 없으면 `None`).
+pub(super) fn item_rarity(state: &WorldState, item: &ItemId) -> Option<ItemRarity> {
+    state
+        .catalog
+        .items
+        .iter()
+        .find(|def| &def.id == item)
+        .and_then(|def| def.rarity)
+        .map(ItemRarity::from)
 }

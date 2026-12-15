@@ -1,5 +1,5 @@
 use living_world_domain::EntityId;
-use living_world_domain::ids::{LocationId, MonsterSpeciesId, RouteId};
+use living_world_domain::ids::{ItemId, LocationId, MonsterSpeciesId, RouteId};
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::Tactic;
 use serde::Serialize;
@@ -91,6 +91,7 @@ fn every_kind_roundtrips_and_matches_body() {
                 source: None,
                 roamer_id: None,
                 dungeon_room: None,
+                npc: false,
                 position: None,
                 point: None,
             },
@@ -240,4 +241,46 @@ fn events_query_parses_from_a_query_string_shaped_value() {
         serde_json::from_value::<EventsQuery>(json!({})).unwrap(),
         EventsQuery::default()
     );
+}
+
+#[test]
+fn encounter_npc_and_item_rarity_are_optional_fields() {
+    let encounter = |npc| EventBody::EncounterStarted {
+        encounter: Encounter {
+            id: EntityId(9),
+            species: MonsterSpeciesId::new("wolf"),
+            name: "늑대".into(),
+            tameable: false,
+        },
+        source: None,
+        roamer_id: None,
+        dungeon_room: None,
+        npc,
+        position: None,
+        point: None,
+    };
+    assert!(
+        serde_json::to_value(encounter(false)).unwrap()["payload"]
+            .get("npc")
+            .is_none()
+    );
+    assert_eq!(
+        serde_json::to_value(encounter(true)).unwrap()["payload"]["npc"],
+        json!(true)
+    );
+
+    let gained = EventBody::ItemGained {
+        item: ItemId::new("iron_sword"),
+        count: 1,
+        source: crate::ItemSource::Battle,
+        rarity: Some(crate::ItemRarity::Rare),
+    };
+    let value = serde_json::to_value(&gained).unwrap();
+    assert_eq!(value["payload"]["rarity"], json!("rare"));
+    // 옛 페이로드(필드 없음)도 읽힌다.
+    let old = json!({"kind": "item_gained", "payload": {"item": "iron_sword", "count": 1, "source": "battle"}});
+    assert!(matches!(
+        serde_json::from_value::<EventBody>(old).unwrap(),
+        EventBody::ItemGained { rarity: None, .. }
+    ));
 }
