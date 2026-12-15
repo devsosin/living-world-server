@@ -1,4 +1,4 @@
-//! 부대 구성원(유닛)과 부대(슬롯 상한 8).
+//! 부대 구성원(유닛)과 부대(슬롯 상한은 레벨 함수).
 
 mod army;
 mod constants;
@@ -6,17 +6,24 @@ mod errors;
 mod growth;
 mod pending;
 mod skill;
+mod slots;
 mod tactic;
 mod types;
+mod upkeep;
 
 pub use army::Army;
-pub use constants::{DEFAULT_BOND, PENDING_LIMIT};
+pub use constants::{
+    ARMY_SLOT_LEVELS_PER_SLOT, ARMY_SLOT_LIMIT, ARMY_SLOT_MAX, DEFAULT_BOND, DEFAULT_MORALE,
+    MORALE_MAX, PENDING_LIMIT,
+};
 pub use errors::ArmyError;
 pub use growth::UnitGrowth;
 pub use pending::PendingTamed;
 pub use skill::{UNIT_SKILLS, UnitSkillDef, unit_skill_of, unlocked_skill_ids};
+pub use slots::slot_cap;
 pub use tactic::Tactic;
 pub use types::{Unit, UnitKind, UnitStatus};
+pub use upkeep::UnitUpkeep;
 
 #[cfg(test)]
 mod tests;

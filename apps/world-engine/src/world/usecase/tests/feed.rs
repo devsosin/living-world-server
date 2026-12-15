@@ -25,6 +25,7 @@ fn wolf(id: u64, status: UnitStatus) -> Unit {
         hp: 10,
         status,
         growth: UnitGrowth::fresh(),
+        upkeep: Default::default(),
     }
 }
 
@@ -32,6 +33,7 @@ fn mercenary(id: u64) -> Unit {
     Unit {
         kind: UnitKind::Mercenary,
         growth: UnitGrowth::default(),
+        upkeep: Default::default(),
         ..wolf(id, UnitStatus::Ready)
     }
 }

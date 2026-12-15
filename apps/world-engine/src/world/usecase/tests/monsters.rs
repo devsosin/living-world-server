@@ -30,6 +30,7 @@ pub(super) fn wolf(state: &WorldState) -> Unit {
         hp: species.stats.max_hp,
         status: UnitStatus::Ready,
         growth: UnitGrowth::fresh(),
+        upkeep: Default::default(),
     }
 }
 

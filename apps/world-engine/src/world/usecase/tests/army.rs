@@ -27,6 +27,7 @@ fn unit(id: u64, name: &str) -> Unit {
         hp: 30,
         status: UnitStatus::Ready,
         growth: Default::default(),
+        upkeep: Default::default(),
     }
 }
 
@@ -209,4 +210,24 @@ async fn no_actions_are_offered_while_a_battle_is_pending_or_running() {
         .await
         .unwrap();
     assert!(offered(&world).await.is_empty());
+}
+
+#[tokio::test]
+async fn the_command_cap_follows_the_player_level() {
+    let world = world(8, 1).await;
+    let cap = |world: &Fixture| {
+        let (store, clock) = (world.store.clone(), world.clock.clone());
+        async move { snapshot(&store, clock).await.unwrap().army.slots_cap }
+    };
+    world.store.run(|s| s.character.level = 1).await.unwrap();
+    assert_eq!(cap(&world).await, Some(8));
+    world.store.run(|s| s.character.level = 6).await.unwrap();
+    assert_eq!(cap(&world).await, Some(10));
+    // 레벨이 오른 뒤에는 아홉 번째 유닛을 받을 수 있다.
+    world
+        .act(request(ActionId::EnlistUnit, Some("100"), 1, "a"))
+        .await
+        .unwrap();
+    let used = world.store.run(|s| s.army.used_slots()).await.unwrap();
+    assert_eq!(used, 9);
 }
