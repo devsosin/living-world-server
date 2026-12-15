@@ -1,9 +1,11 @@
 //! PostgreSQL 어댑터 통합 시험 (`#[ignore]`: `scripts/verify-db.sh` 가 일회용 DB 로 돌린다).
 //! `#[sqlx::test]` 가 시험마다 새 DB 를 만들고 `migrations/` 를 적용한다.
 
+use living_world_domain::world::seed_rows;
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_storage::{
-    DocRecord, JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError, WorldStorage,
+    CatalogStore, DocRecord, JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError,
+    WorldStorage,
 };
 use serde_json::json;
 use sqlx::PgPool;
@@ -200,4 +202,160 @@ async fn catalog_schema_exists_with_empty_tables_and_meta_row(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(version, 0);
+}
+
+#[allow(clippy::unwrap_used)]
+async fn count(pool: &PgPool, table: &str) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "DB 필요: scripts/verify-db.sh"]
+async fn applying_the_seed_is_idempotent_and_edits_leave_one_change_line(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool.clone());
+    let mut seed = seed_rows().unwrap();
+    let total: usize = seed.values().map(Vec::len).sum();
+
+    let first = storage.apply_catalog(&seed, Some("c0ffee")).await.unwrap();
+    assert_eq!((first.catalog_version, first.changes.len()), (1, total));
+    assert_eq!(count(&pool, "catalog.items").await, 30);
+    assert_eq!(count(&pool, "catalog.changes").await, total as i64);
+
+    let again = storage.apply_catalog(&seed, Some("c0ffee")).await.unwrap();
+    assert_eq!((again.catalog_version, again.changes.len()), (1, 0));
+    assert_eq!(again.content_hash, first.content_hash);
+    assert_eq!(count(&pool, "catalog.changes").await, total as i64);
+
+    seed.get_mut("items").unwrap()[0].data["value"] = json!(777);
+    let edited = storage.apply_catalog(&seed, Some("beef")).await.unwrap();
+    assert_eq!((edited.catalog_version, edited.changes.len()), (2, 1));
+    assert_ne!(edited.content_hash, first.content_hash);
+    let (version, op, commit): (i32, String, Option<String>) =
+        sqlx::query_as("SELECT version, op, source_commit FROM catalog.changes WHERE version > 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        (version, op.as_str(), commit.as_deref()),
+        (2, "update", Some("beef"))
+    );
+    let row_version: i32 = sqlx::query_scalar("SELECT version FROM catalog.items WHERE id = $1")
+        .bind(&edited.changes[0].id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(row_version, 2);
+    let (meta_version, meta_hash): (i32, String) =
+        sqlx::query_as("SELECT catalog_version, content_hash FROM catalog.meta")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((meta_version, meta_hash), (2, edited.content_hash));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "DB 필요: scripts/verify-db.sh"]
+async fn a_row_missing_from_the_seed_is_retired_never_deleted(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool.clone());
+    let mut seed = seed_rows().unwrap();
+    storage.apply_catalog(&seed, None).await.unwrap();
+    let gone = seed.get_mut("skills").unwrap().remove(0);
+
+    let report = storage.apply_catalog(&seed, None).await.unwrap();
+    assert_eq!(report.changes.len(), 1);
+    assert_eq!(count(&pool, "catalog.skills").await, 12, "행은 남는다");
+    let retired: bool =
+        sqlx::query_scalar("SELECT retired_at IS NOT NULL FROM catalog.skills WHERE id = $1")
+            .bind(&gone.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(retired);
+
+    seed.get_mut("skills").unwrap().insert(0, gone.clone());
+    storage.apply_catalog(&seed, None).await.unwrap();
+    let retired: bool =
+        sqlx::query_scalar("SELECT retired_at IS NOT NULL FROM catalog.skills WHERE id = $1")
+            .bind(&gone.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(!retired, "다시 나타나면 되살린다");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "DB 필요: scripts/verify-db.sh"]
+async fn applying_the_catalog_does_not_touch_the_public_schema(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool.clone());
+    storage.commit("w1", &[event(1)], &world(1)).await.unwrap();
+    let tables = [
+        "world_events",
+        "world_snapshots",
+        "scheduler_jobs",
+        "roamer_states",
+    ];
+    let mut before = Vec::new();
+    for table in tables {
+        before.push(count(&pool, table).await);
+    }
+    let public_tables: Vec<String> = sqlx::query_scalar(
+        "SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+
+    storage
+        .apply_catalog(&seed_rows().unwrap(), None)
+        .await
+        .unwrap();
+
+    let mut after = Vec::new();
+    for table in tables {
+        after.push(count(&pool, table).await);
+    }
+    assert_eq!(before, after);
+    let public_after: Vec<String> = sqlx::query_scalar(
+        "SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(public_tables, public_after);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "DB 필요: scripts/verify-db.sh"]
+async fn catalog_reader_can_select_but_not_write(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool.clone());
+    storage
+        .apply_catalog(&seed_rows().unwrap(), None)
+        .await
+        .unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    sqlx::query("SET ROLE catalog_reader")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM catalog.changes")
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+    assert!(rows > 0);
+    assert!(
+        sqlx::query("DELETE FROM catalog.items")
+            .execute(&mut *conn)
+            .await
+            .is_err()
+    );
+    assert!(
+        sqlx::query("SELECT count(*) FROM world_snapshots")
+            .fetch_one(&mut *conn)
+            .await
+            .is_err(),
+        "public 은 읽을 수 없다"
+    );
 }

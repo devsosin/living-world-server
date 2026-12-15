@@ -19,6 +19,9 @@ pub const SEED_KEY: &str = "WORLD_ENGINE_SEED";
 /// DB 접속 URL 환경변수 키 (선택). 있으면 PostgreSQL 에 영속하고 재시작 때 복원한다. 없으면 메모리 모드(재시작하면 새 월드).
 pub const DATABASE_URL_KEY: &str = "DATABASE_URL";
 
+/// 빌드한 소스 커밋 환경변수 키 (선택). `catalog.meta`·`catalog.changes` 의 `source_commit` 에 기록한다. 없으면 null.
+pub const SOURCE_COMMIT_KEY: &str = "WORLD_ENGINE_SOURCE_COMMIT";
+
 /// 실행 설정.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
@@ -29,6 +32,8 @@ pub struct Config {
     pub seed: Option<u64>,
     /// PostgreSQL 접속 URL (없으면 메모리 모드). 비밀번호가 들어 있을 수 있어 로그에 찍지 않는다.
     pub database_url: Option<String>,
+    /// 카탈로그 변경 기록에 남길 커밋 (없으면 null).
+    pub source_commit: Option<String>,
 }
 
 impl Config {
@@ -56,11 +61,13 @@ impl Config {
         };
         let seed = lookup(SEED_KEY).map(parse_seed).transpose()?;
         let database_url = lookup(DATABASE_URL_KEY).filter(|url| !url.trim().is_empty());
+        let source_commit = lookup(SOURCE_COMMIT_KEY).filter(|commit| !commit.trim().is_empty());
         Ok(Config {
             bind_addr,
             time_scale,
             seed,
             database_url,
+            source_commit,
         })
     }
 }

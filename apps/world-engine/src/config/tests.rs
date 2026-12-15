@@ -91,3 +91,24 @@ fn database_url_is_optional_and_blank_means_memory_mode() {
     assert_eq!(blank.database_url, None);
     assert_eq!(set.database_url.as_deref(), Some("postgres://u@h/db"));
 }
+
+#[test]
+fn source_commit_is_optional_and_blank_means_none() {
+    let with = |value: &'static str| {
+        Config::from_lookup(move |key| match key {
+            "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+            "WORLD_ENGINE_SOURCE_COMMIT" => Some(value.into()),
+            _ => None,
+        })
+        .unwrap()
+        .source_commit
+    };
+    assert_eq!(with("abc123"), Some("abc123".into()));
+    assert_eq!(with("  "), None);
+    assert_eq!(
+        Config::from_lookup(lookup_with(None))
+            .unwrap()
+            .source_commit,
+        None
+    );
+}

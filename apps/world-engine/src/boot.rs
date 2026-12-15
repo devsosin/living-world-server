@@ -1,13 +1,13 @@
 //! 시작 조립: 메모리 모드와 영속 모드(PostgreSQL)를 같은 길로 고른다.
-//! 영속 모드 순서: DB 연결 → 마이그레이션 → 저장본 복원 → 오프라인 따라잡기(D-009) → 시계 시작 → 저장 태스크 → (엔진이 수신 시작).
+//! 영속 모드 순서: DB 연결 → 마이그레이션 → 카탈로그 시드 적용 → 저장본 복원 → 오프라인 따라잡기(D-009) → 시계 시작 → 저장 태스크 → (엔진이 수신 시작).
 
 use std::error::Error;
 use std::sync::Arc;
 
-use living_world_domain::world::static_world;
+use living_world_domain::world::{seed_rows, static_world};
 use living_world_protocol::{CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
-use living_world_storage::{PgStorage, WorldStorage};
+use living_world_storage::{CatalogStore, PgStorage, WorldStorage};
 
 use crate::app::AppState;
 use crate::clock::{Clock, RealTime, ScaledClock, SystemTime};
@@ -26,6 +26,16 @@ pub async fn build(config: &Config) -> Result<AppState, Box<dyn Error>> {
     };
     let storage = PgStorage::connect(url).await?;
     storage.migrate().await?;
+    let seed = seed_rows()?;
+    let report = storage
+        .apply_catalog(&seed, config.source_commit.as_deref())
+        .await?;
+    tracing::info!(
+        catalog_version = report.catalog_version,
+        content_hash = %report.content_hash,
+        changed_rows = report.changes.len(),
+        "카탈로그 시드를 적용했다 (catalog 스키마만 바뀐다)"
+    );
     persisted(
         Arc::new(storage),
         Arc::new(SystemTime::new()),
