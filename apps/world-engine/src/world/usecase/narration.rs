@@ -27,7 +27,7 @@ fn summary(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
             } else {
                 let exp = match share {
                     Some(share) if share != u64::from(*experience) => {
-                        format!("경험치 +{share} (전체 {experience}, 부대와 나눔)")
+                        format!("경험치 +{share} (전체 {experience}, 파티 규모 반영)")
                     }
                     _ => format!("경험치 +{experience}"),
                 };
@@ -223,7 +223,7 @@ mod tests {
         };
         assert!(
             battle_ended(&end(victory), "숲멧돼지 6마리", Some(23)).starts_with(
-                "숲멧돼지 6마리를 쓰러뜨렸다. 경험치 +23 (전체 210, 부대와 나눔), 골드 +0."
+                "숲멧돼지 6마리를 쓰러뜨렸다. 경험치 +23 (전체 210, 파티 규모 반영), 골드 +0."
             )
         );
     }
