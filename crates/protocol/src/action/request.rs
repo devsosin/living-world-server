@@ -4,6 +4,7 @@ use living_world_domain::map::MapPoint;
 use serde::{Deserialize, Serialize};
 
 use super::id::ActionId;
+use crate::formation::FormationRequest;
 use crate::item::EquipSlot;
 use crate::path::MoveMode;
 use crate::trade::BulkFilter;
@@ -49,6 +50,9 @@ pub struct ActionRequest {
     /// `sell_bulk` 만 쓴다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter: Option<BulkFilter>,
+    /// `set_formation` 만 쓴다: 진형 칸 전체.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formation: Option<FormationRequest>,
     pub expected_state_version: StateVersion,
     pub idempotency_key: IdempotencyKey,
 }

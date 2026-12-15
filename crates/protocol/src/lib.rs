@@ -13,6 +13,7 @@ pub mod codex;
 pub mod error;
 pub mod event;
 pub mod explore;
+pub mod formation;
 pub mod growth;
 mod ids;
 pub mod item;
@@ -45,6 +46,7 @@ pub use explore::{
     DiscoveredPlace, DungeonEntrance, DungeonStatus, DungeonSummary, DungeonView, PlaceKind,
     PlacesView, RoomChoice, RoomKind, RoomResult, RoomView, SkillChange, TrailHint, TrailView,
 };
+pub use formation::{FormationGrid, FormationRequest, FormationView};
 pub use growth::{
     CharacterJob, ClassOption, MasteryFill, SkillDef, SkillKind, SkillProgress,
     StartingWeaponOption, StatKey, WeaponProficiency,
@@ -56,6 +58,7 @@ pub use item::{
 };
 pub use job::{JobId, JobTarget};
 pub use living_world_domain::monster::{Rarity, StatRolls, TraitInfo, UnitTraitDef, Variant};
+pub use living_world_domain::unit::{FormationCell, GridCell};
 pub use path::{
     ModeSwitch, MoveMode, MoveModeReason, PathPreview, PathPreviewQuery, PathPreviewResponse,
     PathSegment, PathView,

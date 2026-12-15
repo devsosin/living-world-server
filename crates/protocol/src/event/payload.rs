@@ -384,6 +384,10 @@ pub enum StateChangeCause {
     TacticSet {
         tactic: Tactic,
     },
+    /// 진형을 저장했다(`set_formation`). `cells` 는 저장된 칸 수이고 0 이면 해제다.
+    FormationSet {
+        cells: u32,
+    },
 }
 
 fn is_false(value: &bool) -> bool {

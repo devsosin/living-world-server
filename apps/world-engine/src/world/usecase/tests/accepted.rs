@@ -24,6 +24,7 @@ fn request(key: &str, version: u64) -> ActionRequest {
         count: None,
         choice: None,
         filter: None,
+        formation: None,
         expected_state_version: StateVersion(version),
         idempotency_key: IdempotencyKey(key.into()),
     }

@@ -53,6 +53,7 @@ fn sample() -> Snapshot {
         shop: None,
         tavern: None,
         codex_rev: None,
+        formation: None,
     }
 }
 
@@ -175,4 +176,17 @@ fn snapshot_omits_every_phase2_field_when_unused() {
     ] {
         assert!(value.get(key).is_none(), "{key}");
     }
+}
+
+#[test]
+fn snapshot_formation_is_optional_and_roundtrips() {
+    let value = serde_json::to_value(sample()).unwrap();
+    assert!(value.get("formation").is_none());
+    let mut snap = sample();
+    snap.formation = Some(
+        serde_json::from_str(include_str!("../../fixtures/formation/formation_view.json")).unwrap(),
+    );
+    let value = serde_json::to_value(&snap).unwrap();
+    assert_eq!(value["formation"]["grid"]["cols"], 12);
+    assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
 }

@@ -3,6 +3,7 @@
 mod army;
 mod constants;
 mod errors;
+mod formation;
 mod growth;
 mod pending;
 mod skill;
@@ -17,6 +18,7 @@ pub use constants::{
     MORALE_MAX, PENDING_LIMIT,
 };
 pub use errors::ArmyError;
+pub use formation::{FormationCell, GridCell};
 pub use growth::UnitGrowth;
 pub use pending::PendingTamed;
 pub use skill::{UNIT_SKILLS, UnitSkillDef, unit_skill_of, unlocked_skill_ids};

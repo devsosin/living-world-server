@@ -1,0 +1,24 @@
+{
+  "action_id": "set_formation",
+  "formation": {
+    "cells": [
+      {
+        "unit_id": 1,
+        "col": 1,
+        "row": 1
+      },
+      {
+        "unit_id": 7,
+        "col": 2,
+        "row": 3
+      },
+      {
+        "unit_id": 9,
+        "col": 4,
+        "row": 6
+      }
+    ]
+  },
+  "expected_state_version": 1400,
+  "idempotency_key": "set_formation-1"
+}

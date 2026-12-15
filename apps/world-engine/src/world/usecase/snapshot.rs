@@ -84,6 +84,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         shop: shop::view(state),
         tavern: None,
         codex_rev: Some(state.codex.rev()),
+        formation: None,
     }
 }
 

@@ -12,6 +12,7 @@ use super::movement::Movement;
 use super::nearby::NearbyView;
 use crate::action::ActionId;
 use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
+use crate::formation::FormationView;
 use crate::item::PendingLoot;
 use crate::pause::PausedMove;
 use crate::rest::RestView;
@@ -77,4 +78,7 @@ pub struct Snapshot {
     /// 도감 발견 기록의 개정 번호. 바뀌면 `GET /api/codex` 를 다시 읽는다 (SRV-129). 없으면 생략(옛 서버).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub codex_rev: Option<u64>,
+    /// 전술 진형 격자와 저장된 칸 (design/28). 없으면 생략(옛 서버·진형 기능이 없는 서버).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formation: Option<FormationView>,
 }

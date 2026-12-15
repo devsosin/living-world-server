@@ -18,6 +18,8 @@ pub enum ActionId {
     ReleaseUnit,
     /// `target_id` = `attack` | `balanced` | `retreat`.
     SetTactic,
+    /// `formation` = `{ cells: [{ unit_id, col, row }] }`: 전체 교체, 빈 `cells` 는 해제(자동 배치). 즉시 끝나고 전투 중에는 못 쓴다. 오류는 `INVALID_ACTION`.
+    SetFormation,
     /// `target_id` = 보류 중인 포획 개체, `replace_target_id` = 방생할 부대 유닛. 부대가 가득 찼을 때 교체한다.
     ReplaceUnit,
     /// 대상 없음. 휴식하며 HP·MP 를 회복한다.

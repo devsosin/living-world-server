@@ -112,6 +112,13 @@ fn every_kind_roundtrips_and_matches_body() {
         ),
         (
             EventBody::StateChanged {
+                cause: StateChangeCause::FormationSet { cells: 3 },
+            },
+            EventKind::StateChanged,
+            "state_changed",
+        ),
+        (
+            EventBody::StateChanged {
                 cause: StateChangeCause::Rested { hp: 30, mp: 10 },
             },
             EventKind::StateChanged,
