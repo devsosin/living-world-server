@@ -82,9 +82,9 @@ fn pack_hunt_fires_when_an_ally_is_next_to_the_target_and_respects_its_cooldown(
 
 #[test]
 fn pack_hunt_needs_another_ally_beside_the_target() {
-    // 플레이어 없이 몬스터만 가까이 있는 경우는 만들 수 없으므로(플레이어 필수) 플레이어를 멀리 둔다.
+    // (필드 48x32: 도주 구역 밖 구석에 둔다) 플레이어 없이 몬스터만 가까이 있는 경우는 만들 수 없으므로(플레이어 필수) 플레이어를 멀리 둔다.
     let mut state = start_battle(setup_with(Some(Ability::PackHunt), 20, 5)).unwrap();
-    let corner = Vec2::new(3.0, 3.0);
+    let corner = Vec2::new(6.0, 4.0);
     state.units[0].position = corner;
     state.units[0].move_target = Some(corner);
     let first = (0..40).find_map(|_| {
