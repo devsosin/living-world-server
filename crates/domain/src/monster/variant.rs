@@ -4,6 +4,87 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ids::MonsterSpeciesId;
+use crate::stats::Stats;
+
+/// 희귀 등급. 일반 개체는 등급이 없다 (V1-A: `Variant.rarity` 가 `None`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rarity {
+    /// 특이: 특성 1개.
+    Uncommon,
+    /// 희귀: 특성 2개.
+    Rare,
+    /// 전설: 특성 2개.
+    Legendary,
+}
+
+/// 능력치 편차: 5종 각각 −8~+8 정수 퍼센트 (최대 MP 는 0 이라 없다).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatRolls {
+    pub max_hp: i8,
+    pub attack: i8,
+    pub defense: i8,
+    pub accuracy: i8,
+    pub evasion: i8,
+}
+
+impl StatRolls {
+    /// `base` 에 편차를 곱한 개체 기본 능력치: `round(기본 × (100 + 편차) ÷ 100)`. 최대 MP 는 그대로다.
+    pub fn apply(self, base: Stats) -> Stats {
+        let scale = |value: u32, roll: i8| {
+            let factor = u64::try_from(100 + i64::from(roll)).unwrap_or(0);
+            u32::try_from((u64::from(value) * factor + 50) / 100).unwrap_or(u32::MAX)
+        };
+        Stats {
+            max_hp: scale(base.max_hp, self.max_hp),
+            max_mp: base.max_mp,
+            attack: scale(base.attack, self.attack),
+            defense: scale(base.defense, self.defense),
+            accuracy: scale(base.accuracy, self.accuracy),
+            evasion: scale(base.evasion, self.evasion),
+        }
+    }
+}
+
+/// 개체가 가진 특성 한 개 (와이어 모양). 이름·설명은 태어날 때의 문구를 그대로 저장한다 (D-045: 값은 불변).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraitInfo {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+}
+
+/// 개체 변이 (D-045 B, V1-A). 서버가 태어날 때 정해 저장하는 불변 값이고 와이어에도 같은 모양으로 나간다.
+/// 값이 없는 개체(옛 저장본)는 편차 0 의 일반 개체다. 일반 개체는 `rarity` 없이 편차(`stat_rolls`)만 가진다.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Variant {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rarity: Option<Rarity>,
+    /// 서버가 만든 한국어 칭호 (특이 이상).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub traits: Vec<TraitInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stat_rolls: Option<StatRolls>,
+}
+
+impl Variant {
+    /// 특이 이상 개체인가 (`notable` 힌트·한 줄 알림의 기준).
+    pub fn is_notable(&self) -> bool {
+        self.rarity.is_some()
+    }
+}
+
+/// 조회용 특성 정의 (스냅샷 `catalog.unit_traits[]` 의 모양).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitTraitDef {
+    pub id: String,
+    pub species: MonsterSpeciesId,
+    pub name: String,
+    pub description: String,
+}
 /// 특성 효과 유형. 유형마다 `rules` 에 핸들러 하나를 둔다 (아직 유형 없음).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]

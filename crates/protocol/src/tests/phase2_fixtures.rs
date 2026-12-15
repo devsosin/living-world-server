@@ -55,14 +55,16 @@ fn every_phase2_fixture_roundtrips_as_its_contract_type() {
             _ if stem.starts_with("event_") => roundtrip::<WorldEvent>(&name, &value),
             _ if stem.starts_with("rejected_") => roundtrip::<ActionResponse>(&name, &value),
             _ if stem.starts_with("character_") => roundtrip::<CharacterView>(&name, &value),
-            "catalog" | "catalog_unit_skills" => roundtrip::<Catalog>(&name, &value),
+            "catalog" | "catalog_unit_skills" | "catalog_unit_traits" => {
+                roundtrip::<Catalog>(&name, &value)
+            }
             "pending_loot" => roundtrip::<Vec<PendingLoot>>(&name, &value),
             "places" => roundtrip::<PlacesView>(&name, &value),
             "dungeon_active" | "dungeon_retry_room" => roundtrip::<DungeonView>(&name, &value),
             "dungeon_entrances" => roundtrip::<Vec<DungeonEntrance>>(&name, &value),
             "shop" => roundtrip::<ShopView>(&name, &value),
             "tavern" => roundtrip::<TavernView>(&name, &value),
-            "army" | "army_tamed_units" => roundtrip::<ArmyView>(&name, &value),
+            "army" | "army_tamed_units" | "army_variants" => roundtrip::<ArmyView>(&name, &value),
             other => panic!("분류되지 않은 fixture: {other}"),
         }
     }

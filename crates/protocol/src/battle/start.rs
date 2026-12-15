@@ -3,6 +3,7 @@
 use living_world_domain::EntityId;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::map::BattleTerrain;
+use living_world_domain::monster::Variant;
 use serde::{Deserialize, Serialize};
 
 use super::id::{BattleId, BattleSide};
@@ -60,6 +61,9 @@ pub struct BattleUnitInfo {
     /// 해금한 고유 스킬. 전투 시작 때 쿨다운은 모두 0 이라 `cooldown` 은 생략한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<UnitSkillState>,
+    /// 개체 변이 (D-045). 적 몬스터도 싣는다. 일반 개체(옛 저장본)는 생략하고 프레임에는 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<Variant>,
 }
 
 /// `battle_started` 본문. 월드 이벤트라 `state_version` 이 오른다.

@@ -120,5 +120,6 @@ fn catalog_view(state: &WorldState) -> Catalog {
         items: state.catalog.items.iter().map(ItemDef::from).collect(),
         skills: skills::catalog_view(state),
         unit_skills: UNIT_SKILLS.iter().map(UnitSkillDef::from).collect(),
+        unit_traits: Vec::new(),
     }
 }

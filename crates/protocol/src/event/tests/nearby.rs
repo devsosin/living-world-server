@@ -177,3 +177,16 @@ fn approach_nearby_request_and_target_not_found_roundtrip() {
     assert!(matches!(rejected, ActionResponse::Rejected(e)
         if e.code == ErrorCode::TargetNotFound && e.http_status() == 404));
 }
+
+#[test]
+fn notable_hint_is_optional_and_never_carries_variant_details() {
+    let view: NearbyView = roundtrip(include_str!("../../../fixtures/nearby/nearby_view.json"));
+    let notable: Vec<_> = view
+        .entries
+        .iter()
+        .filter(|e| e.notable == Some(true))
+        .collect();
+    assert_eq!(notable.len(), 1);
+    let raw = serde_json::to_string(&view).unwrap();
+    assert!(!raw.contains("rarity") && !raw.contains("title") && !raw.contains("traits"));
+}

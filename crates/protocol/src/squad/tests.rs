@@ -84,3 +84,30 @@ fn tamed_unit_view_carries_growth_flat_with_species_and_xp_to_next() {
     let back: UnitView = serde_json::from_value(value).unwrap();
     assert_eq!(back.unit.growth.xp, Some(20));
 }
+
+#[test]
+fn army_variants_fixture_carries_every_rarity_and_old_units_read_as_normal() {
+    use living_world_domain::monster::Rarity;
+
+    let army: ArmyView =
+        serde_json::from_str(include_str!("../../fixtures/phase2/army_variants.json")).unwrap();
+    let rarities: Vec<Option<Rarity>> = army
+        .units
+        .iter()
+        .map(|view| view.unit.growth.variant.as_ref().and_then(|v| v.rarity))
+        .collect();
+    assert_eq!(
+        rarities,
+        [
+            None,
+            Some(Rarity::Uncommon),
+            Some(Rarity::Rare),
+            Some(Rarity::Legendary)
+        ]
+    );
+    // 변이가 없는 기존 fixture 는 그대로 읽히고 다시 쓸 때도 `variant` 가 나오지 않는다.
+    let old: ArmyView =
+        serde_json::from_str(include_str!("../../fixtures/phase2/army_tamed_units.json")).unwrap();
+    assert!(old.units.iter().all(|v| v.unit.growth.variant.is_none()));
+    assert!(!serde_json::to_string(&old).unwrap().contains("variant"));
+}

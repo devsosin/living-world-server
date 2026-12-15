@@ -9,7 +9,10 @@ use crate::ids::{EncounterTableId, MonsterSpeciesId};
 use crate::stats::Stats;
 
 pub use growth::SpeciesGrowth;
-pub use variant::{TraitEffect, VariantTitleDef, VariantTraitDef};
+pub use variant::{
+    Rarity, StatRolls, TraitEffect, TraitInfo, UnitTraitDef, Variant, VariantTitleDef,
+    VariantTraitDef,
+};
 
 /// 이동 속도 % 의 기준값: 종 `speed_percent` 가 없을 때의 값이고 플레이어·용병·병사의 속도다 (D-056).
 pub const SPEED_PERCENT_BASE: u32 = 100;
