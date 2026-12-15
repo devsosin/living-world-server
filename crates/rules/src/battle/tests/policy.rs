@@ -120,12 +120,12 @@ fn automatic_units_only_use_normal_attacks() {
 fn nearest_edge_point_picks_the_closest_border() {
     let config = BattleConfig::default();
     assert_eq!(
-        config.nearest_edge_point(Vec2::new(3.0, 8.0)),
-        Vec2::new(0.0, 8.0)
+        config.nearest_edge_point(Vec2::new(3.0, 16.0)),
+        Vec2::new(0.0, 16.0)
     );
     assert_eq!(
-        config.nearest_edge_point(Vec2::new(20.0, 8.0)),
-        Vec2::new(24.0, 8.0)
+        config.nearest_edge_point(Vec2::new(44.0, 16.0)),
+        Vec2::new(48.0, 16.0)
     );
     assert_eq!(
         config.nearest_edge_point(Vec2::new(12.0, 2.0)),
