@@ -287,3 +287,61 @@ fn trail_chains_have_three_waypoints_inside_the_map_and_start_near_a_monster_anc
         Err(WorldError::Duplicate { .. })
     ));
 }
+
+#[test]
+fn the_five_dungeons_are_wired_to_hidden_places_and_trails() {
+    let world = world();
+    assert_eq!(world.dungeons.len(), 5);
+    assert_eq!(world.hidden_locations.len(), 5);
+    let levels: Vec<u32> = world.dungeons.iter().map(|d| d.recommended_level).collect();
+    assert_eq!(levels, [2, 3, 5, 7, 9]);
+    for dungeon in &world.dungeons {
+        assert!((5..=8).contains(&dungeon.rooms.len()), "{}", dungeon.id.0);
+        assert_eq!(dungeon.cooldown_game_seconds, 86_400);
+    }
+}
+
+#[test]
+fn broken_dungeon_graphs_are_rejected() {
+    let broken = |edit: fn(&mut StaticWorld)| {
+        let mut world = self::world();
+        edit(&mut world);
+        matches!(world.validate(), Err(WorldError::InvalidDungeon(_)))
+    };
+    // 방이 모자람
+    assert!(broken(|w| {
+        w.dungeons[0].rooms.truncate(4);
+    }));
+    // 막다른 방(보스로 이어지지 않음)
+    assert!(broken(|w| {
+        w.dungeons[0].edges.retain(|(from, _)| from.0 != "room_5");
+    }));
+    // 입구가 둘(들어오는 선이 없는 방이 둘)
+    assert!(broken(|w| {
+        w.dungeons[0].edges.retain(|(_, to)| to.0 != "room_3");
+    }));
+    // 순환
+    assert!(broken(|w| {
+        let first = w.dungeons[0].rooms[0].id.clone();
+        let last = w.dungeons[0].rooms[4].id.clone();
+        w.dungeons[0].edges.push((last, first));
+    }));
+    // 보스 방에 나가는 선
+    assert!(broken(|w| {
+        let boss = w.dungeons[0].boss_room.clone();
+        let first = w.dungeons[0].rooms[1].id.clone();
+        w.dungeons[0].edges.push((boss, first));
+    }));
+    // 분기점 없음
+    assert!(broken(|w| {
+        w.dungeons[0].edges.retain(|(_, to)| to.0 != "room_3");
+        w.dungeons[0].edges.retain(|(from, _)| from.0 != "room_3");
+        w.dungeons[0].rooms.retain(|r| r.id.0 != "room_3");
+    }));
+    // 숨은 장소 좌표가 지도 밖, 입구가 없는 장소, 몬스터 구성 누락
+    assert!(broken(|w| w.hidden_locations[0].point.x = 500.0));
+    assert!(broken(
+        |w| w.dungeons[1].entrance = LocationId::new("nowhere")
+    ));
+    assert!(broken(|w| w.dungeons[0].rooms[0].monsters.clear()));
+}

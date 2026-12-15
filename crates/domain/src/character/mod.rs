@@ -3,6 +3,7 @@
 mod classes;
 mod constants;
 mod discovery;
+mod dungeon_run;
 mod effective;
 mod job;
 mod level;
@@ -16,6 +17,7 @@ mod types;
 pub use classes::{CLASSES, ClassDef, ClassKind, ClassRequirement, class_def, granted_skill};
 pub use constants::BASE_STAMINA_MAX;
 pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
+pub use dungeon_run::{DungeonCooldown, DungeonRun, RunStatus};
 pub use effective::ProficiencyBonus;
 pub use job::Job;
 pub use level::{exp_for_level, level_for_exp};

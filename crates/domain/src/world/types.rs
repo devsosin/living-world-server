@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::dungeon::{Dungeon, HiddenLocation};
 use super::trail::Trail;
 use crate::character::{Character, Skill};
 use crate::faction::Faction;
@@ -38,6 +39,12 @@ pub struct StaticWorld {
     /// 흔적 체인 (design/22). 옛 데이터에는 없다.
     #[serde(default)]
     pub trails: Vec<Trail>,
+    /// 흔적 체인으로 발견하는 숨은 장소 (던전 입구, D-031). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub hidden_locations: Vec<HiddenLocation>,
+    /// 던전 정의 (D-030). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub dungeons: Vec<Dungeon>,
     /// 세력 (식량·병력·외교, D-008).
     pub factions: Vec<Faction>,
     /// 지역별 초기 통제 상태. 지역마다 정확히 하나.

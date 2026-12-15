@@ -1,5 +1,5 @@
 use living_world_domain::character::TrailProgress;
-use living_world_domain::ids::TrailId;
+use living_world_domain::ids::{LocationId, TrailId};
 use living_world_domain::map::{Bearing, MapPoint};
 use living_world_domain::roamer::Tier;
 use living_world_domain::time::GameTime;
@@ -16,6 +16,7 @@ fn trail() -> Trail {
     Trail {
         id: TrailId::new("t"),
         waypoints: vec![point(10.0, 10.0), point(14.0, 6.0), point(18.0, 2.0)],
+        hidden_location: LocationId::new("h"),
     }
 }
 

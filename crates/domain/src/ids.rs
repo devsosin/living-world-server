@@ -65,6 +65,16 @@ string_id! {
 }
 
 string_id! {
+    /// 던전 식별자 (예: `abandoned_mine`).
+    DungeonId
+}
+
+string_id! {
+    /// 던전 방 식별자 (던전 안에서 유일, 예: `room_3`).
+    RoomId
+}
+
+string_id! {
     /// 스킬 식별자.
     SkillId
 }
