@@ -139,6 +139,7 @@ fn skill_and_progress_json_carry_no_discovery_conditions() {
             min: 5,
         }],
         mastery_effects: Vec::new(),
+        icon: None,
     };
     let mut character = hero(1);
     character.discover_skill(SkillId::new("guard"));

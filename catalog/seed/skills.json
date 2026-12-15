@@ -1,14 +1,14 @@
 [
-{"id":"aimed_shot","kind":{"mp_cost":6,"type":"active"},"mastery_effects":["배율·사거리가 오른다."],"name":"조준 사격","requirements":[{"min":7,"stat":"accuracy"}]},
-{"id":"field_medicine","kind":{"type":"passive"},"name":"응급처치","requirements":[{"min":80,"stat":"max_hp"}]},
-{"id":"fireball","kind":{"mp_cost":12,"type":"active"},"mastery_effects":["배율·사거리가 오른다."],"name":"화염구","requirements":[{"min":30,"stat":"max_mp"}]},
-{"id":"guard","kind":{"mp_cost":0,"type":"active"},"mastery_effects":["피해 감소율이 오른다."],"name":"방어","requirements":[{"min":5,"stat":"defense"}]},
-{"id":"haggling","kind":{"type":"passive"},"name":"흥정"},
-{"id":"iron_skin","kind":{"type":"passive"},"name":"강건","requirements":[{"min":8,"stat":"defense"}]},
-{"id":"leadership","kind":{"type":"passive"},"name":"통솔"},
-{"id":"power_strike","kind":{"mp_cost":8,"type":"active"},"mastery_effects":["배율이 오른다."],"name":"강타","requirements":[{"min":10,"stat":"attack"}]},
-{"id":"scouting","kind":{"type":"passive"},"name":"정찰","requirements":[{"min":6,"stat":"accuracy"}]},
-{"id":"taming","kind":{"type":"passive"},"name":"조련"},
-{"id":"tracking","kind":{"type":"passive"},"name":"추적","requirements":[{"min":8,"stat":"accuracy"}]},
-{"id":"trade_sense","kind":{"type":"passive"},"name":"거래감"}
+{"id":"aimed_shot","icon":"079d8d1682f7","kind":{"mp_cost":6,"type":"active"},"mastery_effects":["배율·사거리가 오른다."],"name":"조준 사격","requirements":[{"min":7,"stat":"accuracy"}]},
+{"id":"field_medicine","icon":"f2261a025224","kind":{"type":"passive"},"name":"응급처치","requirements":[{"min":80,"stat":"max_hp"}]},
+{"id":"fireball","icon":"9ea8a352c27f","kind":{"mp_cost":12,"type":"active"},"mastery_effects":["배율·사거리가 오른다."],"name":"화염구","requirements":[{"min":30,"stat":"max_mp"}]},
+{"id":"guard","icon":"55238e32b3c3","kind":{"mp_cost":0,"type":"active"},"mastery_effects":["피해 감소율이 오른다."],"name":"방어","requirements":[{"min":5,"stat":"defense"}]},
+{"id":"haggling","icon":"581c9307e9a4","kind":{"type":"passive"},"name":"흥정"},
+{"id":"iron_skin","icon":"b74140cee5a9","kind":{"type":"passive"},"name":"강건","requirements":[{"min":8,"stat":"defense"}]},
+{"id":"leadership","icon":"d55f9a80a59e","kind":{"type":"passive"},"name":"통솔"},
+{"id":"power_strike","icon":"ebb25cbd878d","kind":{"mp_cost":8,"type":"active"},"mastery_effects":["배율이 오른다."],"name":"강타","requirements":[{"min":10,"stat":"attack"}]},
+{"id":"scouting","icon":"bf7002140f37","kind":{"type":"passive"},"name":"정찰","requirements":[{"min":6,"stat":"accuracy"}]},
+{"id":"taming","icon":"90a89d46c856","kind":{"type":"passive"},"name":"조련"},
+{"id":"tracking","icon":"1e5b87e84fb1","kind":{"type":"passive"},"name":"추적","requirements":[{"min":8,"stat":"accuracy"}]},
+{"id":"trade_sense","icon":"61e994d9d3f7","kind":{"type":"passive"},"name":"거래감"}
 ]
