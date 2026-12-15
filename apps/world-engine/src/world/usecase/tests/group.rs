@@ -114,7 +114,7 @@ fn defeating_a_group_pays_the_summed_gold_and_experience_to_a_solo_player() {
     let report = fight(&mut state, &[]);
     assert!(matches!(report.end.result, BattleResult::Victory { .. }));
     apply(&mut state, &report);
-    assert_eq!(state.character.exp, exp + 120);
+    assert_eq!(state.character.exp, exp + 60);
     assert_eq!(state.character.gold, gold + 30);
 }
 
@@ -131,11 +131,11 @@ fn experience_is_split_between_the_player_and_each_tamed_monster() {
     let report = fight(&mut state, &[]);
     assert!(matches!(report.end.result, BattleResult::Victory { .. }));
     apply(&mut state, &report);
-    // 총 120 을 플레이어와 늑대 3마리가 나눈다: 120 ÷ 4 = 30.
-    assert_eq!(state.character.exp, exp + 30);
+    // 총 120 × 파티 배수 87%(n=4) = 104 를 4 명이 나눈다: 26.
+    assert_eq!(state.character.exp, exp + 26);
     // 몬스터 몫은 그 몫의 50%.
     let unit = state.army.get(EntityId(700)).unwrap();
-    assert_eq!(unit.growth.xp, Some(15));
+    assert_eq!(unit.growth.xp, Some(13));
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn a_solo_player_keeps_the_full_experience() {
     let exp = state.character.exp;
     let report = fight(&mut state, &[]);
     apply(&mut state, &report);
-    assert_eq!(state.character.exp, exp + 60);
+    assert_eq!(state.character.exp, exp + 30);
 }
 
 #[test]

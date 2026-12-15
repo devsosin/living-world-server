@@ -8,7 +8,7 @@ use living_world_domain::stats::Stats;
 use super::fixtures::*;
 use crate::battle::*;
 use crate::encounter::{DepthTier, GroupInput, PackPick, group_size, leader_stats, scaled_reward};
-use crate::growth::xp_split;
+use crate::growth::{party_xp_share, xp_split};
 
 const BATTLES: u64 = 100;
 
@@ -208,7 +208,7 @@ fn fights_to_next(level: u32, per_fight: u64) -> u64 {
 }
 
 /// 늑대 무리와의 한 전투에서 플레이어가 받는 경험치 (분할 전, 후). 아군은 플레이어 + 같은 레벨 포획 늑대 `tamed` 마리.
-fn xp_per_fight(level: u32, tamed: u64) -> (u64, u64, u32) {
+fn xp_per_fight(level: u32, tamed: u64) -> (u64, u64, u64, u32) {
     let mut allies = vec![adventurer(level - 1)];
     allies.extend((0..tamed).map(|_| wolf(level)));
     let count = group_size(&GroupInput {
@@ -224,22 +224,24 @@ fn xp_per_fight(level: u32, tamed: u64) -> (u64, u64, u32) {
         pick: PackPick::Roll(0.5),
     });
     let total = u64::from(count) * 30;
-    (30, xp_split(total, 1 + tamed), count)
+    let n = 1 + tamed;
+    (30, xp_split(total, n), party_xp_share(total, n), count)
 }
 
 #[test]
 #[ignore = "밸런스 표 출력용"]
 fn print_leveling_table() {
     println!(
-        "레벨 | 혼자(전→후, 적 수) | 부대 4(전→후) | 부대 8(전→후)  — 칸은 '다음 레벨까지 전투 수'"
+        "레벨 | 혼자(#219 이전→D-053→D-055) | 부대 4 | 부대 8  — 칸은 '다음 레벨까지 전투 수'"
     );
     for level in 1..=9 {
         let cell = |tamed: u64| {
-            let (before, after, count) = xp_per_fight(level, tamed);
+            let (before, split, party, count) = xp_per_fight(level, tamed);
             format!(
-                "{:>3}→{:>3} (적{count:>2}, 몫 {after:>2})",
+                "{:>3}→{:>3}→{:>3} (적{count:>2}, 몫 {party:>2})",
                 fights_to_next(level, before),
-                fights_to_next(level, after)
+                fights_to_next(level, split),
+                fights_to_next(level, party)
             )
         };
         println!(

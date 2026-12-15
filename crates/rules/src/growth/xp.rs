@@ -5,7 +5,9 @@ use living_world_domain::monster::MonsterSpecies;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Unit, UnitKind, unlocked_skill_ids};
 
-use super::constants::MONSTER_XP_PERCENT;
+use super::constants::{
+    MONSTER_XP_PERCENT, PARTY_XP_BASE_PERCENT, PARTY_XP_MAX_PERCENT, PARTY_XP_STEP_PERMILLE,
+};
 
 /// 한 번의 경험치 지급 결과.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +29,17 @@ pub struct XpGain {
 /// 참가 몬스터 한 마리의 몫: 플레이어가 받는 경험치의 50% (소수 버림).
 pub fn monster_xp_share(player_xp: u64) -> u64 {
     player_xp * MONSTER_XP_PERCENT / 100
+}
+
+/// 파티 규모(`sharers` = 플레이어 + 출전한 포획 몬스터)에 따른 경험치 배수 (%): 50% 에서 시작해 한 명마다 12.5%p, 상한 150% (D-055).
+pub fn party_xp_percent(sharers: u64) -> u64 {
+    let extra = sharers.max(1) - 1;
+    (PARTY_XP_BASE_PERCENT + extra * PARTY_XP_STEP_PERMILLE / 10).min(PARTY_XP_MAX_PERCENT)
+}
+
+/// 총량에 파티 규모 배수를 곱한 뒤 균등 분할한 플레이어 한 몫 (소수 버림, 총량이 있으면 최소 1).
+pub fn party_xp_share(total: u64, sharers: u64) -> u64 {
+    xp_split(total * party_xp_percent(sharers) / 100, sharers).max(u64::from(total > 0))
 }
 
 /// 전투 경험치 총량을 몫을 받을 수 있는 출전자(플레이어와 포획 몬스터)에게 균등 분할한 한 몫 (D-053): 소수 버림,
