@@ -257,6 +257,7 @@ pub(super) fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
             .map(|requirement| (stat_key(requirement.stat), requirement.min))
             .collect(),
         mastery_effects: def.mastery_effects.iter().take(reached).cloned().collect(),
+        icon: def.icon.clone(),
     }
 }
 

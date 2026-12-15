@@ -18,8 +18,9 @@
       "id": "guard", "name": "방어", "kind": "active",
       "description": "HP가 바닥날 때 버텨 내는 기술.",
       "requirements": { "defense": 5 },
-      "mastery_effects": ["피해 감소율이 오른다."]
+      "mastery_effects": ["피해 감소율이 오른다."],
+      "icon": "55238e32b3c3"
     },
-    { "id": "scouting", "name": "정찰", "kind": "exploration" }
+    { "id": "scouting", "name": "정찰", "kind": "exploration", "icon": "bf7002140f37" }
   ]
 }

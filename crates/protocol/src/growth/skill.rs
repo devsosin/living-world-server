@@ -42,6 +42,9 @@ pub struct SkillDef {
     /// 숙련 단계별 효과 문장 (D-037: 다음 단계가 무엇을 여는지는 알리지 않으므로 이미 도달한 단계까지만 쓴다).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mastery_effects: Vec<String>,
+    /// 아이콘 해시 12자리. 없으면 생략 (클라이언트는 일반 아이콘).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// 다음 숙련 단계까지의 모호한 채움: 0·0.25·0.5·0.75 (D-037). 카운터·임계는 보내지 않는다.

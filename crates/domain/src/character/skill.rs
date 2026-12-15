@@ -45,4 +45,7 @@ pub struct Skill {
     /// 숙련 단계별 효과 문장 (표시용).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mastery_effects: Vec<String>,
+    /// 아이콘 해시 12자리 (`sha256("living-world/skill-icon/<id>")` 앞 12자리, 클라이언트 아틀라스 프레임 이름). 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }

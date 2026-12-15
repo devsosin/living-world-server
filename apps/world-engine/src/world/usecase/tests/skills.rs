@@ -21,6 +21,7 @@ use crate::world::errors::WorldError;
 use crate::world::types::WorldState;
 use crate::world::usecase::engage::setup::prepare;
 use crate::world::usecase::outcome::apply;
+use crate::world::usecase::skills::catalog_view;
 use crate::world::usecase::snapshot;
 
 fn skill(id: &str) -> SkillId {
@@ -415,4 +416,17 @@ fn the_same_world_and_battle_give_the_same_skill_events() {
         events(&state)
     };
     assert_eq!(run(), run());
+}
+
+#[test]
+fn every_seed_skill_carries_the_client_icon_hash_and_the_snapshot_sends_it() {
+    let mut state = fresh("wolf");
+    state.character.discover_skill(skill("guard"));
+    assert!(state.catalog.skills.iter().all(|def| {
+        def.icon
+            .as_ref()
+            .is_some_and(|icon| icon.len() == 12 && icon.bytes().all(|b| b.is_ascii_hexdigit()))
+    }));
+    let defs = catalog_view(&state);
+    assert_eq!(defs[0].icon.as_deref(), Some("55238e32b3c3"));
 }
