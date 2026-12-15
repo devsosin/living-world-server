@@ -11,7 +11,8 @@ use http_body_util::BodyExt;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::EncounterEntry;
 use living_world_domain::time::GameTime;
-use living_world_protocol::{BattleFrame, BattleMessage};
+use living_world_protocol::{BattleFrame, BattleMessage, EventSeq};
+use living_world_storage::WorldStorage;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
@@ -20,7 +21,7 @@ use tokio::time::timeout;
 use tower::ServiceExt;
 use world_engine::AppState;
 use world_engine::clock::{ManualTime, ScaledClock};
-use world_engine::world::{WorldState, playable_state};
+use world_engine::world::{DEV_WORLD_ID, Persister, WorldState, playable_state};
 
 const FRAME_WAIT: Duration = Duration::from_secs(2);
 pub const BATTLE_REAL_MS: u64 = 30_000;
@@ -33,6 +34,7 @@ const SETTLE_STEPS: usize = 10;
 const WALK: [(f64, f64); 2] = [(30.0, 63.0), (30.0, 68.0)];
 
 pub struct Play {
+    app: AppState,
     router: Router,
     pub time: Arc<ManualTime>,
     pub events: Receiver<living_world_protocol::WorldEvent>,
@@ -50,6 +52,23 @@ impl Play {
 
     /// `new` 와 같고, 시작 전에 상태를 손본다 (던전 입구에 세우기 등).
     pub async fn with(seed: u64, prepare: impl FnOnce(&mut WorldState)) -> Play {
+        Play::start(seed, prepare, None).await
+    }
+
+    /// `with` 와 같고, 월드가 저장소에 저장된다 (`restart` 로 다시 띄울 수 있다).
+    pub async fn persisted(
+        seed: u64,
+        storage: Arc<dyn WorldStorage>,
+        prepare: impl FnOnce(&mut WorldState),
+    ) -> Play {
+        Play::start(seed, prepare, Some(storage)).await
+    }
+
+    async fn start(
+        seed: u64,
+        prepare: impl FnOnce(&mut WorldState),
+        storage: Option<Arc<dyn WorldStorage>>,
+    ) -> Play {
         let mut state = playable_state(Some(seed)).unwrap();
         // 늑대만 나오는 월드, 어디서나 조우가 잘 난다.
         let wolf = MonsterSpeciesId::new("wolf");
@@ -78,10 +97,15 @@ impl Play {
         prepare(&mut state);
         let time = Arc::new(ManualTime::new());
         let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), SCALE));
-        let app = AppState::playable_from(clock, state);
+        let persister = storage.map(|storage| {
+            let last = EventSeq(state.events.last_seq().0);
+            Persister::spawn(DEV_WORLD_ID.to_owned(), storage, clock.clone(), last)
+        });
+        let app = AppState::playable_with(clock, state, persister);
         let sub = app.subscribe("dev", None).await.unwrap();
         Play {
-            router: world_engine::router(app),
+            router: world_engine::router(app.clone()),
+            app,
             time,
             events: sub.live,
             battle: sub.battle,
@@ -250,5 +274,28 @@ impl Play {
                 .await;
         }
         self.drain_events();
+    }
+}
+
+impl Play {
+    /// 저장을 모두 쓰고 끈 뒤, 같은 저장소와 같은 시간 출처로 월드를 다시 띄운다 (오프라인 시간 0).
+    pub async fn restart(self, seed: u64, storage: &Arc<dyn WorldStorage>) -> Play {
+        self.app.close_persistence().await;
+        let time = self.time;
+        let app = world_engine::persisted(Arc::clone(storage), time.clone(), SCALE, Some(seed))
+            .await
+            .unwrap();
+        let sub = app.subscribe("dev", None).await.unwrap();
+        Play {
+            router: world_engine::router(app.clone()),
+            app,
+            time,
+            events: sub.live,
+            battle: sub.battle,
+            event_log: Vec::new(),
+            frame_log: Vec::new(),
+            last_frame: None,
+            keys: self.keys,
+        }
     }
 }

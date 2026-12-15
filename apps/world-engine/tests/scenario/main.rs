@@ -3,6 +3,7 @@
 //! 부대 유닛이 함께 싸우는 세 번째 전투. 같은 시드로 다시 돌리면 이벤트 열·프레임 열이 같아야 한다.
 #![allow(clippy::unwrap_used)]
 
+mod growth;
 mod play;
 
 use axum::http::StatusCode;
