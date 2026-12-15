@@ -25,6 +25,24 @@ pub(in crate::world::usecase) struct DungeonFoe {
     pub leader: bool,
 }
 
+/// 지금 열린(해결 전) 보스 방의 보스 경험치 총량. 보스 방이 아니면 0.
+/// 일반 전투 경험치 총량에 더해 출전자가 똑같이 나눠 받는다(보스도 일반 전투와 같은 분배).
+pub(in crate::world::usecase) fn boss_exp(state: &WorldState) -> u64 {
+    let (Some(dungeon), Some(run)) = (current_dungeon(state), state.character.dungeon_run.as_ref())
+    else {
+        return 0;
+    };
+    let boss_room = !run.room_resolved
+        && dungeon
+            .room(&run.current_room)
+            .is_some_and(|room| room.kind == RoomKind::Boss);
+    if boss_room {
+        dungeon.reward_table.boss_exp
+    } else {
+        0
+    }
+}
+
 /// 지금 열린(해결 전) 전투·보스 방의 적 구성. 전투 방이 아니면 `None`.
 pub(in crate::world::usecase) fn foes(state: &WorldState) -> Option<Vec<DungeonFoe>> {
     let dungeon = current_dungeon(state)?;

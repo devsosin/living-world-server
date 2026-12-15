@@ -26,7 +26,7 @@ use crate::clock::ClockReading;
 use crate::world::types::WorldState;
 
 pub(super) use combat::after_battle;
-pub(in crate::world::usecase) use combat::foes;
+pub(in crate::world::usecase) use combat::{boss_exp, foes};
 pub(super) use view::{available, entrances, snapshot};
 
 /// 이 모듈이 처리하는 행동인가.
@@ -221,13 +221,13 @@ pub(super) fn note(state: &mut WorldState, exp: u64, gold: u64, items: &[(ItemId
     }
 }
 
-/// 보스를 쓰러뜨렸다: 확정 장비와 경험치를 주고 런을 마치며 쿨다운을 시작한다 (`dungeon_cleared`).
+/// 보스를 쓰러뜨렸다: 확정 장비를 주고 런을 마치며 쿨다운을 시작한다 (`dungeon_cleared`).
 pub(super) fn clear(state: &mut WorldState, dungeon: &Dungeon, now: GameTime) {
     let rewards = &dungeon.reward_table;
-    state.character.gain_exp(rewards.boss_exp);
+    // 보스 경험치는 보스 방 전투 보상 총량에 이미 들어가 분배됐다(`outcome::reward`). 여기서는 장비만 준다.
     let boss_item = [(rewards.boss_item.clone(), 1)];
     loot::settle_drops(state, &boss_item, ItemSource::DungeonRoom);
-    note(state, rewards.boss_exp, 0, &boss_item);
+    note(state, 0, 0, &boss_item);
     let Ok(run) = end_run(&mut state.character, dungeon, RunStatus::Cleared, now) else {
         return;
     };
