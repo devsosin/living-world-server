@@ -9,6 +9,7 @@ use living_world_rules::army::{
     MORALE_ABSENT_BELOW, MoraleCause, MoraleChange, UpkeepInput, settle_upkeep, upkeep_need,
 };
 
+use super::bond;
 use super::emit::emit;
 use super::josa::{attach, i_ga};
 use crate::world::scheduler::JobKind;
@@ -78,6 +79,9 @@ pub(in crate::world) fn run(state: &mut WorldState, due: GameTime) {
                 reason: reason(change.cause),
             },
         );
+    }
+    for (id, event) in outcome.bond {
+        bond::apply(state, id, event);
     }
     for gone in outcome.deserted {
         emit(

@@ -4,6 +4,7 @@ mod act;
 mod army;
 mod bag;
 mod battle;
+mod bond;
 mod catch_up;
 mod change;
 mod codex;

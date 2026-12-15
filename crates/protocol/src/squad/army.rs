@@ -18,6 +18,9 @@ pub struct UnitView {
     /// `level`·`xp`·`bond`·`skills` 는 `Unit`(평평하게 놓임)이 싣는다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub species: Option<MonsterSpeciesId>,
+    /// 지금 `feed_unit` 을 보낼 수 있는가 (포획 몬스터만: 식량 1 이상·준비 상태·오늘 급식 전). 스냅샷이 채운다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub can_feed: Option<bool>,
     /// 다음 레벨까지 남은 경험치. 최고 레벨이면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xp_to_next: Option<u64>,
@@ -40,6 +43,7 @@ impl From<&Unit> for UnitView {
         UnitView {
             unit: unit.clone(),
             species,
+            can_feed: None,
             xp_to_next,
             level_cap: None,
         }
