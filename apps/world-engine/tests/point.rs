@@ -151,7 +151,8 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
             "use_item",
             "discard_item",
             "choose_starting_weapon",
-            "set_tactic"
+            "set_tactic",
+            "set_formation"
         ])
     );
 
@@ -184,7 +185,8 @@ async fn off_road_move_progresses_and_arrives_at_the_point() {
             "use_item",
             "discard_item",
             "choose_starting_weapon",
-            "set_tactic"
+            "set_tactic",
+            "set_formation"
         ]),
     );
     let (status, _) = act(&w.app, to_point(30.0, 70.0, 3, "k2")).await;

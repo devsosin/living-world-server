@@ -43,6 +43,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         pending: PendingTamed::empty(),
         pending_loot: Vec::new(),
         tactic: Tactic::default(),
+        formation: Vec::new(),
         state_version: StateVersion(INITIAL_STATE_VERSION),
         last_job: 0,
         events: EventLog::new(),

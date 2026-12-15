@@ -8,7 +8,7 @@ use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
 use living_world_domain::time::GameTime;
-use living_world_domain::unit::{Army, PendingTamed, Tactic};
+use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{BattleId, Encounter, EventBody, EventSeq, StateVersion};
 use living_world_rules::battle::RewardLedger;
 use living_world_rules::capture::TameLedger;
@@ -32,6 +32,8 @@ pub struct WorldState {
     /// 가방이 가득 차 보류된 전리품 (최대 5묶음, `claim_loot` 로 가져온다).
     pub pending_loot: Vec<PendingLoot>,
     pub tactic: Tactic,
+    /// 전술 진형 (design/28): 유닛별 칸. 비어 있으면 자동 배치. 편성에서 빠진 유닛의 항목이 남아 있을 수 있다.
+    pub formation: Vec<FormationCell>,
     pub state_version: StateVersion,
     /// 마지막으로 발급한 행동 작업 번호.
     pub last_job: u64,

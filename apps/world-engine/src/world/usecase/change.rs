@@ -2,7 +2,7 @@
 
 use living_world_domain::roamer::RoamerId;
 use living_world_domain::time::{GameTime, Position};
-use living_world_domain::unit::{Army, PendingTamed, Tactic};
+use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{ErrorCode, EventBody};
 use living_world_rules::movement::Travel;
 
@@ -55,6 +55,8 @@ pub(super) struct Change {
     pub job: JobEffect,
     pub roster: Option<Roster>,
     pub tactic: Option<Tactic>,
+    /// `set_formation`: 새 진형 전체 (빈 목록이면 해제).
+    pub formation: Option<Vec<FormationCell>>,
     pub after: Vec<(String, EventBody)>,
 }
 
@@ -69,6 +71,7 @@ impl Change {
             job: JobEffect::None,
             roster: None,
             tactic: None,
+            formation: None,
             after: Vec::new(),
         }
     }

@@ -286,3 +286,50 @@ async fn postgres_catalog_world_equals_seed_world_and_survives_restart(pool: PgP
     catalog_world_equals_seed_world_and_survives_restart(Arc::new(PgStorage::from_pool(pool)))
         .await;
 }
+
+/// 놓기 → 저장 → 재시작: 진형이 같은 칸으로 돌아오고 옛 저장본(진형 필드 없음)도 그대로 열린다.
+async fn formation_survives_a_restart(storage: Arc<dyn WorldStorage>) {
+    let first = start(&storage).await;
+    let me = get(&first.router, "/worlds/dev/snapshot").await["character"]["id"].clone();
+    act(
+        &first.router,
+        json!({"action_id": "set_formation",
+               "formation": {"cells": [{"unit_id": me, "col": 4, "row": 6}]},
+               "expected_state_version": 1, "idempotency_key": "f1"}),
+    )
+    .await;
+    let before = get(&first.router, "/worlds/dev/snapshot").await;
+    first.app.close_persistence().await;
+
+    let second = start(&storage).await;
+    let after = get(&second.router, "/worlds/dev/snapshot").await;
+    assert_eq!(after["formation"], before["formation"]);
+    assert_eq!(
+        after["formation"]["cells"],
+        json!([{"unit_id": me, "col": 4, "row": 6}])
+    );
+    // 해제도 저장된다.
+    act(
+        &second.router,
+        json!({"action_id": "set_formation", "formation": {"cells": []},
+               "expected_state_version": 2, "idempotency_key": "f2"}),
+    )
+    .await;
+    second.app.close_persistence().await;
+    let third = start(&storage).await;
+    assert_eq!(
+        get(&third.router, "/worlds/dev/snapshot").await["formation"]["cells"],
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn memory_storage_keeps_the_formation_across_a_restart() {
+    formation_survives_a_restart(Arc::new(MemoryStorage::new())).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn postgres_keeps_the_formation_across_a_restart(pool: PgPool) {
+    formation_survives_a_restart(Arc::new(PgStorage::from_pool(pool))).await;
+}

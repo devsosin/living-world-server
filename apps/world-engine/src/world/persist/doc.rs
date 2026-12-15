@@ -9,7 +9,7 @@ use living_world_domain::item::PendingLoot;
 use living_world_domain::roamer::RoamerId;
 use living_world_domain::territory::Territory;
 use living_world_domain::time::GameTime;
-use living_world_domain::unit::{Army, PendingTamed, Tactic};
+use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{
     BattleId as ProtocolBattleId, Encounter, EventSeq, StateVersion, WorldEvent,
 };
@@ -41,6 +41,9 @@ struct StateDoc {
     army: Army,
     pending: PendingTamed,
     tactic: Tactic,
+    /// 전술 진형 (SRV-128). 옛 저장본에는 없다 (진형 없음: 자동 배치).
+    #[serde(default)]
+    formation: Vec<FormationCell>,
     last_job: u64,
     last_entity: u64,
     last_battle: u64,
@@ -108,6 +111,7 @@ pub(super) fn capture(
         army: state.army.clone(),
         pending: state.pending.clone(),
         tactic: state.tactic,
+        formation: state.formation.clone(),
         last_job: state.last_job,
         last_entity: state.last_entity,
         last_battle: state.last_battle,
@@ -238,6 +242,7 @@ pub(super) fn restore(
     base.army.set_level(base.character.level);
     base.pending = doc.pending;
     base.tactic = doc.tactic;
+    base.formation = doc.formation;
     base.state_version = StateVersion(saved.state_version);
     base.last_job = doc.last_job;
     base.last_entity = doc.last_entity;
