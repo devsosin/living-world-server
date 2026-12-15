@@ -55,6 +55,9 @@ pub enum FrameEvent {
         target: EntityId,
         hit: bool,
         damage: u32,
+        /// 치명타였는가 (개체 특성). 아니면 생략한다.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        critical: bool,
         target_hp: u32,
     },
     Defeated {

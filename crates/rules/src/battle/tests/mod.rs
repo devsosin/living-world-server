@@ -12,5 +12,6 @@ mod policy;
 mod skills;
 mod speed;
 mod tame;
+mod traits;
 mod unit_skills;
 mod withdraw;

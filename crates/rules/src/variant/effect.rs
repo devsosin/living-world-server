@@ -7,6 +7,42 @@ use living_world_domain::stats::Stats;
 use super::constants::{CAPTURE_PERCENT, EFFECT_PERCENT, VALUE_PLACEHOLDER, XP_PERCENT};
 use super::roll::rarity_index;
 
+/// 개체 특성이 전투에 주는 효과의 합 (SRV-115). 모두 등급 배율을 곱한 정수이고 특성이 없으면 0 이다.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TraitEffects {
+    /// 치명타 확률 가산 (%p).
+    pub crit_points: u32,
+    /// 이동 속도 가산 (%).
+    pub speed_percent: u32,
+    /// 무리 사냥 위력 가산 (공격력 대비 %p).
+    pub pack_hunt_power: u32,
+    /// 돌진 첫 타 위력 가산 (%p).
+    pub charge_power: u32,
+    /// 돌진 재사용 대기 감소 (%).
+    pub charge_cooldown_cut: u32,
+    /// 드롭 골드 증가 (%).
+    pub drop_gold_percent: u32,
+}
+
+impl TraitEffects {
+    /// 종 이동 속도(%)에 특성 가산을 곱한다: `기본 × (100 + 가산) ÷ 100` (소수 버림).
+    pub fn speed(self, base: u32) -> u32 {
+        u32::try_from(u64::from(base) * u64::from(100 + self.speed_percent) / 100)
+            .unwrap_or(u32::MAX)
+    }
+
+    /// 처치 드롭 골드에 특성 가산을 곱한다 (소수 버림).
+    pub fn gold(self, base: u32) -> u32 {
+        u32::try_from(u64::from(base) * u64::from(100 + self.drop_gold_percent) / 100)
+            .unwrap_or(u32::MAX)
+    }
+
+    /// 어떤 효과도 없는가 (일반 개체).
+    pub fn is_empty(self) -> bool {
+        self == TraitEffects::default()
+    }
+}
+
 /// 등급 배율을 곱한 효과 값 (정수, 소수 버림). 일반 개체는 배율이 없어 0 배다.
 pub fn scaled(value: u32, rarity: Option<Rarity>) -> u32 {
     rarity.map_or(0, |rarity| {
@@ -108,4 +144,36 @@ pub fn xp_percent(rarity: Option<Rarity>) -> u32 {
 /// 보상 경험치에 등급 배수를 곱한다 (소수 버림).
 pub fn scaled_xp(base: u32, rarity: Option<Rarity>) -> u32 {
     u32::try_from(u64::from(base) * u64::from(xp_percent(rarity)) / 100).unwrap_or(u32::MAX)
+}
+
+/// 개체의 전투 효과를 카탈로그 정의에서 모은다. 효과 유형마다 이 `match` 의 한 갈래가 핸들러다.
+/// 능력치 효과(`StatPercent`)는 `variant_stats` 가 이미 반영했으므로 여기서는 건너뛴다.
+/// 카탈로그에서 사라진 특성 ID 는 무시한다.
+pub fn resolve_effects(variant: &Variant, traits: &[VariantTraitDef]) -> TraitEffects {
+    let mut total = TraitEffects::default();
+    for info in &variant.traits {
+        let Some(def) = traits.iter().find(|def| def.id == info.id) else {
+            continue;
+        };
+        for effect in &def.effects {
+            let value = scaled(effect_value(effect), variant.rarity);
+            match effect {
+                TraitEffect::StatPercent { .. } => {}
+                TraitEffect::CritChance { .. } => total.crit_points += value,
+                TraitEffect::MoveSpeedPercent { .. } => total.speed_percent += value,
+                TraitEffect::SkillPower { skill, .. } => match skill.as_str() {
+                    "pack_hunt" => total.pack_hunt_power += value,
+                    "charge" => total.charge_power += value,
+                    _ => {}
+                },
+                TraitEffect::SkillCooldownCut { skill, .. } => {
+                    if skill == "charge" {
+                        total.charge_cooldown_cut += value;
+                    }
+                }
+                TraitEffect::DropGoldPercent { .. } => total.drop_gold_percent += value,
+            }
+        }
+    }
+    total
 }

@@ -1,0 +1,13 @@
+{
+  "kind": "battle_frame",
+  "battle_id": 9,
+  "tick": 31,
+  "units": [
+    { "id": 22, "pos": [10.0, 8.0], "hp": 41, "mp": 0, "state": "attacking" },
+    { "id": 1000001, "pos": [10.9, 8.0], "hp": 34, "mp": 0, "state": "idle" }
+  ],
+  "events": [
+    { "type": "attacked", "attacker": 22, "target": 1000001, "hit": true, "damage": 27, "critical": true, "target_hp": 34 },
+    { "type": "attacked", "attacker": 1000001, "target": 22, "hit": false, "damage": 0, "target_hp": 41 }
+  ]
+}

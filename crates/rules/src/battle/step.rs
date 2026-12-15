@@ -2,6 +2,7 @@
 
 use super::attack::{damage, hit_chance};
 use super::autopilot;
+use super::constants::CRITICAL_DAMAGE_PERCENT;
 use super::direct;
 use super::enemy_skill;
 use super::errors::BattleError;
@@ -115,8 +116,15 @@ fn attack(
         &defender_stats,
     );
     let hit = state.rng.next_unit() < chance;
+    // 치명타는 명중한 공격에서만, 확률이 있는 유닛만 난수를 한 번 더 뽑는다 (없으면 기존 난수 흐름 그대로, V2-A).
+    let crit_chance = f64::from(state.units[index].traits.crit_points) / 100.0;
+    let critical = hit && crit_chance > 0.0 && state.rng.next_unit() < crit_chance;
     let dealt = if hit {
-        damage(&attacker_stats, &defender_stats).min(state.units[target].hp)
+        let mut raw = damage(&attacker_stats, &defender_stats);
+        if critical {
+            raw = u32::try_from(u64::from(raw) * CRITICAL_DAMAGE_PERCENT / 100).unwrap_or(u32::MAX);
+        }
+        raw.min(state.units[target].hp)
     } else {
         0
     };
@@ -131,6 +139,7 @@ fn attack(
         target: state.units[target].id,
         hit,
         damage: dealt,
+        critical,
         target_hp: state.units[target].hp,
     });
     if hit && state.units[target].hp == 0 {

@@ -4,8 +4,8 @@
 use living_world_domain::EntityId;
 
 use super::constants::{
-    CHARGE_POWER_PERCENT, CHARGE_SPEED_FACTOR, CHARGE_TRIGGER_RANGE, PACK_HUNT_POWER_PERCENT,
-    RANGE_EPSILON,
+    CHARGE_POWER_PERCENT, CHARGE_SPEED_FACTOR, CHARGE_TRIGGER_RANGE, MAX_COOLDOWN_CUT_PERCENT,
+    PACK_HUNT_POWER_PERCENT, RANGE_EPSILON,
 };
 use super::events::BattleEvent;
 use super::policy::{Action, choose_target};
@@ -41,7 +41,12 @@ pub(super) fn charge(
     let step = unit.step_distance(&state.config) * CHARGE_SPEED_FACTOR;
     let to = unit.position.step_toward(foe.position, step, melee);
     let target_id = foe.id;
-    let cooldown = Ability::Charge.spec(&state.config).cooldown_ticks;
+    let base_cooldown = Ability::Charge.spec(&state.config).cooldown_ticks;
+    let cut = unit
+        .traits
+        .charge_cooldown_cut
+        .min(MAX_COOLDOWN_CUT_PERCENT);
+    let cooldown = base_cooldown * (100 - cut) / 100;
     let unit = &mut state.units[index];
     unit.cooldowns.start(Ability::Charge, cooldown);
     unit.charge_primed = true;
@@ -59,7 +64,7 @@ pub(super) fn attack_power(
 ) -> u64 {
     if state.units[index].charge_primed {
         state.units[index].charge_primed = false;
-        return CHARGE_POWER_PERCENT;
+        return CHARGE_POWER_PERCENT + u64::from(state.units[index].traits.charge_power);
     }
     if !ready(&state.units[index], Ability::PackHunt) || !flanked(state, index, target) {
         return 100;
@@ -69,7 +74,7 @@ pub(super) fn attack_power(
     let unit = &mut state.units[index];
     unit.cooldowns.start(Ability::PackHunt, cooldown);
     events.push(skill_used(unit.id, Ability::PackHunt, target_id));
-    PACK_HUNT_POWER_PERCENT
+    PACK_HUNT_POWER_PERCENT + u64::from(state.units[index].traits.pack_hunt_power)
 }
 
 /// 표적 곁(근접 거리 안)에 자기 말고 다른 아군이 있는가 (무리가 둘러쌌다).

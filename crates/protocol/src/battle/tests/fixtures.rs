@@ -198,3 +198,37 @@ fn variant_fields_are_optional_and_travel_with_battle_units_and_tamed_records() 
     assert!(old.units.iter().all(|unit| unit.variant.is_none()));
     assert_eq!(crate::PROTOCOL_VERSION, 1);
 }
+
+#[test]
+fn critical_hits_are_flagged_on_attacked_frame_events_and_old_frames_read_as_normal_hits() {
+    let message: BattleMessage = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_frame_critical.json"
+    ));
+    let BattleMessage::BattleFrame(frame) = message else {
+        panic!("battle_frame 이어야 한다");
+    };
+    assert!(matches!(
+        frame.events[0],
+        FrameEvent::Attacked { critical: true, .. }
+    ));
+    assert!(matches!(
+        frame.events[1],
+        FrameEvent::Attacked {
+            critical: false,
+            ..
+        }
+    ));
+    let old: BattleMessage = roundtrip(include_str!(
+        "../../../fixtures/battle/battle_frame_unit_skill_used.json"
+    ));
+    let BattleMessage::BattleFrame(old) = old else {
+        panic!("battle_frame 이어야 한다");
+    };
+    assert!(matches!(
+        old.events[1],
+        FrameEvent::Attacked {
+            critical: false,
+            ..
+        }
+    ));
+}
