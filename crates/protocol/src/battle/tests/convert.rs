@@ -53,7 +53,7 @@ fn start_info_carries_static_data_from_state() {
     let state = rules::start_battle(setup()).unwrap();
     let info = BattleStartInfo::from(&state);
     assert_eq!(info.battle_id, BattleId(7));
-    assert_eq!((info.map.width, info.map.height), (24.0, 16.0));
+    assert_eq!((info.map.width, info.map.height), (48.0, 32.0));
     assert_eq!((info.tick_ms, info.max_ticks), (200, 150));
     assert_eq!(info.units.len(), 2);
     assert!(info.units[0].is_player && info.units[0].side == BattleSide::Allied);
