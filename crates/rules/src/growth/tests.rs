@@ -193,3 +193,37 @@ fn a_freshly_tamed_monster_has_the_wild_species_stats() {
         assert_eq!(sp.stats_at(1), sp.stats, "{id}");
     }
 }
+
+#[test]
+fn xp_split_divides_the_total_by_the_sharers() {
+    assert_eq!(xp_split(240, 12), 20);
+    assert_eq!(xp_split(30, 1), 30);
+    assert_eq!(xp_split(30, 0), 30);
+    assert_eq!(xp_split(35, 2), 17);
+}
+
+#[test]
+fn xp_split_keeps_a_minimum_of_one_when_there_is_experience() {
+    assert_eq!(xp_split(5, 12), 1);
+    assert_eq!(xp_split(0, 12), 0);
+}
+
+#[test]
+fn the_party_multiplier_rises_with_size_up_to_the_cap() {
+    let curve: Vec<u64> = (1..=14).map(party_xp_percent).collect();
+    assert_eq!(&curve[..3], &[50, 62, 75]);
+    assert_eq!(curve[4], 100);
+    assert_eq!(curve[8], 150);
+    assert!(curve.windows(2).all(|pair| pair[0] <= pair[1]));
+    assert_eq!(*curve.last().unwrap(), 150);
+    assert_eq!(party_xp_percent(0), 50);
+}
+
+#[test]
+fn a_party_share_is_the_multiplied_total_split_evenly() {
+    // 혼자: 총량의 절반. 부대 8마리(n=9): 총량 ×150% ÷ 9.
+    assert_eq!(party_xp_share(60, 1), 30);
+    assert_eq!(party_xp_share(270, 9), 45);
+    assert_eq!(party_xp_share(1, 1), 1);
+    assert_eq!(party_xp_share(0, 9), 0);
+}

@@ -6,12 +6,12 @@ use living_world_rules::battle::constants::TICKS_PER_SECOND;
 
 use super::josa::{attach, eul_reul, euro, i_ga, wa_gwa};
 
-/// 전투 종료 이벤트 문장. `enemy` 는 조우 상대의 이름이다.
-pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str) -> String {
-    format!("{}\n{}", summary(end, enemy), numbers(end))
+/// 전투 종료 이벤트 문장. `enemy` 는 조우 상대의 이름, `share` 는 플레이어가 받는 경험치 몫 (나누지 않으면 `None`, D-053).
+pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
+    format!("{}\n{}", summary(end, enemy, share), numbers(end))
 }
 
-fn summary(end: &BattleEndInfo, enemy: &str) -> String {
+fn summary(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
     if !end.tamed.is_empty() {
         return format!("{} 길들였다.", attach(enemy, eul_reul));
     }
@@ -25,8 +25,14 @@ fn summary(end: &BattleEndInfo, enemy: &str) -> String {
                 // 상대가 달아났거나 틱 상한에서 살아 있었다: 쓰러뜨린 적이 없으면 보상도 없다.
                 format!("{} 물리쳤지만 얻은 것은 없다.", attach(enemy, eul_reul))
             } else {
+                let exp = match share {
+                    Some(share) if share != u64::from(*experience) => {
+                        format!("경험치 +{share} (전체 {experience}, 파티 규모 반영)")
+                    }
+                    _ => format!("경험치 +{experience}"),
+                };
                 format!(
-                    "{} 쓰러뜨렸다. 경험치 +{experience}, 골드 +{gold}.",
+                    "{} 쓰러뜨렸다. {exp}, 골드 +{gold}.",
                     attach(enemy, eul_reul)
                 )
             }
@@ -203,8 +209,22 @@ mod tests {
             drops: Vec::new(),
         };
         assert_eq!(
-            battle_ended(&end(victory), "늑대"),
+            battle_ended(&end(victory), "늑대", None),
             "늑대를 쓰러뜨렸다. 경험치 +30, 골드 +5.\n7.0초 · 준 피해 33 · 받은 피해 4"
+        );
+    }
+
+    #[test]
+    fn a_shared_victory_shows_the_players_part_and_the_total() {
+        let victory = BattleResult::Victory {
+            experience: 210,
+            gold: 0,
+            drops: Vec::new(),
+        };
+        assert!(
+            battle_ended(&end(victory), "숲멧돼지 6마리", Some(23)).starts_with(
+                "숲멧돼지 6마리를 쓰러뜨렸다. 경험치 +23 (전체 210, 파티 규모 반영), 골드 +0."
+            )
         );
     }
 
@@ -215,7 +235,7 @@ mod tests {
             gold: 0,
             drops: Vec::new(),
         };
-        assert!(battle_ended(&end(empty), "늑대").contains("얻은 것은 없다"));
+        assert!(battle_ended(&end(empty), "늑대", None).contains("얻은 것은 없다"));
     }
 
     #[test]
@@ -225,7 +245,7 @@ mod tests {
             experience_loss_ratio: 0.1,
             injured_units: vec![EntityId(5)],
         };
-        let text = battle_ended(&end(defeat), "오크");
+        let text = battle_ended(&end(defeat), "오크", None);
         assert!(text.contains("후송"));
         assert!(
             text.ends_with("HP 30% 회복 · 경험치 -10% · 부상 1명"),

@@ -6,13 +6,14 @@ use living_world_domain::map::MapPoint;
 use living_world_domain::roamer::RoamerKind;
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{Encounter, EncounterSource, EventBody, StateVersion};
+use living_world_rules::encounter::PackPick;
 use living_world_rules::movement::{
     Checkpoint, Travel, TravelKind, arrival_checkpoint, cancel, in_cooldown, next_checkpoint,
     roll_encounter_with,
 };
 use living_world_rules::random::RandomSource;
 
-use super::contact::{self, Contact};
+use super::contact::{self, Contact, Place};
 use super::trip_stats::{self, TripEnd};
 use super::{engage, nearby, recovery, resume, stamina, text, travel_log};
 use crate::world::faction::danger_bonuses;
@@ -106,7 +107,9 @@ fn ambush(state: &mut WorldState, travel: &Travel, checkpoint: &Checkpoint) -> O
     }
     let bonuses = danger_bonuses(&state.politics);
     let table = roll_encounter_with(&state.map, travel, checkpoint, &bonuses, &mut state.rng)?;
-    let encounter = draw_encounter(state, &table)?;
+    let point = travel.sample(checkpoint.at).point;
+    let place = contact::place_at(state, point);
+    let encounter = draw_encounter(state, &table, place)?;
     Some(Contact {
         encounter,
         source: EncounterSource::Ambush,
@@ -154,7 +157,11 @@ fn record(
 }
 
 /// 테이블에서 가중치대로 종 하나를 뽑아 조우 상대를 만든다 (테이블·종이 목록에 없으면 `None`).
-fn draw_encounter(state: &mut WorldState, table: &EncounterTableId) -> Option<Encounter> {
+fn draw_encounter(
+    state: &mut WorldState,
+    table: &EncounterTableId,
+    place: Place,
+) -> Option<Encounter> {
     let entries = &state.catalog.table(table)?.entries;
     let total: u32 = entries.iter().map(|entry| entry.weight).sum();
     if total == 0 {
@@ -166,5 +173,6 @@ fn draw_encounter(state: &mut WorldState, table: &EncounterTableId) -> Option<En
         pick < 0.0
     })?;
     let species = chosen.species.clone();
-    contact::spawn(state, &species)
+    let pack_roll = state.rng.next_unit();
+    contact::spawn(state, &species, place, PackPick::Roll(pack_roll))
 }

@@ -35,6 +35,9 @@ fn meet(state: &mut WorldState, species: &str, id: u64) {
         species: MonsterSpeciesId::new(species),
         name: species.to_owned(),
         tameable: true,
+        count: 1,
+        depth: 0,
+        level: 1,
     });
 }
 
@@ -90,12 +93,12 @@ fn victory_pays_the_bounty_once_per_battle() {
     let report = fight(&mut state, &[]);
     assert!(matches!(report.end.result, BattleResult::Victory { .. }));
     apply(&mut state, &report);
-    assert_eq!(state.character.exp, exp + 60);
+    assert_eq!(state.character.exp, exp + 30);
     assert_eq!(state.character.gold, gold + 15);
     assert!(state.encounter.is_none());
     // 같은 전투를 다시 반영해도 보상은 한 번뿐이다.
     apply(&mut state, &report);
-    assert_eq!(state.character.exp, exp + 60);
+    assert_eq!(state.character.exp, exp + 30);
     assert_eq!(state.character.gold, gold + 15);
 }
 

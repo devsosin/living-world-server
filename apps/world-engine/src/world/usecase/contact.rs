@@ -4,13 +4,17 @@
 use living_world_domain::EntityId;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::map::MapPoint;
+use living_world_domain::monster::MonsterSpecies;
 use living_world_domain::roamer::{Attitude, Roamer, RoamerId, RoamerKind};
 use living_world_domain::time::GameTime;
 use living_world_protocol::{Encounter, EncounterSource, EventBody, Narration, NarrationTrigger};
-use living_world_rules::movement::in_cooldown;
+use living_world_rules::encounter::{DepthTier, GroupInput, PackPick, depth_at, group_size};
+use living_world_rules::movement::{effective_danger_at, in_cooldown};
 use living_world_rules::perception::{approach_reached, notices, respawn_at, roamer_point};
 
+use super::engage;
 use super::text;
+use crate::world::faction::danger_bonuses;
 use crate::world::types::WorldState;
 
 /// 열린 조우의 경위와, 개체에서 온 것이면 그 개체.
@@ -20,22 +24,71 @@ pub(super) struct Contact {
     pub roamer: Option<RoamerId>,
 }
 
+/// 조우가 일어나는 곳: 실효 위험도(지역 가산 포함)와 깊이 단계 (D-054).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Place {
+    pub danger: u8,
+    pub depth: DepthTier,
+}
+
 /// `at` 에 `point` 에 선 캐릭터가 개체와 접촉했는가: 접근 확정, 아니면 먼저 발견.
 pub(super) fn find(state: &mut WorldState, point: MapPoint, at: GameTime) -> Option<Contact> {
     approached(state, point, at).or_else(|| noticed(state, point, at))
 }
 
-/// 조우 상대를 만든다 (개체 번호 발급). 종이 카탈로그에 없으면 `None`.
-pub(super) fn spawn(state: &mut WorldState, species: &MonsterSpeciesId) -> Option<Encounter> {
+/// `point` 의 위험도와 깊이.
+pub(super) fn place_at(state: &WorldState, point: MapPoint) -> Place {
+    Place {
+        danger: effective_danger_at(&state.map, point, &danger_bonuses(&state.politics)),
+        depth: depth_at(&state.map, point),
+    }
+}
+
+/// 조우 상대를 만든다 (D-053·D-054): 마릿수는 종 무리 크기·위험도·깊이·플레이어 쪽 전력으로 정하고, 개체 번호는
+/// 마릿수만큼 연속 발급한다 (첫 번호가 `id`). 성장표가 있는 종은 깊을수록 레벨이 오르되 플레이어 레벨을 넘지 않는다.
+/// 깊음 이상에서 둘 이상이면 첫 마리가 우두머리다. 종이 카탈로그에 없으면 `None`.
+pub(super) fn spawn(
+    state: &mut WorldState,
+    species: &MonsterSpeciesId,
+    place: Place,
+    pick: PackPick,
+) -> Option<Encounter> {
     let species = state.catalog.species(species)?;
+    let allies = engage::setup::side_stats(state);
+    let level = foe_level(species, place.depth, state.character.level);
+    let count = group_size(&GroupInput {
+        foe: species.stats_at(level),
+        pack: species.pack,
+        allies: &allies,
+        danger: place.danger,
+        depth: place.depth,
+        pick,
+    });
+    let lead = place.depth.has_leader() && count > 1;
+    let name = match (count > 1, lead) {
+        (false, _) => species.name.clone(),
+        (true, false) => format!("{} {count}마리", species.name),
+        (true, true) => format!("우두머리가 이끄는 {} {count}마리", species.name),
+    };
     let encounter = Encounter {
         id: EntityId(state.last_entity + 1),
         species: species.id.clone(),
-        name: species.name.clone(),
+        name,
         tameable: species.capturable,
+        count,
+        depth: place.depth.index(),
+        level,
     };
-    state.last_entity += 1;
+    state.last_entity += u64::from(count);
     Some(encounter)
+}
+
+/// 적 레벨: 성장표가 있는 종만 깊이 가산을 받고, 플레이어 레벨(최소 1)이 상한이다.
+fn foe_level(species: &MonsterSpecies, depth: DepthTier, player_level: u32) -> u32 {
+    if species.growth.is_none() {
+        return 1;
+    }
+    (1 + depth.level_bonus()).min(player_level.max(1))
 }
 
 /// 전투가 끝났다: 이긴 전투면 상대 개체를 쓰러뜨린 것으로 보고 `respawn_at` 에 되살린다.
@@ -65,7 +118,7 @@ fn approached(state: &mut WorldState, point: MapPoint, at: GameTime) -> Option<C
     }
     state.approach = None;
     if hostile_group(&roamer) {
-        fight(state, &roamer, EncounterSource::Approach)
+        fight(state, &roamer, point, EncounterSource::Approach)
     } else {
         meet(state, &roamer, at);
         None
@@ -90,7 +143,7 @@ fn noticed(state: &mut WorldState, point: MapPoint, at: GameTime) -> Option<Cont
     let (_, roamer) = near
         .into_iter()
         .find(|(distance, roamer)| notices(state.world_seed, roamer.id, at, *distance))?;
-    fight(state, &roamer, EncounterSource::Noticed)
+    fight(state, &roamer, point, EncounterSource::Noticed)
 }
 
 /// 전투가 되는 개체: 종이 있는 적대 몬스터 무리.
@@ -100,8 +153,15 @@ fn hostile_group(roamer: &Roamer) -> bool {
         && roamer.species.is_some()
 }
 
-fn fight(state: &mut WorldState, roamer: &Roamer, source: EncounterSource) -> Option<Contact> {
-    let encounter = spawn(state, roamer.species.as_ref()?)?;
+fn fight(
+    state: &mut WorldState,
+    roamer: &Roamer,
+    point: MapPoint,
+    source: EncounterSource,
+) -> Option<Contact> {
+    let place = place_at(state, point);
+    let pick = PackPick::Size(roamer.size);
+    let encounter = spawn(state, roamer.species.as_ref()?, place, pick)?;
     Some(Contact {
         encounter,
         source,

@@ -13,6 +13,8 @@ use super::skills;
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
+pub(super) use reward::player_share;
+
 /// 종료 훅: 조우를 비우고, 전투 중 입은 피해를 반영한 뒤 결과별로 처리한다.
 /// 위치는 전투 전 그대로다 (도주·무승부·승리), 패배만 성문으로 후송된다.
 pub(super) fn apply(state: &mut WorldState, report: &BattleReport) {

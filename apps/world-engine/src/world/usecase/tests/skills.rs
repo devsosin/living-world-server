@@ -79,6 +79,9 @@ fn landing_five_sword_hits_in_one_battle_discovers_power_strike_exactly_once() {
         species: MonsterSpeciesId::new("orc_scout"),
         name: "orc_scout".into(),
         tameable: false,
+        count: 1,
+        depth: 0,
+        level: 1,
     });
     play(&mut again, &[]);
     assert_eq!(

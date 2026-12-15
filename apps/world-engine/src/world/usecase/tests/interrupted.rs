@@ -26,6 +26,9 @@ fn interrupted_world() -> WorldState {
         species: species.id.clone(),
         name: species.name.clone(),
         tameable: true,
+        count: 1,
+        depth: 0,
+        level: 1,
     });
     prepare(&mut state).unwrap();
     state.battle = Some(BattleId(state.last_battle));

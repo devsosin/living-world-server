@@ -12,6 +12,7 @@ mod danger;
 mod discover;
 mod feed;
 mod fixture;
+mod group;
 mod interrupted;
 mod investigate;
 mod loot;

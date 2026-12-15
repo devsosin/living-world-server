@@ -4,3 +4,6 @@ mod run;
 mod state;
 
 pub(super) use run::{Context, spawn};
+
+#[cfg(test)]
+mod tests;

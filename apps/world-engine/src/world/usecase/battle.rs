@@ -13,7 +13,7 @@ use super::contact;
 use super::emit::emit;
 use super::settle::settle_due;
 use super::text;
-use super::{narration, nearby, recovery, rest, resume};
+use super::{narration, nearby, outcome, recovery, rest, resume};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::faction;
@@ -97,7 +97,8 @@ where
         .encounter
         .as_ref()
         .map_or(UNKNOWN_FOE, |encounter| encounter.name.as_str());
-    let text = narration::battle_ended(&end, foe);
+    let share = outcome::player_share(state, &end);
+    let text = narration::battle_ended(&end, foe, share);
     emit(state, text, EventBody::BattleEnded(end));
     apply(state);
     // 전투가 바꾼 HP 가 새 기준이다: 멈춘 시계의 지금부터 회복을 센다.

@@ -246,6 +246,9 @@ fn a_battle_in_progress_is_saved_as_id_and_seed_and_keeps_the_encounter() {
             .clone(),
         name: "상대".into(),
         tameable: true,
+        count: 1,
+        depth: 0,
+        level: 1,
     });
     let saved = capture(&state, NOW).unwrap();
     assert!(!saved.clock_running);
@@ -290,6 +293,9 @@ async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
             .name
             .clone(),
         tameable: true,
+        count: 1,
+        depth: 0,
+        level: 1,
     });
     let saved = capture(&state, NOW).unwrap();
     let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
@@ -606,6 +612,9 @@ mod codex {
                 species: MonsterSpeciesId::new(species),
                 name: species.into(),
                 tameable: true,
+                count: 1,
+                depth: 0,
+                level: 1,
             },
             source: None,
             roamer_id: None,
