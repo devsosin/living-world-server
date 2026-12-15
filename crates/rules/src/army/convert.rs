@@ -10,10 +10,10 @@ use crate::capture::TamedMonster;
 const UNKNOWN_NAME: &str = "포획 몬스터";
 
 /// 포획 개체를 유닛으로 바꾼다. 고유 ID 는 그대로다. 레벨 1·경험치 0·유대감 20 으로 시작한다.
-/// 능력치는 종 성장표의 1레벨 값(없으면 종 기본 능력치), 이름은 종 정의(`species`)에서 오고, 없으면 포획 때 값을 쓴다. HP 는 포획 시점 값이며
+/// 능력치는 종 정의의 `stats`(야생과 같은 1레벨 값), 이름은 종 정의(`species`)에서 오고, 없으면 포획 때 값을 쓴다. HP 는 포획 시점 값이며
 /// 최대 HP 를 넘지 않는다. HP 가 0 이면 부상 상태다. 종을 모르는 개체는 종 ID 를 `unknown` 으로 둔다.
 pub fn unit_from_tamed(tamed: &TamedMonster, species: Option<&MonsterSpecies>) -> Unit {
-    let stats = species.map_or(tamed.stats, |s| s.growth.map_or(s.stats, |g| g.base));
+    let stats = species.map_or(tamed.stats, |s| s.stats);
     let hp = tamed.hp.min(stats.max_hp);
     let species_id = tamed
         .species

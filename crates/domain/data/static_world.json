@@ -70,9 +70,9 @@
   "army": { "units": [] },
   "species": [
     { "id": "wolf", "name": "늑대", "capturable": true, "base_capture_rate": 0.3, "capture_resistance": 0.05, "stats": { "max_hp": 40, "max_mp": 0, "attack": 9, "defense": 3, "accuracy": 6, "evasion": 6 }, "exp_reward": 30, "gold_reward": 0,
-      "growth": { "base": { "max_hp": 60, "max_mp": 0, "attack": 12, "defense": 5, "accuracy": 5, "evasion": 7 }, "per_level_x10": { "max_hp": 38, "max_mp": 0, "attack": 8, "defense": 3, "accuracy": 6, "evasion": 6 } } },
+      "growth": { "per_level_x10": { "max_hp": 38, "max_mp": 0, "attack": 8, "defense": 3, "accuracy": 6, "evasion": 6 } } },
     { "id": "forest_boar", "name": "숲멧돼지", "capturable": true, "base_capture_rate": 0.25, "capture_resistance": 0.1, "stats": { "max_hp": 55, "max_mp": 0, "attack": 10, "defense": 5, "accuracy": 4, "evasion": 2 }, "exp_reward": 35, "gold_reward": 0,
-      "growth": { "base": { "max_hp": 80, "max_mp": 0, "attack": 11, "defense": 8, "accuracy": 3, "evasion": 2 }, "per_level_x10": { "max_hp": 53, "max_mp": 0, "attack": 9, "defense": 5, "accuracy": 4, "evasion": 2 } } },
+      "growth": { "per_level_x10": { "max_hp": 53, "max_mp": 0, "attack": 9, "defense": 5, "accuracy": 4, "evasion": 2 } } },
     { "id": "orc_scout", "name": "오크 정찰병", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 70, "max_mp": 0, "attack": 12, "defense": 6, "accuracy": 7, "evasion": 4 }, "exp_reward": 60, "gold_reward": 15 },
     { "id": "mine_overseer", "name": "광산 감독관", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 120, "max_mp": 0, "attack": 14, "defense": 6, "accuracy": 8, "evasion": 3 }, "exp_reward": 150, "gold_reward": 60 },
     { "id": "bog_lurker", "name": "늪지 괴물", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 180, "max_mp": 0, "attack": 18, "defense": 8, "accuracy": 10, "evasion": 4 }, "exp_reward": 250, "gold_reward": 100 },
