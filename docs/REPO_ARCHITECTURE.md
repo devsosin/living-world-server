@@ -24,7 +24,8 @@ src/
   character/        types, job, skill, level, progression, constants
   unit/             types, army, errors, constants
   world/            types, loader(JSON 어댑터), validate, errors, constants
-data/static_world.json   내장 정적 월드(가칭 데이터)
+data/static_world.json   내장 정적 월드 중 카탈로그 표를 뺀 나머지(지도·세력·영토 등, 가칭 데이터)
+../../catalog/seed/      카탈로그 시드(표별 JSON, design/27)
 ```
 
 ## crates/rules (목표)

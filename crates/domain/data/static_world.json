@@ -68,101 +68,13 @@
     "inventory": { "stacks": [{ "item": "health_potion", "count": 3 }] }
   },
   "army": { "units": [] },
-  "species": [
-    { "id": "wolf", "name": "늑대", "capturable": true, "base_capture_rate": 0.3, "capture_resistance": 0.05, "stats": { "max_hp": 40, "max_mp": 0, "attack": 9, "defense": 3, "accuracy": 6, "evasion": 6 }, "exp_reward": 30, "gold_reward": 0,
-      "growth": { "per_level_x10": { "max_hp": 38, "max_mp": 0, "attack": 8, "defense": 3, "accuracy": 6, "evasion": 6 } } },
-    { "id": "forest_boar", "name": "숲멧돼지", "capturable": true, "base_capture_rate": 0.25, "capture_resistance": 0.1, "stats": { "max_hp": 55, "max_mp": 0, "attack": 10, "defense": 5, "accuracy": 4, "evasion": 2 }, "exp_reward": 35, "gold_reward": 0,
-      "growth": { "per_level_x10": { "max_hp": 53, "max_mp": 0, "attack": 9, "defense": 5, "accuracy": 4, "evasion": 2 } } },
-    { "id": "orc_scout", "name": "오크 정찰병", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 70, "max_mp": 0, "attack": 12, "defense": 6, "accuracy": 7, "evasion": 4 }, "exp_reward": 60, "gold_reward": 15 },
-    { "id": "mine_overseer", "name": "광산 감독관", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 120, "max_mp": 0, "attack": 14, "defense": 6, "accuracy": 8, "evasion": 3 }, "exp_reward": 150, "gold_reward": 60 },
-    { "id": "bog_lurker", "name": "늪지 괴물", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 180, "max_mp": 0, "attack": 18, "defense": 8, "accuracy": 10, "evasion": 4 }, "exp_reward": 250, "gold_reward": 100 },
-    { "id": "tower_captain", "name": "망루 사령관", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 260, "max_mp": 0, "attack": 22, "defense": 11, "accuracy": 12, "evasion": 5 }, "exp_reward": 420, "gold_reward": 160 },
-    { "id": "crypt_warden", "name": "묘지 수호자", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 380, "max_mp": 0, "attack": 28, "defense": 14, "accuracy": 14, "evasion": 6 }, "exp_reward": 700, "gold_reward": 260 },
-    { "id": "orc_warchief", "name": "오크 대족장", "capturable": false, "base_capture_rate": 0.0, "capture_resistance": 1.0, "stats": { "max_hp": 520, "max_mp": 0, "attack": 34, "defense": 17, "accuracy": 16, "evasion": 7 }, "exp_reward": 1100, "gold_reward": 400 }
-  ],
   "encounter_tables": [
     { "id": "north_forest_table", "entries": [{ "species": "wolf", "weight": 5 }, { "species": "forest_boar", "weight": 3 }] },
     { "id": "gray_gorge_table", "entries": [{ "species": "orc_scout", "weight": 4 }, { "species": "wolf", "weight": 2 }] },
     { "id": "east_road_table", "entries": [{ "species": "forest_boar", "weight": 2 }, { "species": "orc_scout", "weight": 1 }] }
   ],
-  "skills": [
-    { "id": "guard", "name": "방어", "kind": { "type": "active", "mp_cost": 0 }, "requirements": [{ "stat": "defense", "min": 5 }], "mastery_effects": ["피해 감소율이 오른다."] },
-    { "id": "power_strike", "name": "강타", "kind": { "type": "active", "mp_cost": 8 }, "requirements": [{ "stat": "attack", "min": 10 }], "mastery_effects": ["배율이 오른다."] },
-    { "id": "fireball", "name": "화염구", "kind": { "type": "active", "mp_cost": 12 }, "requirements": [{ "stat": "max_mp", "min": 30 }], "mastery_effects": ["배율·사거리가 오른다."] },
-    { "id": "aimed_shot", "name": "조준 사격", "kind": { "type": "active", "mp_cost": 6 }, "requirements": [{ "stat": "accuracy", "min": 7 }], "mastery_effects": ["배율·사거리가 오른다."] },
-    { "id": "iron_skin", "name": "강건", "kind": { "type": "passive" }, "requirements": [{ "stat": "defense", "min": 8 }] },
-    { "id": "scouting", "name": "정찰", "kind": { "type": "passive" }, "requirements": [{ "stat": "accuracy", "min": 6 }] },
-    { "id": "tracking", "name": "추적", "kind": { "type": "passive" }, "requirements": [{ "stat": "accuracy", "min": 8 }] },
-    { "id": "taming", "name": "조련", "kind": { "type": "passive" } },
-    { "id": "field_medicine", "name": "응급처치", "kind": { "type": "passive" }, "requirements": [{ "stat": "max_hp", "min": 80 }] },
-    { "id": "leadership", "name": "통솔", "kind": { "type": "passive" } },
-    { "id": "trade_sense", "name": "거래감", "kind": { "type": "passive" } },
-    { "id": "haggling", "name": "흥정", "kind": { "type": "passive" } }
-  ],
-  "items": [
-    { "id": "health_potion", "name": "체력 물약", "kind": "consumable", "value": 30, "effect": { "hp": 40 } },
-    { "id": "mana_potion", "name": "마나 물약", "kind": "consumable", "value": 30, "effect": { "mp": 30 } },
-    { "id": "healing_herb", "name": "치유 약초", "kind": "consumable", "value": 12, "effect": { "hp": 20 } },
-    { "id": "food_pack", "name": "식량 꾸러미", "kind": "consumable", "value": 25, "effect": { "food": 10 } },
-    { "id": "wolf_pelt", "name": "늑대 가죽", "kind": "material", "value": 8 },
-    { "id": "boar_tusk", "name": "멧돼지 엄니", "kind": "material", "value": 10 },
-    { "id": "bone", "name": "뼈", "kind": "material", "value": 5 },
-    { "id": "iron_ore", "name": "광석", "kind": "material", "value": 15 },
-    { "id": "orc_fang", "name": "오크 송곳니", "kind": "material", "value": 12 },
-    { "id": "spider_silk", "name": "거미줄", "kind": "material", "value": 25 },
 
-    { "id": "worn_sword", "name": "낡은 검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword", "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 2 } },
-    { "id": "iron_sword", "name": "철검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword", "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 5 } },
-    { "id": "apprentice_staff", "name": "견습 지팡이", "kind": "equipment", "slot": "weapon", "weapon_type": "staff", "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 1, "max_mp": 6 } },
-    { "id": "oak_staff", "name": "참나무 지팡이", "kind": "equipment", "slot": "weapon", "weapon_type": "staff", "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 3, "max_mp": 12 } },
-    { "id": "dagger", "name": "단검", "kind": "equipment", "slot": "weapon", "weapon_type": "dagger", "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 1, "accuracy": 2, "evasion": 1 } },
-    { "id": "steel_dagger", "name": "강철 단검", "kind": "equipment", "slot": "weapon", "weapon_type": "dagger", "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 3, "accuracy": 3, "evasion": 2 } },
-    { "id": "hunting_bow", "name": "사냥 활", "kind": "equipment", "slot": "weapon", "weapon_type": "bow", "attack_range": 5.0, "rarity": "common", "required_level": 1, "value": 20, "bonus": { "attack": 2, "accuracy": 1 } },
-    { "id": "longbow", "name": "장궁", "kind": "equipment", "slot": "weapon", "weapon_type": "bow", "attack_range": 5.0, "rarity": "uncommon", "required_level": 3, "value": 100, "bonus": { "attack": 4, "accuracy": 3 } },
-    { "id": "chieftain_greatsword", "name": "족장의 대검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword", "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 9, "max_hp": 10 } },
-    { "id": "witch_staff", "name": "늪마녀의 지팡이", "kind": "equipment", "slot": "weapon", "weapon_type": "staff", "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 6, "max_mp": 25 } },
-    { "id": "bloodfang_dagger", "name": "혈아의 단검", "kind": "equipment", "slot": "weapon", "weapon_type": "dagger", "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 7, "accuracy": 5, "evasion": 4 } },
-    { "id": "watcher_bow", "name": "감시자의 활", "kind": "equipment", "slot": "weapon", "weapon_type": "bow", "attack_range": 5.0, "rarity": "rare", "required_level": 5, "value": 260, "bonus": { "attack": 8, "accuracy": 6 } },
 
-    { "id": "scout_cloak", "name": "정찰 망토", "kind": "equipment", "slot": "armor", "rarity": "common", "required_level": 1, "value": 40, "bonus": { "defense": 1, "evasion": 2 } },
-    { "id": "leather_armor", "name": "가죽 갑옷", "kind": "equipment", "slot": "armor", "rarity": "common", "required_level": 2, "value": 60, "bonus": { "max_hp": 10, "defense": 2 } },
-    { "id": "mage_robe", "name": "마법사 로브", "kind": "equipment", "slot": "armor", "rarity": "uncommon", "required_level": 3, "value": 150, "bonus": { "max_mp": 15, "defense": 1 } },
-    { "id": "chain_mail", "name": "사슬 갑옷", "kind": "equipment", "slot": "armor", "rarity": "uncommon", "required_level": 4, "value": 200, "bonus": { "max_hp": 15, "defense": 4 } },
-
-    { "id": "bone_charm", "name": "뼈 부적", "kind": "equipment", "slot": "accessory", "rarity": "common", "required_level": 1, "value": 40, "bonus": { "max_hp": 8 } },
-    { "id": "focus_ring", "name": "집중의 반지", "kind": "equipment", "slot": "accessory", "rarity": "uncommon", "required_level": 2, "value": 90, "bonus": { "accuracy": 3 } },
-    { "id": "wind_pendant", "name": "바람 펜던트", "kind": "equipment", "slot": "accessory", "rarity": "uncommon", "required_level": 2, "value": 90, "bonus": { "evasion": 3 } },
-    { "id": "power_band", "name": "힘의 팔찌", "kind": "equipment", "slot": "accessory", "rarity": "uncommon", "required_level": 3, "value": 110, "bonus": { "attack": 2 } }
-  ],
-
-  "drop_tables": [
-    { "species": "wolf", "rolls": 1, "nothing": 2, "entries": [
-      { "item": "wolf_pelt", "weight": 6 }, { "item": "bone", "weight": 3 }, { "item": "health_potion", "weight": 1 } ] },
-    { "species": "forest_boar", "rolls": 1, "nothing": 2, "entries": [
-      { "item": "boar_tusk", "weight": 5 }, { "item": "bone", "weight": 3 }, { "item": "food_pack", "weight": 2 }, { "item": "leather_armor", "weight": 1 } ] },
-    { "species": "orc_scout", "rolls": 2, "nothing": 3, "entries": [
-      { "item": "orc_fang", "weight": 5 }, { "item": "iron_ore", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }, { "item": "mana_potion", "weight": 1 },
-      { "item": "iron_sword", "weight": 1 }, { "item": "oak_staff", "weight": 1 }, { "item": "steel_dagger", "weight": 1 }, { "item": "longbow", "weight": 1 }, { "item": "chain_mail", "weight": 1 }, { "item": "power_band", "weight": 1 } ] },
-    { "species": "mine_overseer", "rolls": 2, "nothing": 1, "entries": [{ "item": "iron_ore", "weight": 5, "min": 1, "max": 3 }, { "item": "bone", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }] },
-    { "species": "bog_lurker", "rolls": 2, "nothing": 1, "entries": [{ "item": "spider_silk", "weight": 5, "min": 1, "max": 3 }, { "item": "boar_tusk", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }] },
-    { "species": "tower_captain", "rolls": 2, "nothing": 1, "entries": [{ "item": "orc_fang", "weight": 5, "min": 1, "max": 3 }, { "item": "iron_ore", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }] },
-    { "species": "crypt_warden", "rolls": 2, "nothing": 1, "entries": [{ "item": "bone", "weight": 5, "min": 1, "max": 3 }, { "item": "spider_silk", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }] },
-    { "species": "orc_warchief", "rolls": 2, "nothing": 1, "entries": [{ "item": "orc_fang", "weight": 5, "min": 1, "max": 3 }, { "item": "iron_ore", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }] }
-  ],
-
-  "shops": [
-    { "id": "gate_shop", "location": "gate", "stock": [
-      { "item": "health_potion", "price": 30 }, { "item": "mana_potion", "price": 30 }, { "item": "food_pack", "price": 25 },
-      { "item": "worn_sword", "price": 40 }, { "item": "apprentice_staff", "price": 40 }, { "item": "dagger", "price": 40 }, { "item": "hunting_bow", "price": 40 },
-      { "item": "scout_cloak", "price": 60 }, { "item": "leather_armor", "price": 80 }, { "item": "bone_charm", "price": 60 }, { "item": "iron_sword", "price": 180 } ] },
-    { "id": "arden_farm_shop", "location": "arden_farm", "stock": [
-      { "item": "health_potion", "price": 32 }, { "item": "food_pack", "price": 26 },
-      { "item": "worn_sword", "price": 45 }, { "item": "hunting_bow", "price": 45 }, { "item": "leather_armor", "price": 85 }, { "item": "focus_ring", "price": 160 } ] },
-    { "id": "merchant_post_shop", "location": "merchant_post", "stock": [
-      { "item": "health_potion", "price": 30 }, { "item": "mana_potion", "price": 32 }, { "item": "food_pack", "price": 25 },
-      { "item": "oak_staff", "price": 190 }, { "item": "steel_dagger", "price": 180 }, { "item": "longbow", "price": 200 }, { "item": "mage_robe", "price": 260 },
-      { "item": "chain_mail", "price": 300 }, { "item": "wind_pendant", "price": 170 }, { "item": "power_band", "price": 210 } ] }
-  ],
 
   "roamers": [
     { "id": 1, "kind": "monster_group", "anchor": { "type": "location", "location": "north_forest", "radius_km": 3.0 }, "name": "늑대 무리", "species": "wolf", "size": "few", "attitude": "hostile" },
@@ -212,84 +124,6 @@
     { "id": "hidden_collapsed_tower", "name": "무너진 망루의 지하실", "point": { "x": 16.0, "y": 44.0 } },
     { "id": "hidden_ancient_crypt", "name": "고대 지하 묘지", "point": { "x": 30.0, "y": 40.0 } },
     { "id": "hidden_orc_fortress", "name": "오크 요새 지하 입구", "point": { "x": 45.0, "y": 40.0 } }
-  ],
-  "dungeons": [
-    {
-      "id": "abandoned_mine", "name": "폐광", "entrance": "hidden_abandoned_mine", "recommended_level": 2,
-      "rooms": [
-        {"id":"room_1","kind":"combat","text":"갱도 입구에서 인기척이 나더니 길을 막아선다.","monsters":["wolf","wolf"]},
-        {"id":"room_2","kind":"treasure","text":"낡은 상자가 먼지를 뒤집어쓴 채 놓여 있다."},
-        {"id":"room_3","kind":"trap","text":"바닥의 돌판 사이로 가는 줄이 팽팽하게 당겨져 있다."},
-        {"id":"room_4","kind":"combat","text":"갱도 안쪽에서 짐승 냄새가 짙어진다.","monsters":["wolf","wolf"]},
-        {"id":"room_5","kind":"rest","text":"마른 바닥에 불씨가 남은 쉴 만한 모퉁이가 있다."},
-        {"id":"room_6","kind":"boss","text":"갱도 깊은 곳, 광산 감독관이(가) 기다리고 있다.","monsters":["mine_overseer","wolf"]}
-      ],
-      "edges": [["room_1","room_2"],["room_1","room_3"],["room_2","room_4"],["room_3","room_4"],["room_4","room_5"],["room_5","room_6"]],
-      "boss_room": "room_6",
-      "reward_table": { "loot": { "rolls": 2, "nothing": 1, "entries": [{ "item": "bone", "weight": 4, "min": 1, "max": 3 }, { "item": "iron_ore", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }, { "item": "mana_potion", "weight": 1 }] }, "boss_item": "watcher_bow", "boss_exp": 300 }
-    },
-    {
-      "id": "swamp_cave", "name": "늪지 동굴", "entrance": "hidden_swamp_cave", "recommended_level": 3,
-      "rooms": [
-        {"id":"room_1","kind":"combat","text":"동굴 입구에서 인기척이 나더니 길을 막아선다.","monsters":["forest_boar","forest_boar"]},
-        {"id":"room_2","kind":"treasure","text":"낡은 상자가 먼지를 뒤집어쓴 채 놓여 있다."},
-        {"id":"room_3","kind":"trap","text":"바닥의 돌판 사이로 가는 줄이 팽팽하게 당겨져 있다."},
-        {"id":"room_4","kind":"combat","text":"동굴 안쪽에서 짐승 냄새가 짙어진다.","monsters":["forest_boar","forest_boar"]},
-        {"id":"room_5","kind":"rest","text":"마른 바닥에 불씨가 남은 쉴 만한 모퉁이가 있다."},
-        {"id":"room_6","kind":"boss","text":"동굴 깊은 곳, 늪지 괴물이(가) 기다리고 있다.","monsters":["bog_lurker","forest_boar"]}
-      ],
-      "edges": [["room_1","room_2"],["room_1","room_3"],["room_2","room_4"],["room_3","room_4"],["room_4","room_5"],["room_5","room_6"]],
-      "boss_room": "room_6",
-      "reward_table": { "loot": { "rolls": 2, "nothing": 1, "entries": [{ "item": "boar_tusk", "weight": 4, "min": 1, "max": 3 }, { "item": "spider_silk", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }, { "item": "mana_potion", "weight": 1 }] }, "boss_item": "witch_staff", "boss_exp": 500 }
-    },
-    {
-      "id": "collapsed_tower", "name": "무너진 망루", "entrance": "hidden_collapsed_tower", "recommended_level": 5,
-      "rooms": [
-        {"id":"room_1","kind":"combat","text":"지하실로 내려서자마자 그림자가 움직인다.","monsters":["orc_scout","orc_scout"]},
-        {"id":"room_2","kind":"trap","text":"천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."},
-        {"id":"room_3","kind":"combat","text":"갈라진 통로 너머에서 무기 소리가 들린다.","monsters":["wolf","orc_scout"]},
-        {"id":"room_4","kind":"treasure","text":"부서진 벽감 안에 상자가 하나 남아 있다."},
-        {"id":"room_5","kind":"rest","text":"무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."},
-        {"id":"room_6","kind":"combat","text":"두 길이 만나는 넓은 방, 누군가 지키고 있다.","monsters":["orc_scout","wolf","orc_scout"]},
-        {"id":"room_7","kind":"treasure","text":"방 끝 선반에 쓸 만한 물건이 흩어져 있다."},
-        {"id":"room_8","kind":"boss","text":"지하실 가장 깊은 곳, 망루 사령관이(가) 길을 막는다.","monsters":["tower_captain","orc_scout","wolf"]}
-      ],
-      "edges": [["room_1","room_2"],["room_1","room_3"],["room_2","room_4"],["room_3","room_5"],["room_4","room_6"],["room_5","room_6"],["room_6","room_7"],["room_7","room_8"]],
-      "boss_room": "room_8",
-      "reward_table": { "loot": { "rolls": 2, "nothing": 1, "entries": [{ "item": "orc_fang", "weight": 4, "min": 1, "max": 3 }, { "item": "iron_ore", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }, { "item": "mana_potion", "weight": 1 }] }, "boss_item": "bloodfang_dagger", "boss_exp": 840 }
-    },
-    {
-      "id": "ancient_crypt", "name": "고대 지하 묘지", "entrance": "hidden_ancient_crypt", "recommended_level": 7,
-      "rooms": [
-        {"id":"room_1","kind":"combat","text":"묘실로 내려서자마자 그림자가 움직인다.","monsters":["orc_scout","orc_scout"]},
-        {"id":"room_2","kind":"trap","text":"천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."},
-        {"id":"room_3","kind":"combat","text":"갈라진 통로 너머에서 무기 소리가 들린다.","monsters":["orc_scout","orc_scout"]},
-        {"id":"room_4","kind":"treasure","text":"부서진 벽감 안에 상자가 하나 남아 있다."},
-        {"id":"room_5","kind":"rest","text":"무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."},
-        {"id":"room_6","kind":"combat","text":"두 길이 만나는 넓은 방, 누군가 지키고 있다.","monsters":["orc_scout","orc_scout","orc_scout"]},
-        {"id":"room_7","kind":"treasure","text":"방 끝 선반에 쓸 만한 물건이 흩어져 있다."},
-        {"id":"room_8","kind":"boss","text":"묘실 가장 깊은 곳, 묘지 수호자이(가) 길을 막는다.","monsters":["crypt_warden","orc_scout","orc_scout"]}
-      ],
-      "edges": [["room_1","room_2"],["room_1","room_3"],["room_2","room_4"],["room_3","room_5"],["room_4","room_6"],["room_5","room_6"],["room_6","room_7"],["room_7","room_8"]],
-      "boss_room": "room_8",
-      "reward_table": { "loot": { "rolls": 2, "nothing": 1, "entries": [{ "item": "bone", "weight": 4, "min": 1, "max": 3 }, { "item": "spider_silk", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }, { "item": "mana_potion", "weight": 1 }] }, "boss_item": "witch_staff", "boss_exp": 1400 }
-    },
-    {
-      "id": "orc_fortress", "name": "오크 요새 지하", "entrance": "hidden_orc_fortress", "recommended_level": 9,
-      "rooms": [
-        {"id":"room_1","kind":"combat","text":"지하 통로로 내려서자마자 그림자가 움직인다.","monsters":["orc_scout","orc_scout"]},
-        {"id":"room_2","kind":"trap","text":"천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."},
-        {"id":"room_3","kind":"combat","text":"갈라진 통로 너머에서 무기 소리가 들린다.","monsters":["orc_scout","orc_scout"]},
-        {"id":"room_4","kind":"treasure","text":"부서진 벽감 안에 상자가 하나 남아 있다."},
-        {"id":"room_5","kind":"rest","text":"무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."},
-        {"id":"room_6","kind":"combat","text":"두 길이 만나는 넓은 방, 누군가 지키고 있다.","monsters":["orc_scout","orc_scout","orc_scout"]},
-        {"id":"room_7","kind":"treasure","text":"방 끝 선반에 쓸 만한 물건이 흩어져 있다."},
-        {"id":"room_8","kind":"boss","text":"지하 통로 가장 깊은 곳, 오크 대족장이(가) 길을 막는다.","monsters":["orc_warchief","orc_scout","orc_scout"]}
-      ],
-      "edges": [["room_1","room_2"],["room_1","room_3"],["room_2","room_4"],["room_3","room_5"],["room_4","room_6"],["room_5","room_6"],["room_6","room_7"],["room_7","room_8"]],
-      "boss_room": "room_8",
-      "reward_table": { "loot": { "rolls": 2, "nothing": 1, "entries": [{ "item": "orc_fang", "weight": 4, "min": 1, "max": 3 }, { "item": "iron_ore", "weight": 3, "min": 1, "max": 2 }, { "item": "health_potion", "weight": 2 }, { "item": "mana_potion", "weight": 1 }] }, "boss_item": "chieftain_greatsword", "boss_exp": 2200 }
-    }
   ],
   "factions": [
     { "id": "arden_kingdom", "name": "아르덴 왕국", "resources": { "food": 800, "troops": 600 }, "troops_cap": 1000,

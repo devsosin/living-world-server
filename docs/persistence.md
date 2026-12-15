@@ -15,6 +15,14 @@
 
 월드 액터(단일 writer)가 작업 하나를 끝낼 때마다 `Persister::record` 가 새 이벤트와 저장본을 outbox 에 넣는다(비차단). 별도 태스크가 모아서 **한 트랜잭션**으로 쓴다: 이벤트(`ON CONFLICT DO NOTHING` 이라 재시도 안전) + 스냅샷 upsert + 예약 작업·배회 개체 상태 교체. 저장본은 최신 것만 남기고(coalesce) 이벤트는 순서대로 쌓는다. 응답은 쓰기를 기다리지 않는다(write-behind): 비정상 종료 때 마지막 묶음 하나를 잃을 수 있고, 정상 종료(SIGTERM·Ctrl-C)는 남은 것을 모두 쓴다. DB 가 오래 안 되면 대기 이벤트 `PERSIST_PENDING_EVENT_LIMIT` 를 넘는 오래된 것부터 버리고 오류 로그를 남긴다(상태는 저장본에 남는다).
 
+## 카탈로그 (design/27, D-046 B · D-047)
+
+종·아이템·스킬·드롭표·상점·던전 같은 정적 정의는 월드 상태와 **다른 스키마 `catalog`** 에 둔다(`migrations/0003_catalog_schema.sql`, 추가 전용). 플레이어·월드 상태는 `public` 그대로다.
+
+- 원본은 저장소의 시드 `catalog/seed/<table>.json`(표 하나 = 파일 하나, 행은 id 순·한 줄 한 객체, 키 순서·직렬화 고정). 바꾸는 길은 시드를 고치는 PR 하나다. `cargo run -p catalog-fmt` 가 정규형으로 쓰고 `scripts/verify.sh` 가 `--check` 로 형식 위반을 막는다. 지도·세력·영토·시작 캐릭터는 `crates/domain/data/static_world.json` 에 남는다.
+- 표: `species` `items` `skills` `unit_skills` `classes` `variant_titles` `variant_traits` `dungeons` `drop_tables` `shops`(열 `id`·`data jsonb`·`version`·`updated_at`·`retired_at`), `meta`(한 행: 변경 번호·내용 해시·커밋), `changes`(행 변경 기록). 앞의 일곱째까지 중 `unit_skills`·`classes`·`variant_*` 는 구조만 있고 비어 있다(직업·변이 데이터화는 SRV-122).
+- 엔진은 아직 시드(JSON)로 동작한다. DB 적용·읽기는 SRV-120·121 이 더한다.
+
 ## 저장하는 것 / 안 하는 것
 
 - 저장: 캐릭터·부대·보류 포획·전술, 진행 중 이동(경로·출발 시각), 조우·쿨다운, 난수 상태(`rng`)·시드, 번호표(`last_*`), 보상·포획 장부, 예약 작업 큐(만기·등록 번호·종류), 배회 개체의 `respawn_at`, 시계(게임 시각·저장 시각·배율·흐름 여부), `state_version`·마지막 이벤트 `seq`, 최근 이벤트.

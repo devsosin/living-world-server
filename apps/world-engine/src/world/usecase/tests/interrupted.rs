@@ -14,7 +14,13 @@ const NOW: GameTime = GameTime(5_000);
 /// 전투 시작 직후 저장된 모습: 조우가 있고 전투 ID·시드가 정해졌지만 전투 상태는 없다.
 fn interrupted_world() -> WorldState {
     let mut state = builtin_state().unwrap();
-    let species = state.catalog.species[0].clone();
+    let species = state
+        .catalog
+        .species
+        .iter()
+        .find(|s| s.id.0 == "wolf")
+        .unwrap()
+        .clone();
     state.encounter = Some(Encounter {
         id: EntityId(1_000_001),
         species: species.id.clone(),

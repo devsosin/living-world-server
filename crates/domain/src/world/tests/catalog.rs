@@ -1,0 +1,67 @@
+use serde_json::json;
+
+use super::*;
+use crate::world::{CatalogRow, canonical_seed, catalog_tables, parse_seed, seed_rows};
+
+#[test]
+fn every_seed_file_is_in_canonical_form() {
+    for table in catalog_tables() {
+        let rows = parse_seed(table, table.seed).unwrap();
+        assert_eq!(
+            canonical_seed(table, &rows),
+            table.seed,
+            "{} 시드가 정규형이 아니다: `cargo run -p catalog-fmt`",
+            table.name
+        );
+    }
+}
+
+#[test]
+fn seed_rows_are_sorted_and_cover_the_split_tables() {
+    let rows = seed_rows().unwrap();
+    let counts: Vec<(&str, usize)> = rows.iter().map(|(k, v)| (k.as_str(), v.len())).collect();
+    assert_eq!(
+        counts,
+        [
+            ("drop_tables", 8),
+            ("dungeons", 5),
+            ("items", 30),
+            ("shops", 3),
+            ("skills", 12),
+            ("species", 8)
+        ]
+    );
+    for list in rows.values() {
+        assert!(list.windows(2).all(|pair| pair[0].id < pair[1].id));
+    }
+}
+
+#[test]
+fn canonical_form_fixes_key_order_and_one_row_per_line() {
+    let table = &catalog_tables()[1];
+    let rows = vec![
+        CatalogRow {
+            id: "b".into(),
+            data: json!({"zeta": [1, {"y": 2.5, "x": null}], "id": "b", "alpha": "한글"}),
+        },
+        CatalogRow {
+            id: "a".into(),
+            data: json!({"value": 3, "id": "a"}),
+        },
+    ];
+    assert_eq!(
+        canonical_seed(table, &rows),
+        "[\n{\"id\":\"a\",\"value\":3},\n{\"id\":\"b\",\"alpha\":\"한글\",\"zeta\":[1,{\"x\":null,\"y\":2.5}]}\n]\n"
+    );
+}
+
+#[test]
+fn duplicate_or_missing_ids_are_rejected() {
+    let table = &catalog_tables()[1];
+    assert!(matches!(
+        parse_seed(table, r#"[{"id":"a"},{"id":"a"}]"#),
+        Err(WorldError::Duplicate { .. })
+    ));
+    assert!(parse_seed(table, r#"[{"name":"a"}]"#).is_err());
+    assert!(parse_seed(table, r#"{"id":"a"}"#).is_err());
+}

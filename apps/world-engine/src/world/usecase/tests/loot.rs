@@ -16,7 +16,14 @@ fn id(raw: &str) -> ItemId {
 fn certain_bones() -> WorldState {
     let mut state = world("wolf");
     state.catalog.drop_tables = vec![DropTable {
-        species: state.catalog.species[0].id.clone(),
+        species: state
+            .catalog
+            .species
+            .iter()
+            .find(|s| s.id.0 == "wolf")
+            .unwrap()
+            .id
+            .clone(),
         rolls: 1,
         nothing: 0,
         entries: vec![DropEntry {

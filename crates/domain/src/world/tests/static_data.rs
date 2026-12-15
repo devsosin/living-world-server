@@ -293,7 +293,8 @@ fn the_five_dungeons_are_wired_to_hidden_places_and_trails() {
     let world = world();
     assert_eq!(world.dungeons.len(), 5);
     assert_eq!(world.hidden_locations.len(), 5);
-    let levels: Vec<u32> = world.dungeons.iter().map(|d| d.recommended_level).collect();
+    let mut levels: Vec<u32> = world.dungeons.iter().map(|d| d.recommended_level).collect();
+    levels.sort_unstable();
     assert_eq!(levels, [2, 3, 5, 7, 9]);
     for dungeon in &world.dungeons {
         assert!((5..=8).contains(&dungeon.rooms.len()), "{}", dungeon.id.0);

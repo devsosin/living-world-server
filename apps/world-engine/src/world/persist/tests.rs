@@ -236,7 +236,14 @@ fn a_battle_in_progress_is_saved_as_id_and_seed_and_keeps_the_encounter() {
     state.battle_seed = Some(777);
     state.encounter = Some(Encounter {
         id: EntityId(1_000_001),
-        species: state.catalog.species[0].id.clone(),
+        species: state
+            .catalog
+            .species
+            .iter()
+            .find(|s| s.id.0 == "wolf")
+            .unwrap()
+            .id
+            .clone(),
         name: "상대".into(),
         tameable: true,
     });
@@ -266,8 +273,22 @@ async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
     state.battle_seed = Some(4242);
     state.encounter = Some(Encounter {
         id: EntityId(1_000_001),
-        species: state.catalog.species[0].id.clone(),
-        name: state.catalog.species[0].name.clone(),
+        species: state
+            .catalog
+            .species
+            .iter()
+            .find(|s| s.id.0 == "wolf")
+            .unwrap()
+            .id
+            .clone(),
+        name: state
+            .catalog
+            .species
+            .iter()
+            .find(|s| s.id.0 == "wolf")
+            .unwrap()
+            .name
+            .clone(),
         tameable: true,
     });
     let saved = capture(&state, NOW).unwrap();

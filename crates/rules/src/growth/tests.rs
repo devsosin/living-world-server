@@ -3,14 +3,12 @@ use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::MonsterSpecies;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Unit, UnitGrowth, UnitKind, UnitStatus};
-use living_world_domain::world::StaticWorld;
+use living_world_domain::world::static_world;
 
 use super::*;
 
-const STATIC_WORLD: &str = include_str!("../../../domain/data/static_world.json");
-
 fn species(id: &str) -> MonsterSpecies {
-    let world: StaticWorld = serde_json::from_str(STATIC_WORLD).unwrap();
+    let world = static_world().unwrap();
     world.species.into_iter().find(|s| s.id.0 == id).unwrap()
 }
 
@@ -61,7 +59,7 @@ fn level_one_is_the_base_and_stats_never_decrease() {
 
 #[test]
 fn every_capturable_species_has_growth_data() {
-    let world: StaticWorld = serde_json::from_str(STATIC_WORLD).unwrap();
+    let world = static_world().unwrap();
     for species in world.species.iter().filter(|s| s.capturable) {
         assert!(species.growth.is_some(), "{} 성장표가 없다", species.id.0);
     }
@@ -169,7 +167,7 @@ fn the_species_skill_unlocks_at_level_three_once() {
 fn every_capturable_species_skill_is_in_the_table_and_parses_to_an_ability() {
     use crate::battle::Ability;
     use living_world_domain::unit::UNIT_SKILLS;
-    let world: StaticWorld = serde_json::from_str(STATIC_WORLD).unwrap();
+    let world = static_world().unwrap();
     for species in world.species.iter().filter(|s| s.capturable) {
         let skill = UNIT_SKILLS.iter().find(|s| s.species == species.id.0);
         assert!(skill.is_some(), "{} 고유 스킬이 없다", species.id.0);

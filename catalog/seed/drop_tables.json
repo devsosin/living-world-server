@@ -1,0 +1,10 @@
+[
+{"species":"bog_lurker","entries":[{"item":"spider_silk","max":3,"min":1,"weight":5},{"item":"boar_tusk","max":2,"min":1,"weight":3},{"item":"health_potion","weight":2}],"nothing":1,"rolls":2},
+{"species":"crypt_warden","entries":[{"item":"bone","max":3,"min":1,"weight":5},{"item":"spider_silk","max":2,"min":1,"weight":3},{"item":"health_potion","weight":2}],"nothing":1,"rolls":2},
+{"species":"forest_boar","entries":[{"item":"boar_tusk","weight":5},{"item":"bone","weight":3},{"item":"food_pack","weight":2},{"item":"leather_armor","weight":1}],"nothing":2,"rolls":1},
+{"species":"mine_overseer","entries":[{"item":"iron_ore","max":3,"min":1,"weight":5},{"item":"bone","max":2,"min":1,"weight":3},{"item":"health_potion","weight":2}],"nothing":1,"rolls":2},
+{"species":"orc_scout","entries":[{"item":"orc_fang","weight":5},{"item":"iron_ore","max":2,"min":1,"weight":3},{"item":"health_potion","weight":2},{"item":"mana_potion","weight":1},{"item":"iron_sword","weight":1},{"item":"oak_staff","weight":1},{"item":"steel_dagger","weight":1},{"item":"longbow","weight":1},{"item":"chain_mail","weight":1},{"item":"power_band","weight":1}],"nothing":3,"rolls":2},
+{"species":"orc_warchief","entries":[{"item":"orc_fang","max":3,"min":1,"weight":5},{"item":"iron_ore","max":2,"min":1,"weight":3},{"item":"health_potion","weight":2}],"nothing":1,"rolls":2},
+{"species":"tower_captain","entries":[{"item":"orc_fang","max":3,"min":1,"weight":5},{"item":"iron_ore","max":2,"min":1,"weight":3},{"item":"health_potion","weight":2}],"nothing":1,"rolls":2},
+{"species":"wolf","entries":[{"item":"wolf_pelt","weight":6},{"item":"bone","weight":3},{"item":"health_potion","weight":1}],"nothing":2,"rolls":1}
+]

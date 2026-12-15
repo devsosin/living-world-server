@@ -23,6 +23,8 @@ crates/      # libs
   protocol/    # Command / Job / Result / Event contracts
   storage/     # DB, outbox, job queue (no DB code yet)
   ai-client/   # LLM API adapter, response schemas (no HTTP yet)
+tools/       # dev tools (catalog-fmt: seed normaliser)
+catalog/seed/ # catalog source of truth, one JSON file per table (design/27)
 apps/        # bins (one deploy unit each)
   world-engine/      # auth, world actors, resolution, state commits, API/WebSocket
   ai-worker/         # AI calls, narration/strategy generation
@@ -64,7 +66,7 @@ Before a new feature or domain, look at an existing one of the same kind and fol
 
 | Command | What |
 |---|---|
-| `scripts/verify.sh` | all of the below in order; DB steps are skipped until `migrations/` exists; prints the PR body summary |
+| `scripts/verify.sh` | all of the below in order (incl. `cargo run -p catalog-fmt -- --check`); DB steps are skipped until `migrations/` exists; prints the PR body summary |
 | `cargo fmt --all --check` | format |
 | `cargo clippy --workspace --all-targets -- -D warnings` | lint |
 | `cargo test --workspace` | tests |
