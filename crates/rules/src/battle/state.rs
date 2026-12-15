@@ -6,12 +6,13 @@ use living_world_domain::EntityId;
 use living_world_domain::map::BattleTerrain;
 use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
 use living_world_domain::stats::Stats;
-use living_world_domain::unit::Tactic;
+use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
 use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX, RULE_VERSION};
 use super::counters::BattleCounters;
 use super::errors::BattleError;
+use super::formation::place_allied;
 use super::geometry::Vec2;
 use super::input::BattleCommand;
 use super::input::CommandError;
@@ -229,6 +230,7 @@ struct PerUnit<'a> {
     unit_speeds: &'a [(EntityId, u32)],
     unit_variants: &'a [(EntityId, Variant)],
     unit_traits: &'a [(EntityId, TraitEffects)],
+    formation: &'a [FormationCell],
 }
 
 /// 참가자를 검증하고 진영별 시작 위치에 놓아 전투를 시작한다.
@@ -245,8 +247,9 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_speeds: &setup.unit_speeds,
             unit_variants: &setup.unit_variants,
             unit_traits: &setup.unit_traits,
+            formation: &setup.formation,
         },
-    );
+    )?;
     Ok(BattleState {
         battle_id: setup.battle_id,
         config: setup.config,
@@ -289,7 +292,7 @@ fn place(
     participants: Vec<BattleParticipant>,
     loadout: Option<SkillLoadout>,
     per_unit: PerUnit<'_>,
-) -> Vec<Combatant> {
+) -> Result<Vec<Combatant>, BattleError> {
     let PerUnit {
         looks,
         unit_skills,
@@ -297,11 +300,23 @@ fn place(
         unit_speeds,
         unit_variants,
         unit_traits,
+        formation,
     } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
     let (mut next_allied, mut next_hostile) = (0usize, 0usize);
-    participants
+    // 진형이 없으면 옛 자동 배치 그대로다 (결과가 같다).
+    let formation_positions = if formation.is_empty() {
+        None
+    } else {
+        let allied_ids: Vec<EntityId> = participants
+            .iter()
+            .filter(|p| p.side == Side::Allied)
+            .map(|p| p.id)
+            .collect();
+        Some(place_allied(config, &allied_ids, formation)?)
+    };
+    let units = participants
         .into_iter()
         .map(|p| {
             let (edge, inward, index, total) = match p.side {
@@ -315,6 +330,11 @@ fn place(
             };
             let (x, y) = slot(config, edge, inward, *index, total);
             *index += 1;
+            let (x, y) = formation_positions
+                .as_ref()
+                .filter(|_| p.side == Side::Allied)
+                .and_then(|positions| positions.get(&p.id))
+                .map_or((x, y), |at| (at.x, at.y));
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -369,7 +389,8 @@ fn place(
                     .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent),
             }
         })
-        .collect()
+        .collect();
+    Ok(units)
 }
 
 /// 진영 안 `index` 번째(0 부터, 진영 전체 `total` 명) 유닛의 `(x, y)`.

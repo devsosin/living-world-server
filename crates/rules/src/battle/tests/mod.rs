@@ -4,6 +4,7 @@ mod enemy_skills;
 mod fixtures;
 mod flee;
 mod flee_balance;
+mod formation;
 mod group_balance;
 mod input;
 mod layout;
