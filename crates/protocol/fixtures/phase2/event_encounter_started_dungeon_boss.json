@@ -1,0 +1,11 @@
+{
+  "seq": 305,
+  "state_version": 1310,
+  "text": "광산 감독관이(가) 길을 막아선다.",
+  "kind": "encounter_started",
+  "payload": {
+    "encounter": { "id": 51, "species": "mine_overseer", "name": "우두머리 광산 감독관 외 1마리", "tameable": false, "count": 2, "depth": 1, "level": 2 },
+    "source": "dungeon",
+    "dungeon_room": "room_6"
+  }
+}

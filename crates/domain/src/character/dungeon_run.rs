@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{DungeonId, RoomId};
+use crate::ids::{DungeonId, RoomId, SkillId};
+use crate::item::ItemStack;
 use crate::time::GameTime;
 
 /// 런 상태. 스냅샷은 `Active` 만 싣는다.
@@ -30,6 +31,15 @@ pub struct DungeonRun {
     pub cleared_rooms: Vec<RoomId>,
     #[serde(default)]
     pub rest_used: bool,
+    /// 런 동안 받은 경험치·골드·아이템 합과 입장 때의 스킬 숙련 (클리어·패배 요약 D-070, 옛 저장본은 비어 있다).
+    #[serde(default)]
+    pub exp_gained: u64,
+    #[serde(default)]
+    pub gold_gained: u64,
+    #[serde(default)]
+    pub items_gained: Vec<ItemStack>,
+    #[serde(default)]
+    pub mastery_at_entry: Vec<(SkillId, u32)>,
     pub status: RunStatus,
 }
 

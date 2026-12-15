@@ -58,7 +58,7 @@ fn every_phase2_fixture_roundtrips_as_its_contract_type() {
             "catalog" | "catalog_unit_skills" => roundtrip::<Catalog>(&name, &value),
             "pending_loot" => roundtrip::<Vec<PendingLoot>>(&name, &value),
             "places" => roundtrip::<PlacesView>(&name, &value),
-            "dungeon_active" => roundtrip::<DungeonView>(&name, &value),
+            "dungeon_active" | "dungeon_retry_room" => roundtrip::<DungeonView>(&name, &value),
             "dungeon_entrances" => roundtrip::<Vec<DungeonEntrance>>(&name, &value),
             "shop" => roundtrip::<ShopView>(&name, &value),
             "tavern" => roundtrip::<TavernView>(&name, &value),

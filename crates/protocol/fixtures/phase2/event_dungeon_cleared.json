@@ -1,7 +1,22 @@
 {
   "seq": 300,
   "state_version": 1301,
-  "text": "폐광을 정복했다.",
+  "text": "모험가가 폐광을 평정했다.",
   "kind": "dungeon_cleared",
-  "payload": { "dungeon_id": "abandoned_mine", "rewards": [ { "item": "miner_pick", "count": 1 } ] }
+  "payload": {
+    "dungeon_id": "abandoned_mine",
+    "rewards": [ { "item": "watcher_bow", "count": 1 } ],
+    "summary": {
+      "rooms_cleared": 6,
+      "exp": 410,
+      "gold": 38,
+      "items": [
+        { "item": "bone", "count": 3 },
+        { "item": "health_potion", "count": 1 },
+        { "item": "watcher_bow", "count": 1 }
+      ],
+      "skill_changes": [ { "skill": "scouting", "from": 1, "to": 2 } ],
+      "cooldown_until_seconds": 172800
+    }
+  }
 }

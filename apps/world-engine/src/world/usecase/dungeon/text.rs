@@ -1,5 +1,7 @@
 //! 던전 서버 템플릿 문장 (AI 서술이 아니다).
 
+use super::super::josa::{attach, eul_reul, i_ga};
+
 pub(super) fn entered(dungeon: &str) -> String {
     format!("{dungeon}에 들어섰다.")
 }
@@ -38,4 +40,29 @@ pub(super) fn rest_spent() -> String {
 
 pub(super) fn path_label(index: usize, hint: &str) -> String {
     format!("{}번째 길: {hint}", index + 1)
+}
+
+pub(super) fn foe_ahead(first: &str) -> String {
+    format!("{first}의 기척이 길을 막는다.")
+}
+
+pub(super) fn room_won() -> String {
+    "방을 정리했다.".to_owned()
+}
+
+pub(super) fn retry_label() -> String {
+    "다시 맞선다".to_owned()
+}
+
+/// 세계 소식 한 줄: 이벤트 로그가 곧 연대기다 (design/22 "클리어").
+pub(super) fn cleared(hero: &str, dungeon: &str) -> String {
+    format!(
+        "{} {} 평정했다.",
+        attach(hero, i_ga),
+        attach(dungeon, eul_reul)
+    )
+}
+
+pub(super) fn failed(dungeon: &str) -> String {
+    format!("{dungeon}에서 쓰러져 성문으로 후송됐다.")
 }

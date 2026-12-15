@@ -77,6 +77,10 @@ pub fn enter(
         room_resolved: false,
         cleared_rooms: Vec::new(),
         rest_used: false,
+        exp_gained: 0,
+        gold_gained: 0,
+        items_gained: Vec::new(),
+        mastery_at_entry: Vec::new(),
         status: RunStatus::Active,
     });
     Ok(())

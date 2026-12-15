@@ -1,7 +1,16 @@
 {
   "seq": 300,
   "state_version": 1301,
-  "text": "폐광에서 쓰러졌다.",
+  "text": "폐광에서 쓰러져 성문으로 후송됐다.",
   "kind": "dungeon_failed",
-  "payload": { "dungeon_id": "abandoned_mine" }
+  "payload": {
+    "dungeon_id": "abandoned_mine",
+    "summary": {
+      "rooms_cleared": 2,
+      "exp": 36,
+      "gold": 9,
+      "items": [ { "item": "bone", "count": 2 } ],
+      "skill_changes": []
+    }
+  }
 }

@@ -5,6 +5,8 @@
 
 mod play;
 
+use axum::http::StatusCode;
+use living_world_domain::time::Position;
 use serde_json::{Value, json};
 use tokio::runtime::Builder;
 
@@ -116,4 +118,67 @@ fn the_whole_game_replays_identically_from_the_same_seed() {
     }
     assert_eq!(first.1, second.1, "프레임 열");
     assert_eq!(first.2, second.2, "마지막 상태");
+}
+
+/// 던전 입구에 서서 입장 → 첫 전투 방을 엔진의 실제 전투로 치른다.
+async fn dungeon_room(seed: u64) -> (Vec<Value>, Value) {
+    let mut play = Play::with(seed, |state| {
+        let hidden = state.catalog.hidden_locations[0].clone();
+        state.character.discovered_places.push(hidden.id.clone());
+        state.character.position = Position::AtPoint {
+            point: hidden.point,
+        };
+    })
+    .await;
+    let start = play.snapshot().await;
+    let dungeon = start["dungeon_entrances"][0]["dungeon_id"].clone();
+    let (status, reply) = play
+        .act(json!({"action_id": "enter_dungeon", "target_id": dungeon}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{reply}");
+    for _ in 0..50 {
+        play.pass().await;
+        if play.count("battle_started") > 0 {
+            break;
+        }
+    }
+    assert_eq!(play.count("battle_started"), 1, "{:?}", play.event_log);
+    let encounter = play.last("encounter_started")["payload"].clone();
+    assert_eq!(encounter["source"], "dungeon");
+    assert_eq!(encounter["dungeon_room"], "room_1");
+    assert_eq!(
+        play.last("battle_started")["payload"]["setting"]["terrain"],
+        "dungeon"
+    );
+    play.time.advance_ms(BATTLE_REAL_MS);
+    play.finish_battle().await;
+    assert_eq!(
+        play.last("battle_ended")["payload"]["result"]["type"],
+        "victory"
+    );
+    assert_eq!(
+        play.last("dungeon_room_resolved")["payload"],
+        json!({"room": "room_1", "result": "won"})
+    );
+    let after = play.snapshot().await;
+    assert_eq!(after["dungeon"]["cleared_rooms"], json!(["room_1"]));
+    assert_eq!(
+        after["dungeon"]["next_choices"].as_array().unwrap().len(),
+        2
+    );
+    assert!(after["encounter"].is_null() && after["battle"].is_null());
+    (play.event_log, after["dungeon"].clone())
+}
+
+#[test]
+fn a_dungeon_combat_room_runs_through_the_engine_and_replays_identically() {
+    let run = |seed| {
+        Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()
+            .unwrap()
+            .block_on(dungeon_room(seed))
+    };
+    assert_eq!(run(SEED), run(SEED));
 }

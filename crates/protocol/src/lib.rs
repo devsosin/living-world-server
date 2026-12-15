@@ -42,8 +42,8 @@ pub use event::{
     WorldEvent,
 };
 pub use explore::{
-    DiscoveredPlace, DungeonEntrance, DungeonStatus, DungeonView, PlaceKind, PlacesView,
-    RoomChoice, RoomKind, RoomResult, RoomView, TrailHint, TrailView,
+    DiscoveredPlace, DungeonEntrance, DungeonStatus, DungeonSummary, DungeonView, PlaceKind,
+    PlacesView, RoomChoice, RoomKind, RoomResult, RoomView, SkillChange, TrailHint, TrailView,
 };
 pub use growth::{
     CharacterJob, ClassOption, MasteryFill, SkillDef, SkillKind, SkillProgress,
