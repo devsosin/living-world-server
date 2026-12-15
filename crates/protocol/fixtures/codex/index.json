@@ -1,0 +1,10 @@
+{
+  "catalog_version": 2,
+  "codex_rev": 5,
+  "tables": [
+    { "table": "species", "count": 2 },
+    { "table": "items", "count": 1 },
+    { "table": "skills", "count": 1 },
+    { "table": "dungeons", "count": 1 }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "table": "species",
+  "catalog_version": 2,
+  "codex_rev": 5,
+  "entries": [
+    { "id": "forest_boar", "name": "숲멧돼지", "discovered_rev": 1, "table": "species", "capturable": true },
+    { "id": "bog_lurker", "name": "늪지 괴물", "discovered_rev": 4, "table": "species", "capturable": false }
+  ]
+}

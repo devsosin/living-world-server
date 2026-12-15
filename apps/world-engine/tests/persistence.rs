@@ -222,7 +222,11 @@ where
     S: WorldStorage + CatalogStore + 'static,
 {
     let from_db = load_catalog_world(&*storage, None).await.unwrap();
-    assert_eq!(from_db, static_world().unwrap());
+    // 변경 번호만 DB 에서 온다 (시드만 쓰는 월드는 0).
+    assert_eq!(from_db.catalog_version, 1);
+    let mut seed_world = static_world().unwrap();
+    seed_world.catalog_version = from_db.catalog_version;
+    assert_eq!(from_db, seed_world);
     let report = storage.load_catalog().await.unwrap();
     assert_eq!(report.catalog_version, 1);
 

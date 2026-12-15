@@ -132,7 +132,8 @@ where
     static_world_from_seed()?;
     let report = storage.apply_catalog(&seed_rows()?, source_commit).await?;
     let snapshot = storage.load_catalog().await?;
-    let world = static_world_from_rows(&snapshot.world_rows())?;
+    let mut world = static_world_from_rows(&snapshot.world_rows())?;
+    world.catalog_version = u32::try_from(snapshot.catalog_version).unwrap_or(0);
     tracing::info!(
         catalog_version = snapshot.catalog_version,
         content_hash = %snapshot.content_hash,

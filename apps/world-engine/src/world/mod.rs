@@ -33,6 +33,8 @@ pub use usecase::{
 /// 경로 표.
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/codex", get(handler::codex_index))
+        .route("/codex/{table}", get(handler::codex_table))
         .route("/worlds/{world_id}/snapshot", get(handler::snapshot))
         .route("/worlds/{world_id}/actions", post(handler::actions))
         .route("/worlds/{world_id}/events", get(handler::events))

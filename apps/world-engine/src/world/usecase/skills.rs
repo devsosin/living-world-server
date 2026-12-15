@@ -241,7 +241,7 @@ pub(super) fn catalog_view(state: &WorldState) -> Vec<SkillDef> {
         .collect()
 }
 
-fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
+pub(super) fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
     let reached = usize::try_from(mastery).unwrap_or(usize::MAX);
     SkillDef {
         id: def.id.clone(),
