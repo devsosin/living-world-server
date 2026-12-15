@@ -14,8 +14,34 @@ pub struct Codex {
     #[serde(default)]
     rev: u64,
     /// 표 이름 → (발견한 ID → 처음 발견한 때의 `rev`).
-    #[serde(default)]
+    #[serde(default, deserialize_with = "entries_compat")]
     entries: BTreeMap<String, BTreeMap<String, u64>>,
+}
+
+/// 표 하나의 저장 형식: 개정 번호가 생기기 전(SRV-129)에는 ID 배열이었다.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SavedIds {
+    Revs(BTreeMap<String, u64>),
+    Legacy(Vec<String>),
+}
+
+/// 옛 저장본(ID 배열)도 읽는다: 개정 번호는 0 (처음부터 있던 항목)으로 채운다.
+fn entries_compat<'de, D>(de: D) -> Result<BTreeMap<String, BTreeMap<String, u64>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let saved = BTreeMap::<String, SavedIds>::deserialize(de)?;
+    Ok(saved
+        .into_iter()
+        .map(|(table, ids)| {
+            let ids = match ids {
+                SavedIds::Revs(revs) => revs,
+                SavedIds::Legacy(ids) => ids.into_iter().map(|id| (id, 0)).collect(),
+            };
+            (table, ids)
+        })
+        .collect())
 }
 
 impl Codex {
@@ -58,5 +84,29 @@ impl Codex {
     /// 개정 번호.
     pub fn rev(&self) -> u64 {
         self.rev
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_id_arrays_load_as_rev_zero() {
+        let saved = r#"{"rev":2,"entries":{"items":["bone","food_pack"]}}"#;
+        let mut codex: Codex = serde_json::from_str(saved).expect("옛 저장본");
+        assert_eq!(codex.rev(), 2);
+        assert_eq!(codex.discovered_rev("items", "bone"), Some(0));
+        assert!(codex.record("items", "worn_sword"));
+        assert_eq!(codex.discovered_rev("items", "worn_sword"), Some(3));
+    }
+
+    #[test]
+    fn current_format_round_trips() {
+        let mut codex = Codex::default();
+        codex.record("skills", "fireball");
+        let json = serde_json::to_string(&codex).expect("직렬화");
+        let back: Codex = serde_json::from_str(&json).expect("역직렬화");
+        assert_eq!(back, codex);
     }
 }
