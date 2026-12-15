@@ -1,6 +1,8 @@
+use living_world_domain::map::{GameMap, MapPoint};
 use living_world_domain::monster::PackRange;
 use living_world_domain::roamer::RoamerSize;
 use living_world_domain::stats::Stats;
+use living_world_domain::world::static_world;
 
 use super::*;
 
@@ -145,12 +147,12 @@ fn no_allies_still_gives_one_foe() {
     assert_eq!(size(&[], 1, PackPick::Roll(0.9)), 1);
 }
 
-fn map() -> living_world_domain::map::GameMap {
-    living_world_domain::world::static_world().unwrap().map
+fn map() -> GameMap {
+    static_world().unwrap().map
 }
 
 fn tier(x: f64, y: f64) -> DepthTier {
-    depth_at(&map(), living_world_domain::map::MapPoint { x, y })
+    depth_at(&map(), MapPoint { x, y })
 }
 
 #[test]
