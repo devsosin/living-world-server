@@ -14,7 +14,7 @@ pub use kind::EventKind;
 pub use narration::{EncounterSource, Narration, NarrationTrigger};
 pub use nearby::NearbyMessage;
 pub use page::{EventsPage, EventsQuery};
-pub use payload::{EventBody, StateChangeCause};
+pub use payload::{EventBody, SkillSeenSource, StateChangeCause};
 
 #[cfg(test)]
 mod tests;

@@ -1,5 +1,6 @@
 //! 경험치 획득·상실과 스킬 이전.
 
+use super::learn::LearnCounter;
 use super::level::{exp_for_level, level_for_exp};
 use super::mastery::{MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress};
 use super::types::{Character, ExpGain};
@@ -42,6 +43,24 @@ impl Character {
             .iter()
             .find(|p| &p.skill == skill)
             .map(SkillProgress::mastery)
+    }
+
+    /// 익힘 조건 카운터를 `by` 만큼 올리고 새 값을 돌려준다.
+    pub fn bump_learn_counter(&mut self, skill: &SkillId, index: u32, by: u32) -> u32 {
+        if let Some(counter) = self
+            .learn_counters
+            .iter_mut()
+            .find(|c| &c.skill == skill && c.index == index)
+        {
+            counter.count = counter.count.saturating_add(by);
+            return counter.count;
+        }
+        self.learn_counters.push(LearnCounter {
+            skill: skill.clone(),
+            index,
+            count: by,
+        });
+        by
     }
 
     /// 스킬을 발견한 상태로 만든다(숙련 1). 이미 있으면 `false`.

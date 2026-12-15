@@ -18,8 +18,17 @@
       "id": "guard", "name": "방어", "kind": "active",
       "description": "HP가 바닥날 때 버텨 내는 기술.",
       "requirements": { "defense": 5 },
-      "mastery_effects": ["피해 감소율이 오른다."]
+      "mastery_effects": ["피해 감소율이 오른다."],
+      "icon": "55238e32b3c3",
+      "learned": true
     },
-    { "id": "scouting", "name": "정찰", "kind": "exploration" }
+    { "id": "scouting", "name": "정찰", "kind": "exploration", "icon": "bf7002140f37", "learned": true },
+    {
+      "id": "fireball", "name": "화염구", "kind": "active",
+      "description": "손끝의 마력을 불덩이로 쏘아 내는 기술.",
+      "icon": "9ea8a352c27f",
+      "hint": "불꽃이 몸을 스치는 것을 거듭 겪거나, 마력이 몸에 찰 때 이해가 온다.",
+      "learned": false
+    }
   ]
 }

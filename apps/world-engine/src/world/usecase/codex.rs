@@ -39,7 +39,9 @@ pub(in crate::world) fn observe(state: &mut WorldState, body: &EventBody) -> boo
         EventBody::EquipmentChanged { to: Some(item), .. } => {
             record(state, codex_table::ITEMS, &item.0);
         }
-        EventBody::SkillDiscovered { skill } => record(state, codex_table::SKILLS, &skill.0),
+        EventBody::SkillDiscovered { skill } | EventBody::SkillSeen { skill, .. } => {
+            record(state, codex_table::SKILLS, &skill.0);
+        }
         EventBody::ClassChosen { to } | EventBody::ClassAdvanced { to, .. } => {
             if let Some(job) = wire_name(to) {
                 record(state, codex_table::CLASSES, &job);

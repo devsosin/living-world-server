@@ -1,0 +1,9 @@
+{
+  "seq": 302,
+  "state_version": 1303,
+  "text": "그 기술의 이치가 문득 몸에 와닿았다. 화염구를 익혔다.",
+  "kind": "skill_learned",
+  "payload": {
+    "skill": "fireball"
+  }
+}
