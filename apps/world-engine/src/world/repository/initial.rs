@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use living_world_domain::character::Codex;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::{StaticWorld, WorldError, static_world};
@@ -20,6 +21,7 @@ use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::scheduler::{JobKind, JobQueue};
 use crate::world::types::WorldState;
+use crate::world::usecase::backfill_codex;
 
 /// 정적 월드 한 벌에서 새 월드 상태를 만든다 (복제·변형한 월드도 같은 길로 시작한다).
 /// 조우는 상태로만 남는다 (`WorldState::engage` 를 켜야 전투로 이어진다).
@@ -32,7 +34,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         GameTime(world.start_time.0 + TICK_SECONDS),
         JobKind::FactionTick,
     );
-    WorldState {
+    let mut state = WorldState {
         map: world.map,
         character: world.character,
         army: world.army,
@@ -81,8 +83,11 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         approach: None,
         contact: None,
         last_trade: None,
+        codex: Codex::default(),
         investigating_until: None,
-    }
+    };
+    backfill_codex(&mut state);
+    state
 }
 
 /// 내장 정적 월드의 시작 상태.

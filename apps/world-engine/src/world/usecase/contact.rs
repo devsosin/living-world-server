@@ -121,7 +121,5 @@ fn meet(state: &mut WorldState, roamer: &Roamer, at: GameTime) {
         variant: Some("meeting".to_owned()),
         text: line.clone(),
     };
-    state
-        .events
-        .append(state.state_version, line, EventBody::Narration(narration));
+    state.append_event(line, EventBody::Narration(narration));
 }

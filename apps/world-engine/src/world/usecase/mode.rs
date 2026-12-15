@@ -90,7 +90,7 @@ pub(super) fn on_switch(state: &mut WorldState, due: GameTime) {
     state.state_version = StateVersion(state.state_version.0 + 1);
     let body = body(&travel, due, MoveModeReason::StaminaDepleted);
     let text = "숨이 차서 걷기로 돌아왔다.".to_owned();
-    state.events.append(state.state_version, text, body);
+    state.append_event(text, body);
     schedule_switch(state, due);
 }
 

@@ -202,11 +202,9 @@ fn commit(
     }
     state.state_version = StateVersion(state.state_version.0 + 1);
     state.last_job += 1;
-    state
-        .events
-        .append(state.state_version, change.text, change.body);
+    state.append_event(change.text, change.body);
     for (text, body) in change.after {
-        state.events.append(state.state_version, text, body);
+        state.append_event(text, body);
     }
     let accepted = ActionAccepted {
         action_job_id: ActionJobId(format!("job_{}", state.last_job)),

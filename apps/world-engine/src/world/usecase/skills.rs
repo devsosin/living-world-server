@@ -77,7 +77,7 @@ impl Changes {
         }
         state.state_version = StateVersion(state.state_version.0 + 1);
         for (text, body) in self.events {
-            state.events.append(state.state_version, text, body);
+            state.append_event(text, body);
         }
     }
 }

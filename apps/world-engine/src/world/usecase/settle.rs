@@ -113,11 +113,7 @@ fn arrive(state: &mut WorldState) {
     };
     state.character.position = position;
     state.state_version = StateVersion(state.state_version.0 + 1);
-    state.events.append(
-        state.state_version,
-        text,
-        EventBody::MoveCompleted { location, point },
-    );
+    state.append_event(text, EventBody::MoveCompleted { location, point });
     if let Some(found) = found {
         encounter::start_at_arrival(state, travel.arrives_at(), found);
     }

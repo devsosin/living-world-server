@@ -215,9 +215,7 @@ fn plain(state: &mut WorldState, sighting: &Sighting) {
         variant: Some("investigated".to_owned()),
         text: text.clone(),
     };
-    state
-        .events
-        .append(state.state_version, text, EventBody::Narration(narration));
+    state.append_event(text, EventBody::Narration(narration));
     skills::on_event(state, SkillEvent::SignInvestigated);
 }
 

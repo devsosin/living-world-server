@@ -75,8 +75,7 @@ fn start_weapon(state: &mut WorldState, target: &str) -> Result<(), Rejection> {
             weapon: weapon.clone(),
         },
     );
-    state.events.append(
-        state.state_version,
+    state.append_event(
         format!("{name} 착용했다."),
         EventBody::EquipmentChanged {
             slot: EquipSlot::Weapon,
@@ -117,8 +116,7 @@ fn change_class(
     };
     emit(state, text, body);
     if let Some(skill) = change.granted {
-        state.events.append(
-            state.state_version,
+        state.append_event(
             skill_text::discovered(&skill),
             EventBody::SkillDiscovered { skill },
         );

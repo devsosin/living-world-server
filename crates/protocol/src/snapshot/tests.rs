@@ -52,6 +52,7 @@ fn sample() -> Snapshot {
         dungeon_entrances: Vec::new(),
         shop: None,
         tavern: None,
+        codex_rev: None,
     }
 }
 

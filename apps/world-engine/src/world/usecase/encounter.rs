@@ -138,8 +138,7 @@ fn record(
     let (position, point) = stopped.unwrap_or((None, None));
     state.encounter = Some(encounter.clone());
     state.contact = roamer;
-    state.events.append(
-        state.state_version,
+    state.append_event(
         text,
         EventBody::EncounterStarted {
             encounter,

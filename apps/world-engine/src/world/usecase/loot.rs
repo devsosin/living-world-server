@@ -23,8 +23,7 @@ pub(super) fn settle_battle_drops(state: &mut WorldState, drops: &[(ItemId, u32)
         );
         let name = item_name(state, item);
         if outcome.added > 0 {
-            state.events.append(
-                state.state_version,
+            state.append_event(
                 narration::item_gained(&name, outcome.added),
                 EventBody::ItemGained {
                     item: item.clone(),
@@ -44,8 +43,7 @@ fn hold_overflow(state: &mut WorldState, item: &ItemId, name: &str, count: u32) 
     // 보류의 `gained_seq` 는 `loot_pending` 이벤트의 순번이다 (이어서 붙는 다음 순번).
     let seq = state.events.last_seq().0 + 1;
     let discarded = hold(&mut state.pending_loot, item, count, seq);
-    state.events.append(
-        state.state_version,
+    state.append_event(
         narration::loot_pending(name, count),
         EventBody::LootPending {
             item: item.clone(),
@@ -54,8 +52,7 @@ fn hold_overflow(state: &mut WorldState, item: &ItemId, name: &str, count: u32) 
     );
     for stack in discarded {
         let name = item_name(state, &stack.item);
-        state.events.append(
-            state.state_version,
+        state.append_event(
             narration::loot_discarded(&name, stack.count),
             EventBody::LootDiscarded {
                 item: stack.item,
