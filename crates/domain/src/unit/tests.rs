@@ -21,6 +21,7 @@ fn unit(id: u64) -> Unit {
         hp: 10,
         status: UnitStatus::Ready,
         growth: Default::default(),
+        upkeep: Default::default(),
     }
 }
 
@@ -53,7 +54,7 @@ fn duplicate_unit_id_is_rejected() {
 
 #[test]
 fn deserializing_an_overfull_army_fails() {
-    let units: Vec<Unit> = (1..=9).map(unit).collect();
+    let units: Vec<Unit> = (1..=13).map(unit).collect();
     let json = serde_json::json!({ "units": units }).to_string();
     assert!(serde_json::from_str::<Army>(&json).is_err());
 }
@@ -111,4 +112,37 @@ fn fresh_growth_is_level_one_xp_zero_bond_twenty_and_roundtrips_flat() {
         (Some(1), Some(0), Some(20))
     );
     assert_eq!(serde_json::from_value::<Unit>(json).unwrap(), tamed);
+}
+
+#[test]
+fn command_cap_follows_the_level_up_to_twelve() {
+    let caps = [0, 1, 2, 3, 6, 10, 12, 30].map(slot_cap);
+    assert_eq!(caps, [8, 8, 8, 9, 10, 11, 12, 12]);
+}
+
+#[test]
+fn set_level_grows_the_cap_and_keeps_existing_units() {
+    let mut army = Army::empty();
+    for id in 1..=8 {
+        army.try_add(unit(id)).unwrap();
+    }
+    assert!(army.try_add(unit(9)).is_err());
+    army.set_level(3);
+    assert_eq!(army.capacity(), 9);
+    army.try_add(unit(9)).unwrap();
+    assert_eq!(army.used_slots(), 9);
+}
+
+#[test]
+fn an_army_saved_beyond_eight_loads_and_old_units_default_to_morale_seventy() {
+    let units: Vec<Unit> = (1..=11).map(unit).collect();
+    let json = serde_json::json!({ "units": units }).to_string();
+    let army: Army = serde_json::from_str(&json).unwrap();
+    assert_eq!(army.used_slots(), 11);
+    assert_eq!(
+        army.get(EntityId(1)).unwrap().upkeep.morale_or_default(),
+        70
+    );
+    // 옛 저장본(사기 필드 없음)은 다시 써도 필드가 늘지 않는다.
+    assert!(!json.contains("morale"));
 }

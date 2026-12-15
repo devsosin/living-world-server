@@ -27,7 +27,7 @@ use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::EventLog;
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
-use crate::world::usecase::backfill_codex;
+use crate::world::usecase::{backfill_codex, next_midnight};
 use crate::world::war::ActiveWar;
 
 /// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
@@ -230,6 +230,7 @@ pub(super) fn restore(
     // PHASE 1 저장본은 `skill_progress` 가 없다: `skills` 를 발견한 스킬로 옮긴다 (SRV-95, #145).
     base.character.migrate_skills();
     base.army = doc.army;
+    base.army.set_level(base.character.level);
     base.pending = doc.pending;
     base.tactic = doc.tactic;
     base.state_version = StateVersion(saved.state_version);
@@ -242,6 +243,15 @@ pub(super) fn restore(
         entries.push(ScheduledJob {
             due: GameTime(saved.game_time + TICK_SECONDS),
             kind: JobKind::FactionTick,
+            seq: registered,
+        });
+    }
+    // 부대 정산이 생기기 전의 저장본에는 정산 예약이 없다: 저장 시각 뒤 첫 게임 자정부터 시작한다.
+    if entries.iter().all(|job| job.kind != JobKind::UpkeepTick) {
+        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
+        entries.push(ScheduledJob {
+            due: next_midnight(GameTime(saved.game_time)),
+            kind: JobKind::UpkeepTick,
             seq: registered,
         });
     }

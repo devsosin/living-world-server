@@ -12,12 +12,10 @@ use living_world_rules::bond::{BondEvent, apply_bond_event};
 
 use super::change::Rejection;
 use super::emit::emit;
+use super::upkeep::SECONDS_PER_DAY;
 use super::view;
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
-
-/// 게임 하루의 초.
-const SECONDS_PER_DAY: u64 = 86_400;
 
 /// 급식 한 번에 드는 식량.
 const FEED_FOOD_COST: u32 = 1;
@@ -35,6 +33,11 @@ pub(super) fn available(state: &WorldState, now: GameTime) -> bool {
             .units()
             .iter()
             .any(|unit| feedable(unit, now).is_ok())
+}
+
+/// 이 유닛에게 지금 급식할 수 있는가 (스냅샷 `can_feed`): 식량이 있고 포획 몬스터가 준비 상태이며 오늘 아직 안 먹였다.
+pub(super) fn can_feed(state: &WorldState, unit: &Unit, now: GameTime) -> bool {
+    state.character.food >= FEED_FOOD_COST && feedable(unit, now).is_ok()
 }
 
 /// 급식을 확정하고 응답을 만든다. 거절이면 상태는 그대로다.

@@ -4,6 +4,7 @@ mod act;
 mod army;
 mod bag;
 mod battle;
+mod bond;
 mod catch_up;
 mod change;
 mod codex;
@@ -46,6 +47,7 @@ mod travel_log;
 mod travel_text;
 mod travel_triggers;
 mod trip_stats;
+mod upkeep;
 mod view;
 
 pub(super) use act::{act, malformed};
@@ -62,6 +64,7 @@ pub(super) use settle::settle;
 pub(super) use snapshot::snapshot;
 pub use subscribe::{Start, Subscription, subscribe};
 pub use summary::{mark as away_mark, note_away, summarize, welcome_back};
+pub(super) use upkeep::next_midnight;
 
 #[cfg(test)]
 mod tests;

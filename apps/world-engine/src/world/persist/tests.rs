@@ -579,6 +579,7 @@ fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark()
             hp: 0,
             status: UnitStatus::Injured,
             growth: Default::default(),
+            upkeep: Default::default(),
         })
         .unwrap();
     let rest = RestState {
@@ -664,6 +665,23 @@ fn a_current_save_at_the_moved_places_is_not_relocated_and_other_positions_are_u
     };
     let restored = restore(base(), &legacy(&gate), Vec::new()).unwrap();
     assert_eq!(restored.character.position, gate.character.position);
+}
+
+#[test]
+fn a_save_from_before_upkeep_gets_the_next_midnight_job() {
+    let state = base();
+    let mut saved = capture(&state, NOW).unwrap();
+    saved.jobs.retain(|job| job.kind != "upkeep_tick");
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    let ticks: Vec<_> = restored
+        .jobs
+        .entries()
+        .into_iter()
+        .filter(|job| job.kind == JobKind::UpkeepTick)
+        .collect();
+    assert_eq!(ticks.len(), 1);
+    assert_eq!(ticks[0].due.0 % 86_400, 0);
+    assert!(ticks[0].due.0 > saved.game_time);
 }
 
 mod catch_up_plan {

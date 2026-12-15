@@ -9,6 +9,7 @@ use living_world_protocol::{ActionId, BondReason, ErrorCode, EventBody, EventSeq
 
 use super::fixture::{Fixture, fixture, request};
 use crate::world::errors::WorldError;
+use crate::world::usecase::snapshot;
 use crate::world::usecase::view::available_ids;
 
 /// 하루(게임 86400 초 = 실제 14400 초, 6 배속)를 넘기는 시간.
@@ -25,6 +26,7 @@ fn wolf(id: u64, status: UnitStatus) -> Unit {
         hp: 10,
         status,
         growth: UnitGrowth::fresh(),
+        upkeep: Default::default(),
     }
 }
 
@@ -32,6 +34,7 @@ fn mercenary(id: u64) -> Unit {
     Unit {
         kind: UnitKind::Mercenary,
         growth: UnitGrowth::default(),
+        upkeep: Default::default(),
         ..wolf(id, UnitStatus::Ready)
     }
 }
@@ -95,7 +98,7 @@ async fn feeding_costs_one_food_and_adds_three_bond() {
 
 #[tokio::test]
 async fn a_unit_is_fed_once_per_game_day_and_again_the_next_day() {
-    let world = world(5).await;
+    let world = world(20).await;
     feed(&world, "1", 1, "a").await.unwrap();
     let (code, text) = message(feed(&world, "1", 2, "b").await.unwrap_err());
     assert_eq!(code, ErrorCode::InvalidAction);
@@ -105,7 +108,8 @@ async fn a_unit_is_fed_once_per_game_day_and_again_the_next_day() {
     let version = world.version().await.0;
     feed(&world, "1", version, "c").await.unwrap();
     let food = world.store.run(|s| s.character.food).await.unwrap();
-    assert_eq!(food, 3);
+    // 20 − 급식 1 − 자정 정산(포획 2+2, 용병 1) 5 − 급식 1.
+    assert_eq!(food, 13);
 }
 
 #[tokio::test]
@@ -162,4 +166,54 @@ async fn feed_unit_is_offered_only_while_someone_can_eat() {
     assert!(offered(&world).await);
     world.store.run(|s| s.character.food = 0).await.unwrap();
     assert!(!offered(&world).await);
+}
+
+#[tokio::test]
+async fn the_snapshot_says_per_unit_whether_feeding_is_possible() {
+    let world = world(5).await;
+    let can_feed = |world: &Fixture| {
+        let (store, clock) = (world.store.clone(), world.clock.clone());
+        async move {
+            let army = snapshot(&store, clock).await.unwrap().army;
+            army.units.iter().map(|u| u.can_feed).collect::<Vec<_>>()
+        }
+    };
+    // 늑대(준비), 늑대(부상), 용병.
+    assert_eq!(can_feed(&world).await, [Some(true), Some(false), None]);
+    feed(&world, "1", 1, "a").await.unwrap();
+    assert_eq!(can_feed(&world).await, [Some(false), Some(false), None]);
+    world.store.run(|s| s.character.food = 0).await.unwrap();
+    world.time.advance_seconds(A_DAY_REAL_SECONDS);
+    assert_eq!(can_feed(&world).await, [Some(false), Some(false), None]);
+}
+
+#[tokio::test]
+async fn the_daily_settlement_feeds_or_starves_bonds_in_order() {
+    // 식량 2: 첫 늑대만 먹고 나머지는 굶는다.
+    let world = world(2).await;
+    world.time.advance_seconds(A_DAY_REAL_SECONDS);
+    world.settle().await;
+    let bonds: Vec<_> = world
+        .store
+        .run(|s| s.events.since(EventSeq(0)))
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|event| match event.body {
+            EventBody::BondChanged {
+                unit_id,
+                delta,
+                bond,
+                reason,
+            } => Some((unit_id, delta, bond, reason)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        bonds,
+        [
+            (EntityId(1), 1, 21, BondReason::Fed),
+            (EntityId(2), -3, 17, BondReason::Starved),
+        ]
+    );
 }

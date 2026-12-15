@@ -34,5 +34,6 @@ pub fn unit_from_tamed(tamed: &TamedMonster, species: Option<&MonsterSpecies>) -
             UnitStatus::Ready
         },
         growth: UnitGrowth::fresh(),
+        upkeep: Default::default(),
     }
 }

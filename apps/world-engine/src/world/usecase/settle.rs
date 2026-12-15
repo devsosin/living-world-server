@@ -7,7 +7,7 @@ use living_world_protocol::{EventBody, StateVersion};
 use living_world_rules::movement::{Travel, TravelKind};
 
 use super::trip_stats::{self, TripEnd};
-use super::{encounter, mode, nearby, rest, stamina, text, travel_log, view};
+use super::{encounter, mode, nearby, rest, stamina, text, travel_log, upkeep, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::faction;
@@ -29,6 +29,8 @@ pub(in crate::world) async fn settle(
 /// `now` 까지 만기가 된 작업을 만기 순으로 처리한다. 다음 만기 시각을 돌려준다.
 /// 행동·스냅샷도 먼저 이것을 불러, 스케줄러가 늦어도 요청이 낡은 위치를 보지 않는다.
 pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTime> {
+    // 지휘 슬롯 상한은 플레이어 레벨을 따른다 (D-034 A). 레벨이 오른 뒤 첫 요청·정산에서 맞춘다.
+    state.army.set_level(state.character.level);
     while let Some(ScheduledJob { due, kind, .. }) = state.jobs.pop_due(now) {
         match kind {
             JobKind::MoveArrival => arrive(state),
@@ -40,6 +42,7 @@ pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Opt
             // 전쟁 단계 (SRV-41): 만기가 된 전쟁을 한 단계씩 푼다. 사건 단계 전환은 아직 처리기가 없어 꺼내기만 한다.
             JobKind::WarStage => war::run(state, due),
             JobKind::EventStage => {}
+            JobKind::UpkeepTick => upkeep::run(state, due),
         }
     }
     // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.

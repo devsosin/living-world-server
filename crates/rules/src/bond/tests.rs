@@ -17,6 +17,7 @@ fn unit(kind: UnitKind, bond: Option<u32>) -> Unit {
             bond,
             ..UnitGrowth::default()
         },
+        upkeep: Default::default(),
     }
 }
 
