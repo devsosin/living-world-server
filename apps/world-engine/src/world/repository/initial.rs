@@ -62,6 +62,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             trails: world.trails,
             hidden_locations: world.hidden_locations,
             dungeons: world.dungeons,
+            version: world.catalog_version,
         },
         politics: Politics::new(world.factions, world.territories, RNG_SEED),
         last_entity: INITIAL_ENTITY_ID,

@@ -51,4 +51,7 @@ pub struct StaticWorld {
     pub territories: Vec<Territory>,
     /// 배회 개체 (D-010): 앵커별 정의와 시작 상태.
     pub roamers: Vec<Roamer>,
+    /// 이 카탈로그의 변경 번호 (DB 에서 읽었을 때 `catalog.meta.catalog_version`, 시드만 쓰면 0). 저장하지 않는다.
+    #[serde(skip)]
+    pub catalog_version: u32,
 }

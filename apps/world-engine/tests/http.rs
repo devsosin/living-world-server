@@ -330,3 +330,90 @@ async fn dangerous_route_stops_the_move_on_route_with_an_encounter() {
     assert!(snap["encounter"].is_object());
     assert_eq!(snap["state_version"], 3);
 }
+
+/// 도감 발견 기록을 미리 채운 개발 월드.
+fn app_with_codex(discover: &[(&str, &str)]) -> Router {
+    let mut state = builtin_state().unwrap();
+    for (table, id) in discover {
+        state.codex.record(table, id);
+    }
+    let worlds = HashMap::from([(DEV_WORLD_ID.to_string(), WorldStore::spawn(state))]);
+    let clock = Arc::new(FrozenClock::new(GameTime(START)));
+    world_engine::router(AppState::new(worlds, clock))
+}
+
+#[tokio::test]
+async fn codex_lists_only_discovered_entries_and_hides_the_rest() {
+    let app = app_with_codex(&[("species", "forest_boar"), ("species", "bog_lurker")]);
+    let (status, body) = get(&app, "/api/codex/species").await;
+    assert_eq!(status, StatusCode::OK);
+    let ids: Vec<&str> = body["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["bog_lurker", "forest_boar"]);
+    assert_eq!(body["entries"][1]["capturable"], true);
+    // 능력치·보상 같은 밸런스 수치는 싣지 않는다.
+    assert!(body["entries"][1].get("stats").is_none());
+
+    let (_, index) = get(&app, "/api/codex").await;
+    let species = index["tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["table"] == "species")
+        .unwrap();
+    assert_eq!(species["count"], 2);
+    assert_eq!(index["codex_rev"], body["codex_rev"]);
+}
+
+#[tokio::test]
+async fn codex_since_etag_and_unknown_table() {
+    let app = app_with_codex(&[("species", "forest_boar"), ("species", "bog_lurker")]);
+    let (_, all) = get(&app, "/api/codex/species").await;
+    let first = all["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["discovered_rev"].as_u64().unwrap())
+        .min()
+        .unwrap();
+    let (_, newer) = get(&app, &format!("/api/codex/species?since={first}")).await;
+    assert_eq!(newer["entries"].as_array().unwrap().len(), 1);
+
+    let response = app
+        .clone()
+        .oneshot(Request::get("/api/codex").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let etag = response.headers().get(header::ETAG).unwrap().clone();
+    let again = Request::builder()
+        .uri("/api/codex")
+        .header(header::IF_NONE_MATCH, etag)
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        app.clone().oneshot(again).await.unwrap().status(),
+        StatusCode::NOT_MODIFIED
+    );
+
+    let (status, _) = get(&app, "/api/codex/shops").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn undiscovered_items_never_appear_in_the_codex() {
+    let app = app_with_codex(&[]);
+    let (_, items) = get(&app, "/api/codex/items").await;
+    let all_ids: Vec<&str> = items["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["id"].as_str().unwrap())
+        .collect();
+    assert!(!all_ids.contains(&"bloodfang_dagger"));
+    let (_, dungeons) = get(&app, "/api/codex/dungeons").await;
+    assert!(dungeons["entries"].as_array().unwrap().is_empty());
+}

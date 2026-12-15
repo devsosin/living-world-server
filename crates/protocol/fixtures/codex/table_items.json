@@ -1,0 +1,15 @@
+{
+  "table": "items",
+  "catalog_version": 2,
+  "codex_rev": 5,
+  "entries": [
+    {
+      "id": "worn_sword", "name": "낡은 검", "discovered_rev": 2, "table": "item",
+      "def": {
+        "id": "worn_sword", "name": "낡은 검", "kind": "equipment", "slot": "weapon", "weapon_type": "sword",
+        "rarity": "common", "required_level": 1,
+        "bonus": { "max_hp": 0, "max_mp": 0, "attack": 2, "defense": 0, "accuracy": 0, "evasion": 0 }, "value": 20
+      }
+    }
+  ]
+}

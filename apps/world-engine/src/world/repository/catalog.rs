@@ -24,6 +24,8 @@ pub struct Catalog {
     /// 숨은 장소와 던전 (design/22).
     pub hidden_locations: Vec<HiddenLocation>,
     pub dungeons: Vec<Dungeon>,
+    /// 카탈로그 변경 번호 (도감 응답의 캐시 키).
+    pub version: u32,
 }
 
 impl Catalog {
