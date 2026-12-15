@@ -30,6 +30,14 @@ pub struct MonsterSpecies {
     pub growth: Option<SpeciesGrowth>,
 }
 
+impl MonsterSpecies {
+    /// 포획 몬스터의 레벨 `level` 능력치: 종 `stats`(야생과 같은 1레벨 값) + 성장표. 성장표가 없으면 종 `stats` 그대로다.
+    pub fn stats_at(&self, level: u32) -> Stats {
+        self.growth
+            .map_or(self.stats, |growth| growth.stats_at(self.stats, level))
+    }
+}
+
 /// 조우 테이블의 한 줄: 종과 가중치.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EncounterEntry {
