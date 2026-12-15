@@ -1,9 +1,9 @@
-//! 개체 변이 칭호·특성 정의의 표 모양 (D-045, design/26·27). **모양과 핸들러 자리만** 있고 게임플레이는 없다:
-//! 특성 효과 유형(`TraitEffect`)은 SRV-113~117(server#188~#192)이 유형 하나씩 채운다.
-//! 지금은 유형이 없어 시드 행이 하나도 있을 수 없다 (`[]`). 유형을 더하면 `rules` 의 효과 `match` 가 컴파일 오류로 알려 준다.
+//! 개체 변이 (D-045 B): 변이 값(등급·칭호·특성·편차)과 카탈로그 행의 모양 (칭호·특성, design/26·27).
+//! 특성 효과 유형(`TraitEffect`)마다 `rules::variant` 에 핸들러 하나가 있고, 유형을 더하면 그 `match` 가 컴파일 오류로 알려 준다.
 
 use serde::{Deserialize, Serialize};
 
+use crate::character::StatKind;
 use crate::ids::MonsterSpeciesId;
 use crate::stats::Stats;
 
@@ -85,17 +85,35 @@ pub struct UnitTraitDef {
     pub name: String,
     pub description: String,
 }
-/// 특성 효과 유형. 유형마다 `rules` 에 핸들러 하나를 둔다 (아직 유형 없음).
+
+/// 특성 효과 유형 (D-046: 카탈로그 행의 `effects[]`). 유형마다 `rules` 에 핸들러 하나를 둔다.
+/// 값은 특이(×1.0) 기준이고 희귀 ×1.5·전설 ×2.0 으로 커진다 (정수, 소수 버림).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-pub enum TraitEffect {}
+pub enum TraitEffect {
+    /// 능력치 `stat` 을 `percent`% 올린다 (개체 기본과 레벨 성장 뒤 값에 같은 비율).
+    StatPercent { stat: StatKind, percent: u32 },
+    /// 치명타 확률을 `points`%p 올린다.
+    CritChance { points: u32 },
+    /// 이동 속도를 `percent`% 올린다 (종 `speed_percent` 위에 곱한다).
+    MoveSpeedPercent { percent: u32 },
+    /// 고유 스킬 `skill`(`pack_hunt`·`charge`)의 위력을 공격력 대비 `percent`%p 올린다. 스킬이 해금된 유닛만 뜻이 있다.
+    SkillPower { skill: String, percent: u32 },
+    /// 고유 스킬 `skill` 의 재사용 대기를 `percent`% 줄인다.
+    SkillCooldownCut { skill: String, percent: u32 },
+    /// 처치 때 드롭 골드를 `percent`% 늘린다.
+    DropGoldPercent { percent: u32 },
+}
 
 /// 개체 특성 하나 (`catalog.variant_traits`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VariantTraitDef {
     pub id: String,
+    /// 이 특성이 붙을 수 있는 종.
+    pub species: MonsterSpeciesId,
     pub name: String,
+    /// 설명 문구. `{}` 는 첫 효과의 (등급 배율을 곱한) 값으로 바뀐다.
     pub description: String,
     /// 효과들. 각각 `type` 을 가진다.
     pub effects: Vec<TraitEffect>,

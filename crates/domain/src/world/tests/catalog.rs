@@ -34,8 +34,8 @@ fn seed_rows_are_sorted_and_cover_the_split_tables() {
             ("shops", 3),
             ("skills", 12),
             ("species", 8),
-            ("variant_titles", 0),
-            ("variant_traits", 0)
+            ("variant_titles", 9),
+            ("variant_traits", 9)
         ]
     );
     for list in rows.values() {
@@ -102,11 +102,30 @@ fn class_rows_carry_typed_requirements_and_unknown_types_are_rejected() {
 }
 
 #[test]
-fn variant_tables_exist_but_accept_no_effect_type_yet() {
+fn variant_rows_reject_unknown_effect_types_species_and_skills() {
     let mut rows = seed_rows().unwrap();
     rows.get_mut("variant_traits").unwrap().push(CatalogRow {
-        id: "swift".into(),
-        data: json!({"id": "swift", "name": "민첩", "description": "", "effects": [{"type": "speed_up"}]}),
+        id: "teleport".into(),
+        data: json!({"id": "teleport", "species": "wolf", "name": "순간이동", "description": "", "effects": [{"type": "teleport"}]}),
     });
     assert!(static_world_from_rows(&rows).is_err());
+
+    let bad = |species: &str, skill: &str| {
+        let mut rows = seed_rows().unwrap();
+        rows.get_mut("variant_traits").unwrap().push(CatalogRow {
+            id: "extra".into(),
+            data: json!({"id": "extra", "species": species, "name": "추가", "description": "{}",
+                "effects": [{"type": "skill_power", "skill": skill, "percent": 5}]}),
+        });
+        static_world_from_rows(&rows)
+    };
+    assert!(bad("wolf", "pack_hunt").is_ok());
+    assert!(matches!(
+        bad("dragon", "pack_hunt"),
+        Err(WorldError::UnknownReference { .. })
+    ));
+    assert!(matches!(
+        bad("wolf", "fireball"),
+        Err(WorldError::UnknownReference { .. })
+    ));
 }

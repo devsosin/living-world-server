@@ -60,6 +60,7 @@ pub(super) fn tamed(id: u64, hp: u32) -> TamedMonster {
         stats: stats(30),
         hp,
         tick: 7,
+        variant: None,
     }
 }
 

@@ -41,7 +41,7 @@
         "rarity": "legendary", "title": "날쌘 늑대",
         "traits": [
           { "id": "swift", "name": "날쌘", "description": "이동 속도가 20% 빠르다." },
-          { "id": "pack_leader", "name": "무리의 우두머리", "description": "무리 사냥 위력이 0.4 높다." }
+          { "id": "pack_leader", "name": "무리의 우두머리", "description": "무리 사냥 위력이 40%p 높다." }
         ],
         "stat_rolls": { "max_hp": 8, "attack": 1, "defense": 2, "accuracy": -1, "evasion": 8 }
       }

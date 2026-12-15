@@ -27,6 +27,7 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport) {
         &state.pending,
         tamed,
         &state.catalog.species,
+        &state.catalog.variant_traits,
         &mut state.tames,
     );
     state.army = result.army;

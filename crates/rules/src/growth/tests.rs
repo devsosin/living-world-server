@@ -84,7 +84,7 @@ fn only_survivors_of_a_won_battle_are_eligible() {
 fn grant_below_a_threshold_adds_xp_only() {
     let sp = species("wolf");
     let mut unit = tamed(&sp);
-    let gain = grant_xp(&mut unit, &sp, 20, 5);
+    let gain = grant_xp(&mut unit, &sp, &[], 20, 5);
     assert_eq!((gain.received, gain.capped, gain.level_to), (20, false, 1));
     assert_eq!(gain.new_stats, None);
     assert_eq!(unit.growth.xp, Some(20));
@@ -95,7 +95,7 @@ fn level_up_grows_stats_and_hp_by_the_max_hp_gain_only() {
     let sp = species("wolf");
     let mut unit = tamed(&sp);
     unit.hp = 30;
-    let gain = grant_xp(&mut unit, &sp, 50, 5);
+    let gain = grant_xp(&mut unit, &sp, &[], 50, 5);
     assert_eq!((gain.level_from, gain.level_to), (1, 2));
     assert_eq!(unit.stats, sp.stats_at(2));
     // 최대 HP 가 3 늘었으니 현재 HP 도 3 늘고 전부 회복되지는 않는다.
@@ -107,7 +107,7 @@ fn level_up_grows_stats_and_hp_by_the_max_hp_gain_only() {
 fn several_levels_can_rise_at_once() {
     let sp = species("forest_boar");
     let mut unit = tamed(&sp);
-    let gain = grant_xp(&mut unit, &sp, 450, 10);
+    let gain = grant_xp(&mut unit, &sp, &[], 450, 10);
     assert_eq!((gain.level_from, gain.level_to), (1, 4));
     assert_eq!(unit.stats, sp.stats_at(4));
 }
@@ -116,17 +116,17 @@ fn several_levels_can_rise_at_once() {
 fn xp_beyond_the_player_level_cap_is_lost() {
     let sp = species("wolf");
     let mut unit = tamed(&sp);
-    let gain = grant_xp(&mut unit, &sp, 1000, 2);
+    let gain = grant_xp(&mut unit, &sp, &[], 1000, 2);
     assert_eq!((gain.level_to, gain.xp), (2, 199));
     assert!(gain.capped);
     assert_eq!(gain.received, 199);
-    let again = grant_xp(&mut unit, &sp, 40, 2);
+    let again = grant_xp(&mut unit, &sp, &[], 40, 2);
     assert_eq!(
         (again.received, again.capped, again.new_stats),
         (0, true, None)
     );
     // 플레이어 레벨이 오르면 다시 쌓인다.
-    let raised = grant_xp(&mut unit, &sp, 1, 3);
+    let raised = grant_xp(&mut unit, &sp, &[], 1, 3);
     assert_eq!((raised.received, raised.level_to), (1, 3));
 }
 
@@ -134,7 +134,7 @@ fn xp_beyond_the_player_level_cap_is_lost() {
 fn max_level_stops_at_its_start_value() {
     let sp = species("wolf");
     let mut unit = tamed(&sp);
-    grant_xp(&mut unit, &sp, 100_000, 10);
+    grant_xp(&mut unit, &sp, &[], 100_000, 10);
     assert_eq!((unit.growth.level, unit.growth.xp), (Some(10), Some(4050)));
     assert_eq!(unit.stats, sp.stats_at(10));
     assert_eq!(level_cap(0), 1);
@@ -145,7 +145,10 @@ fn max_level_stops_at_its_start_value() {
 fn the_same_input_gives_the_same_result() {
     let sp = species("wolf");
     let (mut a, mut b) = (tamed(&sp), tamed(&sp));
-    assert_eq!(grant_xp(&mut a, &sp, 333, 6), grant_xp(&mut b, &sp, 333, 6));
+    assert_eq!(
+        grant_xp(&mut a, &sp, &[], 333, 6),
+        grant_xp(&mut b, &sp, &[], 333, 6)
+    );
     assert_eq!(a, b);
 }
 
@@ -153,13 +156,13 @@ fn the_same_input_gives_the_same_result() {
 fn the_species_skill_unlocks_at_level_three_once() {
     let sp = species("wolf");
     let mut unit = tamed(&sp);
-    let gain = grant_xp(&mut unit, &sp, 50, 10);
+    let gain = grant_xp(&mut unit, &sp, &[], 50, 10);
     assert_eq!((gain.level_to, gain.new_skills.is_empty()), (2, true));
-    let gain = grant_xp(&mut unit, &sp, 150, 10);
+    let gain = grant_xp(&mut unit, &sp, &[], 150, 10);
     assert_eq!(gain.level_to, 3);
     assert_eq!(gain.new_skills, vec!["pack_hunt".to_owned()]);
     assert_eq!(unit.growth.skills, vec!["pack_hunt".to_owned()]);
-    let gain = grant_xp(&mut unit, &sp, 500, 10);
+    let gain = grant_xp(&mut unit, &sp, &[], 500, 10);
     assert!(gain.level_to > 3 && gain.new_skills.is_empty());
     assert_eq!(unit.growth.skills.len(), 1);
 }
@@ -188,8 +191,9 @@ fn a_freshly_tamed_monster_has_the_wild_species_stats() {
             stats: stats(1, 1, 1, 1, 1),
             hp: sp.stats.max_hp,
             tick: 0,
+            variant: None,
         };
-        let unit = unit_from_tamed(&tamed, Some(&sp));
+        let unit = unit_from_tamed(&tamed, Some(&sp), &[]);
         assert_eq!(unit.stats, sp.stats, "{id}");
         assert_eq!(sp.stats_at(1), sp.stats, "{id}");
     }

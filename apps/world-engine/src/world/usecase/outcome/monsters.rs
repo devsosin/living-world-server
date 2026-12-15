@@ -61,7 +61,7 @@ fn share(state: &mut WorldState, fighter: &Combatant, amount: u64, cap: u32) {
     let Some(unit) = state.army.get_mut(fighter.id) else {
         return;
     };
-    let gain = grant_xp(unit, &species, amount, cap);
+    let gain = grant_xp(unit, &species, &state.catalog.variant_traits, amount, cap);
     let name = unit.name.clone();
     if gain.received > 0 || gain.capped {
         let text = if gain.received > 0 {

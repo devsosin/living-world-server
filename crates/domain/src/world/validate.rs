@@ -10,8 +10,12 @@ use crate::character::{
 use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
 use crate::item::{Item, ItemKind, ItemRarity};
 use crate::map::LocationKind;
+use crate::monster::TraitEffect;
 use crate::time::Position;
 use crate::unit::UnitKind;
+
+/// 특성 효과가 가리킬 수 있는 고유 스킬 ID.
+const TRAIT_SKILLS: [&str; 2] = ["pack_hunt", "charge"];
 
 impl StaticWorld {
     /// 데이터 일관성을 검사한다: 지도 그래프, ID 중복, 참조, 시작 캐릭터.
@@ -39,6 +43,30 @@ impl StaticWorld {
         ensure_unique("아이템", self.items.iter().map(|i| &i.id.0))?;
         self.items.iter().try_for_each(Item::validate)?;
         ensure_unique("드롭 테이블", self.drop_tables.iter().map(|t| &t.species.0))?;
+        self.validate_variants()?;
+        Ok(())
+    }
+
+    /// 개체 변이 정의: ID 중복, 없는 종·특성 참조, 고유 스킬 효과의 스킬 ID.
+    fn validate_variants(&self) -> Result<(), WorldError> {
+        ensure_unique("개체 특성", self.variant_traits.iter().map(|t| &t.id))?;
+        ensure_unique("개체 칭호", self.variant_titles.iter().map(|t| &t.id))?;
+        for def in &self.variant_traits {
+            self.require_species(&def.species)?;
+            for effect in &def.effects {
+                if let TraitEffect::SkillPower { skill, .. }
+                | TraitEffect::SkillCooldownCut { skill, .. } = effect
+                    && !TRAIT_SKILLS.contains(&skill.as_str())
+                {
+                    return Err(unknown("고유 스킬", skill));
+                }
+            }
+        }
+        for title in &self.variant_titles {
+            if !self.variant_traits.iter().any(|t| t.id == title.id) {
+                return Err(unknown("개체 특성", &title.id));
+            }
+        }
         Ok(())
     }
 

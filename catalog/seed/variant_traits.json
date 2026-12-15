@@ -1,1 +1,11 @@
-[]
+[
+{"id":"gorer","description":"돌진 재사용 대기가 {}% 짧다.","effects":[{"percent":15,"skill":"charge","type":"skill_cooldown_cut"}],"name":"들이받기","species":"forest_boar"},
+{"id":"one_eyed","description":"치명타 확률이 {}%p 높다.","effects":[{"points":8,"type":"crit_chance"}],"name":"외눈","species":"wolf"},
+{"id":"pack_leader","description":"무리 사냥 위력이 {}%p 높다.","effects":[{"percent":20,"skill":"pack_hunt","type":"skill_power"}],"name":"무리의 우두머리","species":"wolf"},
+{"id":"rampage","description":"돌진 첫 타 위력이 {}%p 높다.","effects":[{"percent":20,"skill":"charge","type":"skill_power"}],"name":"광폭","species":"forest_boar"},
+{"id":"scout_captain","description":"처치하면 드롭 골드를 {}% 더 준다.","effects":[{"percent":30,"type":"drop_gold_percent"}],"name":"척후대장","species":"orc_scout"},
+{"id":"sharp_eye","description":"명중이 {}% 높다.","effects":[{"percent":15,"stat":"accuracy","type":"stat_percent"}],"name":"날카로운 눈","species":"orc_scout"},
+{"id":"swift","description":"이동 속도가 {}% 빠르다.","effects":[{"percent":10,"type":"move_speed_percent"}],"name":"날쌘","species":"wolf"},
+{"id":"thick_hide","description":"방어가 {}% 높다.","effects":[{"percent":15,"stat":"defense","type":"stat_percent"}],"name":"두꺼운 가죽","species":"forest_boar"},
+{"id":"veteran","description":"최대 HP 가 {}% 높다.","effects":[{"percent":15,"stat":"max_hp","type":"stat_percent"}],"name":"노련","species":"orc_scout"}
+]

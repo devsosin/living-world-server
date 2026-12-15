@@ -90,6 +90,7 @@ fn ledger_issues_each_monster_once() {
         stats: species(true).stats,
         hp: 10,
         tick: 4,
+        variant: None,
     };
     let mut ledger = TameLedger::default();
     assert!(ledger.claim(&monster));

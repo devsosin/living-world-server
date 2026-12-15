@@ -1,7 +1,7 @@
 //! 전투 종료 시 포획 결과 정산.
 
 use living_world_domain::EntityId;
-use living_world_domain::monster::MonsterSpecies;
+use living_world_domain::monster::{MonsterSpecies, VariantTraitDef};
 use living_world_domain::unit::{Army, PendingTamed};
 
 use super::convert::unit_from_tamed;
@@ -31,6 +31,7 @@ pub fn settle_tamed(
     pending: &PendingTamed,
     tamed: &[TamedMonster],
     species: &[MonsterSpecies],
+    traits: &[VariantTraitDef],
     ledger: &mut TameLedger,
 ) -> Settlement {
     let mut result = Settlement {
@@ -50,7 +51,7 @@ pub fn settle_tamed(
             .species
             .as_ref()
             .and_then(|id| species.iter().find(|s| &s.id == id));
-        let unit = unit_from_tamed(monster, def);
+        let unit = unit_from_tamed(monster, def, traits);
         let id = unit.id;
         match enlist(&result.army, unit) {
             Ok(next) => {

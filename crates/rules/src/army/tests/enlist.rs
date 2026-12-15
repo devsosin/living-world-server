@@ -36,7 +36,7 @@ fn duplicate_id_is_refused() {
 
 #[test]
 fn tamed_monster_becomes_unit_with_species_stats_and_capture_hp() {
-    let built = unit_from_tamed(&tamed(5, 12), Some(&wolf()));
+    let built = unit_from_tamed(&tamed(5, 12), Some(&wolf()), &[]);
     assert_eq!(
         (built.id, built.hp, built.status),
         (EntityId(5), 12, UnitStatus::Ready)
@@ -46,9 +46,9 @@ fn tamed_monster_becomes_unit_with_species_stats_and_capture_hp() {
 
 #[test]
 fn hp_is_capped_and_zero_hp_is_injured_and_unknown_species_falls_back() {
-    let over = unit_from_tamed(&tamed(5, 99), Some(&wolf()));
+    let over = unit_from_tamed(&tamed(5, 99), Some(&wolf()), &[]);
     assert_eq!(over.hp, 30);
-    let down = unit_from_tamed(&tamed(6, 0), None);
+    let down = unit_from_tamed(&tamed(6, 0), None, &[]);
     assert_eq!(down.status, UnitStatus::Injured);
     assert_eq!(down.stats, stats(30), "종 정의가 없으면 포획 때 능력치");
 }

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use living_world_domain::EntityId;
 use living_world_domain::map::BattleTerrain;
-use living_world_domain::monster::SPEED_PERCENT_BASE;
+use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 
@@ -79,6 +79,8 @@ pub struct Combatant {
     pub level: Option<u32>,
     /// 이동 속도 (기준 100 의 %). 이동·도주·돌진 거리에 곱한다 (D-056).
     pub speed_percent: u32,
+    /// 개체 변이 (D-045). 적 몬스터와 포획 몬스터 아군에게 있고 일반 개체(옛 입력)는 `None`.
+    pub variant: Option<Variant>,
     /// 돌진으로 달려든 뒤 아직 치지 않았다면 다음 일반 공격이 강화된다.
     pub charge_primed: bool,
     pub withdrawn_at: Option<Tick>,
@@ -216,6 +218,15 @@ impl BattleState {
     }
 }
 
+/// 유닛별로 따로 들어오는 입력 묶음 (`place` 의 인자 수를 줄인다).
+struct PerUnit<'a> {
+    looks: &'a [(EntityId, UnitLook)],
+    unit_skills: &'a [(EntityId, Vec<Ability>)],
+    unit_levels: &'a [(EntityId, u32)],
+    unit_speeds: &'a [(EntityId, u32)],
+    unit_variants: &'a [(EntityId, Variant)],
+}
+
 /// 참가자를 검증하고 진영별 시작 위치에 놓아 전투를 시작한다.
 pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
     validate(&setup.participants)?;
@@ -223,10 +234,13 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         &setup.config,
         setup.participants,
         setup.loadout,
-        &setup.looks,
-        &setup.unit_skills,
-        &setup.unit_levels,
-        &setup.unit_speeds,
+        PerUnit {
+            looks: &setup.looks,
+            unit_skills: &setup.unit_skills,
+            unit_levels: &setup.unit_levels,
+            unit_speeds: &setup.unit_speeds,
+            unit_variants: &setup.unit_variants,
+        },
     );
     Ok(BattleState {
         battle_id: setup.battle_id,
@@ -269,11 +283,15 @@ fn place(
     config: &BattleConfig,
     participants: Vec<BattleParticipant>,
     loadout: Option<SkillLoadout>,
-    looks: &[(EntityId, UnitLook)],
-    unit_skills: &[(EntityId, Vec<Ability>)],
-    unit_levels: &[(EntityId, u32)],
-    unit_speeds: &[(EntityId, u32)],
+    per_unit: PerUnit<'_>,
 ) -> Vec<Combatant> {
+    let PerUnit {
+        looks,
+        unit_skills,
+        unit_levels,
+        unit_speeds,
+        unit_variants,
+    } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
     let (mut next_allied, mut next_hostile) = (0usize, 0usize);
@@ -327,6 +345,10 @@ fn place(
                     .map(|(_, skills)| skills.clone())
                     .unwrap_or_default(),
                 charge_primed: false,
+                variant: unit_variants
+                    .iter()
+                    .find(|(id, _)| *id == p.id)
+                    .map(|(_, variant)| variant.clone()),
                 level: unit_levels
                     .iter()
                     .find(|(id, _)| *id == p.id)
