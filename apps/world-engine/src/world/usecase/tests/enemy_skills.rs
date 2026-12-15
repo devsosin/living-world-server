@@ -2,8 +2,10 @@
 
 use living_world_domain::ids::{MonsterSpeciesId, SkillId};
 use living_world_protocol::{BattleResult, EventBody, EventSeq, SkillSeenSource};
+use living_world_rules::battle::Ability;
 
 use super::outcome::{fight, world};
+use crate::world::repository::builtin_state;
 use crate::world::types::WorldState;
 use crate::world::usecase::outcome::apply;
 
@@ -95,9 +97,7 @@ fn only_the_catalog_skills_named_by_the_species_are_seen() {
 
 #[test]
 fn every_species_skill_is_a_battle_skill_in_the_catalog() {
-    use living_world_rules::battle::Ability;
-
-    let state = crate::world::repository::builtin_state().unwrap();
+    let state = builtin_state().unwrap();
     for species in &state.catalog.species {
         for id in species.skills.iter().chain(&species.leader_skills) {
             assert!(Ability::parse_skill(id).is_some(), "{}: {id}", species.id.0);
