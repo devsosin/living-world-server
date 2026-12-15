@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use living_world_domain::EntityId;
+use living_world_domain::map::BattleTerrain;
 use living_world_domain::monster::SPEED_PERCENT_BASE;
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
@@ -180,6 +181,8 @@ pub struct BattleState {
     pub outcome: Option<BattleOutcome>,
     /// 자동 조종 중인가 (접속이 끊긴 전투). 켜져 있으면 플레이어 캐릭터가 스킬·테이밍을 자동으로 쓴다.
     pub autopilot: bool,
+    /// 전투 배경 지형 (표시용). 모르면 `None`.
+    pub terrain: Option<BattleTerrain>,
     pub(super) tamed: Vec<TamedMonster>,
     pub(super) rule_version: u32,
     pub(super) seed: u64,
@@ -232,6 +235,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         units,
         outcome: None,
         autopilot: false,
+        terrain: setup.terrain,
         tamed: Vec::new(),
         rule_version: RULE_VERSION,
         seed: setup.seed,

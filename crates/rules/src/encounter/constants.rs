@@ -29,3 +29,6 @@ pub const TIER_REWARD_PERCENT: [u64; 4] = [100, 125, 150, 200];
 pub const LEADER_HP_PERCENT: u32 = 150;
 pub const LEADER_ATTACK_PERCENT: u32 = 130;
 pub const LEADER_REWARD_PERCENT: u64 = 200;
+
+/// 교역로 장소에서 이 거리(km) 안의 전투는 교역로 배경이다.
+pub const TRADE_ROAD_KM: f64 = 2.0;

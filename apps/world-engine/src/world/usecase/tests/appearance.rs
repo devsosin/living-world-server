@@ -4,6 +4,8 @@ use living_world_domain::ids::{ItemId, MonsterSpeciesId};
 use living_world_domain::unit::UnitKind;
 use living_world_protocol::{BattleStartInfo, UnitAppearance, WeaponType};
 use living_world_rules::battle::start_battle;
+use living_world_rules::encounter::battle_terrain;
+use living_world_rules::movement::resting_point;
 
 use super::outcome::{soldier, world};
 use crate::world::usecase::engage::setup::prepare;
@@ -44,4 +46,18 @@ fn every_participant_carries_its_species_job_weapon_or_mercenary_look() {
         look(1_000_001).species,
         Some(MonsterSpeciesId::new("orc_scout"))
     );
+}
+
+#[test]
+fn battle_start_carries_the_background_terrain_of_the_stopped_position() {
+    let mut state = world("orc_scout");
+    let setup = prepare(&mut state).unwrap().setup;
+    let info = BattleStartInfo::from(&start_battle(setup).unwrap());
+    let expected = battle_terrain(
+        &state.map,
+        resting_point(&state.map, &state.character.position).unwrap(),
+        false,
+    );
+    assert!(expected.is_some());
+    assert_eq!(info.setting.map(|setting| setting.terrain), expected);
 }

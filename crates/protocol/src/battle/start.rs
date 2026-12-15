@@ -2,6 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::MonsterSpeciesId;
+use living_world_domain::map::BattleTerrain;
 use serde::{Deserialize, Serialize};
 
 use super::id::{BattleId, BattleSide};
@@ -14,6 +15,13 @@ use crate::squad::UnitSkillState;
 pub struct BattleMap {
     pub width: f64,
     pub height: f64,
+}
+
+/// 전투 배경 정보 (`battle_started.setting`, 선택). 클라이언트가 배경 그림을 고르는 데 쓴다.
+/// 전투 규칙에는 영향이 없고 `PROTOCOL_VERSION` 은 그대로다 (SRV-131).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BattleSetting {
+    pub terrain: BattleTerrain,
 }
 
 /// 참가 유닛의 외형 단서: 클라이언트가 스프라이트를 고르는 데 쓴다 (모두 선택, 모르는 값은 생략).
@@ -64,4 +72,7 @@ pub struct BattleStartInfo {
     /// 틱 상한. 도달하면 전투가 끝난다.
     pub max_ticks: u32,
     pub units: Vec<BattleUnitInfo>,
+    /// 전투 배경 정보. 위치를 모르거나 옛 저장본이면 생략한다 (클라이언트는 단색 필드로 폴백).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setting: Option<BattleSetting>,
 }

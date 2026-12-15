@@ -8,7 +8,7 @@ mod types;
 pub use constants::{MAP_SIZE, MAX_GRID_SIZE};
 pub use grid::TerrainGrid;
 pub use spec::{TerrainRect, TerrainSpec};
-pub use types::{CellRect, Terrain};
+pub use types::{BattleTerrain, CellRect, Terrain};
 
 #[cfg(test)]
 mod tests;
