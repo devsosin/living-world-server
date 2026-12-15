@@ -1,7 +1,7 @@
 //! 지각: 캐릭터 둘레에서 무엇이 보이는지와 그 표시 정밀도 (D-011). 좌표는 내보내지 않고
 //! 방위(8방위)와 반올림한 거리만 준다.
 
-use living_world_domain::ids::LocationId;
+use living_world_domain::ids::{LocationId, TrailId};
 use living_world_domain::map::{Bearing, GameMap, MapPoint, Terrain};
 use living_world_domain::roamer::{
     Attitude, Roamer, RoamerId, RoamerKind, RoamerSize, Tier, Trend,
@@ -14,7 +14,7 @@ use super::constants::{
 };
 use super::labels::{far_label, sign_label};
 use super::position::roamer_point;
-use super::radius::effective_radius_km;
+use super::radius::effective_radius_scaled;
 use super::trace::trace_discovered;
 
 /// 보는 쪽: 지금 선 지점·시각과, 직전 판정(`TREND_WINDOW_MINUTES` 전)에 서 있던 지점.
@@ -30,6 +30,11 @@ pub struct Viewpoint {
 pub enum Subject {
     Roamer(RoamerId),
     Landmark(LocationId),
+    /// 흔적 체인의 지점 (`index` 는 0 부터).
+    Trail {
+        trail: TrailId,
+        index: usize,
+    },
 }
 
 /// 보이는 것의 종류. 지각 범위 밖 단계에서는 몬스터가 `Sign`(흔적)으로만 나온다.
@@ -84,7 +89,28 @@ pub fn perceive_with(
     terrain: Terrain,
     trace_factor: f64,
 ) -> Perception {
-    let radius = effective_radius_km(terrain, viewpoint.now);
+    perceive_scaled(
+        map,
+        roamers,
+        world_seed,
+        viewpoint,
+        terrain,
+        trace_factor,
+        1.0,
+    )
+}
+
+/// `perceive_with` 에 반경 배율(정찰 숙련)을 더한 것.
+pub fn perceive_scaled(
+    map: &GameMap,
+    roamers: &[Roamer],
+    world_seed: u64,
+    viewpoint: Viewpoint,
+    terrain: Terrain,
+    trace_factor: f64,
+    radius_factor: f64,
+) -> Perception {
+    let radius = effective_radius_scaled(terrain, viewpoint.now, radius_factor);
     let mut found: Vec<(f64, u64, Sighting)> = Vec::new();
     for roamer in roamers {
         if let Some((distance, sighting)) =

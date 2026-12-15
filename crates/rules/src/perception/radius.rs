@@ -54,6 +54,13 @@ pub fn effective_radius_km(terrain: Terrain, time: GameTime) -> f64 {
     clamp_radius(BASE_RADIUS_KM * terrain_multiplier(terrain) * DayPhase::at(time).multiplier())
 }
 
+/// `effective_radius_km` 에 정찰 숙련 배율을 곱한 반경 (상한 안에서).
+pub fn effective_radius_scaled(terrain: Terrain, time: GameTime, factor: f64) -> f64 {
+    clamp_radius(
+        BASE_RADIUS_KM * terrain_multiplier(terrain) * DayPhase::at(time).multiplier() * factor,
+    )
+}
+
 fn clamp_radius(km: f64) -> f64 {
     km.clamp(MIN_RADIUS_KM, MAX_RADIUS_KM)
 }

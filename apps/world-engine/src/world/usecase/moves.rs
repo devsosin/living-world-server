@@ -2,6 +2,7 @@
 //! 노선 이동(`move    let mode = mode_of(request)?;to_location`)과 지점 이동(`move_to_point`)은 같은 `Travel` 을 낳는다.
 
 use living_world_domain::ids::LocationId;
+use living_world_domain::map::MapPoint;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{ActionRequest, ErrorCode, EventBody, PathView};
 use living_world_rules::movement::{self, MoveError, MovementMode, Travel, TravelKind};
@@ -51,16 +52,7 @@ pub(super) fn move_to_point(
     let target = request
         .target
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target(좌표)이 필요하다"))?;
-    let travel = movement::plan_free_move(
-        &state.map,
-        &stamina::character_at(state, now),
-        Engagement::Free,
-        target,
-        mode_of(request),
-        now,
-    )
-    .map_err(|error| Rejection::from(&error))?;
-    Ok(started(state, travel))
+    free_move(state, now, request, target)
 }
 
 /// `approach_nearby`: 보이는 개체의 현재 위치로 길찾기해 이동을 시작한다. 접촉은 이동 중 판정이 확정한다.
@@ -71,6 +63,16 @@ pub(super) fn approach(
     request: &ActionRequest,
 ) -> Result<Change, Rejection> {
     let not_found = || Rejection::new(ErrorCode::TargetNotFound, "보이지 않거나 사라진 개체다");
+    // 체인 흔적 지점: 개체가 아니라 고정 지점이라 그 자리로 곧장 걸어간다 (접촉 판정 없음).
+    if let Some((trail, index)) = request
+        .target_id
+        .as_deref()
+        .and_then(nearby::trail_from_ref)
+    {
+        let target =
+            nearby::visible_trail_point(state, now, &trail, index).ok_or_else(not_found)?;
+        return free_move(state, now, request, target);
+    }
     let id = request
         .target_id
         .as_deref()
@@ -83,7 +85,19 @@ pub(super) fn approach(
     let target = roamer
         .and_then(|roamer| roamer_point(&state.map, roamer, state.world_seed, now))
         .ok_or_else(not_found)?;
-    let travel = movement::plan_free_move(
+    let travel = plan_free(state, now, request, target)?;
+    let mut change = started(state, travel.clone());
+    change.job = JobEffect::StartApproach(travel, id);
+    Ok(change)
+}
+
+fn plan_free(
+    state: &WorldState,
+    now: GameTime,
+    request: &ActionRequest,
+    target: MapPoint,
+) -> Result<Travel, Rejection> {
+    movement::plan_free_move(
         &state.map,
         &stamina::character_at(state, now),
         Engagement::Free,
@@ -91,10 +105,16 @@ pub(super) fn approach(
         mode_of(request),
         now,
     )
-    .map_err(|error| Rejection::from(&error))?;
-    let mut change = started(state, travel.clone());
-    change.job = JobEffect::StartApproach(travel, id);
-    Ok(change)
+    .map_err(|error| Rejection::from(&error))
+}
+
+fn free_move(
+    state: &WorldState,
+    now: GameTime,
+    request: &ActionRequest,
+    target: MapPoint,
+) -> Result<Change, Rejection> {
+    Ok(started(state, plan_free(state, now, request, target)?))
 }
 
 /// 요청의 이동 수단 (생략하면 걷기).

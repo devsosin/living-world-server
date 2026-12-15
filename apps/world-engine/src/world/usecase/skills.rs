@@ -89,6 +89,13 @@ pub(super) fn taming_mastery(character: &Character) -> u32 {
         .unwrap_or_default()
 }
 
+/// 발견한 스킬의 숙련을 `times` 만큼 올린다 (미발견이면 아무 일도 없다).
+pub(super) fn train(state: &mut WorldState, skill: &str, times: u32) {
+    let mut changes = Changes::default();
+    changes.train(state, skill, times);
+    changes.commit(state);
+}
+
 /// 이 전투에서 플레이어가 쓸 스킬: 발견한 전투 스킬만, 숙련 단계와 스탯 요건 판정을 담는다 (D-035·D-039).
 pub(super) fn loadout(state: &WorldState) -> SkillLoadout {
     let stats = effective::stats(state);

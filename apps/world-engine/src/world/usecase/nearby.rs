@@ -1,21 +1,25 @@
 //! 주변 계산과 발행 (D-010~D-012): 월드 상태에서 `rules::perception` 으로 읽은 순간의 목록을 만들고,
 //! 스냅샷 `nearby` 와 비버전 메시지 `nearby_updated` 로 내보낸다. 목록은 저장하지 않는다.
 
+use living_world_domain::ids::{SkillId, TrailId};
 use living_world_domain::map::{MapPoint, Terrain};
 use living_world_domain::roamer::{RoamerId, RoamerKind, Tier};
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_protocol::{NearbyEntry, NearbyId, NearbyKind, NearbyMessage, NearbyView};
 use living_world_rules::movement::resting_point;
 use living_world_rules::perception::{
-    Perception, SightKind, Sighting, Subject, TREND_WINDOW_MINUTES, Viewpoint, perceive_with,
-    trace_discovery_factor,
+    OUTER_FACTOR, Perception, SightKind, Sighting, Subject, TREND_WINDOW_MINUTES, Viewpoint,
+    perceive_scaled, trace_discovery_factor,
 };
+use living_world_rules::trail::{scouting_radius_factor, trail_signs};
 
+use super::investigate::{SCOUTING, TRACKING};
 use crate::world::constants::NEARBY_INTERVAL_MINUTES;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
 const ROAMER_PREFIX: &str = "rm_";
+const TRAIL_PREFIX: &str = "tr_";
 
 /// `now` 의 주변 목록. 전투 중(시작 직전 포함)이거나 캐릭터 위치를 알 수 없으면 `None`.
 pub(super) fn view(state: &WorldState, now: GameTime) -> Option<NearbyView> {
@@ -38,14 +42,32 @@ pub(super) fn perceive_at(state: &WorldState, now: GameTime) -> Option<Perceptio
         .travel
         .as_ref()
         .map_or(1.0, |travel| trace_discovery_factor(travel.mode_at(now)));
-    Some(perceive_with(
+    // 정찰 숙련이 반경에 곱해지고, 체인의 다음 흔적 지점이 `sign` 항목으로 더해진다 (design/21·22).
+    let mastery = |skill: &str| state.character.mastery_of(&SkillId::new(skill));
+    let mut perception = perceive_scaled(
         &state.map,
         &state.roamers,
         state.world_seed,
         viewpoint,
         terrain,
         trace_factor,
-    ))
+        scouting_radius_factor(mastery(SCOUTING)),
+    );
+    let signs = trail_signs(
+        &state.catalog.trails,
+        &state.character.trail_progress,
+        viewpoint,
+        perception.radius_km,
+        OUTER_FACTOR,
+        mastery(TRACKING),
+    );
+    if !signs.is_empty() {
+        perception.sightings.extend(signs);
+        perception
+            .sightings
+            .sort_by(|a, b| a.distance_km.total_cmp(&b.distance_km));
+    }
+    Some(perception)
 }
 
 /// 갱신을 요청한다. `immediate`: 이동 시작·정지·접촉 종료 (간격과 상관없이 즉시 1회).
@@ -115,6 +137,27 @@ pub(super) fn roamer_from_ref(id: &str) -> Option<RoamerId> {
     id.strip_prefix(ROAMER_PREFIX)?.parse().ok().map(RoamerId)
 }
 
+/// 체인 흔적 지점의 주변 항목 ID (`tr_<체인>_<번호>`, 번호는 1 부터).
+pub(super) fn trail_ref(trail: &TrailId, index: usize) -> NearbyId {
+    NearbyId(format!("{TRAIL_PREFIX}{}_{}", trail.0, index + 1))
+}
+
+/// 주변 항목 ID 에서 체인 흔적 지점을 읽는다 (체인 흔적이 아니면 `None`).
+pub(super) fn trail_from_ref(id: &str) -> Option<(TrailId, usize)> {
+    let (trail, number) = id.strip_prefix(TRAIL_PREFIX)?.rsplit_once('_')?;
+    let index = number.parse::<usize>().ok()?.checked_sub(1)?;
+    Some((TrailId::new(trail), index))
+}
+
+/// 주변 항목 ID.
+pub(super) fn entry_id(subject: &Subject) -> NearbyId {
+    match subject {
+        Subject::Roamer(id) => roamer_ref(*id),
+        Subject::Landmark(id) => NearbyId(format!("loc_{}", id.0)),
+        Subject::Trail { trail, index } => trail_ref(trail, *index),
+    }
+}
+
 /// `now` 에 다가갈 수 있는(가까움·먼 곳 단계) 개체를 찾는다. 흔적(`Sign`)은 개체를 드러내지 않아 뺀다.
 pub(super) fn approachable(state: &WorldState, now: GameTime, id: RoamerId) -> bool {
     perceive_at(state, now).is_some_and(|perception| {
@@ -128,10 +171,11 @@ pub(super) fn approachable(state: &WorldState, now: GameTime, id: RoamerId) -> b
 /// 다가갈 수 있는 개체가 하나라도 있는가.
 pub(super) fn any_approachable(state: &WorldState, now: GameTime) -> bool {
     perceive_at(state, now).is_some_and(|perception| {
-        perception
-            .sightings
-            .iter()
-            .any(|s| matches!(s.subject, Subject::Roamer(_)) && s.tier != Tier::Sign)
+        perception.sightings.iter().any(|s| match s.subject {
+            Subject::Roamer(_) => s.tier != Tier::Sign,
+            Subject::Trail { .. } => true,
+            Subject::Landmark(_) => false,
+        })
     })
 }
 
@@ -144,9 +188,10 @@ fn to_view(perception: Perception, now: GameTime) -> NearbyView {
 }
 
 fn entry(sighting: Sighting) -> NearbyEntry {
-    let (id, location_id) = match &sighting.subject {
-        Subject::Roamer(id) => (roamer_ref(*id), None),
-        Subject::Landmark(id) => (NearbyId(format!("loc_{}", id.0)), Some(id.clone())),
+    let id = entry_id(&sighting.subject);
+    let location_id = match &sighting.subject {
+        Subject::Landmark(id) => Some(id.clone()),
+        Subject::Roamer(_) | Subject::Trail { .. } => None,
     };
     NearbyEntry {
         id,
@@ -171,4 +216,26 @@ fn kind(kind: SightKind) -> NearbyKind {
         SightKind::Roamer(RoamerKind::Caravan) => NearbyKind::Caravan,
         SightKind::Roamer(RoamerKind::Patrol) => NearbyKind::Patrol,
     }
+}
+
+/// `now` 에 보이는 체인 흔적 지점의 위치 (보이지 않으면 `None`).
+pub(super) fn visible_trail_point(
+    state: &WorldState,
+    now: GameTime,
+    trail: &TrailId,
+    index: usize,
+) -> Option<MapPoint> {
+    let seen = perceive_at(state, now)?.sightings.iter().any(|s| {
+        matches!(&s.subject, Subject::Trail { trail: t, index: i } if t == trail && *i == index)
+    });
+    seen.then(|| {
+        state
+            .catalog
+            .trails
+            .iter()
+            .find(|t| &t.id == trail)?
+            .waypoints
+            .get(index)
+            .copied()
+    })?
 }

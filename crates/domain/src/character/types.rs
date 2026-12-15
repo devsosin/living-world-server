@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::job::Job;
 use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::stamina::Stamina;
+use super::trail::TrailProgress;
 use crate::EntityId;
 use crate::ids::SkillId;
 use crate::item::{Equipment, Inventory};
@@ -48,6 +49,9 @@ pub struct Character {
     /// 스킬 발견 조건이 읽는 누적 값 (서버 내부).
     #[serde(default, skip_serializing_if = "is_default")]
     pub discovery_counters: DiscoveryCounters,
+    /// 흔적 체인 진행 (캐릭터별, design/22). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trail_progress: Vec<TrailProgress>,
     /// 착용 장비 4칸. 옛 저장본에는 없어 빈 장비로 읽는다.
     #[serde(default, skip_serializing_if = "Equipment::is_empty")]
     pub equipment: Equipment,

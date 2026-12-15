@@ -27,6 +27,7 @@ fn hero(level: u32) -> Character {
         skill_progress: Vec::new(),
         weapon_proficiency: Vec::new(),
         discovery_counters: DiscoveryCounters::default(),
+        trail_progress: Vec::new(),
         equipment: Equipment::default(),
         starting_weapon_chosen: false,
         class_base: None,
