@@ -13,7 +13,7 @@ use living_world_rules::movement::{
 };
 use living_world_rules::random::RandomSource;
 
-use super::contact::{self, Contact};
+use super::contact::{self, Contact, Place};
 use super::trip_stats::{self, TripEnd};
 use super::{engage, nearby, recovery, resume, stamina, text, travel_log};
 use crate::world::faction::danger_bonuses;
@@ -108,8 +108,8 @@ fn ambush(state: &mut WorldState, travel: &Travel, checkpoint: &Checkpoint) -> O
     let bonuses = danger_bonuses(&state.politics);
     let table = roll_encounter_with(&state.map, travel, checkpoint, &bonuses, &mut state.rng)?;
     let point = travel.sample(checkpoint.at).point;
-    let danger = contact::danger_at(state, point);
-    let encounter = draw_encounter(state, &table, danger)?;
+    let place = contact::place_at(state, point);
+    let encounter = draw_encounter(state, &table, place)?;
     Some(Contact {
         encounter,
         source: EncounterSource::Ambush,
@@ -160,7 +160,7 @@ fn record(
 fn draw_encounter(
     state: &mut WorldState,
     table: &EncounterTableId,
-    danger: u8,
+    place: Place,
 ) -> Option<Encounter> {
     let entries = &state.catalog.table(table)?.entries;
     let total: u32 = entries.iter().map(|entry| entry.weight).sum();
@@ -174,5 +174,5 @@ fn draw_encounter(
     })?;
     let species = chosen.species.clone();
     let pack_roll = state.rng.next_unit();
-    contact::spawn(state, &species, danger, PackPick::Roll(pack_roll))
+    contact::spawn(state, &species, place, PackPick::Roll(pack_roll))
 }

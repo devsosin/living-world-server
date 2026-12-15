@@ -6,7 +6,9 @@ use living_world_domain::stats::Stats;
 
 use super::constants::{
     ABSOLUTE_GROUP_CAP, AFFORD_PERCENT, BASE_RATIO_PERCENT, DANGER_RATIO_PERCENT,
+    MAX_RATIO_PERCENT, SIDE_RATIO_STEP, SOLO_RATIO_PERCENT,
 };
+use super::depth::DepthTier;
 
 /// 무리 구성 입력.
 #[derive(Debug, Clone, Copy)]
@@ -19,6 +21,8 @@ pub struct GroupInput<'a> {
     pub allies: &'a [Stats],
     /// 조우 지점의 실효 위험도 (1~5 로 자른다).
     pub danger: u8,
+    /// 조우 지점의 깊이 (D-054).
+    pub depth: DepthTier,
     pub pick: PackPick,
 }
 
@@ -49,7 +53,13 @@ pub fn group_size(input: &GroupInput<'_>) -> u32 {
     let side: u64 = input.allies.iter().map(|stats| power(*stats)).sum();
     let foe = power(input.foe).max(1);
     let danger = u64::from(input.danger.clamp(1, 5));
-    let ratio = BASE_RATIO_PERCENT + DANGER_RATIO_PERCENT * (danger - 1);
+    // 비율 = 기본 + 위험도 + 깊이, 상한 70%. 출전자가 적을수록 더 낮게 묶어 혼자인 플레이어를 지킨다.
+    let members = input.allies.len().max(1) as u64;
+    let side_cap = SOLO_RATIO_PERCENT + SIDE_RATIO_STEP * (members - 1);
+    let ratio =
+        (BASE_RATIO_PERCENT + DANGER_RATIO_PERCENT * (danger - 1) + input.depth.ratio_bonus())
+            .min(MAX_RATIO_PERCENT)
+            .min(side_cap);
     let proportional = side * ratio / (foe * 100);
     let affordable = (side * 100 / (foe * AFFORD_PERCENT)).max(1);
     let flavor = u64::from(base_size(pack, input.pick)).min(affordable);

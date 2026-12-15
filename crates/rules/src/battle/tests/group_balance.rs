@@ -7,7 +7,7 @@ use living_world_domain::stats::Stats;
 
 use super::fixtures::*;
 use crate::battle::*;
-use crate::encounter::{GroupInput, PackPick, group_size};
+use crate::encounter::{DepthTier, GroupInput, PackPick, group_size, leader_stats, scaled_reward};
 use crate::growth::xp_split;
 
 const BATTLES: u64 = 100;
@@ -21,6 +21,13 @@ struct Row {
     player_loss: f64,
     /// 아군 전체 HP 손실 비율 합.
     side_loss: f64,
+}
+
+struct Species {
+    stats: fn(u32) -> Stats,
+    xp: u32,
+    growth: bool,
+    pack: PackRange,
 }
 
 /// 레벨 `grown + 1` 모험가 (`domain` 의 성장 값과 같다).
@@ -146,6 +153,7 @@ fn scaled(player_level: u32, tamed: u64, danger: u8, foe: Stats, pack: PackRange
             pack: Some(pack),
             allies: &allies,
             danger,
+            depth: DepthTier::Edge,
             pick: PackPick::Roll(roll),
         });
         counts += count;
@@ -212,6 +220,7 @@ fn xp_per_fight(level: u32, tamed: u64) -> (u64, u64, u32) {
         }),
         allies: &allies,
         danger: 1,
+        depth: DepthTier::Edge,
         pick: PackPick::Roll(0.5),
     });
     let total = u64::from(count) * 30;
@@ -240,5 +249,108 @@ fn print_leveling_table() {
             cell(4),
             cell(8)
         );
+    }
+}
+
+/// 깊이 단계별 한 줄: 같은 부대·위험도에서 단계만 바꿔 마릿수·레벨·우두머리·보상과 전투 결과를 낸다 (D-054).
+fn tier_row(
+    label: &str,
+    player_level: u32,
+    tamed: u64,
+    danger: u8,
+    species: Species,
+    tier: DepthTier,
+) {
+    let mut allies = vec![adventurer(player_level - 1)];
+    allies.extend((0..tamed).map(|_| wolf(player_level)));
+    let level = if species.growth {
+        (1 + tier.level_bonus()).min(player_level)
+    } else {
+        1
+    };
+    let foe = (species.stats)(level);
+    let count = group_size(&GroupInput {
+        foe,
+        pack: Some(species.pack),
+        allies: &allies,
+        danger,
+        depth: tier,
+        pick: PackPick::Roll(0.5),
+    });
+    let leader = tier.has_leader() && count > 1;
+    let mut foes = vec![foe; count as usize];
+    if leader {
+        foes[0] = leader_stats(foe);
+    }
+    let xp: u32 = (0..count)
+        .map(|i| scaled_reward(species.xp, tier, leader && i == 0))
+        .sum();
+    let row = fight(player_level, tamed, &foes);
+    let n = BATTLES as f64;
+    println!(
+        "{label:<22} {tier:?}: 적 {count:>2}{} Lv{level} 경험치/마리 {} 합 {xp:>3}  승 {:>5.1}%  {:>4.1}초  플레이어 {:>4.1}%  부대 {:>4.1}%",
+        if leader { "(우두머리)" } else { "" },
+        scaled_reward(species.xp, tier, false),
+        row.wins as f64 * 100.0 / n,
+        row.ticks as f64 / n / 5.0,
+        row.player_loss * 100.0 / n,
+        row.side_loss * 100.0 / n,
+    );
+}
+
+fn orc(_level: u32) -> Stats {
+    Stats {
+        max_hp: 70,
+        max_mp: 0,
+        attack: 12,
+        defense: 6,
+        accuracy: 7,
+        evasion: 4,
+    }
+}
+
+#[test]
+#[ignore = "밸런스 표 출력용"]
+fn print_tier_table() {
+    let wolves = || Species {
+        stats: wolf,
+        xp: 30,
+        growth: true,
+        pack: PackRange {
+            min: 2,
+            max: 3,
+            cap: 12,
+        },
+    };
+    let orcs = || Species {
+        stats: orc,
+        xp: 60,
+        growth: false,
+        pack: PackRange {
+            min: 2,
+            max: 3,
+            cap: 8,
+        },
+    };
+    let tiers = [
+        DepthTier::Edge,
+        DepthTier::Mid,
+        DepthTier::Deep,
+        DepthTier::Core,
+    ];
+    for tier in tiers {
+        tier_row("Lv5 혼자 늑대 위험2", 5, 0, 2, wolves(), tier);
+    }
+    for tier in tiers {
+        tier_row("Lv5+포획8 늑대 위험2", 5, 8, 2, wolves(), tier);
+    }
+    for tier in tiers {
+        tier_row("Lv9+포획8 늑대 위험2", 9, 8, 2, wolves(), tier);
+    }
+    for tier in tiers {
+        tier_row("Lv5+포획8 오크 위험4", 5, 8, 4, orcs(), tier);
+    }
+    for tier in tiers {
+        tier_row("Lv9+포획8 오크 위험4", 9, 8, 4, orcs(), tier);
     }
 }

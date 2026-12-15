@@ -30,6 +30,7 @@ fn size(allies: &[Stats], danger: u8, pick: PackPick) -> u32 {
         pack: Some(WOLF_PACK),
         allies,
         danger,
+        depth: DepthTier::Edge,
         pick,
     })
 }
@@ -81,6 +82,7 @@ fn group_size_never_exceeds_the_caps() {
         }),
         allies: &huge,
         danger: 5,
+        depth: DepthTier::Edge,
         pick: PackPick::Roll(0.5),
     });
     assert_eq!(unbounded, ABSOLUTE_GROUP_CAP);
@@ -107,6 +109,7 @@ fn a_species_without_a_pack_comes_alone_at_any_army_size() {
         pack: None,
         allies: &huge,
         danger: 5,
+        depth: DepthTier::Edge,
         pick: PackPick::Roll(0.5),
     });
     assert_eq!(count, 1);
@@ -127,6 +130,7 @@ fn a_roamer_size_picks_the_pack_floor_middle_or_ceiling() {
             }),
             allies: &strong,
             danger: 1,
+            depth: DepthTier::Edge,
             pick: PackPick::Size(size),
         })
     };
@@ -139,4 +143,91 @@ fn a_roamer_size_picks_the_pack_floor_middle_or_ceiling() {
 #[test]
 fn no_allies_still_gives_one_foe() {
     assert_eq!(size(&[], 1, PackPick::Roll(0.9)), 1);
+}
+
+fn map() -> living_world_domain::map::GameMap {
+    living_world_domain::world::static_world().unwrap().map
+}
+
+fn tier(x: f64, y: f64) -> DepthTier {
+    depth_at(&map(), living_world_domain::map::MapPoint { x, y })
+}
+
+#[test]
+fn depth_grows_with_distance_from_settlements() {
+    // 성문(30,70) 10km 북쪽 숲 입구는 가장자리, 망루(24,53)는 중간, 숲 깊숙이(30,40)는 깊음.
+    assert_eq!(tier(30.0, 62.0), DepthTier::Edge);
+    assert_eq!(tier(30.0, 60.0), DepthTier::Edge);
+    assert_eq!(tier(24.0, 53.0), DepthTier::Mid);
+    assert_eq!(tier(30.0, 40.0), DepthTier::Deep);
+    assert_eq!(tier(10.0, 5.0), DepthTier::Deep);
+}
+
+#[test]
+fn a_stronghold_makes_its_surroundings_the_core() {
+    // 붉은엄니 야영지(34,52) 반경 6km.
+    assert_eq!(tier(34.0, 52.0), DepthTier::Core);
+    assert_eq!(tier(32.0, 55.0), DepthTier::Core);
+    assert_eq!(tier(37.0, 53.0), DepthTier::Core);
+    assert_ne!(tier(34.0, 40.0), DepthTier::Core);
+}
+
+#[test]
+fn the_trade_road_between_settlements_stays_mild() {
+    assert_eq!(tier(40.0, 66.0), DepthTier::Edge);
+}
+
+#[test]
+fn deeper_tiers_never_mean_fewer_foes_or_less_reward() {
+    let army = vec![stats(60, 12); 6];
+    let counts: Vec<u32> = [
+        DepthTier::Edge,
+        DepthTier::Mid,
+        DepthTier::Deep,
+        DepthTier::Core,
+    ]
+    .iter()
+    .map(|depth| {
+        group_size(&GroupInput {
+            foe: WOLF,
+            pack: Some(WOLF_PACK),
+            allies: &army,
+            danger: 2,
+            depth: *depth,
+            pick: PackPick::Roll(0.5),
+        })
+    })
+    .collect();
+    assert!(
+        counts.windows(2).all(|pair| pair[0] <= pair[1]),
+        "{counts:?}"
+    );
+    assert!(counts[3] > counts[0], "{counts:?}");
+    assert!(scaled_reward(30, DepthTier::Core, false) > scaled_reward(30, DepthTier::Edge, false));
+    assert_eq!(scaled_reward(30, DepthTier::Deep, true), 90);
+}
+
+#[test]
+fn a_solo_player_is_capped_to_the_solo_ratio_at_any_depth() {
+    // 전력 1760 (레벨 5 혼자): 비율 40% 에서 늑대 1.95마리 → 1, 감당 수로 2.
+    let level_five = stats(110, 16);
+    for depth in [DepthTier::Edge, DepthTier::Core] {
+        let count = group_size(&GroupInput {
+            foe: WOLF,
+            pack: Some(WOLF_PACK),
+            allies: &[level_five],
+            danger: 5,
+            depth,
+            pick: PackPick::Roll(0.99),
+        });
+        assert_eq!(count, 2, "{depth:?}");
+    }
+}
+
+#[test]
+fn tier_indexes_roundtrip() {
+    for index in 0..4 {
+        assert_eq!(DepthTier::from_index(index).index(), index);
+    }
+    assert_eq!(DepthTier::from_index(9), DepthTier::Edge);
 }

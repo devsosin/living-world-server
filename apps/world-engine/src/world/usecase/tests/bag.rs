@@ -144,6 +144,8 @@ fn wolf() -> Encounter {
         name: "늑대".into(),
         tameable: true,
         count: 1,
+        depth: 0,
+        level: 1,
     }
 }
 

@@ -36,6 +36,8 @@ fn meet(state: &mut WorldState, species: &str, id: u64) {
         name: species.to_owned(),
         tameable: true,
         count: 1,
+        depth: 0,
+        level: 1,
     });
 }
 

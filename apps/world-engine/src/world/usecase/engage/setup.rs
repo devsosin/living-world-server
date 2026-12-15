@@ -11,6 +11,7 @@ use living_world_rules::battle::{
     Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitLook,
 };
 use living_world_rules::capture::TameProfile;
+use living_world_rules::encounter::{DepthTier, leader_stats, scaled_reward};
 use living_world_rules::loot::roll_drops;
 use living_world_rules::random::RandomSource;
 
@@ -135,6 +136,7 @@ fn ally(unit: &Unit, state: &WorldState) -> BattleParticipant {
 
 /// `index` 번째 적 참가자 (번호는 `encounter.id + index`). 드롭은 월드 시드·전투 ID·개체 ID 에서 파생해 미리 굴린다
 /// (같은 입력이면 같은 드롭, 재시작 뒤 재구성도 같다). 마리마다 따로 굴리므로 전리품은 쓰러뜨린 마릿수만큼 늘어난다.
+/// 능력치는 조우의 레벨이고 (D-054), 깊음 이상에서 무리가 둘 이상이면 0번이 우두머리다: 더 세고 보상이 크다.
 fn foe(
     state: &WorldState,
     id: BattleId,
@@ -148,19 +150,27 @@ fn foe(
         .drops(&species.id)
         .map(|table| roll_drops(table, state.world_seed, id.0, foe_id))
         .unwrap_or_default();
+    let tier = DepthTier::from_index(encounter.depth);
+    let leader = index == 0 && tier.has_leader() && encounter.count > 1;
+    let base = species.stats_at(encounter.level.max(1));
+    let stats = if leader { leader_stats(base) } else { base };
     BattleParticipant {
         id: foe_id,
         side: Side::Hostile,
         is_player_character: false,
-        stats: species.stats,
-        hp: species.stats.max_hp,
-        mp: species.stats.max_mp,
+        stats,
+        hp: stats.max_hp,
+        mp: stats.max_mp,
         tactic: Tactic::default(),
         tame: TameProfile::from_species(species),
         taming_skill: 0,
         bounty: Bounty {
-            experience: u32::try_from(species.exp_reward).unwrap_or(u32::MAX),
-            gold: species.gold_reward,
+            experience: scaled_reward(
+                u32::try_from(species.exp_reward).unwrap_or(u32::MAX),
+                tier,
+                leader,
+            ),
+            gold: scaled_reward(species.gold_reward, tier, leader),
             drops,
         },
     }
