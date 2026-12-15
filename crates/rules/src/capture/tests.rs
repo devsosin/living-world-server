@@ -32,6 +32,7 @@ fn species(capturable: bool) -> MonsterSpecies {
         gold_reward: 1,
         growth: None,
         pack: None,
+        speed_percent: None,
     }
 }
 

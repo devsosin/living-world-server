@@ -53,7 +53,7 @@ pub(super) fn decide(state: &BattleState, index: usize) -> Option<Action> {
         let fled = state.units[foe].fleeing;
         melee
             + if fled {
-                state.config.step_distance()
+                unit.step_distance(&state.config)
             } else {
                 0.0
             }
@@ -66,7 +66,7 @@ pub(super) fn decide(state: &BattleState, index: usize) -> Option<Action> {
     }
     Some(Action::Move(unit.position.step_toward(
         to,
-        state.config.step_distance(),
+        unit.step_distance(&state.config),
         0.0,
     )))
 }

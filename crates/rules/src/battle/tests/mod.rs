@@ -9,6 +9,7 @@ mod layout;
 mod loadout;
 mod policy;
 mod skills;
+mod speed;
 mod tame;
 mod unit_skills;
 mod withdraw;

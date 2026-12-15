@@ -19,14 +19,14 @@ pub(in crate::battle) enum Action {
 fn chase(state: &BattleState, index: usize, target: usize, distance: f64) -> Action {
     let unit = &state.units[index];
     let range = state.config.melee_range;
-    let reach = range + state.config.step_distance();
+    let reach = range + unit.step_distance(&state.config);
     if unit.attack_cooldown == 0 && distance <= reach + RANGE_EPSILON {
         return Action::Attack(target);
     }
     let target_pos = state.units[target].position;
     Action::Move(
         unit.position
-            .step_toward(target_pos, state.config.step_distance(), range),
+            .step_toward(target_pos, unit.step_distance(&state.config), range),
     )
 }
 
@@ -37,7 +37,7 @@ pub(in crate::battle) fn decide(state: &BattleState, index: usize) -> Action {
     let unit = &state.units[index];
     if unit.fleeing {
         let edge = state.config.nearest_edge_point(unit.position);
-        let step = state.config.flee_step_distance();
+        let step = unit.flee_step_distance(&state.config);
         return Action::Move(unit.position.step_toward(edge, step, 0.0));
     }
     let Some(target) = choose(state, index) else {
@@ -52,7 +52,7 @@ pub(in crate::battle) fn decide(state: &BattleState, index: usize) -> Action {
     let retreating = unit.is_player_character && unit.hp_ratio() < unit.policy.retreat_below;
     if retreating && !state.config.in_flee_zone(unit.position) {
         let edge = state.config.nearest_edge_point(unit.position);
-        let step = state.config.step_distance();
+        let step = unit.step_distance(&state.config);
         return Action::Move(unit.position.step_toward(edge, step, 0.0));
     }
     let in_range = distance <= range + RANGE_EPSILON;
@@ -71,10 +71,11 @@ pub(in crate::battle) fn decide(state: &BattleState, index: usize) -> Action {
         .engage_distance
         .is_none_or(|d| unit.position.distance(target_pos) <= d);
     if near_enough {
-        Action::Move(
-            unit.position
-                .step_toward(target_pos, state.config.step_distance(), range),
-        )
+        Action::Move(unit.position.step_toward(
+            target_pos,
+            unit.step_distance(&state.config),
+            range,
+        ))
     } else {
         Action::Idle
     }

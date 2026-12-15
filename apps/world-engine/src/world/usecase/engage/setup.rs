@@ -3,7 +3,7 @@
 use living_world_domain::EntityId;
 use living_world_domain::character::Character;
 use living_world_domain::item::WeaponType;
-use living_world_domain::monster::MonsterSpecies;
+use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE};
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
 use living_world_protocol::Encounter;
@@ -76,6 +76,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     setup.loadout = Some(skills::loadout(state));
     setup.looks = looks(state, &setup.participants, species);
     add_growth(state, &mut setup);
+    add_speeds(state, species, &mut setup);
     Some(setup)
 }
 
@@ -99,6 +100,22 @@ fn add_growth(state: &WorldState, setup: &mut BattleSetup) {
             .collect();
         if !abilities.is_empty() {
             setup.unit_skills.push((unit.id, abilities));
+        }
+    }
+}
+
+/// 종이 정한 이동 속도를 싣는다 (D-056): 적은 조우 종, 출전한 포획 몬스터는 자기 종의 값. 플레이어·용병·병사는 기준값이다.
+fn add_speeds(state: &WorldState, foe_species: &MonsterSpecies, setup: &mut BattleSetup) {
+    for participant in &setup.participants {
+        let species = match participant.side {
+            Side::Hostile => Some(foe_species),
+            Side::Allied => match state.army.get(participant.id).map(|unit| &unit.kind) {
+                Some(UnitKind::CapturedMonster { species }) => state.catalog.species(species),
+                _ => None,
+            },
+        };
+        if let Some(species) = species.filter(|species| species.speed() != SPEED_PERCENT_BASE) {
+            setup.unit_speeds.push((participant.id, species.speed()));
         }
     }
 }

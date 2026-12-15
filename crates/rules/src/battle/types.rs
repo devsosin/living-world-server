@@ -68,6 +68,8 @@ pub struct BattleSetup {
     pub unit_skills: Vec<(EntityId, Vec<Ability>)>,
     /// 유닛별 레벨 (포획 몬스터 아군, 없으면 비어 있다). 규칙에는 영향이 없고 전투 시작 정보에 실린다.
     pub unit_levels: Vec<(EntityId, u32)>,
+    /// 유닛별 이동 속도 (기준 100 의 %, D-056). 없는 유닛은 100 이다.
+    pub unit_speeds: Vec<(EntityId, u32)>,
 }
 
 impl BattleSetup {
@@ -86,6 +88,7 @@ impl BattleSetup {
             looks: Vec::new(),
             unit_skills: Vec::new(),
             unit_levels: Vec::new(),
+            unit_speeds: Vec::new(),
         }
     }
 }
