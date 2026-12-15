@@ -2,11 +2,13 @@
 
 use std::sync::Arc;
 
+use living_world_domain::time::GameTime;
 use living_world_domain::unit::UNIT_SKILLS;
 use living_world_protocol::{
     ArmyView, Catalog, CharacterView, EquipmentView, EventSeq, InventoryView, ItemDef, PendingLoot,
     Snapshot, UnitSkillDef, WorldClock,
 };
+use living_world_rules::growth::level_cap;
 
 use super::settle::settle_due;
 use super::{discover, effective, growth, nearby, recovery, rest, resume, shop, skills, view};
@@ -30,6 +32,18 @@ pub(in crate::world) async fn snapshot(
         .await
 }
 
+/// 부대 스냅샷: 포획 몬스터에는 플레이어 레벨 기준 `level_cap` 을 채운다.
+pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView {
+    let mut view = ArmyView::from(&recovery::army_at(state, now));
+    let cap = level_cap(state.character.level);
+    for unit in &mut view.units {
+        if unit.species.is_some() {
+            unit.level_cap = Some(cap);
+        }
+    }
+    view
+}
+
 /// 액터 안에서 지금 상태의 스냅샷을 만든다 (만기 작업은 먼저 처리해 둔다).
 pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
     Snapshot {
@@ -42,7 +56,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         },
         map: state.map.clone(),
         character: character_view(state, now),
-        army: ArmyView::from(&recovery::army_at(state, now.game_time)),
+        army: army_view(state, now.game_time),
         pending_tamed: state.pending.clone(),
         tactic: state.tactic,
         movement: view::movement_view(state, now.game_time),

@@ -15,6 +15,7 @@ mod interrupted;
 mod investigate;
 mod loot;
 mod low_hp;
+mod monsters;
 mod nearby;
 mod outcome;
 mod pace;

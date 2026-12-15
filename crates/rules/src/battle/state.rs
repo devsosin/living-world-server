@@ -68,6 +68,8 @@ pub struct Combatant {
     pub fleeing: bool,
     /// 해금한 고유 스킬(자동 발동, design/26). 포획 몬스터 아군에게만 있다.
     pub unit_skills: Vec<Ability>,
+    /// 포획 몬스터 아군의 레벨 (표시용, 규칙에 영향 없음).
+    pub level: Option<u32>,
     /// 돌진으로 달려든 뒤 아직 치지 않았다면 다음 일반 공격이 강화된다.
     pub charge_primed: bool,
     pub withdrawn_at: Option<Tick>,
@@ -202,6 +204,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         setup.loadout,
         &setup.looks,
         &setup.unit_skills,
+        &setup.unit_levels,
     );
     Ok(BattleState {
         battle_id: setup.battle_id,
@@ -244,6 +247,7 @@ fn place(
     loadout: Option<SkillLoadout>,
     looks: &[(EntityId, UnitLook)],
     unit_skills: &[(EntityId, Vec<Ability>)],
+    unit_levels: &[(EntityId, u32)],
 ) -> Vec<Combatant> {
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
@@ -297,6 +301,10 @@ fn place(
                     .map(|(_, skills)| skills.clone())
                     .unwrap_or_default(),
                 charge_primed: false,
+                level: unit_levels
+                    .iter()
+                    .find(|(id, _)| *id == p.id)
+                    .map(|(_, level)| *level),
             }
         })
         .collect()

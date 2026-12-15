@@ -7,7 +7,7 @@ use living_world_domain::monster::MonsterSpecies;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
 use living_world_protocol::Encounter;
 use living_world_rules::battle::{
-    BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitLook,
+    Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitLook,
 };
 use living_world_rules::capture::TameProfile;
 use living_world_rules::loot::roll_drops;
@@ -63,7 +63,32 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     let mut setup = BattleSetup::new(id, seed, participants);
     setup.loadout = Some(skills::loadout(state));
     setup.looks = looks(state, &setup.participants, species);
+    add_growth(state, &mut setup);
     Some(setup)
+}
+
+/// 출전하는 포획 몬스터 아군의 레벨과 해금한 고유 스킬 (전투 시작 정보와 자동 발동에 쓴다).
+fn add_growth(state: &WorldState, setup: &mut BattleSetup) {
+    for unit in state
+        .army
+        .units()
+        .iter()
+        .filter(|unit| unit.status == UnitStatus::Ready && unit.hp > 0)
+        .filter(|unit| matches!(unit.kind, UnitKind::CapturedMonster { .. }))
+    {
+        setup
+            .unit_levels
+            .push((unit.id, unit.growth.level_or_default()));
+        let abilities: Vec<Ability> = unit
+            .growth
+            .skills
+            .iter()
+            .filter_map(|id| Ability::parse_unit_skill(id))
+            .collect();
+        if !abilities.is_empty() {
+            setup.unit_skills.push((unit.id, abilities));
+        }
+    }
 }
 
 fn player(state: &WorldState) -> BattleParticipant {

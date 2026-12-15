@@ -93,6 +93,7 @@ fn from_event(event: &WorldEvent) -> Option<Highlight> {
             BattleResult::Draw => (HighlightKind::BattleDraw, BATTLE_DRAW),
         },
         EventBody::UnitEnlisted { .. } => (HighlightKind::UnitJoined, UNIT_JOINED),
+        EventBody::UnitLevelUp { .. } => (HighlightKind::ExpGained, EXP_GAINED),
         EventBody::MoveCompleted { .. } => (HighlightKind::Arrived, ARRIVED),
         EventBody::WorldEventStarted { .. } => {
             (HighlightKind::WorldEventStarted, WORLD_EVENT_STARTED)

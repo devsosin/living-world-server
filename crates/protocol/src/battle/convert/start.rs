@@ -6,6 +6,7 @@ use super::super::frame::{BattleFrame, UnitState};
 use super::super::message::BattleSnapshot;
 use super::super::start::{BattleMap, BattleStartInfo, BattleUnitInfo, UnitAppearance};
 use super::frame::{cooldowns, frame_unit};
+use crate::squad::UnitSkillState;
 
 const MILLIS_PER_SECOND: u32 = 1000;
 
@@ -31,8 +32,15 @@ impl From<&rules::BattleState> for BattleStartInfo {
                     max_hp: u.stats.max_hp,
                     max_mp: u.stats.max_mp,
                     appearance: u.look.as_ref().map(UnitAppearance::from),
-                    level: None,
-                    skills: Vec::new(),
+                    level: u.level,
+                    skills: u
+                        .unit_skills
+                        .iter()
+                        .map(|ability| UnitSkillState {
+                            id: ability.id().to_owned(),
+                            cooldown: None,
+                        })
+                        .collect(),
                 })
                 .collect(),
         }

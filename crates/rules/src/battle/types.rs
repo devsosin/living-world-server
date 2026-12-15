@@ -66,6 +66,8 @@ pub struct BattleSetup {
     pub looks: Vec<(EntityId, UnitLook)>,
     /// 유닛별 해금한 고유 스킬 (포획 몬스터 아군, 없으면 비어 있다).
     pub unit_skills: Vec<(EntityId, Vec<Ability>)>,
+    /// 유닛별 레벨 (포획 몬스터 아군, 없으면 비어 있다). 규칙에는 영향이 없고 전투 시작 정보에 실린다.
+    pub unit_levels: Vec<(EntityId, u32)>,
 }
 
 impl BattleSetup {
@@ -83,6 +85,7 @@ impl BattleSetup {
             loadout: None,
             looks: Vec::new(),
             unit_skills: Vec::new(),
+            unit_levels: Vec::new(),
         }
     }
 }
