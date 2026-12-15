@@ -1,7 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-pub const RULE_VERSION: u32 = 11;
+pub const RULE_VERSION: u32 = 12;
 
 /// 초당 틱 수 (200ms).
 pub const TICKS_PER_SECOND: u32 = 5;
@@ -106,3 +106,6 @@ pub const AIMED_SHOT_POWER_PERCENT: u64 = 130;
 /// 숙련 단계(2~5)마다 더해지는 위력(%)과 사거리(단위).
 pub const MASTERY_POWER_PERCENT: u64 = 10;
 pub const MASTERY_RANGE_BONUS: f64 = 0.25;
+
+/// 적이 쓰는 방패 방어의 방어 가산 (D-081, 가설). 플레이어(`GUARD_DEFENSE_BONUS`)보다 작다: 무리 전체가 쓰면 전투가 너무 늘어진다.
+pub const ENEMY_GUARD_DEFENSE_BONUS: u32 = 3;

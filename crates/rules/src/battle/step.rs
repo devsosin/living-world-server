@@ -3,6 +3,7 @@
 use super::attack::{damage, hit_chance};
 use super::autopilot;
 use super::direct;
+use super::enemy_skill;
 use super::errors::BattleError;
 use super::events::{BattleEvent, TickResult, UnitFrame};
 use super::flee::roll_flee;
@@ -72,6 +73,10 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
     unit.guard_ticks = unit.guard_ticks.saturating_sub(1);
     unit.cooldowns.tick_down();
     roll_flee(state, index);
+    if enemy_skill::act(state, index, events) {
+        check_withdrawal(state, index, events);
+        return;
+    }
     let action = match direct::decide(state, index) {
         Some(action) => action,
         None => unit_skill::charge(state, index, events).unwrap_or_else(|| decide(state, index)),

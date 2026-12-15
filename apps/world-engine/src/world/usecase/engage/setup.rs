@@ -109,7 +109,9 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
             (0..encounter.count.max(1)).map(|index| foe(state, id, encounter, species, index)),
         ),
     }
+    let foe_skills = foe_skills(encounter, species, dungeon_foes.as_deref());
     let mut setup = BattleSetup::new(id, seed, participants);
+    setup.unit_skills.extend(foe_skills);
     setup.loadout = Some(skills::loadout(state));
     setup.looks = looks(state, &setup.participants, &hostile);
     add_growth(state, &mut setup);
@@ -220,10 +222,63 @@ fn foe(
         species,
         tier,
         level: encounter.level,
-        leader: index == 0 && tier.has_leader() && encounter.count > 1,
+        leader: is_leader(encounter, tier, index),
         tameable: true,
     };
     build_foe(state, id, foe_id(encounter, index), &params)
+}
+
+/// 이 조우의 `index` 번째 적이 우두머리인가 (깊음 이상에서 무리가 둘 이상이면 0번).
+fn is_leader(encounter: &Encounter, tier: DepthTier, index: u32) -> bool {
+    index == 0 && tier.has_leader() && encounter.count > 1
+}
+
+/// 적 참가자별 쓰는 카탈로그 스킬 (D-081): 종의 `skills` 에 우두머리면 `leader_skills` 를 더한다.
+fn foe_skills(
+    encounter: &Encounter,
+    species: &MonsterSpecies,
+    dungeon_foes: Option<&[dungeon::DungeonFoe]>,
+) -> Vec<(EntityId, Vec<Ability>)> {
+    let abilities = |species: &MonsterSpecies, leader: bool| -> Vec<Ability> {
+        let extra = if leader {
+            &species.leader_skills[..]
+        } else {
+            &[]
+        };
+        let mut list: Vec<Ability> = Vec::new();
+        for id in species.skills.iter().chain(extra) {
+            if let Some(ability) = Ability::parse_skill(id)
+                && !list.contains(&ability)
+            {
+                list.push(ability);
+            }
+        }
+        list
+    };
+    let rows: Vec<(EntityId, Vec<Ability>)> = match dungeon_foes {
+        Some(foes) => foes
+            .iter()
+            .enumerate()
+            .map(|(index, foe)| {
+                (
+                    foe_id(encounter, index),
+                    abilities(&foe.species, foe.leader),
+                )
+            })
+            .collect(),
+        None => {
+            let tier = DepthTier::from_index(encounter.depth);
+            (0..encounter.count.max(1))
+                .map(|index| {
+                    let leader = is_leader(encounter, tier, index);
+                    (foe_id(encounter, index), abilities(species, leader))
+                })
+                .collect()
+        }
+    };
+    rows.into_iter()
+        .filter(|(_, list)| !list.is_empty())
+        .collect()
 }
 
 /// 적 개체 번호: 조우 번호에서 순서대로.

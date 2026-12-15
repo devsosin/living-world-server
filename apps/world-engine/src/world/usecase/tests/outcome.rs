@@ -24,6 +24,9 @@ pub(super) fn world(species: &str) -> WorldState {
         def.stats.max_hp = 20;
         def.base_capture_rate = 0.95;
         def.capture_resistance = 0.0;
+        // 이 헬퍼를 쓰는 시험은 경험치·보상 정산이 목적이라 적 스킬은 끈다 (스킬은 `enemy_skills` 시험이 본다).
+        def.skills.clear();
+        def.leader_skills.clear();
     }
     meet(&mut state, species, ENEMY_BASE + 1);
     state

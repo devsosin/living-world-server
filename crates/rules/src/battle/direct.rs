@@ -103,7 +103,13 @@ fn cast(state: &mut BattleState, player: usize, ability: Ability, target: Option
 }
 
 /// 피해 스킬: 반드시 맞는다. 피해가 들어갔을 때만 사용·적중으로 센다 (효과 있는 사용만).
-fn strike(state: &mut BattleState, player: usize, foe: usize, skill: Ability, mastery: u32) -> u32 {
+pub(super) fn strike(
+    state: &mut BattleState,
+    player: usize,
+    foe: usize,
+    skill: Ability,
+    mastery: u32,
+) -> u32 {
     let dealt = strike_damage(
         &state.units[player].stats,
         &state.units[foe].effective_stats(),

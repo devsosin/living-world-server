@@ -12,6 +12,7 @@ mod danger;
 mod discover;
 mod dungeon;
 mod dungeon_combat;
+mod enemy_skills;
 mod feed;
 mod fixture;
 mod group;
