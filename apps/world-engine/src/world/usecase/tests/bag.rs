@@ -143,6 +143,7 @@ fn wolf() -> Encounter {
         species: MonsterSpeciesId::new("wolf"),
         name: "늑대".into(),
         tameable: true,
+        count: 1,
     }
 }
 

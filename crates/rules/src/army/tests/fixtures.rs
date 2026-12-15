@@ -31,6 +31,7 @@ pub(super) fn wolf() -> MonsterSpecies {
         exp_reward: 10,
         gold_reward: 5,
         growth: None,
+        pack: None,
     }
 }
 

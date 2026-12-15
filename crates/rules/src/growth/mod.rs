@@ -4,7 +4,7 @@ mod constants;
 mod xp;
 
 pub use constants::MONSTER_XP_PERCENT;
-pub use xp::{XpGain, grant_xp, is_xp_eligible, level_cap, monster_xp_share, xp_ceiling};
+pub use xp::{XpGain, grant_xp, is_xp_eligible, level_cap, monster_xp_share, xp_ceiling, xp_split};
 
 #[cfg(test)]
 mod tests;

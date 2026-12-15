@@ -193,3 +193,17 @@ fn a_freshly_tamed_monster_has_the_wild_species_stats() {
         assert_eq!(sp.stats_at(1), sp.stats, "{id}");
     }
 }
+
+#[test]
+fn xp_split_divides_the_total_by_the_sharers() {
+    assert_eq!(xp_split(240, 12), 20);
+    assert_eq!(xp_split(30, 1), 30);
+    assert_eq!(xp_split(30, 0), 30);
+    assert_eq!(xp_split(35, 2), 17);
+}
+
+#[test]
+fn xp_split_keeps_a_minimum_of_one_when_there_is_experience() {
+    assert_eq!(xp_split(5, 12), 1);
+    assert_eq!(xp_split(0, 12), 0);
+}

@@ -29,6 +29,15 @@ pub fn monster_xp_share(player_xp: u64) -> u64 {
     player_xp * MONSTER_XP_PERCENT / 100
 }
 
+/// 전투 경험치 총량을 몫을 받을 수 있는 출전자(플레이어와 포획 몬스터)에게 균등 분할한 한 몫 (D-053): 소수 버림,
+/// 총량이 있으면 최소 1. 혼자(1명 이하)면 총량 그대로다.
+pub fn xp_split(total: u64, sharers: u64) -> u64 {
+    if sharers <= 1 {
+        return total;
+    }
+    (total / sharers).max(u64::from(total > 0))
+}
+
 /// 승리 전투에서 끝까지 남았는가. 호출자는 전투 시작 때 출전 명단(부상·사기 20 미만 불참 제외)에 있던
 /// 유닛만 넘긴다. 패배·도주 전투나 쓰러진 유닛은 받지 않는다.
 pub fn is_xp_eligible(victory: bool, hp_at_end: u32) -> bool {

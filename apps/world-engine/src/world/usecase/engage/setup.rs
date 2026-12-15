@@ -4,6 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::character::Character;
 use living_world_domain::item::WeaponType;
 use living_world_domain::monster::MonsterSpecies;
+use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
 use living_world_protocol::Encounter;
 use living_world_rules::battle::{
@@ -47,19 +48,29 @@ pub(in crate::world::usecase) fn rebuild(state: &WorldState) -> Option<BattleSet
     setup_for(state, BattleId(state.battle?.0), state.battle_seed?)
 }
 
+/// 플레이어 쪽 출전자(플레이어 + 출전 가능하고 HP 가 남은 부대 유닛)의 능력치. 조우 마릿수 계산이 쓴다.
+pub(in crate::world::usecase) fn side_stats(state: &WorldState) -> Vec<Stats> {
+    let mut stats = vec![effective::stats(state)];
+    stats.extend(ready_units(state).map(|unit| unit.stats));
+    stats
+}
+
+/// 출전하는 부대 유닛: 준비 상태이고 HP 가 남았다.
+fn ready_units(state: &WorldState) -> impl Iterator<Item = &Unit> {
+    state
+        .army
+        .units()
+        .iter()
+        .filter(|unit| unit.status == UnitStatus::Ready && unit.hp > 0)
+}
+
 fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup> {
     let encounter = state.encounter.as_ref()?;
     let species = state.catalog.species(&encounter.species)?;
     let mut participants = vec![player(state)];
-    participants.extend(
-        state
-            .army
-            .units()
-            .iter()
-            .filter(|unit| unit.status == UnitStatus::Ready && unit.hp > 0)
-            .map(|unit| ally(unit, state)),
-    );
-    participants.push(foe(state, id, encounter, species));
+    participants.extend(ready_units(state).map(|unit| ally(unit, state)));
+    participants
+        .extend((0..encounter.count.max(1)).map(|index| foe(state, id, encounter, species, index)));
     let mut setup = BattleSetup::new(id, seed, participants);
     setup.loadout = Some(skills::loadout(state));
     setup.looks = looks(state, &setup.participants, species);
@@ -122,20 +133,23 @@ fn ally(unit: &Unit, state: &WorldState) -> BattleParticipant {
     }
 }
 
-/// 적 참가자. 드롭은 월드 시드·전투 ID·개체 ID 에서 파생해 미리 굴린다 (같은 입력이면 같은 드롭, 재시작 뒤 재구성도 같다).
+/// `index` 번째 적 참가자 (번호는 `encounter.id + index`). 드롭은 월드 시드·전투 ID·개체 ID 에서 파생해 미리 굴린다
+/// (같은 입력이면 같은 드롭, 재시작 뒤 재구성도 같다). 마리마다 따로 굴리므로 전리품은 쓰러뜨린 마릿수만큼 늘어난다.
 fn foe(
     state: &WorldState,
     id: BattleId,
     encounter: &Encounter,
     species: &MonsterSpecies,
+    index: u32,
 ) -> BattleParticipant {
+    let foe_id = EntityId(encounter.id.0 + u64::from(index));
     let drops = state
         .catalog
         .drops(&species.id)
-        .map(|table| roll_drops(table, state.world_seed, id.0, encounter.id))
+        .map(|table| roll_drops(table, state.world_seed, id.0, foe_id))
         .unwrap_or_default();
     BattleParticipant {
-        id: encounter.id,
+        id: foe_id,
         side: Side::Hostile,
         is_player_character: false,
         stats: species.stats,

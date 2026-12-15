@@ -23,6 +23,11 @@ use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick}
 use crate::capture::{TameProfile, TamedMonster};
 use crate::random::SeededRandom;
 
+/// 한 줄에 놓는 최대 인원. 9명부터는 첫 유닛이 도주 구역(경계 3 이내)에 든다 (32 ÷ 10 < 3.2 아래로).
+const ROWS_PER_COLUMN: usize = 8;
+/// 줄이 늘 때 안쪽으로 물러나는 거리 (단위).
+const COLUMN_GAP: f64 = 2.5;
+
 /// 전투 중인 유닛 하나.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Combatant {
@@ -240,7 +245,8 @@ fn validate(participants: &[BattleParticipant]) -> Result<(), BattleError> {
     Ok(())
 }
 
-/// 아군은 왼쪽, 적은 오른쪽 가장자리 안쪽에 세로로 고르게 놓는다.
+/// 아군은 왼쪽, 적은 오른쪽 가장자리 안쪽에 세로로 고르게 놓는다. 한 줄은 `ROWS_PER_COLUMN` 명까지이고
+/// 넘치면 안쪽으로 줄을 더한다 (D-053): 같은 줄 안은 간격이 3.5 이상이라 겹치지 않고 도주 구역 밖이다.
 fn place(
     config: &BattleConfig,
     participants: Vec<BattleParticipant>,
@@ -255,16 +261,17 @@ fn place(
     participants
         .into_iter()
         .map(|p| {
-            let (x, index, total) = match p.side {
-                Side::Allied => (config.spawn_margin, &mut next_allied, allied),
+            let (edge, inward, index, total) = match p.side {
+                Side::Allied => (config.spawn_margin, 1.0, &mut next_allied, allied),
                 Side::Hostile => (
                     config.map_width - config.spawn_margin,
+                    -1.0,
                     &mut next_hostile,
                     hostile,
                 ),
             };
+            let (x, y) = slot(config, edge, inward, *index, total);
             *index += 1;
-            let y = config.map_height * *index as f64 / (total + 1) as f64;
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -308,4 +315,13 @@ fn place(
             }
         })
         .collect()
+}
+
+/// 진영 안 `index` 번째(0 부터, 진영 전체 `total` 명) 유닛의 `(x, y)`.
+fn slot(config: &BattleConfig, edge: f64, inward: f64, index: usize, total: usize) -> (f64, f64) {
+    let column = index / ROWS_PER_COLUMN;
+    let in_column = (total - column * ROWS_PER_COLUMN).min(ROWS_PER_COLUMN);
+    let row = index % ROWS_PER_COLUMN + 1;
+    let x = edge + inward * COLUMN_GAP * column as f64;
+    (x, config.map_height * row as f64 / (in_column + 1) as f64)
 }

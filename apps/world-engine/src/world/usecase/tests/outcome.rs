@@ -35,6 +35,7 @@ fn meet(state: &mut WorldState, species: &str, id: u64) {
         species: MonsterSpeciesId::new(species),
         name: species.to_owned(),
         tameable: true,
+        count: 1,
     });
 }
 

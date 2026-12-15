@@ -8,6 +8,7 @@ pub mod capture;
 pub mod chief;
 pub mod class;
 pub mod dungeon;
+pub mod encounter;
 pub mod events;
 pub mod growth;
 pub mod item;

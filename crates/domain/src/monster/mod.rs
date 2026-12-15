@@ -30,6 +30,9 @@ pub struct MonsterSpecies {
     /// 포획 몬스터 성장표. 포획 가능 종은 반드시 있다 (테스트가 검사).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub growth: Option<SpeciesGrowth>,
+    /// 야생 무리 크기 (D-053). 없으면 늘 한 마리다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pack: Option<PackRange>,
 }
 
 impl MonsterSpecies {
@@ -45,6 +48,16 @@ impl MonsterSpecies {
 pub struct EncounterEntry {
     pub species: MonsterSpeciesId,
     pub weight: u32,
+}
+
+/// 야생 무리 크기 범위 (D-053, 수치는 가설).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackRange {
+    /// 평소 무리의 최소·최대 마릿수 (플레이어 쪽이 감당할 수 있을 때).
+    pub min: u32,
+    pub max: u32,
+    /// 부대가 커졌을 때 늘어나는 마릿수의 상한.
+    pub cap: u32,
 }
 
 /// 장소가 가리키는 조우 후보 목록.

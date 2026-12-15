@@ -15,7 +15,7 @@ use crate::world::usecase::snapshot::army_view;
 
 const WOLF: u64 = 601;
 
-fn wolf(state: &WorldState) -> Unit {
+pub(super) fn wolf(state: &WorldState) -> Unit {
     let species = state
         .catalog
         .species(&MonsterSpeciesId::new("wolf"))
@@ -34,7 +34,7 @@ fn wolf(state: &WorldState) -> Unit {
 }
 
 /// 상대 경험치를 정한 월드에 포획 늑대 하나를 부대에 넣는다.
-fn with_wolf(reward: u64) -> WorldState {
+pub(super) fn with_wolf(reward: u64) -> WorldState {
     let mut state = world("orc_scout");
     state
         .catalog
@@ -65,8 +65,8 @@ fn kinds(state: &WorldState) -> Vec<&'static str> {
 
 #[test]
 fn victory_gives_each_surviving_monster_half_the_xp_and_levels_it_up_in_order() {
-    // 플레이어 450 경험치(4레벨) → 몬스터 몫 225 → 3레벨, 상한 4.
-    let mut state = with_wolf(450);
+    // 총 900 을 플레이어와 늑대 1마리가 균등 분할(D-053): 플레이어 450(4레벨) → 몬스터 몫 225(50%) → 3레벨, 상한 4.
+    let mut state = with_wolf(900);
     let report = fight(&mut state, &[]);
     apply(&mut state, &report);
     let unit = state.army.get(EntityId(WOLF)).unwrap();
@@ -90,7 +90,7 @@ fn victory_gives_each_surviving_monster_half_the_xp_and_levels_it_up_in_order() 
 
 #[test]
 fn the_same_battle_is_settled_once() {
-    let mut state = with_wolf(450);
+    let mut state = with_wolf(900);
     let report = fight(&mut state, &[]);
     apply(&mut state, &report);
     let after_first = state.army.get(EntityId(WOLF)).unwrap().clone();
