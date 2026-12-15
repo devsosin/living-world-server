@@ -10,6 +10,7 @@ mod contact;
 mod contribute;
 mod danger;
 mod discover;
+mod feed;
 mod fixture;
 mod interrupted;
 mod investigate;

@@ -13,6 +13,7 @@ mod effective;
 pub(in crate::world) mod emit;
 mod encounter;
 mod engage;
+mod feed;
 mod growth;
 mod interrupted;
 mod investigate;
