@@ -48,6 +48,8 @@ fn print_session_advance_time() {
     for (allied, hostile) in [(1, 1), (6, 6), (12, 12), (12, 20)] {
         let (mut total, mut worst, mut ticks, mut bytes) =
             (Duration::ZERO, Duration::ZERO, 0u32, 0usize);
+        let (mut unit_bytes, mut event_bytes, mut action_bytes, mut action_count) =
+            (0usize, 0usize, 0usize, 0usize);
         for seed in 0..20 {
             let mut session = Session::new(start_battle(crowd(allied, hostile, seed)).unwrap());
             loop {
@@ -58,6 +60,11 @@ fn print_session_advance_time() {
                 worst = worst.max(spent);
                 ticks += 1;
                 bytes += serde_json::to_vec(&advance.frame).unwrap().len();
+                unit_bytes += serde_json::to_vec(&advance.frame.units).unwrap().len();
+                event_bytes += serde_json::to_vec(&advance.frame.events).unwrap().len();
+                let actions = serde_json::to_vec(&advance.frame.available_actions).unwrap();
+                action_bytes += actions.len();
+                action_count += advance.frame.available_actions.len();
                 if advance.end.is_some() {
                     break;
                 }
@@ -68,6 +75,15 @@ fn print_session_advance_time() {
             total.as_secs_f64() * 1e6 / f64::from(ticks),
             worst.as_secs_f64() * 1e6,
             bytes / ticks as usize
+        );
+        let n = ticks as usize;
+        println!(
+            "    구성: 유닛 {} B + 이벤트 {} B + 행동 후보 {} B ({} 개) / 틱 · 전투 1회 평균 {} B",
+            unit_bytes / n,
+            event_bytes / n,
+            action_bytes / n,
+            action_count / n,
+            bytes / 20
         );
     }
 }

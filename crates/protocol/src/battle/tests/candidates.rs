@@ -59,7 +59,7 @@ fn frame_with_candidates() -> BattleFrame {
 #[test]
 fn move_and_auto_are_filtered_out() {
     let frame = frame_with_candidates();
-    assert_eq!(frame.available_actions.len(), 5);
+    assert_eq!(frame.available_actions.len(), 3);
     assert!(frame.available_actions.iter().all(|c| matches!(
         c.action_id,
         CandidateAction::UseSkill | CandidateAction::Tame
@@ -71,21 +71,33 @@ fn candidates_serialize_in_the_client_shape() {
     let frame = frame_with_candidates();
     let json = serde_json::to_value(&frame).unwrap();
     let list = json["available_actions"].as_array().unwrap();
+    assert_eq!(list.len(), 3);
     assert_eq!(
         list[0],
         serde_json::json!({"action_id": "use_skill", "skill_id": "guard", "enabled": true})
     );
+    // 화염구: 적 둘 모두 못 쓴다. 거리보다 MP 사유를 먼저 보인다.
     assert_eq!(
         list[1],
-        serde_json::json!({"action_id": "use_skill", "skill_id": "fireball", "target_id": 2,
-            "enabled": false, "reason": "OUT_OF_RANGE"})
+        serde_json::json!({"action_id": "use_skill", "skill_id": "fireball",
+            "enabled": false, "reason": "NOT_ENOUGH_MP"})
     );
-    assert_eq!(list[2]["reason"], "NOT_ENOUGH_MP");
+    // 포획: 쓸 수 있는 적만 targets 에 담긴다.
     assert_eq!(
-        list[3],
-        serde_json::json!({"action_id": "tame", "target_id": 2, "enabled": true})
+        list[2],
+        serde_json::json!({"action_id": "tame", "targets": [2], "enabled": true})
     );
-    assert_eq!(list[4]["reason"], "NOT_TAMEABLE");
+}
+
+#[test]
+fn one_candidate_per_skill_whatever_the_foe_count() {
+    let many: Vec<ActionOption> = (10..30)
+        .map(|id| option(fireball(id), Availability::Enabled))
+        .collect();
+    let frame = frame_with_candidates().with_available_actions(&many);
+    assert_eq!(frame.available_actions.len(), 1);
+    assert_eq!(frame.available_actions[0].targets.len(), 20);
+    assert!(frame.available_actions[0].enabled);
 }
 
 #[test]
@@ -117,6 +129,6 @@ fn frame_with_candidates_stays_small() {
     let bytes = serde_json::to_string(&BattleMessage::BattleFrame(frame_with_candidates()))
         .unwrap()
         .len();
-    println!("프레임 크기(후보 5개, 2 유닛): {bytes} 바이트");
-    assert!(bytes < 800, "후보 5개 프레임이 {bytes} 바이트");
+    println!("프레임 크기(후보 3개, 2 유닛): {bytes} 바이트");
+    assert!(bytes < 800, "후보 3개 프레임이 {bytes} 바이트");
 }
