@@ -37,6 +37,7 @@ async fn world(army: u64, pending: u64) -> Fixture {
     world
         .store
         .run(move |state| {
+            state.character.level = 1;
             for id in 1..=army {
                 state.army.try_add(unit(id, "병사")).unwrap();
             }
