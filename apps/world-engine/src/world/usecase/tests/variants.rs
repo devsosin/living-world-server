@@ -20,7 +20,7 @@ use crate::world::usecase::outcome::apply;
 const FIRST_ID: u64 = 1_000_001;
 
 /// 변이 정의를 그대로 둔 월드 (정산 시험이 쓰는 `world()` 는 변이를 끈다). 상대는 쉽게 쓰러지고 잘 붙잡힌다.
-fn variant_world(species: &str, id: u64) -> WorldState {
+pub(super) fn variant_world(species: &str, id: u64) -> WorldState {
     let mut state = builtin_state().unwrap();
     for def in &mut state.catalog.species {
         def.stats.max_hp = 20;
@@ -33,7 +33,7 @@ fn variant_world(species: &str, id: u64) -> WorldState {
     state
 }
 
-fn meet(state: &mut WorldState, species: &str, id: u64, count: u32) {
+pub(super) fn meet(state: &mut WorldState, species: &str, id: u64, count: u32) {
     state.encounter = Some(Encounter {
         id: EntityId(id),
         species: MonsterSpeciesId::new(species),
