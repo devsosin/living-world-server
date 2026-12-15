@@ -5,7 +5,7 @@ use living_world_domain::ids::ItemId;
 use living_world_domain::map::BattleTerrain;
 use living_world_domain::monster::Variant;
 use living_world_domain::stats::Stats;
-use living_world_domain::unit::Tactic;
+use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
 use super::loadout::SkillLoadout;
@@ -77,6 +77,8 @@ pub struct BattleSetup {
     pub unit_variants: Vec<(EntityId, Variant)>,
     /// 유닛별 특성 전투 효과 (`resolve_effects`). 없는 유닛은 효과가 없다.
     pub unit_traits: Vec<(EntityId, TraitEffects)>,
+    /// 아군 진형 (D-050·D-051): 칸 중심이 시작 위치다. 비어 있으면 옛 자동 배치 (결과가 같다). 아군이 아닌 ID 의 항목은 무시한다.
+    pub formation: Vec<FormationCell>,
     /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
     pub terrain: Option<BattleTerrain>,
 }
@@ -100,6 +102,7 @@ impl BattleSetup {
             unit_speeds: Vec::new(),
             unit_variants: Vec::new(),
             unit_traits: Vec::new(),
+            formation: Vec::new(),
             terrain: None,
         }
     }
