@@ -27,15 +27,15 @@ fn mean_withdraw_tick(hp: u32) -> f64 {
     ticks.iter().sum::<f64>() / ticks.len() as f64
 }
 
-/// 플레이어 (3, 4) 와 도주 중인 적 (5, 4) 를 놓은 근접전. 적의 가장 가까운 가장자리는 위쪽이다.
+/// 플레이어 (6, 5) 와 도주 중인 적 (8, 5) 를 놓은 근접전. 적의 가장 가까운 가장자리는 위쪽이다.
 fn chase() -> BattleState {
     let mut p = duel(stats(10_000, 10, 100), stats(10_000, 1, 0));
     p[1].bounty.experience = 40;
     p[1].bounty.gold = 20;
     let setup = BattleSetup::new(BattleId(1), 3, p);
     let mut state = start_fleeing(setup, 2);
-    state.units[0].position = Vec2::new(3.0, 4.0);
-    state.units[1].position = Vec2::new(5.0, 4.0);
+    state.units[0].position = Vec2::new(6.0, 5.0);
+    state.units[1].position = Vec2::new(8.0, 5.0);
     state
 }
 
