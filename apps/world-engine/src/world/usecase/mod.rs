@@ -8,6 +8,7 @@ mod catch_up;
 mod change;
 mod contact;
 mod contribute;
+mod discover;
 mod effective;
 pub(in crate::world) mod emit;
 mod encounter;

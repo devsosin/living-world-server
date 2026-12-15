@@ -8,7 +8,7 @@ use living_world_protocol::{
 };
 
 use super::settle::settle_due;
-use super::{effective, growth, investigate, nearby, recovery, rest, resume, shop, skills, view};
+use super::{discover, effective, growth, nearby, recovery, rest, resume, shop, skills, view};
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
@@ -53,9 +53,9 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         paused_move: resume::paused_view(state),
         catalog: Some(catalog_view(state)),
         pending_loot: pending_loot_view(state),
-        places: investigate::places_view(state, now.game_time),
+        places: discover::places_view(state, now.game_time),
         dungeon: None,
-        dungeon_entrances: Vec::new(),
+        dungeon_entrances: discover::entrances_view(state, now.game_time),
         shop: shop::view(state),
         tavern: None,
     }

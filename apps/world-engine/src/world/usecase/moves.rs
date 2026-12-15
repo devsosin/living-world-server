@@ -10,7 +10,7 @@ use living_world_rules::perception::roamer_point;
 use living_world_rules::state::Engagement;
 
 use super::change::{Change, JobEffect, Rejection};
-use super::{nearby, stamina, text, view};
+use super::{discover, nearby, stamina, text, view};
 use crate::world::types::WorldState;
 
 impl From<&MoveError> for Rejection {
@@ -30,6 +30,10 @@ pub(super) fn move_to(
         .as_deref()
         .map(LocationId::new)
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id(장소)가 필요하다"))?;
+    // 발견한 숨은 장소는 지도 그래프 밖이라 그 지점으로 길찾기해 간다 (미발견은 알 수 없는 장소로 거절).
+    if let Some(point) = discover::discovered_point(state, &target) {
+        return free_move(state, now, request, point);
+    }
     let character = stamina::character_at(state, now);
     let travel = movement::plan_move(&state.map, &character, Engagement::Free, &target, now)
         .map_err(|error| Rejection::from(&error))?;

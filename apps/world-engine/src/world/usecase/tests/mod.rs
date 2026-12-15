@@ -9,6 +9,7 @@ mod checkpoints;
 mod contact;
 mod contribute;
 mod danger;
+mod discover;
 mod fixture;
 mod interrupted;
 mod investigate;

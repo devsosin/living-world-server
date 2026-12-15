@@ -8,7 +8,7 @@ use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::stamina::Stamina;
 use super::trail::TrailProgress;
 use crate::EntityId;
-use crate::ids::SkillId;
+use crate::ids::{LocationId, SkillId};
 use crate::item::{Equipment, Inventory};
 use crate::stats::Stats;
 use crate::time::Position;
@@ -56,6 +56,9 @@ pub struct Character {
     /// 진행 중이거나 막 끝난 던전 런 (design/22). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dungeon_run: Option<DungeonRun>,
+    /// 발견한 숨은 장소 (캐릭터별, D-031). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub discovered_places: Vec<LocationId>,
     /// 클리어한 던전의 재입장 쿨다운.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dungeon_cooldowns: Vec<DungeonCooldown>,

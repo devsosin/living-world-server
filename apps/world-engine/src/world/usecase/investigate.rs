@@ -7,7 +7,7 @@ use living_world_domain::map::MapPoint;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, EventBody, Narration,
-    NarrationTrigger, PlacesView, TrailHint, TrailId as WireTrailId, TrailView,
+    NarrationTrigger, TrailHint, TrailId as WireTrailId,
 };
 use living_world_rules::perception::{SightKind, Sighting, Subject};
 use living_world_rules::skill::SkillEvent;
@@ -18,7 +18,7 @@ use living_world_rules::trail::{
 
 use super::change::Rejection;
 use super::emit::emit;
-use super::{nearby, recovery, skills, trail_text, view};
+use super::{discover, nearby, recovery, skills, trail_text, view};
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
 
@@ -76,38 +76,6 @@ pub(super) fn apply(
             as u64,
         state_version: state.state_version,
         available_actions: view::available_ids(state, now.game_time),
-    })
-}
-
-/// 스냅샷 `places`: 진행 중인 체인(단서가 있고 아직 끝나지 않은 것)과 다음 지점 힌트. 없으면 `None`.
-pub(super) fn places_view(state: &WorldState, now: GameTime) -> Option<PlacesView> {
-    let tracking = mastery(state, TRACKING);
-    let from = nearby::character_point(state, now);
-    let trails: Vec<TrailView> = state
-        .character
-        .trail_progress
-        .iter()
-        .filter(|progress| progress.clues < clues_needed(tracking))
-        .filter_map(|progress| {
-            let trail = state
-                .catalog
-                .trails
-                .iter()
-                .find(|t| t.id == progress.trail)?;
-            let hint = from
-                .zip(trail.waypoints.get(progress.clues as usize))
-                .map(|(from, next)| hint_of(from, *next, tracking));
-            Some(TrailView {
-                trail_id: WireTrailId::new(progress.trail.0.clone()),
-                clues: progress.clues,
-                needed: clues_needed(tracking),
-                hint,
-            })
-        })
-        .collect();
-    (!trails.is_empty()).then(|| PlacesView {
-        discovered_places: Vec::new(),
-        trails,
     })
 }
 
@@ -231,6 +199,8 @@ fn clue(
     );
     skills::on_event(state, SkillEvent::SignInvestigated);
     skills::train(state, SCOUTING, 1);
+    skills::train(state, TRACKING, 1);
+    discover::reveal_completed(state);
     Ok(())
 }
 

@@ -69,6 +69,33 @@ fn capture_then_restore_gives_the_same_mutable_state() {
 }
 
 #[test]
+fn trail_progress_and_discovered_places_survive_a_restart() {
+    use living_world_domain::character::TrailProgress;
+    use living_world_domain::ids::{LocationId, TrailId};
+
+    let mut state = changed();
+    state.character.trail_progress.push(TrailProgress {
+        trail: TrailId::new("trail_mine"),
+        clues: 3,
+        last_investigated_at: GameTime(4_000),
+    });
+    state
+        .character
+        .discovered_places
+        .push(LocationId::new("hidden_abandoned_mine"));
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(
+        restored.character.trail_progress,
+        state.character.trail_progress
+    );
+    assert_eq!(
+        restored.character.discovered_places,
+        state.character.discovered_places
+    );
+}
+
+#[test]
 fn restored_jobs_pop_in_due_order() {
     let state = changed();
     let saved = capture(&state, NOW).unwrap();
