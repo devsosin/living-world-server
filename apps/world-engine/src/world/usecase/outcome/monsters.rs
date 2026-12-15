@@ -10,6 +10,7 @@ use living_world_rules::bond::{BondEvent, apply_bond_event};
 use living_world_rules::growth::{grant_xp, is_xp_eligible, level_cap, monster_xp_share};
 
 use super::super::emit::emit;
+use super::super::josa::{attach, i_ga};
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
@@ -63,9 +64,9 @@ fn share(state: &mut WorldState, fighter: &Combatant, amount: u64, cap: u32) {
     let name = unit.name.clone();
     if gain.received > 0 || gain.capped {
         let text = if gain.received > 0 {
-            format!("{name}이(가) 경험치를 {} 얻었다.", gain.received)
+            format!("{} 경험치를 {} 얻었다.", attach(&name, i_ga), gain.received)
         } else {
-            format!("{name}은(는) 레벨 상한에 닿아 경험치를 얻지 못했다.")
+            format!("레벨 상한에 닿아 {}의 경험치는 쌓이지 않았다.", name)
         };
         emit(
             state,
@@ -84,7 +85,7 @@ fn share(state: &mut WorldState, fighter: &Combatant, amount: u64, cap: u32) {
     };
     emit(
         state,
-        format!("{name}의 레벨이 {}(으)로 올랐다.", gain.level_to),
+        format!("{name}의 레벨이 올랐다. Lv.{}", gain.level_to),
         EventBody::UnitLevelUp {
             unit_id: fighter.id,
             from: gain.level_from,
@@ -96,7 +97,7 @@ fn share(state: &mut WorldState, fighter: &Combatant, amount: u64, cap: u32) {
     for skill in gain.new_skills {
         emit(
             state,
-            format!("{name}이(가) 새 스킬을 익혔다."),
+            format!("{} 새 스킬을 익혔다.", attach(&name, i_ga)),
             EventBody::UnitSkillUnlocked {
                 unit_id: fighter.id,
                 skill,
@@ -125,9 +126,9 @@ fn bond(state: &mut WorldState, id: EntityId, event: BondEvent) {
         BondEvent::Starved => BondReason::Starved,
     };
     let text = if change.delta > 0 {
-        format!("{name}과(와)의 유대감이 {} 올랐다.", change.delta)
+        format!("{name}의 유대감이 {} 올랐다.", change.delta)
     } else {
-        format!("{name}과(와)의 유대감이 {} 내려갔다.", -change.delta)
+        format!("{name}의 유대감이 {} 내려갔다.", -change.delta)
     };
     emit(
         state,
