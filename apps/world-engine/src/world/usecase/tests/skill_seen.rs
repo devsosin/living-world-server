@@ -9,7 +9,7 @@ use super::outcome::{fight, world};
 use crate::world::types::WorldState;
 use crate::world::usecase::codex_view;
 use crate::world::usecase::outcome::apply;
-use crate::world::usecase::skills::catalog_view;
+use crate::world::usecase::skills::{catalog_view, loadout};
 
 fn fresh() -> WorldState {
     let mut state = world("wolf");
@@ -109,4 +109,72 @@ fn an_enemy_using_a_learned_skill_adds_nothing() {
     state.codex.record(codex_table::SKILLS, "guard");
     enemy_casts(&mut state, Ability::Guard);
     assert!(seen_events(&state).is_empty());
+}
+
+#[test]
+fn a_seen_skill_shows_only_a_vague_hint_and_never_its_conditions() {
+    let mut state = fresh();
+    enemy_casts(&mut state, Ability::Fireball);
+    let defs = catalog_view(&state);
+    let json = serde_json::to_string(&defs).unwrap();
+    assert!(defs[0].hint.is_some() && !defs[0].learned);
+    for leaked in [
+        "survived_skill",
+        "near_death",
+        "defeat_user",
+        "stat_at_least",
+        "times",
+        "hp_percent",
+    ] {
+        assert!(!json.contains(leaked), "{leaked} 가 새었다");
+    }
+}
+
+#[test]
+fn defeating_the_user_of_a_skill_teaches_it_in_the_same_battle() {
+    let mut state = fresh();
+    enemy_casts(&mut state, Ability::Guard);
+    let kinds: Vec<_> = state
+        .events
+        .since(EventSeq(0))
+        .into_iter()
+        .filter_map(|event| match event.body {
+            EventBody::SkillSeen { skill, .. } => Some(("seen", skill.0)),
+            EventBody::SkillLearned { skill } => Some(("learned", skill.0)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        vec![
+            ("seen", "guard".to_owned()),
+            ("learned", "guard".to_owned())
+        ]
+    );
+    assert_eq!(state.character.mastery_of(&SkillId::new("guard")), Some(1));
+    let defs = catalog_view(&state);
+    let guard = defs.iter().find(|def| def.id.0 == "guard").unwrap();
+    assert!(guard.learned && guard.hint.is_none());
+    // 익힌 스킬은 로드아웃에 들어가 쓸 수 있다.
+    assert!(
+        loadout(&state)
+            .grants
+            .iter()
+            .any(|grant| grant.ability == Ability::Guard)
+    );
+}
+
+#[test]
+fn surviving_the_skill_three_times_teaches_it_across_battles() {
+    let mut state = fresh();
+    state.character.hp = state.character.stats.max_hp;
+    for round in 0..3 {
+        state.encounter = world("wolf").encounter;
+        enemy_casts(&mut state, Ability::Fireball);
+        let learned = state
+            .character
+            .mastery_of(&SkillId::new("fireball"))
+            .is_some();
+        assert_eq!(learned, round == 2, "라운드 {round}");
+    }
 }

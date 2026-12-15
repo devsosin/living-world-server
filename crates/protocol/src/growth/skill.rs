@@ -45,6 +45,9 @@ pub struct SkillDef {
     /// 아이콘 해시 12자리. 없으면 생략 (클라이언트는 일반 아이콘).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// 모호한 습득 힌트 (D-074·D-080). 본 적만 있는 스킬(`learned: false`)에만 실린다. 조건은 보내지 않는다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
     /// 익혔는가 (사용 가능). `false` 면 도감에서 본 적만 있는 스킬이라 쓸 수 없다 (D-068). 생략하면 익힘(옛 서버 호환).
     #[serde(default = "learned_default")]
     pub learned: bool,

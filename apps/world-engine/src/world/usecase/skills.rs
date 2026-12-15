@@ -13,9 +13,10 @@ use living_world_protocol::{
 use living_world_rules::battle::{
     Ability, AbilityGrant, BattleOutcome, Combatant, Side, SkillLoadout,
 };
+use living_world_rules::movement::resting_point;
 use living_world_rules::skill::{
-    SkillEvent, apply_event, check_requirements, mastery_fill, proficiency_progress,
-    record_weapon_hits, train_skill,
+    LearnContext, SkillEvent, apply_event, check_requirements, learn_met, mastery_fill,
+    proficiency_progress, record_weapon_hits, train_skill,
 };
 
 use super::effective;
@@ -77,6 +78,63 @@ impl Changes {
         }
     }
 
+    /// 본 적만 있는 스킬의 익힘 조건을 판정한다 (D-074·D-080). 조건 하나라도 채우면 숙련 1 로 익히고 `skill_learned` 를 남긴다.
+    /// 이번 전투에서 처음 본 스킬(`skill_seen` 이 이 묶음에 있다)도 같은 전투에서 판정한다.
+    fn learn_seen(&mut self, state: &mut WorldState, report: &BattleReport, player: &Combatant) {
+        let seen_now: Vec<SkillId> = self
+            .events
+            .iter()
+            .filter_map(|(_, body)| match body {
+                EventBody::SkillSeen { skill, .. } => Some(skill.clone()),
+                _ => None,
+            })
+            .collect();
+        let candidates: Vec<Skill> = state
+            .catalog
+            .skills
+            .iter()
+            .filter(|def| def.learn.is_some() && state.character.mastery_of(&def.id).is_none())
+            .filter(|def| {
+                seen_now.contains(&def.id) || state.codex.contains(codex_table::SKILLS, &def.id.0)
+            })
+            .cloned()
+            .collect();
+        if candidates.is_empty() {
+            return;
+        }
+        let region = resting_point(&state.map, &state.character.position)
+            .and_then(|point| state.map.region_at(point))
+            .map(|region| region.id.clone());
+        let stats = effective::stats(state);
+        let outcome = &report.state.outcome;
+        for def in candidates {
+            let users: Vec<&Combatant> = report
+                .state
+                .units
+                .iter()
+                .filter(|unit| unit.side == Side::Hostile)
+                .filter(|unit| enemy_uses(unit, &def.id) > 0)
+                .collect();
+            let context = LearnContext {
+                enemy_uses: users.iter().map(|unit| enemy_uses(unit, &def.id)).sum(),
+                survived: player.hp > 0 && !matches!(outcome, Some(BattleOutcome::Defeat(_))),
+                won: matches!(outcome, Some(BattleOutcome::Victory(_))),
+                user_defeated: users.iter().any(|unit| unit.hp == 0),
+                lowest_hp_percent: lowest_hp_percent(player),
+                region: region.as_ref(),
+                stats,
+            };
+            if learn_met(&mut state.character, &def, &context)
+                && state.character.discover_skill(def.id.clone())
+            {
+                self.events.push((
+                    skill_text::learned(&def.id),
+                    EventBody::SkillLearned { skill: def.id },
+                ));
+            }
+        }
+    }
+
     fn train(&mut self, state: &mut WorldState, skill: &str, times: u32) {
         if times == 0 {
             return;
@@ -131,6 +189,22 @@ pub(super) fn train(state: &mut WorldState, skill: &str, times: u32) {
     let mut changes = Changes::default();
     changes.train(state, skill, times);
     changes.commit(state);
+}
+
+/// 그 유닛이 이번 전투에서 `skill` 을 쓴 횟수 (카탈로그 스킬이 아니면 0).
+fn enemy_uses(unit: &Combatant, skill: &SkillId) -> u32 {
+    Ability::ALL
+        .into_iter()
+        .find(|ability| ability.id() == skill.0)
+        .map_or(0, |ability| unit.counters.used(ability))
+}
+
+/// 전투 중 가장 낮았던 HP 비율(퍼센트, 버림).
+fn lowest_hp_percent(player: &Combatant) -> u32 {
+    if player.stats.max_hp == 0 {
+        return 100;
+    }
+    u32::try_from(u64::from(player.lowest_hp) * 100 / u64::from(player.stats.max_hp)).unwrap_or(100)
 }
 
 /// 이 전투에서 플레이어가 쓸 스킬: 발견한 전투 스킬만, 숙련 단계와 스탯 요건 판정을 담는다 (D-035·D-039).
@@ -209,6 +283,7 @@ pub(super) fn after_battle(state: &mut WorldState, report: &BattleReport) {
             .any(|unit| unit.side == Side::Allied && !unit.is_player_character),
     };
     changes.discover(state, event);
+    changes.learn_seen(state, report, player);
     changes.commit(state);
 }
 
@@ -227,14 +302,6 @@ fn equipped_weapon(state: &WorldState) -> Option<WeaponType> {
         .iter()
         .find(|item| &item.id == id)
         .and_then(|item| item.weapon_type)
-}
-
-/// 전투 중 가장 낮았던 HP 비율(퍼센트, 버림).
-fn lowest_hp_percent(player: &Combatant) -> u32 {
-    if player.stats.max_hp == 0 {
-        return 100;
-    }
-    u32::try_from(u64::from(player.lowest_hp) * 100 / u64::from(player.stats.max_hp)).unwrap_or(100)
 }
 
 /// 스냅샷 `character.skill_progress`: 발견한 스킬의 숙련 단계와 모호한 `fill` (카운터·임계는 보내지 않는다).
@@ -301,6 +368,7 @@ pub(super) fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
             .collect(),
         mastery_effects: def.mastery_effects.iter().take(reached).cloned().collect(),
         learned: true,
+        hint: None,
         ..seen_skill_def(def)
     }
 }
@@ -318,6 +386,7 @@ pub(super) fn seen_skill_def(def: &Skill) -> SkillDef {
         requirements: Default::default(),
         mastery_effects: Vec::new(),
         icon: def.icon.clone(),
+        hint: def.learn.as_ref().map(|learn| learn.hint.clone()),
         learned: false,
     }
 }

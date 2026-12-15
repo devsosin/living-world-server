@@ -47,6 +47,18 @@ pub(super) fn seen(skill: &SkillId) -> String {
     .to_owned()
 }
 
+/// 본 적만 있던 스킬을 익혔을 때의 문장 (조건을 말하지 않는다).
+pub(super) fn learned(skill: &SkillId) -> String {
+    let name = match skill.0.as_str() {
+        "guard" => "방어",
+        "power_strike" => "강타",
+        "fireball" => "화염구",
+        "aimed_shot" => "조준 사격",
+        _ => return "문득 그 기술의 이치가 몸에 와닿았다.".to_owned(),
+    };
+    format!("그 기술의 이치가 문득 몸에 와닿았다. {name}을(를) 익혔다.")
+}
+
 /// 스킬 설명 (발견 뒤에만 스냅샷에 실린다).
 pub(super) fn description(skill: &SkillId) -> String {
     match skill.0.as_str() {

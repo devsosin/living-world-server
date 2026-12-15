@@ -27,6 +27,7 @@
       "id": "fireball", "name": "화염구", "kind": "active",
       "description": "손끝의 마력을 불덩이로 쏘아 내는 기술.",
       "icon": "9ea8a352c27f",
+      "hint": "불꽃이 몸을 스치는 것을 거듭 겪거나, 마력이 몸에 찰 때 이해가 온다.",
       "learned": false
     }
   ]
