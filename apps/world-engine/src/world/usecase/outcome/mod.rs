@@ -3,6 +3,7 @@
 
 mod defeat;
 mod monsters;
+mod morale;
 mod reward;
 mod roster;
 mod tamed;
@@ -31,6 +32,7 @@ pub(super) fn apply(state: &mut WorldState, report: &BattleReport) {
     }
     // 포획 몬스터 경험치·레벨·유대감 (승리 정산 직후, 전투 ID 당 한 번).
     monsters::settle(state, report, player_xp);
+    morale::settle(state, report, player_xp.is_some());
     tamed::settle(state, report);
     // 전투에서 쌓은 사용·적중이 스킬 숙련·무기 숙련·새 스킬 발견이 된다 (한 번의 상태 변경).
     skills::after_battle(state, report);

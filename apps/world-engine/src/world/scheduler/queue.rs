@@ -25,6 +25,8 @@ pub enum JobKind {
     ModeSwitch,
     /// 휴식 완료 (SRV-61): HP·MP 가 가득 차는 시각에 휴식을 끝낸다. 이동·전투로 끊기면 취소한다.
     RestEnd,
+    /// 부대 일일 정산 (SRV-80, D-033): 게임 자정마다 급여·식량을 치르고 사기를 바꾼다. 처리하면서 스스로 다음 자정을 예약한다.
+    UpkeepTick,
 }
 
 impl JobKind {
@@ -39,6 +41,7 @@ impl JobKind {
             JobKind::WarStage => "war_stage",
             JobKind::ModeSwitch => "mode_switch",
             JobKind::RestEnd => "rest_end",
+            JobKind::UpkeepTick => "upkeep_tick",
         }
     }
 
@@ -53,6 +56,7 @@ impl JobKind {
             "war_stage" => Some(JobKind::WarStage),
             "mode_switch" => Some(JobKind::ModeSwitch),
             "rest_end" => Some(JobKind::RestEnd),
+            "upkeep_tick" => Some(JobKind::UpkeepTick),
             _ => None,
         }
     }
