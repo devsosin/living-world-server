@@ -33,6 +33,8 @@ pub(super) fn wolf() -> MonsterSpecies {
         growth: None,
         pack: None,
         speed_percent: None,
+        skills: Vec::new(),
+        leader_skills: Vec::new(),
     }
 }
 

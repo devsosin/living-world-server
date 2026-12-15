@@ -34,7 +34,7 @@ fn seen_events(state: &WorldState) -> Vec<String> {
         .collect()
 }
 
-/// 전투를 돌린 뒤 적이 `ability` 를 쓴 것으로 기록을 고쳐 정산한다 (지금 적은 카탈로그 스킬을 스스로 쓰지 않는다).
+/// 전투를 돌린 뒤 적이 `ability` 를 쓴 것으로 기록을 고쳐 정산한다 (종 데이터가 주지 않은 스킬도 시험할 수 있다. 실제 사용은 `enemy_skills` 시험).
 fn enemy_casts(state: &mut WorldState, ability: Ability) {
     let mut report = fight(state, &[]);
     for unit in report

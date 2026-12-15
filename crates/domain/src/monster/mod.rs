@@ -39,6 +39,12 @@ pub struct MonsterSpecies {
     /// 전투 이동 속도 (기준 100 의 %, D-056). 없으면 100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed_percent: Option<u32>,
+    /// 이 종의 적이 쓰는 카탈로그 스킬 ID (D-081). 비어 있으면 일반 공격만 한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<String>,
+    /// 우두머리 개체(D-054)가 `skills` 에 더해 쓰는 스킬.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leader_skills: Vec<String>,
 }
 
 impl MonsterSpecies {

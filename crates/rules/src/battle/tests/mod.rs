@@ -1,5 +1,6 @@
 mod autopilot;
 mod core;
+mod enemy_skills;
 mod fixtures;
 mod flee;
 mod flee_balance;

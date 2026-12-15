@@ -33,6 +33,9 @@ struct Species {
     pack: PackRange,
     /// 종 이동 속도 % (시드 값, D-056).
     speed: u32,
+    /// 종이 쓰는 카탈로그 스킬과 우두머리가 더하는 스킬 (D-081). 환경 변수 `NO_ENEMY_SKILLS` 가 있으면 쓰지 않는다 (이전 표와 비교).
+    skills: Vec<Ability>,
+    leader_skills: Vec<Ability>,
 }
 
 /// 시드 속도. 환경 변수 `FLAT_SPEED` 가 있으면 모두 100 (D-056 이전과 같은 비교 기준).
@@ -82,12 +85,18 @@ fn boar() -> Stats {
 
 /// 속도를 모두 기준(100)으로 두고 싸운다 (속도 도입 전과 같은 조건의 표용).
 fn fight(player_level: u32, tamed: u64, foes: &[Stats]) -> Row {
-    fight_at(player_level, tamed, foes, [100, 100])
+    fight_at(player_level, tamed, foes, [100, 100], &[])
 }
 
 /// 플레이어 레벨 `player_level` + 같은 레벨 포획 늑대 `tamed` 마리가 `foes` (능력치) 와 싸운다.
 /// `speeds` 는 [적, 포획 늑대] 의 이동 속도 %.
-fn fight_at(player_level: u32, tamed: u64, foes: &[Stats], speeds: [u32; 2]) -> Row {
+fn fight_at(
+    player_level: u32,
+    tamed: u64,
+    foes: &[Stats],
+    speeds: [u32; 2],
+    foe_skills: &[Vec<Ability>],
+) -> Row {
     let mut row = Row::default();
     for seed in 0..BATTLES {
         let mut parts = vec![participant(
@@ -106,6 +115,11 @@ fn fight_at(player_level: u32, tamed: u64, foes: &[Stats], speeds: [u32; 2]) -> 
         setup.unit_speeds = (0..tamed)
             .map(|i| (EntityId(10 + i), speeds[1]))
             .chain((0..foes.len() as u64).map(|i| (EntityId(100 + i), speeds[0])))
+            .collect();
+        setup.unit_skills = foe_skills
+            .iter()
+            .enumerate()
+            .map(|(i, skills)| (EntityId(100 + i as u64), skills.clone()))
             .collect();
         let (state, ticks) = run(setup);
         row.ticks += u64::from(state.tick);
@@ -309,6 +323,18 @@ fn tier_row(
     if leader {
         foes[0] = leader_stats(foe);
     }
+    let foe_skills: Vec<Vec<Ability>> = (0..count)
+        .map(|i| {
+            if var_os("NO_ENEMY_SKILLS").is_some() {
+                return Vec::new();
+            }
+            let mut list = species.skills.clone();
+            if leader && i == 0 {
+                list.extend(species.leader_skills.iter().copied());
+            }
+            list
+        })
+        .collect();
     let xp: u32 = (0..count)
         .map(|i| scaled_reward(species.xp, tier, leader && i == 0))
         .sum();
@@ -317,6 +343,7 @@ fn tier_row(
         tamed,
         &foes,
         [seeded_speed(species.speed), seeded_speed(120)],
+        &foe_skills,
     );
     let n = BATTLES as f64;
     println!(
@@ -354,6 +381,8 @@ fn print_tier_table() {
             cap: 12,
         },
         speed: 120,
+        skills: vec![],
+        leader_skills: vec![],
     };
     let orcs = || Species {
         stats: orc,
@@ -365,6 +394,8 @@ fn print_tier_table() {
             cap: 8,
         },
         speed: 90,
+        skills: vec![Ability::Guard],
+        leader_skills: vec![Ability::PowerStrike],
     };
     let tiers = [
         DepthTier::Edge,
@@ -380,6 +411,9 @@ fn print_tier_table() {
     }
     for tier in tiers {
         tier_row("Lv9+포획8 늑대 위험2", 9, 8, 2, wolves(), tier);
+    }
+    for tier in tiers {
+        tier_row("Lv5 혼자 오크 위험2", 5, 0, 2, orcs(), tier);
     }
     for tier in tiers {
         tier_row("Lv5+포획8 오크 위험4", 5, 8, 4, orcs(), tier);
