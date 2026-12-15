@@ -35,6 +35,18 @@ pub(super) fn discovered(skill: &SkillId) -> String {
     .to_owned()
 }
 
+/// 적이 쓴 스킬을 목격했을 때의 문장 (익힌 것이 아니다, D-068).
+pub(super) fn seen(skill: &SkillId) -> String {
+    match skill.0.as_str() {
+        "guard" => "적이 몸을 굳히고 공격을 받아내는 것을 보았다. 방어라는 기술이다.",
+        "power_strike" => "적이 온 힘을 실어 내리치는 것을 보았다. 강타라는 기술이다.",
+        "fireball" => "적이 손끝에서 불덩이를 쏘아 내는 것을 보았다. 화염구라는 기술이다.",
+        "aimed_shot" => "적이 멀리서 겨누어 쏘는 것을 보았다. 조준 사격이라는 기술이다.",
+        _ => "처음 보는 기술을 보았다.",
+    }
+    .to_owned()
+}
+
 /// 스킬 설명 (발견 뒤에만 스냅샷에 실린다).
 pub(super) fn description(skill: &SkillId) -> String {
     match skill.0.as_str() {

@@ -1,12 +1,14 @@
 //! 스킬 서비스 (design/21): 발견 평가·숙련·무기 숙련을 한 곳에 모은다. 서버가 확정한 사건만 읽고
 //! (클라이언트·AI 는 발견을 일으킬 수 없다), 같은 입력이면 같은 결과다. 발견 조건은 어떤 이벤트·응답에도 싣지 않는다.
 
-use living_world_domain::character::{Character, Skill, SkillKind as DomainKind, StatKind};
+use living_world_domain::character::{
+    Character, Skill, SkillKind as DomainKind, StatKind, codex_table,
+};
 use living_world_domain::ids::SkillId;
 use living_world_domain::item::WeaponType;
 use living_world_protocol::{
-    EventBody, MasteryFill, SkillDef, SkillKind, SkillProgress, StatKey, StateVersion,
-    WeaponProficiency,
+    EventBody, MasteryFill, SkillDef, SkillKind, SkillProgress, SkillSeenSource, StatKey,
+    StateVersion, WeaponProficiency,
 };
 use living_world_rules::battle::{
     Ability, AbilityGrant, BattleOutcome, Combatant, Side, SkillLoadout,
@@ -36,6 +38,41 @@ impl Changes {
             self.events.push((
                 skill_text::discovered(&skill),
                 EventBody::SkillDiscovered { skill },
+            ));
+        }
+    }
+
+    /// 적이 쓴 스킬을 도감에 한 번만 올린다 (D-068). 익힌 것도, 이미 본 것도 아니고 정의가 있는 스킬만이다.
+    fn see_enemy_skills(&mut self, state: &WorldState, report: &BattleReport) {
+        let mut seen: Vec<SkillId> = Vec::new();
+        for unit in report
+            .state
+            .units
+            .iter()
+            .filter(|u| u.side == Side::Hostile)
+        {
+            for ability in Ability::ALL
+                .into_iter()
+                .filter(|ability| unit.counters.used(*ability) > 0)
+            {
+                let id = SkillId::new(ability.id());
+                let defined = state.catalog.skills.iter().any(|def| def.id == id);
+                if defined
+                    && !state.codex.contains(codex_table::SKILLS, &id.0)
+                    && !seen.contains(&id)
+                {
+                    seen.push(id);
+                }
+            }
+        }
+        seen.sort();
+        for skill in seen {
+            self.events.push((
+                skill_text::seen(&skill),
+                EventBody::SkillSeen {
+                    skill,
+                    source: SkillSeenSource::Enemy,
+                },
             ));
         }
     }
@@ -128,16 +165,18 @@ pub(super) fn loadout(state: &WorldState) -> SkillLoadout {
 /// 전투 결과를 스킬·무기 숙련에 반영한다 (`battle_ended` 뒤, 한 번의 상태 변경):
 /// 포획 시도 → 쓴 스킬의 숙련 → 무기 숙련 → 전투 사건으로 새로 발견되는 스킬.
 pub(super) fn after_battle(state: &mut WorldState, report: &BattleReport) {
+    let mut changes = Changes::default();
+    changes.see_enemy_skills(state, report);
     let Some(player) = report
         .state
         .units
         .iter()
         .find(|unit| unit.is_player_character)
     else {
+        changes.commit(state);
         return;
     };
     let counters = player.counters;
-    let mut changes = Changes::default();
 
     if counters.tame_attempts > 0 {
         changes.discover(state, SkillEvent::CaptureAttempted);
@@ -224,9 +263,10 @@ pub(super) fn proficiency_view(character: &Character) -> Vec<WeaponProficiency> 
         .collect()
 }
 
-/// 스냅샷 `catalog.skills`: **발견한 스킬만**. 요건은 발견 뒤 공개하고, 효과 문장은 도달한 단계까지만 쓴다.
+/// 스냅샷 `catalog.skills`: **발견한 스킬만** (D-035). 익힌 스킬(`learned`)은 요건과 도달한 단계까지의 효과를 싣고,
+/// 본 적만 있는 스킬(D-068)은 이름·아이콘·설명만 싣는다. 익힌 것이 먼저(익힌 순), 본 것은 ID 순이다.
 pub(super) fn catalog_view(state: &WorldState) -> Vec<SkillDef> {
-    state
+    let learned = state
         .character
         .skill_progress
         .iter()
@@ -237,12 +277,36 @@ pub(super) fn catalog_view(state: &WorldState) -> Vec<SkillDef> {
                 .iter()
                 .find(|def| def.id == progress.skill)?;
             Some(skill_def(def, progress.mastery()))
-        })
-        .collect()
+        });
+    let seen = state
+        .catalog
+        .skills
+        .iter()
+        .filter(|def| state.character.mastery_of(&def.id).is_none())
+        .filter(|def| state.codex.contains(codex_table::SKILLS, &def.id.0))
+        .map(seen_skill_def);
+    let mut seen: Vec<SkillDef> = seen.collect();
+    seen.sort_by(|a, b| a.id.cmp(&b.id));
+    learned.chain(seen).collect()
 }
 
+/// 익힌 스킬의 정의 (요건·도달한 단계까지의 효과 포함).
 pub(super) fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
     let reached = usize::try_from(mastery).unwrap_or(usize::MAX);
+    SkillDef {
+        requirements: def
+            .requirements
+            .iter()
+            .map(|requirement| (stat_key(requirement.stat), requirement.min))
+            .collect(),
+        mastery_effects: def.mastery_effects.iter().take(reached).cloned().collect(),
+        learned: true,
+        ..seen_skill_def(def)
+    }
+}
+
+/// 본 적만 있는 스킬의 정의: 이름·분류·설명·아이콘뿐이고 쓸 수 없다 (`learned: false`).
+pub(super) fn seen_skill_def(def: &Skill) -> SkillDef {
     SkillDef {
         id: def.id.clone(),
         name: def.name.clone(),
@@ -251,13 +315,10 @@ pub(super) fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
             DomainKind::Passive => skill_text::passive_kind(&def.id),
         },
         description: skill_text::description(&def.id),
-        requirements: def
-            .requirements
-            .iter()
-            .map(|requirement| (stat_key(requirement.stat), requirement.min))
-            .collect(),
-        mastery_effects: def.mastery_effects.iter().take(reached).cloned().collect(),
+        requirements: Default::default(),
+        mastery_effects: Vec::new(),
         icon: def.icon.clone(),
+        learned: false,
     }
 }
 
