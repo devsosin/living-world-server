@@ -21,7 +21,7 @@ use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::scheduler::{JobKind, JobQueue};
 use crate::world::types::WorldState;
-use crate::world::usecase::backfill_codex;
+use crate::world::usecase::{backfill_codex, next_midnight};
 
 /// 정적 월드 한 벌에서 새 월드 상태를 만든다 (복제·변형한 월드도 같은 길로 시작한다).
 /// 조우는 상태로만 남는다 (`WorldState::engage` 를 켜야 전투로 이어진다).
@@ -34,6 +34,8 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         GameTime(world.start_time.0 + TICK_SECONDS),
         JobKind::FactionTick,
     );
+    // 부대 정산은 첫 게임 자정에 처음 돈다 (D-033).
+    jobs.schedule(next_midnight(world.start_time), JobKind::UpkeepTick);
     let mut state = WorldState {
         map: world.map,
         character: world.character,

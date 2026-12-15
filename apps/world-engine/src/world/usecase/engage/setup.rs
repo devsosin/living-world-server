@@ -6,8 +6,9 @@ use living_world_domain::item::WeaponType;
 use living_world_domain::map::{BattleTerrain, MapPoint};
 use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE};
 use living_world_domain::stats::Stats;
-use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
+use living_world_domain::unit::{Tactic, Unit, UnitKind};
 use living_world_protocol::Encounter;
+use living_world_rules::army::{battle_ready, morale_stats};
 use living_world_rules::battle::{
     Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitLook,
 };
@@ -64,17 +65,18 @@ pub(in crate::world::usecase) fn rebuild(state: &WorldState) -> Option<BattleSet
 /// 플레이어 쪽 출전자(플레이어 + 출전 가능하고 HP 가 남은 부대 유닛)의 능력치. 조우 마릿수 계산이 쓴다.
 pub(in crate::world::usecase) fn side_stats(state: &WorldState) -> Vec<Stats> {
     let mut stats = vec![effective::stats(state)];
-    stats.extend(ready_units(state).map(|unit| unit.stats));
+    stats.extend(ready_units(state).map(fighter_stats));
     stats
 }
 
-/// 출전하는 부대 유닛: 준비 상태이고 HP 가 남았다.
+/// 출전하는 부대 유닛: 준비 상태이고 HP 가 남았고 사기가 20 이상이다 (design/24).
 fn ready_units(state: &WorldState) -> impl Iterator<Item = &Unit> {
-    state
-        .army
-        .units()
-        .iter()
-        .filter(|unit| unit.status == UnitStatus::Ready && unit.hp > 0)
+    state.army.units().iter().filter(|unit| battle_ready(unit))
+}
+
+/// 사기 효과를 반영한 전투 능력치 (70 미만이면 공격·방어·명중이 줄어든다).
+fn fighter_stats(unit: &Unit) -> Stats {
+    morale_stats(unit.stats, unit.upkeep.morale_or_default())
 }
 
 fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup> {
@@ -133,7 +135,7 @@ fn add_growth(state: &WorldState, setup: &mut BattleSetup) {
         .army
         .units()
         .iter()
-        .filter(|unit| unit.status == UnitStatus::Ready && unit.hp > 0)
+        .filter(|unit| battle_ready(unit))
         .filter(|unit| matches!(unit.kind, UnitKind::CapturedMonster { .. }))
     {
         setup
@@ -195,7 +197,7 @@ fn ally(unit: &Unit, state: &WorldState) -> BattleParticipant {
         id: unit.id,
         side: Side::Allied,
         is_player_character: false,
-        stats: unit.stats,
+        stats: fighter_stats(unit),
         hp: unit.hp,
         mp: unit.stats.max_mp,
         tactic: state.tactic,

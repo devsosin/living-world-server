@@ -97,7 +97,7 @@ async fn feeding_costs_one_food_and_adds_three_bond() {
 
 #[tokio::test]
 async fn a_unit_is_fed_once_per_game_day_and_again_the_next_day() {
-    let world = world(5).await;
+    let world = world(20).await;
     feed(&world, "1", 1, "a").await.unwrap();
     let (code, text) = message(feed(&world, "1", 2, "b").await.unwrap_err());
     assert_eq!(code, ErrorCode::InvalidAction);
@@ -107,7 +107,8 @@ async fn a_unit_is_fed_once_per_game_day_and_again_the_next_day() {
     let version = world.version().await.0;
     feed(&world, "1", version, "c").await.unwrap();
     let food = world.store.run(|s| s.character.food).await.unwrap();
-    assert_eq!(food, 3);
+    // 20 − 급식 1 − 자정 정산(포획 2+2, 용병 1) 5 − 급식 1.
+    assert_eq!(food, 13);
 }
 
 #[tokio::test]
