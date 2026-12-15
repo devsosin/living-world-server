@@ -4,9 +4,11 @@ use std::collections::BTreeMap;
 
 use living_world_domain::world::{CatalogRows, catalog_tables};
 use sqlx::types::Json;
-use sqlx::{AssertSqlSafe, PgPool, Row, query};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool, Row, query};
 
-use crate::catalog::{ApplyReport, CatalogChange, ChangeOp, StoredRow, content_hash, plan};
+use crate::catalog::{
+    ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow, content_hash, plan,
+};
 use crate::error::StorageError;
 
 /// 동시에 뜬 엔진 둘이 같은 적용을 겹쳐 하지 않게 하는 advisory lock 키 (`catalog` 의 ASCII).
@@ -28,25 +30,7 @@ pub(super) async fn apply(
         .await?
         .try_get("catalog_version")?;
 
-    let mut stored: BTreeMap<String, Vec<StoredRow>> = BTreeMap::new();
-    for table in tables {
-        // 표 이름은 domain 의 고정 상수 목록에서만 온다.
-        let sql = format!(
-            "SELECT id, data, version, retired_at IS NOT NULL AS retired FROM catalog.{} ORDER BY id",
-            table.name
-        );
-        let rows = query(AssertSqlSafe(sql)).fetch_all(&mut *tx).await?;
-        let mut list = Vec::with_capacity(rows.len());
-        for row in rows {
-            list.push(StoredRow {
-                id: row.try_get("id")?,
-                data: row.try_get::<Json<serde_json::Value>, _>("data")?.0,
-                version: row.try_get("version")?,
-                retired: row.try_get("retired")?,
-            });
-        }
-        stored.insert(table.name.to_owned(), list);
-    }
+    let stored = read_tables(&mut tx).await?;
 
     let hash = content_hash(tables, seed);
     let changes = plan(tables, seed, &stored);
@@ -80,7 +64,7 @@ pub(super) async fn apply(
 }
 
 async fn write_change(
-    tx: &mut sqlx::PgConnection,
+    tx: &mut PgConnection,
     change: &CatalogChange,
     version: i32,
     source_commit: Option<&str>,
@@ -118,4 +102,41 @@ async fn write_change(
     .execute(&mut *tx)
     .await?;
     Ok(())
+}
+
+pub(super) async fn load(pool: &PgPool) -> Result<CatalogSnapshot, StorageError> {
+    let mut conn = pool.acquire().await?;
+    let meta = query("SELECT catalog_version, content_hash FROM catalog.meta")
+        .fetch_one(&mut *conn)
+        .await?;
+    Ok(CatalogSnapshot {
+        catalog_version: meta.try_get("catalog_version")?,
+        content_hash: meta.try_get("content_hash")?,
+        tables: read_tables(&mut conn).await?,
+    })
+}
+
+async fn read_tables(
+    conn: &mut PgConnection,
+) -> Result<BTreeMap<String, Vec<StoredRow>>, StorageError> {
+    let mut stored = BTreeMap::new();
+    for table in catalog_tables() {
+        // 표 이름은 domain 의 고정 상수 목록에서만 온다.
+        let sql = format!(
+            "SELECT id, data, version, retired_at IS NOT NULL AS retired FROM catalog.{} ORDER BY id",
+            table.name
+        );
+        let rows = query(AssertSqlSafe(sql)).fetch_all(&mut *conn).await?;
+        let mut list = Vec::with_capacity(rows.len());
+        for row in rows {
+            list.push(StoredRow {
+                id: row.try_get("id")?,
+                data: row.try_get::<Json<serde_json::Value>, _>("data")?.0,
+                version: row.try_get("version")?,
+                retired: row.try_get("retired")?,
+            });
+        }
+        stored.insert(table.name.to_owned(), list);
+    }
+    Ok(stored)
 }

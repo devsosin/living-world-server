@@ -13,7 +13,7 @@ mod validate;
 
 pub use catalog::{
     CatalogRow, CatalogRows, CatalogTable, canonical_seed, canonical_value, catalog_tables,
-    parse_seed, seed_rows, static_world_from_seed,
+    parse_seed, seed_rows, static_world_from_rows, static_world_from_seed,
 };
 pub use dungeon::{
     BRANCH_COUNT, DEFAULT_COOLDOWN_SECONDS, Dungeon, DungeonLoot, DungeonRewards, HiddenLocation,

@@ -172,3 +172,11 @@ fn bad(table: &CatalogTable, reason: &str) -> WorldError {
 pub fn static_world_from_seed() -> Result<StaticWorld, WorldError> {
     StaticWorld::from_catalog_rows(STATIC_WORLD_JSON, &seed_rows()?)
 }
+
+/// 카탈로그 행(DB 에서 읽은 것)과 내장 나머지 JSON 으로 만든 월드.
+///
+/// # Errors
+/// 행이 깨졌거나 나머지 데이터와 맞지 않을 때.
+pub fn static_world_from_rows(rows: &CatalogRows) -> Result<StaticWorld, WorldError> {
+    StaticWorld::from_catalog_rows(STATIC_WORLD_JSON, rows)
+}

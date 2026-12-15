@@ -120,3 +120,41 @@ fn content_hash_depends_on_content_only() {
     other.get_mut("items").unwrap()[0].data["value"] = json!(1234);
     assert_ne!(hash, content_hash(catalog_tables(), &other));
 }
+
+fn snapshot_with_retired(table: &str) -> CatalogSnapshot {
+    let live = StoredRow {
+        id: "a".into(),
+        data: json!({"id": "a"}),
+        version: 1,
+        retired: false,
+    };
+    let old = StoredRow {
+        id: "b".into(),
+        data: json!({"id": "b"}),
+        version: 2,
+        retired: true,
+    };
+    CatalogSnapshot {
+        catalog_version: 3,
+        content_hash: String::new(),
+        tables: [(table.to_owned(), vec![old, live])].into(),
+    }
+}
+
+#[test]
+fn retired_definitions_stay_for_saved_references_but_not_shops_or_dungeons() {
+    for table in ["species", "items", "skills"] {
+        let ids: Vec<String> = snapshot_with_retired(table).world_rows()[table]
+            .iter()
+            .map(|row| row.id.clone())
+            .collect();
+        assert_eq!(ids, ["a", "b"], "{table}");
+    }
+    for table in ["shops", "dungeons", "drop_tables"] {
+        let ids: Vec<String> = snapshot_with_retired(table).world_rows()[table]
+            .iter()
+            .map(|row| row.id.clone())
+            .collect();
+        assert_eq!(ids, ["a"], "{table}");
+    }
+}

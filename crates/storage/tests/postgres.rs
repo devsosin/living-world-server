@@ -1,7 +1,7 @@
 //! PostgreSQL 어댑터 통합 시험 (`#[ignore]`: `scripts/verify-db.sh` 가 일회용 DB 로 돌린다).
 //! `#[sqlx::test]` 가 시험마다 새 DB 를 만들고 `migrations/` 를 적용한다.
 
-use living_world_domain::world::seed_rows;
+use living_world_domain::world::{seed_rows, static_world, static_world_from_rows};
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_storage::{
     CatalogStore, DocRecord, JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError,
@@ -358,4 +358,19 @@ async fn catalog_reader_can_select_but_not_write(pool: PgPool) {
             .is_err(),
         "public 은 읽을 수 없다"
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "DB 필요: scripts/verify-db.sh"]
+async fn db_rows_build_the_same_static_world_as_the_seed(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool);
+    storage
+        .apply_catalog(&seed_rows().unwrap(), None)
+        .await
+        .unwrap();
+    let snapshot = storage.load_catalog().await.unwrap();
+    let from_db = static_world_from_rows(&snapshot.world_rows()).unwrap();
+    assert_eq!(from_db, static_world().unwrap());
+    assert_eq!(snapshot.catalog_version, 1);
+    assert_eq!(snapshot.content_hash.len(), 64);
 }

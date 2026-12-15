@@ -11,7 +11,7 @@ use living_world_protocol::{EventSeq, WorldEvent};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
-use crate::catalog::ApplyReport;
+use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::error::StorageError;
 use crate::model::PersistedWorld;
 use crate::port::{CatalogStore, WorldStorage};
@@ -98,5 +98,9 @@ impl CatalogStore for PgStorage {
         source_commit: Option<&str>,
     ) -> Result<ApplyReport, StorageError> {
         catalog::apply(&self.pool, seed, source_commit).await
+    }
+
+    async fn load_catalog(&self) -> Result<CatalogSnapshot, StorageError> {
+        catalog::load(&self.pool).await
     }
 }

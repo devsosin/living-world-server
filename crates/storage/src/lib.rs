@@ -8,7 +8,7 @@ mod model;
 mod port;
 mod postgres;
 
-pub use catalog::{ApplyReport, CatalogChange, ChangeOp, StoredRow};
+pub use catalog::{ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow};
 pub use error::StorageError;
 pub use memory::MemoryStorage;
 pub use model::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};

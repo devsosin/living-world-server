@@ -8,12 +8,14 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
-use living_world_storage::{MemoryStorage, PgStorage, WorldStorage};
+use living_world_domain::world::static_world;
+use living_world_storage::{CatalogStore, MemoryStorage, PgStorage, WorldStorage};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use world_engine::AppState;
 use world_engine::clock::ManualTime;
+use world_engine::load_catalog_world;
 
 const SCALE: f64 = 6.0;
 const SEED: u64 = 7;
@@ -212,4 +214,71 @@ async fn same_saved_world_and_same_elapsed_time_give_the_same_result() {
         get(&first.router, "/worlds/dev/events").await,
         get(&second.router, "/worlds/dev/events").await
     );
+}
+
+/// DB(여기서는 메모리 카탈로그)에서 읽은 카탈로그로 띄운 월드를 JSON 시드로 띄운 월드와 같게 보고, 재시작해도 같은 월드가 돌아온다.
+async fn catalog_world_equals_seed_world_and_survives_restart<S>(storage: Arc<S>)
+where
+    S: WorldStorage + CatalogStore + 'static,
+{
+    let from_db = load_catalog_world(&*storage, None).await.unwrap();
+    assert_eq!(from_db, static_world().unwrap());
+    let report = storage.load_catalog().await.unwrap();
+    assert_eq!(report.catalog_version, 1);
+
+    let world_storage: Arc<dyn WorldStorage> = storage.clone();
+    let start = |catalog| {
+        let world_storage = Arc::clone(&world_storage);
+        async move {
+            let time = Arc::new(ManualTime::new());
+            let app = world_engine::persisted_with(
+                catalog,
+                world_storage,
+                time.clone(),
+                SCALE,
+                Some(SEED),
+            )
+            .await
+            .unwrap();
+            Running {
+                router: world_engine::router(app.clone()),
+                app,
+                time,
+            }
+        }
+    };
+    let first = start(from_db).await;
+    let seed_world = start_fresh_seed_snapshot().await;
+    let before = get(&first.router, "/worlds/dev/snapshot").await;
+    assert_eq!(
+        before, seed_world,
+        "DB 카탈로그와 JSON 시드의 새 월드 스냅샷이 같다"
+    );
+    change_world(&first).await;
+    let changed = get(&first.router, "/worlds/dev/snapshot").await;
+    first.app.close_persistence().await;
+
+    // 재시작: 시드를 다시 적용해도 번호가 그대로(멱등)이고 같은 월드가 돌아온다.
+    let again = load_catalog_world(&*storage, None).await.unwrap();
+    assert_eq!(storage.load_catalog().await.unwrap().catalog_version, 1);
+    let second = start(again).await;
+    assert_eq!(get(&second.router, "/worlds/dev/snapshot").await, changed);
+}
+
+async fn start_fresh_seed_snapshot() -> Value {
+    let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    let world = start(&storage).await;
+    get(&world.router, "/worlds/dev/snapshot").await
+}
+
+#[tokio::test]
+async fn memory_catalog_world_equals_seed_world_and_survives_restart() {
+    catalog_world_equals_seed_world_and_survives_restart(Arc::new(MemoryStorage::new())).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn postgres_catalog_world_equals_seed_world_and_survives_restart(pool: PgPool) {
+    catalog_world_equals_seed_world_and_survives_restart(Arc::new(PgStorage::from_pool(pool)))
+        .await;
 }
