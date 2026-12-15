@@ -76,3 +76,28 @@ docker compose -f compose.dev.yml down -v               # 정리 (데이터 포�
 - `cargo test --workspace` — DB 없이 돈다(단위 시험 + `MemoryStorage` 로 한 재시작 시험). DB 시험은 `#[ignore]`.
 - `scripts/verify-db.sh` — 일회용 PostgreSQL 16 컨테이너(`verify-pg-*`)를 띄워 마이그레이션 적용 후 `--ignored` 시험을 돌리고 컨테이너를 지운다. docker 필요.
 - `scripts/verify.sh` — 전체 검증. docker 가 있으면 DB 시험까지, 없으면 "SKIPPING DB integration tests" 를 알리고 건너뛴다(요약에도 남는다).
+
+## 카탈로그 덤프·복원·차이 (SRV-123)
+
+`catalog` 스키마만 다룬다(`public` 의 월드·플레이어 상태는 덤프에 없고 복원이 건드리지 않는다). DB 에는 컨테이너 안 `psql`/`pg_dump` 로 닿는다(db 포트는 호스트에 열지 않는다). 기본 컨테이너는 8702 의 `living-world-test-db`이고(`CATALOG_DB_CONTAINER`·`CATALOG_DB_USER`·`CATALOG_DB_NAME` 로 바꿈), **소유자의 8701(`living-world-play-*`)은 스크립트가 거부한다.**
+
+| 스크립트 | 하는 일 |
+|---|---|
+| `scripts/catalog-dump.sh [--raw] [-o file]` | `catalog` 덤프. 기본(stable)은 시각을 고정값으로, 행을 정렬해 같은 내용이면 같은 파일(커밋용 `catalog/catalog.dump.sql`). `--raw` 는 실제 시각을 담은 백업용 |
+| `scripts/catalog-restore.sh [file]` | `catalog` 스키마를 통째로 지우고 덤프로 되살린다(한 트랜잭션, 실패하면 그대로). 실행 중 엔진은 시작 때 읽은 값을 계속 쓰므로 복원 뒤 refresh 로 다시 시작한다 |
+| `scripts/catalog-diff.sh [git-ref]` | 그 ref 의 시드(`git show <ref>:catalog/seed/*.json`)와 실행 중 DB 의 차이를 `<표> <id> <insert\|update\|retire>` 로 보여 준다(읽기만). 아직 develop 에 안 들어간 PR 의 시드는 이것으로 비교 |
+| `scripts/catalog-check.sh [--update]` | 일회용 PostgreSQL 에 마이그레이션과 시드를 적용해 덤프를 만들고 커밋된 덤프와 비교한다. 복원이 `public`(검사용 표 3행)을 건드리지 않고 복원 뒤 덤프가 같음도 확인한다. `--update` 는 커밋할 덤프를 다시 만든다 |
+
+- 덤프는 **시드의 파생물**이다: 시드를 고친 PR 은 `scripts/catalog-check.sh --update` 로 `catalog/catalog.dump.sql` 도 갱신하고, `scripts/verify.sh`(DB 단계)가 "시드를 적용한 새 DB 의 덤프 = 커밋된 덤프" 를 확인한다. 커밋된 덤프의 변경 기록은 "새 DB 에 시드를 처음 적용한" 것뿐이다. 실제 DB 의 변경 이력까지 백업하려면 `--raw` 를 쓴다.
+- 시드 적용만 따로 하려면 `cargo run -p catalog-apply`(`DATABASE_URL`, 선택 `WORLD_ENGINE_SOURCE_COMMIT`). 엔진이 시작 때 하는 것과 같다.
+- `play/refresh.sh`·`play-test/refresh.sh` 는 워크스페이스 파일(저장소 밖)이다. 엔진이 시작 때 시드를 적용하므로 **수정이 필요 없다**. 덤프 복원을 refresh 에 엮을지는 소유자 결정이다.
+
+### 8702 에서 refresh → 질의 → reset
+
+```sh
+play-test/refresh.sh                     # 최신 develop 으로 재빌드, DB 볼륨 유지 → 시작 때 시드 적용
+docker exec living-world-test-db psql -U world -d world -c \
+  "set role catalog_reader; select version, table_name, id, op from catalog.changes order by version desc, table_name, id limit 20"
+scripts/catalog-diff.sh origin/develop   # (선택) 다른 ref 의 시드와 비교
+play-test/reset.sh                       # down -v: 변경 기록도 지워진다. 시드·덤프는 저장소에 있으므로 괜찮다
+```

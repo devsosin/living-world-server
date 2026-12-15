@@ -1,0 +1,438 @@
+-- catalog 스키마 덤프 (stable). 생성: scripts/catalog-dump.sh — 직접 고치지 않는다.
+-- 시드(catalog/seed)에서 만들어지는 파생물이다. public 스키마는 들어 있지 않다.
+--
+-- PostgreSQL database dump
+--
+
+
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- Name: catalog; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA catalog;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: changes; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.changes (
+    version integer NOT NULL,
+    table_name text NOT NULL,
+    id text NOT NULL,
+    op text NOT NULL,
+    before jsonb,
+    after jsonb,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    source_commit text,
+    CONSTRAINT changes_op_check CHECK ((op = ANY (ARRAY['insert'::text, 'update'::text, 'retire'::text])))
+);
+
+
+--
+-- Name: classes; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.classes (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: drop_tables; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.drop_tables (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: dungeons; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.dungeons (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: items; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.items (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: meta; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.meta (
+    singleton boolean DEFAULT true NOT NULL,
+    catalog_version integer NOT NULL,
+    content_hash text NOT NULL,
+    source_commit text,
+    applied_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT meta_singleton_check CHECK (singleton)
+);
+
+
+--
+-- Name: shops; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.shops (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: skills; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.skills (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: species; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.species (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: unit_skills; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.unit_skills (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: variant_titles; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.variant_titles (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: variant_traits; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.variant_traits (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
+-- Name: changes changes_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.changes
+    ADD CONSTRAINT changes_pkey PRIMARY KEY (version, table_name, id);
+
+
+--
+-- Name: classes classes_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.classes
+    ADD CONSTRAINT classes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: drop_tables drop_tables_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.drop_tables
+    ADD CONSTRAINT drop_tables_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dungeons dungeons_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.dungeons
+    ADD CONSTRAINT dungeons_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: items items_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.items
+    ADD CONSTRAINT items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: meta meta_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.meta
+    ADD CONSTRAINT meta_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: shops shops_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.shops
+    ADD CONSTRAINT shops_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: skills skills_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.skills
+    ADD CONSTRAINT skills_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: species species_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.species
+    ADD CONSTRAINT species_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: unit_skills unit_skills_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.unit_skills
+    ADD CONSTRAINT unit_skills_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: variant_titles variant_titles_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.variant_titles
+    ADD CONSTRAINT variant_titles_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: variant_traits variant_traits_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.variant_traits
+    ADD CONSTRAINT variant_traits_pkey PRIMARY KEY (id);
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+
+
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('bog_lurker', '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "spider_silk", "weight": 5}, {"max": 2, "min": 1, "item": "boar_tusk", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "bog_lurker"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('crypt_warden', '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "bone", "weight": 5}, {"max": 2, "min": 1, "item": "spider_silk", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "crypt_warden"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('forest_boar', '{"rolls": 1, "entries": [{"item": "boar_tusk", "weight": 5}, {"item": "bone", "weight": 3}, {"item": "food_pack", "weight": 2}, {"item": "leather_armor", "weight": 1}], "nothing": 2, "species": "forest_boar"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('mine_overseer', '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "iron_ore", "weight": 5}, {"max": 2, "min": 1, "item": "bone", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "mine_overseer"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('orc_scout', '{"rolls": 2, "entries": [{"item": "orc_fang", "weight": 5}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}, {"item": "iron_sword", "weight": 1}, {"item": "oak_staff", "weight": 1}, {"item": "steel_dagger", "weight": 1}, {"item": "longbow", "weight": 1}, {"item": "chain_mail", "weight": 1}, {"item": "power_band", "weight": 1}], "nothing": 3, "species": "orc_scout"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('orc_warchief', '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 5}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "orc_warchief"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('tower_captain', '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 5}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "tower_captain"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.drop_tables (id, data, version, updated_at, retired_at) VALUES ('wolf', '{"rolls": 1, "entries": [{"item": "wolf_pelt", "weight": 6}, {"item": "bone", "weight": 3}, {"item": "health_potion", "weight": 1}], "nothing": 2, "species": "wolf"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.dungeons (id, data, version, updated_at, retired_at) VALUES ('abandoned_mine', '{"id": "abandoned_mine", "name": "폐광", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_4"], ["room_4", "room_5"], ["room_5", "room_6"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "갱도 입구에서 인기척이 나더니 길을 막아선다.", "monsters": ["wolf", "wolf"]}, {"id": "room_2", "kind": "treasure", "text": "낡은 상자가 먼지를 뒤집어쓴 채 놓여 있다."}, {"id": "room_3", "kind": "trap", "text": "바닥의 돌판 사이로 가는 줄이 팽팽하게 당겨져 있다."}, {"id": "room_4", "kind": "combat", "text": "갱도 안쪽에서 짐승 냄새가 짙어진다.", "monsters": ["wolf", "wolf"]}, {"id": "room_5", "kind": "rest", "text": "마른 바닥에 불씨가 남은 쉴 만한 모퉁이가 있다."}, {"id": "room_6", "kind": "boss", "text": "갱도 깊은 곳, 광산 감독관이(가) 기다리고 있다.", "monsters": ["mine_overseer", "wolf"]}], "entrance": "hidden_abandoned_mine", "boss_room": "room_6", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "bone", "weight": 4}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 300, "boss_item": "watcher_bow"}, "recommended_level": 2}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.dungeons (id, data, version, updated_at, retired_at) VALUES ('ancient_crypt', '{"id": "ancient_crypt", "name": "고대 지하 묘지", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_5"], ["room_4", "room_6"], ["room_5", "room_6"], ["room_6", "room_7"], ["room_7", "room_8"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "묘실로 내려서자마자 그림자가 움직인다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_2", "kind": "trap", "text": "천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."}, {"id": "room_3", "kind": "combat", "text": "갈라진 통로 너머에서 무기 소리가 들린다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_4", "kind": "treasure", "text": "부서진 벽감 안에 상자가 하나 남아 있다."}, {"id": "room_5", "kind": "rest", "text": "무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."}, {"id": "room_6", "kind": "combat", "text": "두 길이 만나는 넓은 방, 누군가 지키고 있다.", "monsters": ["orc_scout", "orc_scout", "orc_scout"]}, {"id": "room_7", "kind": "treasure", "text": "방 끝 선반에 쓸 만한 물건이 흩어져 있다."}, {"id": "room_8", "kind": "boss", "text": "묘실 가장 깊은 곳, 묘지 수호자이(가) 길을 막는다.", "monsters": ["crypt_warden", "orc_scout", "orc_scout"]}], "entrance": "hidden_ancient_crypt", "boss_room": "room_8", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "bone", "weight": 4}, {"max": 2, "min": 1, "item": "spider_silk", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 1400, "boss_item": "witch_staff"}, "recommended_level": 7}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.dungeons (id, data, version, updated_at, retired_at) VALUES ('collapsed_tower', '{"id": "collapsed_tower", "name": "무너진 망루", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_5"], ["room_4", "room_6"], ["room_5", "room_6"], ["room_6", "room_7"], ["room_7", "room_8"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "지하실로 내려서자마자 그림자가 움직인다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_2", "kind": "trap", "text": "천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."}, {"id": "room_3", "kind": "combat", "text": "갈라진 통로 너머에서 무기 소리가 들린다.", "monsters": ["wolf", "orc_scout"]}, {"id": "room_4", "kind": "treasure", "text": "부서진 벽감 안에 상자가 하나 남아 있다."}, {"id": "room_5", "kind": "rest", "text": "무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."}, {"id": "room_6", "kind": "combat", "text": "두 길이 만나는 넓은 방, 누군가 지키고 있다.", "monsters": ["orc_scout", "wolf", "orc_scout"]}, {"id": "room_7", "kind": "treasure", "text": "방 끝 선반에 쓸 만한 물건이 흩어져 있다."}, {"id": "room_8", "kind": "boss", "text": "지하실 가장 깊은 곳, 망루 사령관이(가) 길을 막는다.", "monsters": ["tower_captain", "orc_scout", "wolf"]}], "entrance": "hidden_collapsed_tower", "boss_room": "room_8", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 4}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 840, "boss_item": "bloodfang_dagger"}, "recommended_level": 5}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.dungeons (id, data, version, updated_at, retired_at) VALUES ('orc_fortress', '{"id": "orc_fortress", "name": "오크 요새 지하", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_5"], ["room_4", "room_6"], ["room_5", "room_6"], ["room_6", "room_7"], ["room_7", "room_8"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "지하 통로로 내려서자마자 그림자가 움직인다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_2", "kind": "trap", "text": "천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."}, {"id": "room_3", "kind": "combat", "text": "갈라진 통로 너머에서 무기 소리가 들린다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_4", "kind": "treasure", "text": "부서진 벽감 안에 상자가 하나 남아 있다."}, {"id": "room_5", "kind": "rest", "text": "무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."}, {"id": "room_6", "kind": "combat", "text": "두 길이 만나는 넓은 방, 누군가 지키고 있다.", "monsters": ["orc_scout", "orc_scout", "orc_scout"]}, {"id": "room_7", "kind": "treasure", "text": "방 끝 선반에 쓸 만한 물건이 흩어져 있다."}, {"id": "room_8", "kind": "boss", "text": "지하 통로 가장 깊은 곳, 오크 대족장이(가) 길을 막는다.", "monsters": ["orc_warchief", "orc_scout", "orc_scout"]}], "entrance": "hidden_orc_fortress", "boss_room": "room_8", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 4}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 2200, "boss_item": "chieftain_greatsword"}, "recommended_level": 9}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.dungeons (id, data, version, updated_at, retired_at) VALUES ('swamp_cave', '{"id": "swamp_cave", "name": "늪지 동굴", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_4"], ["room_4", "room_5"], ["room_5", "room_6"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "동굴 입구에서 인기척이 나더니 길을 막아선다.", "monsters": ["forest_boar", "forest_boar"]}, {"id": "room_2", "kind": "treasure", "text": "낡은 상자가 먼지를 뒤집어쓴 채 놓여 있다."}, {"id": "room_3", "kind": "trap", "text": "바닥의 돌판 사이로 가는 줄이 팽팽하게 당겨져 있다."}, {"id": "room_4", "kind": "combat", "text": "동굴 안쪽에서 짐승 냄새가 짙어진다.", "monsters": ["forest_boar", "forest_boar"]}, {"id": "room_5", "kind": "rest", "text": "마른 바닥에 불씨가 남은 쉴 만한 모퉁이가 있다."}, {"id": "room_6", "kind": "boss", "text": "동굴 깊은 곳, 늪지 괴물이(가) 기다리고 있다.", "monsters": ["bog_lurker", "forest_boar"]}], "entrance": "hidden_swamp_cave", "boss_room": "room_6", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "boar_tusk", "weight": 4}, {"max": 2, "min": 1, "item": "spider_silk", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 500, "boss_item": "witch_staff"}, "recommended_level": 3}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('apprentice_staff', '{"id": "apprentice_staff", "kind": "equipment", "name": "견습 지팡이", "slot": "weapon", "bonus": {"attack": 1, "max_mp": 6}, "value": 20, "rarity": "common", "weapon_type": "staff", "required_level": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('bloodfang_dagger', '{"id": "bloodfang_dagger", "kind": "equipment", "name": "혈아의 단검", "slot": "weapon", "bonus": {"attack": 7, "evasion": 4, "accuracy": 5}, "value": 260, "rarity": "rare", "weapon_type": "dagger", "required_level": 5}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('boar_tusk', '{"id": "boar_tusk", "kind": "material", "name": "멧돼지 엄니", "value": 10}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('bone', '{"id": "bone", "kind": "material", "name": "뼈", "value": 5}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('bone_charm', '{"id": "bone_charm", "kind": "equipment", "name": "뼈 부적", "slot": "accessory", "bonus": {"max_hp": 8}, "value": 40, "rarity": "common", "required_level": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('chain_mail', '{"id": "chain_mail", "kind": "equipment", "name": "사슬 갑옷", "slot": "armor", "bonus": {"max_hp": 15, "defense": 4}, "value": 200, "rarity": "uncommon", "required_level": 4}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('chieftain_greatsword', '{"id": "chieftain_greatsword", "kind": "equipment", "name": "족장의 대검", "slot": "weapon", "bonus": {"attack": 9, "max_hp": 10}, "value": 260, "rarity": "rare", "weapon_type": "sword", "required_level": 5}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('dagger', '{"id": "dagger", "kind": "equipment", "name": "단검", "slot": "weapon", "bonus": {"attack": 1, "evasion": 1, "accuracy": 2}, "value": 20, "rarity": "common", "weapon_type": "dagger", "required_level": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('focus_ring', '{"id": "focus_ring", "kind": "equipment", "name": "집중의 반지", "slot": "accessory", "bonus": {"accuracy": 3}, "value": 90, "rarity": "uncommon", "required_level": 2}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('food_pack', '{"id": "food_pack", "kind": "consumable", "name": "식량 꾸러미", "value": 25, "effect": {"food": 10}}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('healing_herb', '{"id": "healing_herb", "kind": "consumable", "name": "치유 약초", "value": 12, "effect": {"hp": 20}}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('health_potion', '{"id": "health_potion", "kind": "consumable", "name": "체력 물약", "value": 30, "effect": {"hp": 40}}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('hunting_bow', '{"id": "hunting_bow", "kind": "equipment", "name": "사냥 활", "slot": "weapon", "bonus": {"attack": 2, "accuracy": 1}, "value": 20, "rarity": "common", "weapon_type": "bow", "attack_range": 5, "required_level": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('iron_ore', '{"id": "iron_ore", "kind": "material", "name": "광석", "value": 15}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('iron_sword', '{"id": "iron_sword", "kind": "equipment", "name": "철검", "slot": "weapon", "bonus": {"attack": 5}, "value": 100, "rarity": "uncommon", "weapon_type": "sword", "required_level": 3}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('leather_armor', '{"id": "leather_armor", "kind": "equipment", "name": "가죽 갑옷", "slot": "armor", "bonus": {"max_hp": 10, "defense": 2}, "value": 60, "rarity": "common", "required_level": 2}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('longbow', '{"id": "longbow", "kind": "equipment", "name": "장궁", "slot": "weapon", "bonus": {"attack": 4, "accuracy": 3}, "value": 100, "rarity": "uncommon", "weapon_type": "bow", "attack_range": 5, "required_level": 3}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('mage_robe', '{"id": "mage_robe", "kind": "equipment", "name": "마법사 로브", "slot": "armor", "bonus": {"max_mp": 15, "defense": 1}, "value": 150, "rarity": "uncommon", "required_level": 3}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('mana_potion', '{"id": "mana_potion", "kind": "consumable", "name": "마나 물약", "value": 30, "effect": {"mp": 30}}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('oak_staff', '{"id": "oak_staff", "kind": "equipment", "name": "참나무 지팡이", "slot": "weapon", "bonus": {"attack": 3, "max_mp": 12}, "value": 100, "rarity": "uncommon", "weapon_type": "staff", "required_level": 3}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('orc_fang', '{"id": "orc_fang", "kind": "material", "name": "오크 송곳니", "value": 12}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('power_band', '{"id": "power_band", "kind": "equipment", "name": "힘의 팔찌", "slot": "accessory", "bonus": {"attack": 2}, "value": 110, "rarity": "uncommon", "required_level": 3}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('scout_cloak', '{"id": "scout_cloak", "kind": "equipment", "name": "정찰 망토", "slot": "armor", "bonus": {"defense": 1, "evasion": 2}, "value": 40, "rarity": "common", "required_level": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('spider_silk', '{"id": "spider_silk", "kind": "material", "name": "거미줄", "value": 25}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('steel_dagger', '{"id": "steel_dagger", "kind": "equipment", "name": "강철 단검", "slot": "weapon", "bonus": {"attack": 3, "evasion": 2, "accuracy": 3}, "value": 100, "rarity": "uncommon", "weapon_type": "dagger", "required_level": 3}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('watcher_bow', '{"id": "watcher_bow", "kind": "equipment", "name": "감시자의 활", "slot": "weapon", "bonus": {"attack": 8, "accuracy": 6}, "value": 260, "rarity": "rare", "weapon_type": "bow", "attack_range": 5, "required_level": 5}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('wind_pendant', '{"id": "wind_pendant", "kind": "equipment", "name": "바람 펜던트", "slot": "accessory", "bonus": {"evasion": 3}, "value": 90, "rarity": "uncommon", "required_level": 2}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('witch_staff', '{"id": "witch_staff", "kind": "equipment", "name": "늪마녀의 지팡이", "slot": "weapon", "bonus": {"attack": 6, "max_mp": 25}, "value": 260, "rarity": "rare", "weapon_type": "staff", "required_level": 5}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('wolf_pelt', '{"id": "wolf_pelt", "kind": "material", "name": "늑대 가죽", "value": 8}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.items (id, data, version, updated_at, retired_at) VALUES ('worn_sword', '{"id": "worn_sword", "kind": "equipment", "name": "낡은 검", "slot": "weapon", "bonus": {"attack": 2}, "value": 20, "rarity": "common", "weapon_type": "sword", "required_level": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.shops (id, data, version, updated_at, retired_at) VALUES ('arden_farm_shop', '{"id": "arden_farm_shop", "stock": [{"item": "health_potion", "price": 32}, {"item": "food_pack", "price": 26}, {"item": "worn_sword", "price": 45}, {"item": "hunting_bow", "price": 45}, {"item": "leather_armor", "price": 85}, {"item": "focus_ring", "price": 160}], "location": "arden_farm"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.shops (id, data, version, updated_at, retired_at) VALUES ('gate_shop', '{"id": "gate_shop", "stock": [{"item": "health_potion", "price": 30}, {"item": "mana_potion", "price": 30}, {"item": "food_pack", "price": 25}, {"item": "worn_sword", "price": 40}, {"item": "apprentice_staff", "price": 40}, {"item": "dagger", "price": 40}, {"item": "hunting_bow", "price": 40}, {"item": "scout_cloak", "price": 60}, {"item": "leather_armor", "price": 80}, {"item": "bone_charm", "price": 60}, {"item": "iron_sword", "price": 180}], "location": "gate"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.shops (id, data, version, updated_at, retired_at) VALUES ('merchant_post_shop', '{"id": "merchant_post_shop", "stock": [{"item": "health_potion", "price": 30}, {"item": "mana_potion", "price": 32}, {"item": "food_pack", "price": 25}, {"item": "oak_staff", "price": 190}, {"item": "steel_dagger", "price": 180}, {"item": "longbow", "price": 200}, {"item": "mage_robe", "price": 260}, {"item": "chain_mail", "price": 300}, {"item": "wind_pendant", "price": 170}, {"item": "power_band", "price": 210}], "location": "merchant_post"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('aimed_shot', '{"id": "aimed_shot", "kind": {"type": "active", "mp_cost": 6}, "name": "조준 사격", "requirements": [{"min": 7, "stat": "accuracy"}], "mastery_effects": ["배율·사거리가 오른다."]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('field_medicine', '{"id": "field_medicine", "kind": {"type": "passive"}, "name": "응급처치", "requirements": [{"min": 80, "stat": "max_hp"}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('fireball', '{"id": "fireball", "kind": {"type": "active", "mp_cost": 12}, "name": "화염구", "requirements": [{"min": 30, "stat": "max_mp"}], "mastery_effects": ["배율·사거리가 오른다."]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('guard', '{"id": "guard", "kind": {"type": "active", "mp_cost": 0}, "name": "방어", "requirements": [{"min": 5, "stat": "defense"}], "mastery_effects": ["피해 감소율이 오른다."]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('haggling', '{"id": "haggling", "kind": {"type": "passive"}, "name": "흥정"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('iron_skin', '{"id": "iron_skin", "kind": {"type": "passive"}, "name": "강건", "requirements": [{"min": 8, "stat": "defense"}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('leadership', '{"id": "leadership", "kind": {"type": "passive"}, "name": "통솔"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('power_strike', '{"id": "power_strike", "kind": {"type": "active", "mp_cost": 8}, "name": "강타", "requirements": [{"min": 10, "stat": "attack"}], "mastery_effects": ["배율이 오른다."]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('scouting', '{"id": "scouting", "kind": {"type": "passive"}, "name": "정찰", "requirements": [{"min": 6, "stat": "accuracy"}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('taming', '{"id": "taming", "kind": {"type": "passive"}, "name": "조련"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('tracking', '{"id": "tracking", "kind": {"type": "passive"}, "name": "추적", "requirements": [{"min": 8, "stat": "accuracy"}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.skills (id, data, version, updated_at, retired_at) VALUES ('trade_sense', '{"id": "trade_sense", "kind": {"type": "passive"}, "name": "거래감"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('bog_lurker', '{"id": "bog_lurker", "name": "늪지 괴물", "stats": {"attack": 18, "max_hp": 180, "max_mp": 0, "defense": 8, "evasion": 4, "accuracy": 10}, "capturable": false, "exp_reward": 250, "gold_reward": 100, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('crypt_warden', '{"id": "crypt_warden", "name": "묘지 수호자", "stats": {"attack": 28, "max_hp": 380, "max_mp": 0, "defense": 14, "evasion": 6, "accuracy": 14}, "capturable": false, "exp_reward": 700, "gold_reward": 260, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('forest_boar', '{"id": "forest_boar", "name": "숲멧돼지", "stats": {"attack": 10, "max_hp": 55, "max_mp": 0, "defense": 5, "evasion": 2, "accuracy": 4}, "growth": {"per_level_x10": {"attack": 9, "max_hp": 53, "max_mp": 0, "defense": 5, "evasion": 2, "accuracy": 4}}, "capturable": true, "exp_reward": 35, "gold_reward": 0, "base_capture_rate": 0.25, "capture_resistance": 0.1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('mine_overseer', '{"id": "mine_overseer", "name": "광산 감독관", "stats": {"attack": 14, "max_hp": 120, "max_mp": 0, "defense": 6, "evasion": 3, "accuracy": 8}, "capturable": false, "exp_reward": 150, "gold_reward": 60, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('orc_scout', '{"id": "orc_scout", "name": "오크 정찰병", "stats": {"attack": 12, "max_hp": 70, "max_mp": 0, "defense": 6, "evasion": 4, "accuracy": 7}, "capturable": false, "exp_reward": 60, "gold_reward": 15, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('orc_warchief', '{"id": "orc_warchief", "name": "오크 대족장", "stats": {"attack": 34, "max_hp": 520, "max_mp": 0, "defense": 17, "evasion": 7, "accuracy": 16}, "capturable": false, "exp_reward": 1100, "gold_reward": 400, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('tower_captain', '{"id": "tower_captain", "name": "망루 사령관", "stats": {"attack": 22, "max_hp": 260, "max_mp": 0, "defense": 11, "evasion": 5, "accuracy": 12}, "capturable": false, "exp_reward": 420, "gold_reward": 160, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('wolf', '{"id": "wolf", "name": "늑대", "stats": {"attack": 9, "max_hp": 40, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}, "growth": {"per_level_x10": {"attack": 8, "max_hp": 38, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}}, "capturable": true, "exp_reward": 30, "gold_reward": 0, "base_capture_rate": 0.3, "capture_resistance": 0.05}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.meta (singleton, catalog_version, content_hash, source_commit, applied_at) VALUES (true, 1, '6dfb1a454a984a4adf47cde218ddcc12b01c1a79fad5cbe9c88af4f9a09fbb9a', NULL, '1970-01-01 00:00:00+00'::timestamptz);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'bog_lurker', 'insert', NULL, '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "spider_silk", "weight": 5}, {"max": 2, "min": 1, "item": "boar_tusk", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "bog_lurker"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'crypt_warden', 'insert', NULL, '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "bone", "weight": 5}, {"max": 2, "min": 1, "item": "spider_silk", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "crypt_warden"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'forest_boar', 'insert', NULL, '{"rolls": 1, "entries": [{"item": "boar_tusk", "weight": 5}, {"item": "bone", "weight": 3}, {"item": "food_pack", "weight": 2}, {"item": "leather_armor", "weight": 1}], "nothing": 2, "species": "forest_boar"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'mine_overseer', 'insert', NULL, '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "iron_ore", "weight": 5}, {"max": 2, "min": 1, "item": "bone", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "mine_overseer"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'orc_scout', 'insert', NULL, '{"rolls": 2, "entries": [{"item": "orc_fang", "weight": 5}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}, {"item": "iron_sword", "weight": 1}, {"item": "oak_staff", "weight": 1}, {"item": "steel_dagger", "weight": 1}, {"item": "longbow", "weight": 1}, {"item": "chain_mail", "weight": 1}, {"item": "power_band", "weight": 1}], "nothing": 3, "species": "orc_scout"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'orc_warchief', 'insert', NULL, '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 5}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "orc_warchief"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'tower_captain', 'insert', NULL, '{"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 5}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}], "nothing": 1, "species": "tower_captain"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'drop_tables', 'wolf', 'insert', NULL, '{"rolls": 1, "entries": [{"item": "wolf_pelt", "weight": 6}, {"item": "bone", "weight": 3}, {"item": "health_potion", "weight": 1}], "nothing": 2, "species": "wolf"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'dungeons', 'abandoned_mine', 'insert', NULL, '{"id": "abandoned_mine", "name": "폐광", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_4"], ["room_4", "room_5"], ["room_5", "room_6"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "갱도 입구에서 인기척이 나더니 길을 막아선다.", "monsters": ["wolf", "wolf"]}, {"id": "room_2", "kind": "treasure", "text": "낡은 상자가 먼지를 뒤집어쓴 채 놓여 있다."}, {"id": "room_3", "kind": "trap", "text": "바닥의 돌판 사이로 가는 줄이 팽팽하게 당겨져 있다."}, {"id": "room_4", "kind": "combat", "text": "갱도 안쪽에서 짐승 냄새가 짙어진다.", "monsters": ["wolf", "wolf"]}, {"id": "room_5", "kind": "rest", "text": "마른 바닥에 불씨가 남은 쉴 만한 모퉁이가 있다."}, {"id": "room_6", "kind": "boss", "text": "갱도 깊은 곳, 광산 감독관이(가) 기다리고 있다.", "monsters": ["mine_overseer", "wolf"]}], "entrance": "hidden_abandoned_mine", "boss_room": "room_6", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "bone", "weight": 4}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 300, "boss_item": "watcher_bow"}, "recommended_level": 2}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'dungeons', 'ancient_crypt', 'insert', NULL, '{"id": "ancient_crypt", "name": "고대 지하 묘지", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_5"], ["room_4", "room_6"], ["room_5", "room_6"], ["room_6", "room_7"], ["room_7", "room_8"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "묘실로 내려서자마자 그림자가 움직인다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_2", "kind": "trap", "text": "천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."}, {"id": "room_3", "kind": "combat", "text": "갈라진 통로 너머에서 무기 소리가 들린다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_4", "kind": "treasure", "text": "부서진 벽감 안에 상자가 하나 남아 있다."}, {"id": "room_5", "kind": "rest", "text": "무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."}, {"id": "room_6", "kind": "combat", "text": "두 길이 만나는 넓은 방, 누군가 지키고 있다.", "monsters": ["orc_scout", "orc_scout", "orc_scout"]}, {"id": "room_7", "kind": "treasure", "text": "방 끝 선반에 쓸 만한 물건이 흩어져 있다."}, {"id": "room_8", "kind": "boss", "text": "묘실 가장 깊은 곳, 묘지 수호자이(가) 길을 막는다.", "monsters": ["crypt_warden", "orc_scout", "orc_scout"]}], "entrance": "hidden_ancient_crypt", "boss_room": "room_8", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "bone", "weight": 4}, {"max": 2, "min": 1, "item": "spider_silk", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 1400, "boss_item": "witch_staff"}, "recommended_level": 7}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'dungeons', 'collapsed_tower', 'insert', NULL, '{"id": "collapsed_tower", "name": "무너진 망루", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_5"], ["room_4", "room_6"], ["room_5", "room_6"], ["room_6", "room_7"], ["room_7", "room_8"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "지하실로 내려서자마자 그림자가 움직인다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_2", "kind": "trap", "text": "천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."}, {"id": "room_3", "kind": "combat", "text": "갈라진 통로 너머에서 무기 소리가 들린다.", "monsters": ["wolf", "orc_scout"]}, {"id": "room_4", "kind": "treasure", "text": "부서진 벽감 안에 상자가 하나 남아 있다."}, {"id": "room_5", "kind": "rest", "text": "무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."}, {"id": "room_6", "kind": "combat", "text": "두 길이 만나는 넓은 방, 누군가 지키고 있다.", "monsters": ["orc_scout", "wolf", "orc_scout"]}, {"id": "room_7", "kind": "treasure", "text": "방 끝 선반에 쓸 만한 물건이 흩어져 있다."}, {"id": "room_8", "kind": "boss", "text": "지하실 가장 깊은 곳, 망루 사령관이(가) 길을 막는다.", "monsters": ["tower_captain", "orc_scout", "wolf"]}], "entrance": "hidden_collapsed_tower", "boss_room": "room_8", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 4}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 840, "boss_item": "bloodfang_dagger"}, "recommended_level": 5}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'dungeons', 'orc_fortress', 'insert', NULL, '{"id": "orc_fortress", "name": "오크 요새 지하", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_5"], ["room_4", "room_6"], ["room_5", "room_6"], ["room_6", "room_7"], ["room_7", "room_8"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "지하 통로로 내려서자마자 그림자가 움직인다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_2", "kind": "trap", "text": "천장에서 가는 모래가 흘러내린다. 무언가 걸려 있다."}, {"id": "room_3", "kind": "combat", "text": "갈라진 통로 너머에서 무기 소리가 들린다.", "monsters": ["orc_scout", "orc_scout"]}, {"id": "room_4", "kind": "treasure", "text": "부서진 벽감 안에 상자가 하나 남아 있다."}, {"id": "room_5", "kind": "rest", "text": "무너지지 않은 구석에 앉아 숨을 돌릴 수 있다."}, {"id": "room_6", "kind": "combat", "text": "두 길이 만나는 넓은 방, 누군가 지키고 있다.", "monsters": ["orc_scout", "orc_scout", "orc_scout"]}, {"id": "room_7", "kind": "treasure", "text": "방 끝 선반에 쓸 만한 물건이 흩어져 있다."}, {"id": "room_8", "kind": "boss", "text": "지하 통로 가장 깊은 곳, 오크 대족장이(가) 길을 막는다.", "monsters": ["orc_warchief", "orc_scout", "orc_scout"]}], "entrance": "hidden_orc_fortress", "boss_room": "room_8", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "orc_fang", "weight": 4}, {"max": 2, "min": 1, "item": "iron_ore", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 2200, "boss_item": "chieftain_greatsword"}, "recommended_level": 9}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'dungeons', 'swamp_cave', 'insert', NULL, '{"id": "swamp_cave", "name": "늪지 동굴", "edges": [["room_1", "room_2"], ["room_1", "room_3"], ["room_2", "room_4"], ["room_3", "room_4"], ["room_4", "room_5"], ["room_5", "room_6"]], "rooms": [{"id": "room_1", "kind": "combat", "text": "동굴 입구에서 인기척이 나더니 길을 막아선다.", "monsters": ["forest_boar", "forest_boar"]}, {"id": "room_2", "kind": "treasure", "text": "낡은 상자가 먼지를 뒤집어쓴 채 놓여 있다."}, {"id": "room_3", "kind": "trap", "text": "바닥의 돌판 사이로 가는 줄이 팽팽하게 당겨져 있다."}, {"id": "room_4", "kind": "combat", "text": "동굴 안쪽에서 짐승 냄새가 짙어진다.", "monsters": ["forest_boar", "forest_boar"]}, {"id": "room_5", "kind": "rest", "text": "마른 바닥에 불씨가 남은 쉴 만한 모퉁이가 있다."}, {"id": "room_6", "kind": "boss", "text": "동굴 깊은 곳, 늪지 괴물이(가) 기다리고 있다.", "monsters": ["bog_lurker", "forest_boar"]}], "entrance": "hidden_swamp_cave", "boss_room": "room_6", "reward_table": {"loot": {"rolls": 2, "entries": [{"max": 3, "min": 1, "item": "boar_tusk", "weight": 4}, {"max": 2, "min": 1, "item": "spider_silk", "weight": 3}, {"item": "health_potion", "weight": 2}, {"item": "mana_potion", "weight": 1}], "nothing": 1}, "boss_exp": 500, "boss_item": "witch_staff"}, "recommended_level": 3}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'apprentice_staff', 'insert', NULL, '{"id": "apprentice_staff", "kind": "equipment", "name": "견습 지팡이", "slot": "weapon", "bonus": {"attack": 1, "max_mp": 6}, "value": 20, "rarity": "common", "weapon_type": "staff", "required_level": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'bloodfang_dagger', 'insert', NULL, '{"id": "bloodfang_dagger", "kind": "equipment", "name": "혈아의 단검", "slot": "weapon", "bonus": {"attack": 7, "evasion": 4, "accuracy": 5}, "value": 260, "rarity": "rare", "weapon_type": "dagger", "required_level": 5}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'boar_tusk', 'insert', NULL, '{"id": "boar_tusk", "kind": "material", "name": "멧돼지 엄니", "value": 10}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'bone', 'insert', NULL, '{"id": "bone", "kind": "material", "name": "뼈", "value": 5}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'bone_charm', 'insert', NULL, '{"id": "bone_charm", "kind": "equipment", "name": "뼈 부적", "slot": "accessory", "bonus": {"max_hp": 8}, "value": 40, "rarity": "common", "required_level": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'chain_mail', 'insert', NULL, '{"id": "chain_mail", "kind": "equipment", "name": "사슬 갑옷", "slot": "armor", "bonus": {"max_hp": 15, "defense": 4}, "value": 200, "rarity": "uncommon", "required_level": 4}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'chieftain_greatsword', 'insert', NULL, '{"id": "chieftain_greatsword", "kind": "equipment", "name": "족장의 대검", "slot": "weapon", "bonus": {"attack": 9, "max_hp": 10}, "value": 260, "rarity": "rare", "weapon_type": "sword", "required_level": 5}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'dagger', 'insert', NULL, '{"id": "dagger", "kind": "equipment", "name": "단검", "slot": "weapon", "bonus": {"attack": 1, "evasion": 1, "accuracy": 2}, "value": 20, "rarity": "common", "weapon_type": "dagger", "required_level": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'focus_ring', 'insert', NULL, '{"id": "focus_ring", "kind": "equipment", "name": "집중의 반지", "slot": "accessory", "bonus": {"accuracy": 3}, "value": 90, "rarity": "uncommon", "required_level": 2}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'food_pack', 'insert', NULL, '{"id": "food_pack", "kind": "consumable", "name": "식량 꾸러미", "value": 25, "effect": {"food": 10}}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'healing_herb', 'insert', NULL, '{"id": "healing_herb", "kind": "consumable", "name": "치유 약초", "value": 12, "effect": {"hp": 20}}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'health_potion', 'insert', NULL, '{"id": "health_potion", "kind": "consumable", "name": "체력 물약", "value": 30, "effect": {"hp": 40}}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'hunting_bow', 'insert', NULL, '{"id": "hunting_bow", "kind": "equipment", "name": "사냥 활", "slot": "weapon", "bonus": {"attack": 2, "accuracy": 1}, "value": 20, "rarity": "common", "weapon_type": "bow", "attack_range": 5, "required_level": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'iron_ore', 'insert', NULL, '{"id": "iron_ore", "kind": "material", "name": "광석", "value": 15}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'iron_sword', 'insert', NULL, '{"id": "iron_sword", "kind": "equipment", "name": "철검", "slot": "weapon", "bonus": {"attack": 5}, "value": 100, "rarity": "uncommon", "weapon_type": "sword", "required_level": 3}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'leather_armor', 'insert', NULL, '{"id": "leather_armor", "kind": "equipment", "name": "가죽 갑옷", "slot": "armor", "bonus": {"max_hp": 10, "defense": 2}, "value": 60, "rarity": "common", "required_level": 2}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'longbow', 'insert', NULL, '{"id": "longbow", "kind": "equipment", "name": "장궁", "slot": "weapon", "bonus": {"attack": 4, "accuracy": 3}, "value": 100, "rarity": "uncommon", "weapon_type": "bow", "attack_range": 5, "required_level": 3}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'mage_robe', 'insert', NULL, '{"id": "mage_robe", "kind": "equipment", "name": "마법사 로브", "slot": "armor", "bonus": {"max_mp": 15, "defense": 1}, "value": 150, "rarity": "uncommon", "required_level": 3}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'mana_potion', 'insert', NULL, '{"id": "mana_potion", "kind": "consumable", "name": "마나 물약", "value": 30, "effect": {"mp": 30}}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'oak_staff', 'insert', NULL, '{"id": "oak_staff", "kind": "equipment", "name": "참나무 지팡이", "slot": "weapon", "bonus": {"attack": 3, "max_mp": 12}, "value": 100, "rarity": "uncommon", "weapon_type": "staff", "required_level": 3}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'orc_fang', 'insert', NULL, '{"id": "orc_fang", "kind": "material", "name": "오크 송곳니", "value": 12}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'power_band', 'insert', NULL, '{"id": "power_band", "kind": "equipment", "name": "힘의 팔찌", "slot": "accessory", "bonus": {"attack": 2}, "value": 110, "rarity": "uncommon", "required_level": 3}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'scout_cloak', 'insert', NULL, '{"id": "scout_cloak", "kind": "equipment", "name": "정찰 망토", "slot": "armor", "bonus": {"defense": 1, "evasion": 2}, "value": 40, "rarity": "common", "required_level": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'spider_silk', 'insert', NULL, '{"id": "spider_silk", "kind": "material", "name": "거미줄", "value": 25}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'steel_dagger', 'insert', NULL, '{"id": "steel_dagger", "kind": "equipment", "name": "강철 단검", "slot": "weapon", "bonus": {"attack": 3, "evasion": 2, "accuracy": 3}, "value": 100, "rarity": "uncommon", "weapon_type": "dagger", "required_level": 3}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'watcher_bow', 'insert', NULL, '{"id": "watcher_bow", "kind": "equipment", "name": "감시자의 활", "slot": "weapon", "bonus": {"attack": 8, "accuracy": 6}, "value": 260, "rarity": "rare", "weapon_type": "bow", "attack_range": 5, "required_level": 5}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'wind_pendant', 'insert', NULL, '{"id": "wind_pendant", "kind": "equipment", "name": "바람 펜던트", "slot": "accessory", "bonus": {"evasion": 3}, "value": 90, "rarity": "uncommon", "required_level": 2}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'witch_staff', 'insert', NULL, '{"id": "witch_staff", "kind": "equipment", "name": "늪마녀의 지팡이", "slot": "weapon", "bonus": {"attack": 6, "max_mp": 25}, "value": 260, "rarity": "rare", "weapon_type": "staff", "required_level": 5}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'wolf_pelt', 'insert', NULL, '{"id": "wolf_pelt", "kind": "material", "name": "늑대 가죽", "value": 8}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'items', 'worn_sword', 'insert', NULL, '{"id": "worn_sword", "kind": "equipment", "name": "낡은 검", "slot": "weapon", "bonus": {"attack": 2}, "value": 20, "rarity": "common", "weapon_type": "sword", "required_level": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'shops', 'arden_farm_shop', 'insert', NULL, '{"id": "arden_farm_shop", "stock": [{"item": "health_potion", "price": 32}, {"item": "food_pack", "price": 26}, {"item": "worn_sword", "price": 45}, {"item": "hunting_bow", "price": 45}, {"item": "leather_armor", "price": 85}, {"item": "focus_ring", "price": 160}], "location": "arden_farm"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'shops', 'gate_shop', 'insert', NULL, '{"id": "gate_shop", "stock": [{"item": "health_potion", "price": 30}, {"item": "mana_potion", "price": 30}, {"item": "food_pack", "price": 25}, {"item": "worn_sword", "price": 40}, {"item": "apprentice_staff", "price": 40}, {"item": "dagger", "price": 40}, {"item": "hunting_bow", "price": 40}, {"item": "scout_cloak", "price": 60}, {"item": "leather_armor", "price": 80}, {"item": "bone_charm", "price": 60}, {"item": "iron_sword", "price": 180}], "location": "gate"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'shops', 'merchant_post_shop', 'insert', NULL, '{"id": "merchant_post_shop", "stock": [{"item": "health_potion", "price": 30}, {"item": "mana_potion", "price": 32}, {"item": "food_pack", "price": 25}, {"item": "oak_staff", "price": 190}, {"item": "steel_dagger", "price": 180}, {"item": "longbow", "price": 200}, {"item": "mage_robe", "price": 260}, {"item": "chain_mail", "price": 300}, {"item": "wind_pendant", "price": 170}, {"item": "power_band", "price": 210}], "location": "merchant_post"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'aimed_shot', 'insert', NULL, '{"id": "aimed_shot", "kind": {"type": "active", "mp_cost": 6}, "name": "조준 사격", "requirements": [{"min": 7, "stat": "accuracy"}], "mastery_effects": ["배율·사거리가 오른다."]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'field_medicine', 'insert', NULL, '{"id": "field_medicine", "kind": {"type": "passive"}, "name": "응급처치", "requirements": [{"min": 80, "stat": "max_hp"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'fireball', 'insert', NULL, '{"id": "fireball", "kind": {"type": "active", "mp_cost": 12}, "name": "화염구", "requirements": [{"min": 30, "stat": "max_mp"}], "mastery_effects": ["배율·사거리가 오른다."]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'guard', 'insert', NULL, '{"id": "guard", "kind": {"type": "active", "mp_cost": 0}, "name": "방어", "requirements": [{"min": 5, "stat": "defense"}], "mastery_effects": ["피해 감소율이 오른다."]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'haggling', 'insert', NULL, '{"id": "haggling", "kind": {"type": "passive"}, "name": "흥정"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'iron_skin', 'insert', NULL, '{"id": "iron_skin", "kind": {"type": "passive"}, "name": "강건", "requirements": [{"min": 8, "stat": "defense"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'leadership', 'insert', NULL, '{"id": "leadership", "kind": {"type": "passive"}, "name": "통솔"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'power_strike', 'insert', NULL, '{"id": "power_strike", "kind": {"type": "active", "mp_cost": 8}, "name": "강타", "requirements": [{"min": 10, "stat": "attack"}], "mastery_effects": ["배율이 오른다."]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'scouting', 'insert', NULL, '{"id": "scouting", "kind": {"type": "passive"}, "name": "정찰", "requirements": [{"min": 6, "stat": "accuracy"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'taming', 'insert', NULL, '{"id": "taming", "kind": {"type": "passive"}, "name": "조련"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'tracking', 'insert', NULL, '{"id": "tracking", "kind": {"type": "passive"}, "name": "추적", "requirements": [{"min": 8, "stat": "accuracy"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'skills', 'trade_sense', 'insert', NULL, '{"id": "trade_sense", "kind": {"type": "passive"}, "name": "거래감"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'bog_lurker', 'insert', NULL, '{"id": "bog_lurker", "name": "늪지 괴물", "stats": {"attack": 18, "max_hp": 180, "max_mp": 0, "defense": 8, "evasion": 4, "accuracy": 10}, "capturable": false, "exp_reward": 250, "gold_reward": 100, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'crypt_warden', 'insert', NULL, '{"id": "crypt_warden", "name": "묘지 수호자", "stats": {"attack": 28, "max_hp": 380, "max_mp": 0, "defense": 14, "evasion": 6, "accuracy": 14}, "capturable": false, "exp_reward": 700, "gold_reward": 260, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'forest_boar', 'insert', NULL, '{"id": "forest_boar", "name": "숲멧돼지", "stats": {"attack": 10, "max_hp": 55, "max_mp": 0, "defense": 5, "evasion": 2, "accuracy": 4}, "growth": {"per_level_x10": {"attack": 9, "max_hp": 53, "max_mp": 0, "defense": 5, "evasion": 2, "accuracy": 4}}, "capturable": true, "exp_reward": 35, "gold_reward": 0, "base_capture_rate": 0.25, "capture_resistance": 0.1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'mine_overseer', 'insert', NULL, '{"id": "mine_overseer", "name": "광산 감독관", "stats": {"attack": 14, "max_hp": 120, "max_mp": 0, "defense": 6, "evasion": 3, "accuracy": 8}, "capturable": false, "exp_reward": 150, "gold_reward": 60, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'orc_scout', 'insert', NULL, '{"id": "orc_scout", "name": "오크 정찰병", "stats": {"attack": 12, "max_hp": 70, "max_mp": 0, "defense": 6, "evasion": 4, "accuracy": 7}, "capturable": false, "exp_reward": 60, "gold_reward": 15, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'orc_warchief', 'insert', NULL, '{"id": "orc_warchief", "name": "오크 대족장", "stats": {"attack": 34, "max_hp": 520, "max_mp": 0, "defense": 17, "evasion": 7, "accuracy": 16}, "capturable": false, "exp_reward": 1100, "gold_reward": 400, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'tower_captain', 'insert', NULL, '{"id": "tower_captain", "name": "망루 사령관", "stats": {"attack": 22, "max_hp": 260, "max_mp": 0, "defense": 11, "evasion": 5, "accuracy": 12}, "capturable": false, "exp_reward": 420, "gold_reward": 160, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'wolf', 'insert', NULL, '{"id": "wolf", "name": "늑대", "stats": {"attack": 9, "max_hp": 40, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}, "growth": {"per_level_x10": {"attack": 8, "max_hp": 38, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}}, "capturable": true, "exp_reward": 30, "gold_reward": 0, "base_capture_rate": 0.3, "capture_resistance": 0.05}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+
+-- 읽기 전용 역할 (migrations/0004 와 같다)
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'catalog_reader') THEN
+        CREATE ROLE catalog_reader NOLOGIN;
+    END IF;
+END
+$$;
+GRANT USAGE ON SCHEMA catalog TO catalog_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA catalog TO catalog_reader;
+ALTER DEFAULT PRIVILEGES IN SCHEMA catalog GRANT SELECT ON TABLES TO catalog_reader;
