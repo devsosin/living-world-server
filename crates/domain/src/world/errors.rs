@@ -10,6 +10,8 @@ use crate::territory::TerritoryError;
 /// 정적 월드 로딩·검증 실패.
 #[derive(Debug, Error)]
 pub enum WorldError {
+    #[error("카탈로그 시드가 올바르지 않다: {0}")]
+    Catalog(String),
     #[error("정적 월드 JSON 을 읽을 수 없다: {0}")]
     Parse(#[from] serde_json::Error),
     #[error("지도 검증 실패: {0}")]

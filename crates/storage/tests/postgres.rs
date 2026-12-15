@@ -170,3 +170,34 @@ async fn migrate_is_repeatable(pool: PgPool) {
     storage.migrate().await.unwrap();
     storage.migrate().await.unwrap();
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "DB 필요: scripts/verify-db.sh"]
+async fn catalog_schema_exists_with_empty_tables_and_meta_row(pool: PgPool) {
+    for table in [
+        "species",
+        "items",
+        "skills",
+        "unit_skills",
+        "classes",
+        "variant_titles",
+        "variant_traits",
+        "dungeons",
+        "drop_tables",
+        "shops",
+        "changes",
+    ] {
+        let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM catalog.{table}"
+        )))
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(count, 0, "{table}");
+    }
+    let version: i32 = sqlx::query_scalar("SELECT catalog_version FROM catalog.meta")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(version, 0);
+}

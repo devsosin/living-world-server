@@ -26,7 +26,7 @@ WORKSPACE=(--workspace)          # also fine for a single crate
 MIGRATIONS=migrations             # no migrations/ yet, so the DB steps are skipped (VERIFY_DB=auto)
 PG_IMAGE=postgres:16
 SQLX_CLI_VERSION=0.9.0
-ORDER_PATHS=(crates apps)       # workspace: members live under crates/ and apps/ (no root src/)
+ORDER_PATHS=(crates apps tools)       # workspace: members live under crates/ and apps/ (no root src/)
 
 # Schema the DB tests need — same as the "Schema" step in rust.yml (baseline + migrations in file order).
 schema() {
@@ -157,6 +157,9 @@ if [ "${VERIFY_ONLY_DB:-0}" != 1 ]; then
 
   step "Clippy" cargo clippy "${WORKSPACE[@]}" --all-targets -- -D warnings
   add "cargo clippy ${WORKSPACE[*]} --all-targets -- -D warnings" ok
+
+  step "Catalog seed format" cargo run -q -p catalog-fmt -- --check
+  add "catalog-fmt --check (catalog/seed)" ok
 fi
 
 # #[sqlx::test] tests run in the plain `cargo test` and need DATABASE_URL, as in CI.

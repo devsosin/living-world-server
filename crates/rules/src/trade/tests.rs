@@ -8,7 +8,12 @@ use crate::tests::character_at;
 
 fn world() -> (Vec<Item>, Shop) {
     let world = static_world().unwrap();
-    let shop = world.shops[0].clone();
+    let shop = world
+        .shops
+        .iter()
+        .find(|shop| shop.id == "gate_shop")
+        .unwrap()
+        .clone();
     (world.items, shop)
 }
 

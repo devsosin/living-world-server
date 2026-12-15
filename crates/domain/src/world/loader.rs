@@ -1,6 +1,6 @@
 //! 정적 월드 JSON 로딩(어댑터): 읽기·쓰기와 내장 데이터 진입점.
 
-use super::constants::STATIC_WORLD_JSON;
+use super::catalog::static_world_from_seed;
 use super::errors::WorldError;
 use super::types::StaticWorld;
 
@@ -30,5 +30,5 @@ impl StaticWorld {
 /// # Errors
 /// 내장 데이터가 깨졌을 때 (테스트가 막는다) `WorldError`.
 pub fn static_world() -> Result<StaticWorld, WorldError> {
-    StaticWorld::from_json(STATIC_WORLD_JSON)
+    static_world_from_seed()
 }
