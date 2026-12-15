@@ -1,86 +1,45 @@
-//! 직업 선택·전직 요건표 (design/21, D-029·D-040). **서버 정적 데이터**: 요건을 채우기 전에는
+//! 직업 정의 (design/21, D-029·D-040, design/27 "데이터와 코드의 경계"). **서버 정적 데이터**: 요건을 채우기 전에는
 //! 후보가 보이지 않으므로(스킬 숨김 원칙과 같다) 이 표는 프로토콜로 나가지 않는다.
+//! 정의(이름·수치·요건·매개변수)는 카탈로그 시드 `catalog/seed/classes.json` 의 행이고, 요건 유형마다 판정 로직(핸들러)은
+//! `living_world_rules::class` 의 `match` 한 곳이 가진다. 알 수 없는 `type` 은 읽을 때 거부된다.
+
+use serde::{Deserialize, Serialize};
 
 use super::job::Job;
+use crate::ids::SkillId;
 use crate::item::WeaponType;
 
-/// 숙련 3단계 = 적중 30회 (design/21, 가설).
-const PROFICIENT: u32 = 3;
-
-/// 직업 요건표: 전사·마법사·정찰자·사수(기본)와 상인(전직, PHASE 2 유일).
-pub const CLASSES: [ClassDef; 5] = [
-    ClassDef {
-        job: Job::Warrior,
-        kind: ClassKind::Basic,
-        requires: &[
-            ClassRequirement::WeaponLevel {
-                weapon: WeaponType::Sword,
-                level: PROFICIENT,
-            },
-            ClassRequirement::Skill("power_strike"),
-        ],
-    },
-    ClassDef {
-        job: Job::Mage,
-        kind: ClassKind::Basic,
-        requires: &[
-            ClassRequirement::WeaponLevel {
-                weapon: WeaponType::Staff,
-                level: PROFICIENT,
-            },
-            ClassRequirement::Skill("fireball"),
-        ],
-    },
-    ClassDef {
-        job: Job::Scout,
-        kind: ClassKind::Basic,
-        requires: &[
-            ClassRequirement::WeaponLevel {
-                weapon: WeaponType::Dagger,
-                level: PROFICIENT,
-            },
-            ClassRequirement::Skill("scouting"),
-        ],
-    },
-    ClassDef {
-        job: Job::Ranger,
-        kind: ClassKind::Basic,
-        requires: &[
-            ClassRequirement::WeaponLevel {
-                weapon: WeaponType::Bow,
-                level: PROFICIENT,
-            },
-            ClassRequirement::Skill("aimed_shot"),
-        ],
-    },
-    ClassDef {
-        job: Job::Merchant,
-        kind: ClassKind::Advanced,
-        requires: &[ClassRequirement::Skill("trade_sense")],
-    },
-];
-
-/// 직업 선택 요건 한 줄.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 직업 선택 요건 한 줄: `type` 을 가진 행. 유형을 더하면 `rules::class` 의 판정 `match` 가 컴파일 오류로 알려 준다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ClassRequirement {
     /// 그 계열 무기 숙련 `level` 단계 이상.
-    WeaponLevel { weapon: WeaponType, level: u32 },
+    WeaponProficiency { weapon: WeaponType, level: u32 },
     /// 그 스킬을 발견했다.
-    Skill(&'static str),
+    SkillDiscovered { skill: SkillId },
 }
 
-/// 직업 하나의 요건.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 직업 하나의 정의.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ClassDef {
-    pub job: Job,
-    /// `None` 이면 기본 직업(모험가에서 `choose_class`), 있으면 그 직업을 이미 골랐을 때 `advance_class` 로 가는 전직.
-    /// 상인은 어떤 기본 직업에서든 전직할 수 있어 `Merchant` 자신만 `Any` 부모다.
+    /// 직업 ID (`Job` 의 snake_case 이름).
+    pub id: Job,
+    pub name: String,
     pub kind: ClassKind,
-    pub requires: &'static [ClassRequirement],
+    /// 후보 목록에서 보이는 순서 (작은 값이 먼저). 시드 행은 ID 순이라 순서를 값으로 둔다.
+    pub order: u32,
+    /// 모두 채워야 후보가 된다. 비어 있으면 항상 후보다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requirements: Vec<ClassRequirement>,
+    /// 이 직업을 얻을 때 부여되는 스킬 (상인의 `haggling`, D-036).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grants_skill: Option<SkillId>,
 }
 
 /// 직업 종류.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ClassKind {
     /// 모험가에서 한 번 고르는 기본 직업.
     Basic,
@@ -88,12 +47,7 @@ pub enum ClassKind {
     Advanced,
 }
 
-/// 이 직업을 얻을 때 부여되는 스킬 (상인의 `haggling`, D-036).
-pub fn granted_skill(job: Job) -> Option<&'static str> {
-    (job == Job::Merchant).then_some("haggling")
-}
-
-/// 직업 정의.
-pub fn class_def(job: Job) -> Option<&'static ClassDef> {
-    CLASSES.iter().find(|def| def.job == job)
+/// 직업 정의 찾기.
+pub fn class_def(classes: &[ClassDef], job: Job) -> Option<&ClassDef> {
+    classes.iter().find(|def| def.id == job)
 }

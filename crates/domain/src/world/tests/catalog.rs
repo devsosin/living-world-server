@@ -1,7 +1,11 @@
 use serde_json::json;
 
 use super::*;
-use crate::world::{CatalogRow, canonical_seed, catalog_tables, parse_seed, seed_rows};
+use crate::character::{Job, class_def};
+use crate::world::{
+    CatalogRow, canonical_seed, catalog_tables, parse_seed, seed_rows, static_world,
+    static_world_from_rows,
+};
 
 #[test]
 fn every_seed_file_is_in_canonical_form() {
@@ -23,12 +27,15 @@ fn seed_rows_are_sorted_and_cover_the_split_tables() {
     assert_eq!(
         counts,
         [
+            ("classes", 5),
             ("drop_tables", 8),
             ("dungeons", 5),
             ("items", 30),
             ("shops", 3),
             ("skills", 12),
-            ("species", 8)
+            ("species", 8),
+            ("variant_titles", 0),
+            ("variant_traits", 0)
         ]
     );
     for list in rows.values() {
@@ -64,4 +71,42 @@ fn duplicate_or_missing_ids_are_rejected() {
     ));
     assert!(parse_seed(table, r#"[{"name":"a"}]"#).is_err());
     assert!(parse_seed(table, r#"{"id":"a"}"#).is_err());
+}
+
+#[test]
+fn class_rows_carry_typed_requirements_and_unknown_types_are_rejected() {
+    let world = static_world().unwrap();
+    assert_eq!(world.classes.len(), 5);
+    let warrior = class_def(&world.classes, Job::Warrior);
+    assert_eq!(warrior.unwrap().requirements.len(), 2);
+
+    let mut rows = seed_rows().unwrap();
+    let classes = rows.get_mut("classes").unwrap();
+    classes[0].data["requirements"] = json!([{"type": "moon_phase", "value": 1}]);
+    assert!(static_world_from_rows(&rows).is_err());
+
+    let mut rows = seed_rows().unwrap();
+    rows.get_mut("classes").unwrap()[0].data["requirements"] =
+        json!([{"type": "skill_discovered", "skill": "no_such_skill"}]);
+    assert!(matches!(
+        static_world_from_rows(&rows),
+        Err(WorldError::UnknownReference { .. })
+    ));
+
+    let mut rows = seed_rows().unwrap();
+    rows.get_mut("classes").unwrap().pop();
+    assert!(matches!(
+        static_world_from_rows(&rows),
+        Err(WorldError::InvalidClass(_))
+    ));
+}
+
+#[test]
+fn variant_tables_exist_but_accept_no_effect_type_yet() {
+    let mut rows = seed_rows().unwrap();
+    rows.get_mut("variant_traits").unwrap().push(CatalogRow {
+        id: "swift".into(),
+        data: json!({"id": "swift", "name": "민첩", "description": "", "effects": [{"type": "speed_up"}]}),
+    });
+    assert!(static_world_from_rows(&rows).is_err());
 }

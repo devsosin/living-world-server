@@ -1,6 +1,7 @@
 //! 몬스터 종과 조우 테이블.
 
 mod growth;
+mod variant;
 
 use serde::{Deserialize, Serialize};
 
@@ -8,6 +9,7 @@ use crate::ids::{EncounterTableId, MonsterSpeciesId};
 use crate::stats::Stats;
 
 pub use growth::SpeciesGrowth;
+pub use variant::{TraitEffect, VariantTitleDef, VariantTraitDef};
 
 /// 몬스터 종 정의.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

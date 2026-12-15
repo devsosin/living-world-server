@@ -2,7 +2,7 @@
 //! 시작 무기는 직업을 정하지 않는다. 직업은 무기 숙련과 스킬이 요건을 채웠을 때만 후보가 되고, 고르는 것은 플레이어다.
 //! 이벤트가 상태 변경을 확정하므로 이동 변경 경로(`Change`)를 거치지 않는다 (`bag` 과 같다).
 
-use living_world_domain::character::{Character, Job};
+use living_world_domain::character::{Character, ClassDef, Job};
 use living_world_domain::ids::ItemId;
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, CharacterJob, ClassOption, EquipSlot,
@@ -90,10 +90,10 @@ fn start_weapon(state: &mut WorldState, target: &str) -> Result<(), Rejection> {
 fn change_class(
     state: &mut WorldState,
     target: &str,
-    rule: fn(&Character, Job) -> Result<ClassChange, ClassError>,
+    rule: fn(&[ClassDef], &Character, Job) -> Result<ClassChange, ClassError>,
 ) -> Result<(), Rejection> {
     let job = parse_job(target)?;
-    let change = rule(&state.character, job).map_err(class_rejection)?;
+    let change = rule(&state.catalog.classes, &state.character, job).map_err(class_rejection)?;
     state.character = change.character;
     clamp_to_effective(state);
     let (from, to) = (
@@ -177,10 +177,10 @@ pub(super) fn available(state: &WorldState) -> Vec<ActionId> {
     if !state.character.starting_weapon_chosen {
         ids.push(ActionId::ChooseStartingWeapon);
     }
-    if !basic_options(&state.character).is_empty() {
+    if !basic_options(&state.catalog.classes, &state.character).is_empty() {
         ids.push(ActionId::ChooseClass);
     }
-    if !advance_options(&state.character).is_empty() {
+    if !advance_options(&state.catalog.classes, &state.character).is_empty() {
         ids.push(ActionId::AdvanceClass);
     }
     ids
@@ -203,9 +203,9 @@ pub(super) fn weapon_options(state: &WorldState) -> Vec<StartingWeaponOption> {
 /// 스냅샷 `class_options`: 요건을 채운 후보만 (미충족 직업은 보이지 않는다).
 pub(super) fn class_options(state: &WorldState) -> Vec<ClassOption> {
     let jobs = if state.character.job == Job::Adventurer {
-        basic_options(&state.character)
+        basic_options(&state.catalog.classes, &state.character)
     } else {
-        advance_options(&state.character)
+        advance_options(&state.catalog.classes, &state.character)
     };
     jobs.into_iter()
         .map(|job| ClassOption { job: job.into() })
