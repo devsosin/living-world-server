@@ -50,6 +50,7 @@ fn soldier(id: u64) -> Unit {
         },
         hp: 1,
         status: UnitStatus::Ready,
+        growth: Default::default(),
     }
 }
 

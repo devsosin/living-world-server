@@ -4,8 +4,9 @@ mod army;
 mod growth;
 mod upkeep;
 
-pub use army::{ArmyView, DEFAULT_BOND, DEFAULT_MORALE, UnitView};
+pub use army::{ArmyView, DEFAULT_MORALE, UnitView};
 pub use growth::{BondReason, UnitSkillDef, UnitSkillKind, UnitSkillState};
+pub use living_world_domain::unit::DEFAULT_BOND;
 pub use upkeep::{MoraleReason, UpkeepPreview, UpkeepShortfall};
 
 #[cfg(test)]

@@ -3,13 +3,15 @@
 mod army;
 mod constants;
 mod errors;
+mod growth;
 mod pending;
 mod tactic;
 mod types;
 
 pub use army::Army;
-pub use constants::PENDING_LIMIT;
+pub use constants::{DEFAULT_BOND, PENDING_LIMIT};
 pub use errors::ArmyError;
+pub use growth::UnitGrowth;
 pub use pending::PendingTamed;
 pub use tactic::Tactic;
 pub use types::{Unit, UnitKind, UnitStatus};

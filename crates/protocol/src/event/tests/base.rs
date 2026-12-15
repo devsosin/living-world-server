@@ -153,6 +153,7 @@ fn unit_enlisted_carries_the_unit() {
         stats,
         hp: 20,
         status: UnitStatus::Ready,
+        growth: Default::default(),
     };
     let event = envelope(EventBody::UnitEnlisted { unit });
     assert_eq!(event.body.kind(), EventKind::UnitEnlisted);

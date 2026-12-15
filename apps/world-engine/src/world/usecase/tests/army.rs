@@ -26,6 +26,7 @@ fn unit(id: u64, name: &str) -> Unit {
         stats: STATS,
         hp: 30,
         status: UnitStatus::Ready,
+        growth: Default::default(),
     }
 }
 

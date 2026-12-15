@@ -20,6 +20,7 @@ fn unit(id: u64) -> Unit {
         },
         hp: 10,
         status: UnitStatus::Ready,
+        growth: Default::default(),
     }
 }
 
@@ -76,4 +77,38 @@ fn pending_holds_three_and_releases_the_oldest_on_the_fourth() {
     let ids: Vec<_> = pending.units().iter().map(|u| u.id.0).collect();
     assert_eq!(ids, vec![2, 3, 4]);
     assert!(pending.hold(unit(4)).is_err());
+}
+
+#[test]
+fn old_saves_without_growth_fields_open_as_level_one() {
+    let json = serde_json::to_value(unit(3)).unwrap();
+    for key in ["level", "xp", "bond", "skills"] {
+        assert!(json.get(key).is_none(), "{key}");
+    }
+    let parsed: Unit = serde_json::from_value(json).unwrap();
+    assert_eq!(parsed.growth, UnitGrowth::default());
+    assert_eq!(
+        (
+            parsed.growth.level_or_default(),
+            parsed.growth.xp_or_default(),
+            parsed.growth.bond_or_default()
+        ),
+        (1, 0, 20)
+    );
+}
+
+#[test]
+fn fresh_growth_is_level_one_xp_zero_bond_twenty_and_roundtrips_flat() {
+    let mut tamed = unit(4);
+    tamed.growth = UnitGrowth::fresh();
+    let json = serde_json::to_value(&tamed).unwrap();
+    assert_eq!(
+        (
+            json["level"].as_u64(),
+            json["xp"].as_u64(),
+            json["bond"].as_u64()
+        ),
+        (Some(1), Some(0), Some(20))
+    );
+    assert_eq!(serde_json::from_value::<Unit>(json).unwrap(), tamed);
 }
