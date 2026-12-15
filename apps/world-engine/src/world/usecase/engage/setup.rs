@@ -24,6 +24,16 @@ use crate::world::types::WorldState;
 /// 난수 한 번으로 전투 시드를 만들 때의 비트 수 (`f64` 가슴 정밀도).
 const SEED_BITS: u32 = 53;
 
+/// 적 한 마리를 만드는 값.
+struct FoeParams<'a> {
+    species: &'a MonsterSpecies,
+    tier: DepthTier,
+    level: u32,
+    leader: bool,
+    /// 포획할 수 있는가 (던전은 아니다).
+    tameable: bool,
+}
+
 /// 조우를 전투 시작 요청으로 만든다. 조우가 없거나 이미 전투 중이면 `None` (잠금도 푼다).
 pub(in crate::world::usecase) fn prepare(state: &mut WorldState) -> Option<StartBattle> {
     let request = build(state);
@@ -219,16 +229,6 @@ fn foe(
 /// 적 개체 번호: 조우 번호에서 순서대로.
 fn foe_id(encounter: &Encounter, index: impl TryInto<u64>) -> EntityId {
     EntityId(encounter.id.0 + index.try_into().unwrap_or(0))
-}
-
-/// 적 한 마리를 만드는 값.
-struct FoeParams<'a> {
-    species: &'a MonsterSpecies,
-    tier: DepthTier,
-    level: u32,
-    leader: bool,
-    /// 포획할 수 있는가 (던전은 아니다).
-    tameable: bool,
 }
 
 fn build_foe(
