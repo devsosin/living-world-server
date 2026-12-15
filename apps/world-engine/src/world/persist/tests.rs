@@ -667,6 +667,23 @@ fn a_current_save_at_the_moved_places_is_not_relocated_and_other_positions_are_u
     assert_eq!(restored.character.position, gate.character.position);
 }
 
+#[test]
+fn a_save_from_before_upkeep_gets_the_next_midnight_job() {
+    let state = base();
+    let mut saved = capture(&state, NOW).unwrap();
+    saved.jobs.retain(|job| job.kind != "upkeep_tick");
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    let ticks: Vec<_> = restored
+        .jobs
+        .entries()
+        .into_iter()
+        .filter(|job| job.kind == JobKind::UpkeepTick)
+        .collect();
+    assert_eq!(ticks.len(), 1);
+    assert_eq!(ticks[0].due.0 % 86_400, 0);
+    assert!(ticks[0].due.0 > saved.game_time);
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 
@@ -791,21 +808,4 @@ mod codex {
                 .all(|stack| restored.codex.contains(codex_table::ITEMS, &stack.item.0))
         );
     }
-}
-
-#[test]
-fn a_save_from_before_upkeep_gets_the_next_midnight_job() {
-    let state = base();
-    let mut saved = capture(&state, NOW).unwrap();
-    saved.jobs.retain(|job| job.kind != "upkeep_tick");
-    let restored = restore(base(), &saved, Vec::new()).unwrap();
-    let ticks: Vec<_> = restored
-        .jobs
-        .entries()
-        .into_iter()
-        .filter(|job| job.kind == JobKind::UpkeepTick)
-        .collect();
-    assert_eq!(ticks.len(), 1);
-    assert_eq!(ticks[0].due.0 % 86_400, 0);
-    assert!(ticks[0].due.0 > saved.game_time);
 }
