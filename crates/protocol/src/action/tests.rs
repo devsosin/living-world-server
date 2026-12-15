@@ -41,6 +41,7 @@ fn every_action_id_has_snake_case_name() {
         (ActionId::ReleaseUnit, "release_unit"),
         (ActionId::ReplaceUnit, "replace_unit"),
         (ActionId::SetTactic, "set_tactic"),
+        (ActionId::SetFormation, "set_formation"),
         (ActionId::Rest, "rest"),
     ];
     for (id, name) in ids {

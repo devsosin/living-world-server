@@ -1,0 +1,8 @@
+{
+  "action_id": "set_formation",
+  "formation": {
+    "cells": []
+  },
+  "expected_state_version": 1401,
+  "idempotency_key": "set_formation-2"
+}
