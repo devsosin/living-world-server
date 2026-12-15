@@ -46,6 +46,6 @@ pub fn summarize(
         highlights: ranked,
         omitted: u32::try_from(omitted).unwrap_or(u32::MAX),
     });
-    state.events.append(state.state_version, line, body);
+    state.append_event(line, body);
     true
 }

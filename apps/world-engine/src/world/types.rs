@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use living_world_domain::character::Character;
+use living_world_domain::character::{Character, Codex};
 use living_world_domain::ids::LocationId;
 use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
-use living_world_protocol::{BattleId, Encounter, EventSeq, StateVersion};
+use living_world_protocol::{BattleId, Encounter, EventBody, EventSeq, StateVersion};
 use living_world_rules::battle::RewardLedger;
 use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::{ResumeMove, Travel};
@@ -20,6 +20,7 @@ use tokio::sync::Notify;
 use super::faction::Politics;
 use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, TravelLog};
 use super::scheduler::JobQueue;
+use super::usecase::observe_codex;
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
@@ -91,10 +92,20 @@ pub struct WorldState {
     pub contact: Option<RoamerId>,
     /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
     pub last_trade: Option<String>,
+    /// 도감 발견 기록 (design/27, SRV-129). 저장본에 함께 저장된다.
+    pub codex: Codex,
     /// 흔적 조사에 매인 시각 (조사 20분, 저장하지 않는다). 그 전까지 이동·휴식·조사를 거절한다.
     pub investigating_until: Option<GameTime>,
     /// 접속이 모두 끊긴 때의 표식 (재접속 요약용, 저장하지 않는다).
     pub away: Option<AwayMark>,
+}
+
+impl WorldState {
+    /// 확정한 이벤트를 로그에 남기고, 그 이벤트가 알리는 도감 발견을 기록한다.
+    pub fn append_event(&mut self, text: String, body: EventBody) {
+        observe_codex(self, &body);
+        self.events.append(self.state_version, text, body);
+    }
 }
 
 /// 자리를 비우기 시작한 때의 표식: 돌아왔을 때 그 뒤 일을 요약하는 기준 (저장하지 않는다).

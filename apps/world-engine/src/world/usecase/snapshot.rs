@@ -73,6 +73,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         dungeon_entrances: discover::entrances_view(state, now.game_time),
         shop: shop::view(state),
         tavern: None,
+        codex_rev: Some(state.codex.rev()),
     }
 }
 

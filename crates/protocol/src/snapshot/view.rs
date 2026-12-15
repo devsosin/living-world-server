@@ -74,4 +74,7 @@ pub struct Snapshot {
     /// 주점이 있는 정착지에 정지해 있을 때만.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tavern: Option<TavernView>,
+    /// 도감 발견 기록의 개정 번호. 바뀌면 `GET /api/codex` 를 다시 읽는다 (SRV-129). 없으면 생략(옛 서버).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex_rev: Option<u64>,
 }

@@ -588,3 +588,79 @@ mod catch_up_plan {
         assert_eq!(plan(saved(true), 5, 6.0).start, GameTime(1_000));
     }
 }
+
+/// 도감 발견 기록 (SRV-129): 이벤트에서 기록하고, 같은 발견은 개정 번호를 올리지 않고, 저장·복원을 거쳐도 같다.
+mod codex {
+    use living_world_domain::EntityId as WireEntity;
+    use living_world_domain::character::codex_table;
+    use living_world_domain::ids::{MonsterSpeciesId, SkillId};
+    use living_world_protocol::{Encounter, EventBody, EventSeq};
+    use serde_json::Value;
+
+    use super::*;
+
+    fn encounter(species: &str) -> EventBody {
+        EventBody::EncounterStarted {
+            encounter: Encounter {
+                id: WireEntity(7),
+                species: MonsterSpeciesId::new(species),
+                name: species.into(),
+                tameable: true,
+            },
+            source: None,
+            roamer_id: None,
+            dungeon_room: None,
+            npc: false,
+            position: None,
+            point: None,
+        }
+    }
+
+    #[test]
+    fn events_record_discoveries_once_and_the_rev_only_moves_on_new_entries() {
+        let mut state = base();
+        let start = state.codex.rev();
+        state.append_event("조우".into(), encounter("wolf"));
+        assert!(state.codex.contains(codex_table::SPECIES, "wolf"));
+        assert_eq!(state.codex.rev(), start + 1);
+        state.append_event("또 조우".into(), encounter("wolf"));
+        assert_eq!(state.codex.rev(), start + 1);
+        state.append_event(
+            "획득".into(),
+            EventBody::SkillDiscovered {
+                skill: SkillId::new("guard"),
+            },
+        );
+        assert!(state.codex.contains(codex_table::SKILLS, "guard"));
+        assert_eq!(state.codex.rev(), start + 2);
+        assert!(!state.codex.contains(codex_table::SPECIES, "slime"));
+    }
+
+    #[test]
+    fn the_codex_survives_save_and_restore() {
+        let mut state = base();
+        state.append_event("조우".into(), encounter("wolf"));
+        let saved = capture(&state, NOW).unwrap();
+        let restored = restore(base(), &saved, state.events.since(EventSeq(0))).unwrap();
+        assert_eq!(restored.codex, state.codex);
+    }
+
+    #[test]
+    fn an_old_save_without_a_codex_is_backfilled_from_what_the_character_owns() {
+        let mut state = base();
+        state.character.skills.push(SkillId::new("fireball"));
+        let mut saved = capture(&state, NOW).unwrap();
+        let Value::Object(doc) = &mut saved.state else {
+            panic!("저장 문서가 객체가 아니다");
+        };
+        doc.remove("codex");
+        let restored = restore(base(), &saved, Vec::new()).unwrap();
+        assert!(restored.codex.contains(codex_table::SKILLS, "fireball"));
+        let owned = &restored.character.inventory.stacks;
+        assert!(
+            owned
+                .iter()
+                .all(|stack| restored.codex.contains(codex_table::ITEMS, &stack.item.0))
+        );
+    }
+}

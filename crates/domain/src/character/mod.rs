@@ -1,6 +1,8 @@
 //! 플레이어 캐릭터: 자원·성장·스킬·인벤토리.
 
 mod classes;
+mod codex;
+pub mod codex_table;
 mod constants;
 mod discovery;
 mod dungeon_run;
@@ -15,6 +17,7 @@ mod trail;
 mod types;
 
 pub use classes::{ClassDef, ClassKind, ClassRequirement, class_def};
+pub use codex::Codex;
 pub use constants::{BASE_STAMINA_MAX, MAX_LEVEL};
 pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
 pub use dungeon_run::{DungeonCooldown, DungeonRun, RunStatus};

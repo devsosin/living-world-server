@@ -96,9 +96,5 @@ fn say(state: &mut WorldState, line: Line, at: GameTime) {
         Mark::Progress(done) => log.walk.progress_lines = done,
     }
     let text = line.narration.text.clone();
-    state.events.append(
-        state.state_version,
-        text,
-        EventBody::Narration(line.narration),
-    );
+    state.append_event(text, EventBody::Narration(line.narration));
 }

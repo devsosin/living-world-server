@@ -1,7 +1,7 @@
 //! 월드 상태 ↔ 저장 문서. 정적 데이터(지도·카탈로그·배회 개체 정의)는 담지 않고 가변 상태만 담는다.
 
 use living_world_domain::EntityId;
-use living_world_domain::character::Character;
+use living_world_domain::character::{Character, Codex};
 use living_world_domain::event::WorldEvent as Incident;
 use living_world_domain::faction::Faction;
 use living_world_domain::ids::LocationId;
@@ -26,6 +26,7 @@ use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::EventLog;
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
+use crate::world::usecase::backfill_codex;
 use crate::world::war::ActiveWar;
 
 /// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
@@ -75,6 +76,9 @@ struct StateDoc {
     /// 마지막 거래 키 (SRV-96). 옛 저장본에는 없다.
     #[serde(default)]
     last_trade: Option<String>,
+    /// 도감 발견 기록 (SRV-129). 옛 저장본에는 없다 (가진 것에서 파생해 채운다).
+    #[serde(default)]
+    codex: Codex,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -117,6 +121,7 @@ pub(super) fn capture(
         resume: state.resume.clone(),
         pending_loot: state.pending_loot.clone(),
         last_trade: state.last_trade.clone(),
+        codex: state.codex.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -241,6 +246,8 @@ pub(super) fn restore(
     base.resume = doc.resume;
     base.pending_loot = doc.pending_loot;
     base.last_trade = doc.last_trade;
+    base.codex = doc.codex;
+    backfill_codex(&mut base);
     base.vitals_mark = doc.vitals_mark.unwrap_or(GameTime(saved.game_time));
     base.encounter = doc.encounter;
     base.encounter_cooldown_until = doc.encounter_cooldown_until;
