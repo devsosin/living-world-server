@@ -1,0 +1,7 @@
+{
+  "seq": 301,
+  "state_version": 1302,
+  "text": "늑대가 경험치 45 를 얻었다.",
+  "kind": "unit_xp_gained",
+  "payload": { "unit_id": 9, "amount": 45, "xp": 255, "level": 3, "capped": false }
+}

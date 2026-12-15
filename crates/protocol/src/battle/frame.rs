@@ -70,6 +70,14 @@ pub enum FrameEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target: Option<EntityId>,
     },
+    /// 포획 몬스터의 고유 스킬이 자동 발동했다 (D-044 B). 플레이어 지시가 아니다.
+    UnitSkillUsed {
+        unit: EntityId,
+        skill: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<EntityId>,
+        tick: u32,
+    },
     /// 테이밍 시도 결과.
     TameAttempted {
         unit: EntityId,

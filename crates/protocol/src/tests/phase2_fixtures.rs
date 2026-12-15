@@ -55,14 +55,14 @@ fn every_phase2_fixture_roundtrips_as_its_contract_type() {
             _ if stem.starts_with("event_") => roundtrip::<WorldEvent>(&name, &value),
             _ if stem.starts_with("rejected_") => roundtrip::<ActionResponse>(&name, &value),
             _ if stem.starts_with("character_") => roundtrip::<CharacterView>(&name, &value),
-            "catalog" => roundtrip::<Catalog>(&name, &value),
+            "catalog" | "catalog_unit_skills" => roundtrip::<Catalog>(&name, &value),
             "pending_loot" => roundtrip::<Vec<PendingLoot>>(&name, &value),
             "places" => roundtrip::<PlacesView>(&name, &value),
             "dungeon_active" => roundtrip::<DungeonView>(&name, &value),
             "dungeon_entrances" => roundtrip::<Vec<DungeonEntrance>>(&name, &value),
             "shop" => roundtrip::<ShopView>(&name, &value),
             "tavern" => roundtrip::<TavernView>(&name, &value),
-            "army" => roundtrip::<ArmyView>(&name, &value),
+            "army" | "army_tamed_units" => roundtrip::<ArmyView>(&name, &value),
             other => panic!("분류되지 않은 fixture: {other}"),
         }
     }
@@ -91,6 +91,7 @@ fn expected_names() -> [BTreeSet<String>; 3] {
         "sell_bulk",
         "recruit_mercenary",
         "dismiss_unit",
+        "feed_unit",
     ]);
     let new_kinds = quote(&[
         "item_gained",
@@ -118,6 +119,10 @@ fn expected_names() -> [BTreeSet<String>; 3] {
         "unit_deserted",
         "unit_recruited",
         "unit_dismissed",
+        "unit_xp_gained",
+        "unit_level_up",
+        "unit_skill_unlocked",
+        "bond_changed",
     ]);
     let new_codes = quote(&[
         "BAG_FULL",

@@ -31,6 +31,8 @@ impl From<&rules::BattleState> for BattleStartInfo {
                     max_hp: u.stats.max_hp,
                     max_mp: u.stats.max_mp,
                     appearance: u.look.as_ref().map(UnitAppearance::from),
+                    level: None,
+                    skills: Vec::new(),
                 })
                 .collect(),
         }

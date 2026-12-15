@@ -68,4 +68,6 @@ pub enum ActionId {
     RecruitMercenary,
     /// `target_id` = 용병 유닛 개체 ID(문자열).
     DismissUnit,
+    /// `target_id` = 부대 포획 몬스터의 유닛 ID(문자열). 식량 1, 유닛당 게임 하루 1회, 유대감 +3 (D-043 C).
+    FeedUnit,
 }

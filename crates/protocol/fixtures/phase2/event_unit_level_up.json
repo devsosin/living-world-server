@@ -1,0 +1,11 @@
+{
+  "seq": 303,
+  "state_version": 1304,
+  "text": "늑대가 레벨 3 이 되었다.",
+  "kind": "unit_level_up",
+  "payload": {
+    "unit_id": 9, "from": 2, "to": 3,
+    "stats": { "max_hp": 66, "max_mp": 0, "attack": 13, "defense": 5, "accuracy": 5, "evasion": 8 },
+    "new_skills": ["pack_hunt"]
+  }
+}

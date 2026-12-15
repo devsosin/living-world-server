@@ -53,6 +53,10 @@ pub enum EventKind {
     LootDiscarded,
     LootPending,
     ItemGained,
+    UnitXpGained,
+    UnitLevelUp,
+    UnitSkillUnlocked,
+    BondChanged,
 }
 
 impl EventBody {
@@ -104,6 +108,10 @@ impl EventBody {
             EventBody::LootDiscarded { .. } => EventKind::LootDiscarded,
             EventBody::LootPending { .. } => EventKind::LootPending,
             EventBody::ItemGained { .. } => EventKind::ItemGained,
+            EventBody::UnitXpGained { .. } => EventKind::UnitXpGained,
+            EventBody::UnitLevelUp { .. } => EventKind::UnitLevelUp,
+            EventBody::UnitSkillUnlocked { .. } => EventKind::UnitSkillUnlocked,
+            EventBody::BondChanged { .. } => EventKind::BondChanged,
         }
     }
 }

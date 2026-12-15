@@ -1,0 +1,7 @@
+{
+  "seq": 306,
+  "state_version": 1307,
+  "text": "늑대에게 먹이를 주었다.",
+  "kind": "bond_changed",
+  "payload": { "unit_id": 9, "delta": 3, "bond": 33, "reason": "feed_action" }
+}

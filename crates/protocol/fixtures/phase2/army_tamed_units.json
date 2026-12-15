@@ -1,0 +1,26 @@
+{
+  "units": [
+    {
+      "id": 9, "name": "늑대", "kind": { "type": "captured_monster", "species": "wolf" },
+      "stats": { "max_hp": 66, "max_mp": 0, "attack": 13, "defense": 5, "accuracy": 5, "evasion": 8 },
+      "hp": 66, "status": "ready", "morale": 70,
+      "species": "wolf", "level": 3, "xp": 210, "xp_to_next": 90, "level_cap": 4,
+      "bond": 28, "skills": ["pack_hunt"]
+    },
+    {
+      "id": 10, "name": "숲멧돼지", "kind": { "type": "captured_monster", "species": "forest_boar" },
+      "stats": { "max_hp": 80, "max_mp": 0, "attack": 11, "defense": 8, "accuracy": 3, "evasion": 2 },
+      "hp": 80, "status": "ready", "morale": 70,
+      "species": "forest_boar", "level": 1, "xp": 0, "xp_to_next": 50, "level_cap": 4,
+      "bond": 20
+    },
+    {
+      "id": 11, "name": "늑대", "kind": { "type": "captured_monster", "species": "wolf" },
+      "stats": { "max_hp": 94, "max_mp": 0, "attack": 19, "defense": 7, "accuracy": 10, "evasion": 12 },
+      "hp": 94, "status": "ready", "morale": 70,
+      "species": "wolf", "level": 10, "xp": 4050, "level_cap": 10,
+      "bond": 100, "skills": ["pack_hunt"]
+    }
+  ],
+  "slots_cap": 4
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "battle_frame",
+  "battle_id": 8,
+  "tick": 20,
+  "units": [
+    { "id": 9, "pos": [10.0, 8.0], "hp": 66, "mp": 0, "cd": [{ "skill": "pack_hunt", "ticks": 50 }], "state": "attacking" },
+    { "id": 1000001, "pos": [10.9, 8.0], "hp": 40, "mp": 0, "state": "idle" }
+  ],
+  "events": [
+    { "type": "unit_skill_used", "unit": 9, "skill": "pack_hunt", "target": 1000001, "tick": 20 },
+    { "type": "attacked", "attacker": 9, "target": 1000001, "hit": true, "damage": 18, "target_hp": 40 }
+  ]
+}
