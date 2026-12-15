@@ -3,6 +3,7 @@
 pub mod actions;
 pub mod army;
 pub mod battle;
+pub mod bond;
 pub mod capture;
 pub mod chief;
 pub mod class;
