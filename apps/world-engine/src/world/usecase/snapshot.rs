@@ -12,8 +12,8 @@ use living_world_rules::growth::level_cap;
 
 use super::settle::settle_due;
 use super::{
-    discover, dungeon, effective, growth, nearby, recovery, rest, resume, shop, skills, upkeep,
-    view,
+    discover, dungeon, effective, feed, growth, nearby, recovery, rest, resume, shop, skills,
+    upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -41,6 +41,9 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
     let cap = level_cap(state.character.level);
     for unit in &mut view.units {
         unit.unit.upkeep.morale = Some(unit.unit.upkeep.morale_or_default());
+        if unit.species.is_some() {
+            unit.can_feed = Some(feed::can_feed(state, &unit.unit, now));
+        }
         if unit.species.is_some() {
             unit.level_cap = Some(cap);
         }

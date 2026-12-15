@@ -4,11 +4,12 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::unit::UnitKind;
-use living_world_protocol::{BondReason, EventBody};
+use living_world_protocol::EventBody;
 use living_world_rules::battle::{Combatant, Side};
-use living_world_rules::bond::{BondEvent, apply_bond_event};
+use living_world_rules::bond::BondEvent;
 use living_world_rules::growth::{grant_xp, is_xp_eligible, level_cap, monster_xp_share};
 
+use super::super::bond;
 use super::super::emit::emit;
 use super::super::josa::{attach, i_ga};
 use crate::battle::BattleReport;
@@ -28,12 +29,12 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport, player_xp: O
         match player_xp {
             Some(xp) if is_xp_eligible(true, fighter.hp) => {
                 share(state, fighter, monster_xp_share(xp), cap);
-                bond(state, fighter.id, BondEvent::BattleWon);
+                bond::apply(state, fighter.id, BondEvent::BattleWon);
             }
             _ => {}
         }
         if fighter.hp == 0 {
-            bond(state, fighter.id, BondEvent::Downed);
+            bond::apply(state, fighter.id, BondEvent::Downed);
         }
     }
 }
@@ -104,40 +105,4 @@ fn share(state: &mut WorldState, fighter: &Combatant, amount: u64, cap: u32) {
             },
         );
     }
-}
-
-/// 유대감 사건을 반영하고 실제로 변했을 때만 `bond_changed` 를 남긴다.
-fn bond(state: &mut WorldState, id: EntityId, event: BondEvent) {
-    let Some(unit) = state.army.get_mut(id) else {
-        return;
-    };
-    let name = unit.name.clone();
-    let Some(change) = apply_bond_event(unit, event) else {
-        return;
-    };
-    if change.delta == 0 {
-        return;
-    }
-    let reason = match event {
-        BondEvent::BattleWon => BondReason::BattleWon,
-        BondEvent::Fed => BondReason::Fed,
-        BondEvent::FeedAction => BondReason::FeedAction,
-        BondEvent::Downed => BondReason::Downed,
-        BondEvent::Starved => BondReason::Starved,
-    };
-    let text = if change.delta > 0 {
-        format!("{name}의 유대감이 {} 올랐다.", change.delta)
-    } else {
-        format!("{name}의 유대감이 {} 내려갔다.", -change.delta)
-    };
-    emit(
-        state,
-        text,
-        EventBody::BondChanged {
-            unit_id: id,
-            delta: change.delta,
-            bond: change.bond,
-            reason,
-        },
-    );
 }
