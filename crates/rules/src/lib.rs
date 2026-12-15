@@ -23,6 +23,7 @@ pub mod stamina;
 pub mod state;
 pub mod trade;
 pub mod trail;
+pub mod variant;
 pub mod war;
 
 pub use living_world_domain::EntityId;

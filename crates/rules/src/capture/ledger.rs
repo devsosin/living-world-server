@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::MonsterSpeciesId;
+use living_world_domain::monster::Variant;
 use living_world_domain::stats::Stats;
 
 /// 포획에 성공한 개체. 전투 참가자의 `EntityId` 가 그대로 고유 ID 다.
@@ -17,6 +18,8 @@ pub struct TamedMonster {
     pub hp: u32,
     /// 포획이 일어난 전투 틱.
     pub tick: u32,
+    /// 개체 변이 (D-045). 포획 몬스터 유닛이 그대로 이어받는다. 없으면 일반 개체.
+    pub variant: Option<Variant>,
 }
 
 /// 이미 지급한 개체 ID 장부. 엔진이 영속화해 두고, 같은 개체를 두 번 지급하지 않는다.

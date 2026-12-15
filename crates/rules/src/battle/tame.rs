@@ -4,8 +4,9 @@ use living_world_domain::EntityId;
 
 use super::events::BattleEvent;
 use super::state::BattleState;
-use crate::capture::{TamedMonster, capture_chance};
+use crate::capture::{TameProfile, TamedMonster, capture_chance};
 use crate::random::RandomSource;
+use crate::variant::capture_percent;
 
 /// `player` 의 `target` 테이밍을 판정한다. 난수는 시도마다 한 번 뽑는다. 성공하면 대상을 전투에서
 /// 빼 `state.tamed` 에 기록하고(그 뒤 인덱스가 밀리므로 `player` 는 더 쓰지 않는다), 실패하면 전투는 계속된다.
@@ -21,8 +22,16 @@ pub(super) fn attempt(
     let Some(profile) = state.units[foe].tame.as_ref() else {
         return;
     };
+    let rarity = state.units[foe]
+        .variant
+        .as_ref()
+        .and_then(|variant| variant.rarity);
+    let scaled = TameProfile {
+        base_rate: profile.base_rate * f64::from(capture_percent(rarity)) / 100.0,
+        ..profile.clone()
+    };
     let chance = capture_chance(
-        profile,
+        &scaled,
         state.units[foe].hp_ratio(),
         state.units[player].taming_skill,
     );
@@ -40,6 +49,7 @@ pub(super) fn attempt(
             stats: unit.stats,
             hp: unit.hp,
             tick: state.tick,
+            variant: unit.variant,
         });
     }
 }

@@ -68,6 +68,7 @@ fn tame_then_enlist_into_empty_army() {
         &PendingTamed::empty(),
         state.tamed(),
         &[wolf()],
+        &[],
         &mut TameLedger::default(),
     );
     assert_eq!(s.enlisted, vec![EntityId(2)]);
@@ -82,6 +83,7 @@ fn tame_with_full_army_holds_then_replace_resolves() {
         &PendingTamed::empty(),
         state.tamed(),
         &[wolf()],
+        &[],
         &mut TameLedger::default(),
     );
     assert_eq!(

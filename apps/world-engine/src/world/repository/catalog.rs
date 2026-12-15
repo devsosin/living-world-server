@@ -3,7 +3,9 @@
 use living_world_domain::character::{ClassDef, Skill};
 use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
 use living_world_domain::item::{DropTable, Item, Shop};
-use living_world_domain::monster::{EncounterTable, MonsterSpecies};
+use living_world_domain::monster::{
+    EncounterTable, MonsterSpecies, VariantTitleDef, VariantTraitDef,
+};
 use living_world_domain::world::{Dungeon, HiddenLocation, Trail};
 
 /// 시작 때 정해지고 바뀌지 않는 목록.
@@ -28,6 +30,9 @@ pub struct Catalog {
     pub version: u32,
     /// 직업 정의와 선택 요건 (design/27, 유형별 행).
     pub classes: Vec<ClassDef>,
+    /// 개체 변이 칭호·특성 정의 (D-045, 유형별 행).
+    pub variant_titles: Vec<VariantTitleDef>,
+    pub variant_traits: Vec<VariantTraitDef>,
 }
 
 impl Catalog {

@@ -1,13 +1,14 @@
 //! 경험치 분배·레벨 상한·레벨 업.
 
 use living_world_domain::character::{MAX_LEVEL, exp_for_level, level_for_exp};
-use living_world_domain::monster::MonsterSpecies;
+use living_world_domain::monster::{MonsterSpecies, VariantTraitDef};
 use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Unit, UnitKind, unlocked_skill_ids};
 
 use super::constants::{
     MONSTER_XP_PERCENT, PARTY_XP_BASE_PERCENT, PARTY_XP_MAX_PERCENT, PARTY_XP_STEP_PERMILLE,
 };
+use crate::variant::variant_stats;
 
 /// 한 번의 경험치 지급 결과.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,7 +76,13 @@ pub fn xp_ceiling(cap: u32) -> u64 {
 /// 유닛에게 경험치를 지급한다. 상한을 넘는 몫은 사라진다. 레벨이 오르면 능력치를 성장표대로
 /// 다시 계산하고 최대 HP 가 늘어난 만큼 현재 HP 도 늘린다 (전부 회복은 아니다).
 /// 같은 입력이면 같은 결과다.
-pub fn grant_xp(unit: &mut Unit, species: &MonsterSpecies, amount: u64, cap: u32) -> XpGain {
+pub fn grant_xp(
+    unit: &mut Unit,
+    species: &MonsterSpecies,
+    traits: &[VariantTraitDef],
+    amount: u64,
+    cap: u32,
+) -> XpGain {
     let cap = cap.clamp(1, MAX_LEVEL);
     let xp_before = unit.growth.xp_or_default();
     let level_from = unit.growth.level_or_default();
@@ -89,7 +96,7 @@ pub fn grant_xp(unit: &mut Unit, species: &MonsterSpecies, amount: u64, cap: u32
     let mut new_stats = None;
     let mut new_skills = Vec::new();
     if level_to > level_from {
-        let stats = species.stats_at(level_to);
+        let stats = variant_stats(species, level_to, unit.growth.variant.as_ref(), traits);
         let hp_gain = stats.max_hp.saturating_sub(unit.stats.max_hp);
         unit.stats = stats;
         unit.hp = unit.hp.saturating_add(hp_gain).min(stats.max_hp);
