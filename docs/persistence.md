@@ -9,7 +9,7 @@
 | `crates/storage` | 포트 `WorldStorage`(load / commit / events_after / recent_events), PostgreSQL 어댑터 `PgStorage`, 시험용 `MemoryStorage`. SQL 은 이 crate 안에만 있다 |
 | `migrations/` | sqlx 마이그레이션 (`world_events` 추가 전용, `world_snapshots`, `scheduler_jobs`, `roamer_states`). 적용한 파일은 고치지 않고 새 번호를 더한다 |
 | `apps/world-engine/src/world/persist/` | 상태 ↔ 저장 문서(`doc.rs`), 쓰기 길(`persister.rs`), 시작 복원(`start.rs`) |
-| `apps/world-engine/src/boot.rs` | 시작 순서: 연결 → 마이그레이션 → 복원 → 시계 → 저장 태스크 → 수신 |
+| `apps/world-engine/src/boot.rs` | 시작 순서: 연결 → 마이그레이션 → 카탈로그 시드 적용 → 복원 → 시계 → 저장 태스크 → 수신 |
 
 ## 쓰기
 
@@ -21,7 +21,17 @@
 
 - 원본은 저장소의 시드 `catalog/seed/<table>.json`(표 하나 = 파일 하나, 행은 id 순·한 줄 한 객체, 키 순서·직렬화 고정). 바꾸는 길은 시드를 고치는 PR 하나다. `cargo run -p catalog-fmt` 가 정규형으로 쓰고 `scripts/verify.sh` 가 `--check` 로 형식 위반을 막는다. 지도·세력·영토·시작 캐릭터는 `crates/domain/data/static_world.json` 에 남는다.
 - 표: `species` `items` `skills` `unit_skills` `classes` `variant_titles` `variant_traits` `dungeons` `drop_tables` `shops`(열 `id`·`data jsonb`·`version`·`updated_at`·`retired_at`), `meta`(한 행: 변경 번호·내용 해시·커밋), `changes`(행 변경 기록). 앞의 일곱째까지 중 `unit_skills`·`classes`·`variant_*` 는 구조만 있고 비어 있다(직업·변이 데이터화는 SRV-122).
-- 엔진은 아직 시드(JSON)로 동작한다. DB 적용·읽기는 SRV-120·121 이 더한다.
+- **적용(SRV-120)**: 엔진이 시작 때(마이그레이션 직후, 복원 전) 시드를 `catalog` 에 멱등 적용한다. 행 단위로 비교해 달라진 행만 쓰고, 한 트랜잭션(advisory lock)에서 `catalog.changes`(insert·update·retire 한 줄씩)와 `catalog.meta`(`catalog_version` +1, `content_hash`, `source_commit`)를 갱신한다. 같은 시드를 다시 적용하면 변경 0건이라 재시작해도 번호가 늘지 않는다. 시드에서 사라진 ID 는 **지우지 않고** `retired_at` 을 채운다(월드 저장본이 ID 를 참조하므로. 다시 나타나면 되살림). 적용은 `catalog` 스키마만 쓴다(`public` 불변, DB 시험으로 확인).
+- `source_commit` 은 환경변수 `WORLD_ENGINE_SOURCE_COMMIT`(선택, 없으면 null)이다.
+- **8701·8702 반영**: 둘 다 엔진을 최신 develop 으로 다시 빌드해 시작하면(`play/refresh.sh`, `play-test/refresh.sh`) 그 시작에서 시드가 적용된다. 별도 스크립트 수정이 필요 없고 플레이어 데이터(`public`)는 그대로다. 메모리 모드(`DATABASE_URL` 없음)는 적용 없이 시드를 그대로 쓴다.
+- **읽기 전용 역할 `catalog_reader`**(`migrations/0004`, 로그인 불가, `catalog` SELECT 만): 에이전트는 8702 db 컨테이너에서 읽는다.
+
+```sh
+docker exec living-world-test-db psql -U world -d world -c \
+  "set role catalog_reader; select version, table_name, id, op, at from catalog.changes where version > 0 order by version, table_name, id"
+docker exec living-world-test-db psql -U world -d world -c \
+  "set role catalog_reader; select catalog_version, content_hash, source_commit, applied_at from catalog.meta"
+```
 
 ## 저장하는 것 / 안 하는 것
 

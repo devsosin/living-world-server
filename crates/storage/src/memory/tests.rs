@@ -1,8 +1,10 @@
+use living_world_domain::world::seed_rows;
 use living_world_protocol::{EventBody, StateVersion};
 use serde_json::json;
 
 use super::*;
 use crate::model::{DocRecord, JobRecord, RoamerRecord};
+use crate::port::CatalogStore;
 
 fn event(seq: u64) -> WorldEvent {
     WorldEvent {
@@ -78,4 +80,23 @@ async fn events_page_by_seq_and_ignore_duplicates() {
         recent.iter().map(|e| e.seq.0).collect::<Vec<_>>(),
         [2, 3, 4]
     );
+}
+
+#[tokio::test]
+async fn memory_catalog_applies_idempotently() {
+    let storage = MemoryStorage::new();
+    let mut seed = seed_rows().unwrap();
+    let first = storage.apply_catalog(&seed, None).await.unwrap();
+    assert_eq!(first.catalog_version, 1);
+    assert!(
+        storage
+            .apply_catalog(&seed, None)
+            .await
+            .unwrap()
+            .changes
+            .is_empty()
+    );
+    seed.get_mut("shops").unwrap().remove(0);
+    let next = storage.apply_catalog(&seed, None).await.unwrap();
+    assert_eq!((next.catalog_version, next.changes.len()), (2, 1));
 }

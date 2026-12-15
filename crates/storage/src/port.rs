@@ -3,8 +3,10 @@
 use std::fmt::Debug;
 
 use async_trait::async_trait;
+use living_world_domain::world::CatalogRows;
 use living_world_protocol::{EventSeq, WorldEvent};
 
+use crate::catalog::ApplyReport;
 use crate::error::StorageError;
 use crate::model::PersistedWorld;
 
@@ -48,4 +50,19 @@ pub trait WorldStorage: Send + Sync + Debug {
         world_id: &str,
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError>;
+}
+
+/// 카탈로그 저장소: 시드를 멱등 적용한다 (월드 상태와 다른 스키마, design/27).
+#[async_trait]
+pub trait CatalogStore: Send + Sync + Debug {
+    /// 시드를 저장된 카탈로그와 행 단위로 비교해 달라진 행만 쓴다. 시드에서 사라진 ID 는 지우지 않고 은퇴 표시한다.
+    /// 변경·번호·해시는 한 트랜잭션이고, 같은 시드를 다시 적용하면 변경 0건이다.
+    ///
+    /// # Errors
+    /// DB 오류. 실패하면 아무것도 쓰이지 않는다.
+    async fn apply_catalog(
+        &self,
+        seed: &CatalogRows,
+        source_commit: Option<&str>,
+    ) -> Result<ApplyReport, StorageError>;
 }

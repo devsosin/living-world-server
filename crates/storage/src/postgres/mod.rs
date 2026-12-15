@@ -1,17 +1,20 @@
 //! PostgreSQL + SQLx 어댑터. 쿼리는 런타임 검사(`query`)라 컴파일에 DB 가 필요 없다.
 
+mod catalog;
 mod events;
 mod numbers;
 mod snapshot;
 
 use async_trait::async_trait;
+use living_world_domain::world::CatalogRows;
 use living_world_protocol::{EventSeq, WorldEvent};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
+use crate::catalog::ApplyReport;
 use crate::error::StorageError;
 use crate::model::PersistedWorld;
-use crate::port::WorldStorage;
+use crate::port::{CatalogStore, WorldStorage};
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
 const MAX_CONNECTIONS: u32 = 5;
@@ -84,5 +87,16 @@ impl WorldStorage for PgStorage {
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError> {
         events::recent(&self.pool, world_id, limit).await
+    }
+}
+
+#[async_trait]
+impl CatalogStore for PgStorage {
+    async fn apply_catalog(
+        &self,
+        seed: &CatalogRows,
+        source_commit: Option<&str>,
+    ) -> Result<ApplyReport, StorageError> {
+        catalog::apply(&self.pool, seed, source_commit).await
     }
 }
