@@ -5,6 +5,7 @@ mod battle;
 mod catalog;
 mod commands;
 mod events;
+mod npc_memory;
 mod numbers;
 mod snapshot;
 
@@ -18,8 +19,11 @@ use sqlx::postgres::PgPoolOptions;
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
+use crate::model::NpcMemoryRecord;
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
-use crate::port::{AiUsageStore, BattleRecordStore, CatalogStore, CommandQueue, WorldStorage};
+use crate::port::{
+    AiUsageStore, BattleRecordStore, CatalogStore, CommandQueue, NpcMemoryStore, WorldStorage,
+};
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
 const MAX_CONNECTIONS: u32 = 5;
@@ -219,5 +223,20 @@ impl AiUsageStore for PgStorage {
         to_day: &str,
     ) -> Result<Vec<AiUsageRow>, StorageError> {
         ai_usage::range(&self.pool, world_id, from_day, to_day).await
+    }
+}
+
+#[async_trait]
+impl NpcMemoryStore for PgStorage {
+    async fn save_npc_memories(
+        &self,
+        world_id: &str,
+        records: &[NpcMemoryRecord],
+    ) -> Result<(), StorageError> {
+        npc_memory::save(&self.pool, world_id, records).await
+    }
+
+    async fn npc_memories(&self, world_id: &str) -> Result<Vec<NpcMemoryRecord>, StorageError> {
+        npc_memory::load(&self.pool, world_id).await
     }
 }

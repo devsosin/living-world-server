@@ -5,12 +5,15 @@ use std::fmt::Debug;
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
 use living_world_protocol::{AiUsageRow, EventSeq, WorldEvent};
+
 use serde_json::Value;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
-use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
+use crate::model::{
+    BattleRecord, BattleRecordMeta, NpcMemoryRecord, PersistedWorld, RetentionLimits,
+};
 
 /// 월드 저장소. 쓰기는 `commit` 하나뿐이고 이벤트와 저장본이 한 트랜잭션이다.
 #[async_trait]
@@ -222,4 +225,24 @@ pub trait AiUsageStore: Send + Sync + Debug {
         from_day: &str,
         to_day: &str,
     ) -> Result<Vec<AiUsageRow>, StorageError>;
+}
+
+/// NPC 기억 저장소 (SRV-349): ai-worker 의 대사 컨텍스트 요약을 재시작 뒤에도 남긴다. 권위 있는 월드 상태가 아니다.
+#[async_trait]
+pub trait NpcMemoryStore: Send + Sync + Debug {
+    /// NPC 별 기억을 덮어쓴다(없으면 만든다). 한 트랜잭션이다.
+    ///
+    /// # Errors
+    /// DB 오류. 실패하면 아무것도 쓰이지 않는다.
+    async fn save_npc_memories(
+        &self,
+        world_id: &str,
+        records: &[NpcMemoryRecord],
+    ) -> Result<(), StorageError>;
+
+    /// 월드의 저장된 NPC 기억 전부 (NPC ID 순).
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn npc_memories(&self, world_id: &str) -> Result<Vec<NpcMemoryRecord>, StorageError>;
 }

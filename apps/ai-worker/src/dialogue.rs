@@ -1,15 +1,16 @@
 //! NPC 대사 입력 (SRV-70, design/07·08): 새로 기록된 `dialogue_line`(템플릿 대사)에 대해, 주요 NPC 의 성격과 플레이어와의
 //! 기억 요약을 담은 요청을 만든다. 기억은 이벤트에서 파생한 **요약**(대화 횟수·끝낸 일)뿐이고 길이 상한이 있다.
 //! 주요 NPC = 성격 키워드(`traits`)가 있는 NPC (시드 5명). 이 기억은 프롬프트 컨텍스트일 뿐 권위 있는 상태가 아니라서
-//! 프로세스 안에만 두고, 시작할 때 최근 이벤트로 다시 채운다. NPC 가 듣지 못한 일(다른 곳의 사건)은 넣지 않는다.
+//! 별도 표(`ai_npc_memory`)에 바뀔 때마다 저장하고 시작할 때 되살린다(저장본이 없으면 최근 이벤트로 채운다, SRV-349). NPC 가 듣지 못한 일(다른 곳의 사건)은 넣지 않는다.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use living_world_ai_client::{DialogueBrief, QuestBrief, QuestOptionBrief, trim_memory};
 use living_world_domain::ids::NpcId;
 use living_world_domain::npc::{NpcDef, NpcMemory};
 use living_world_protocol::{EventBody, LineSource, WorldEvent};
 use living_world_rules::quest::TEMPLATES;
+use living_world_storage::NpcMemoryRecord;
 
 use crate::quest::QuestAsk;
 
@@ -20,6 +21,8 @@ pub struct DialogueMemory {
     memories: BTreeMap<NpcId, NpcMemory>,
     /// NPC 별로 마지막에 센 대화 ID (같은 대화의 줄마다 대화 횟수를 올리지 않는다).
     counted: BTreeMap<NpcId, String>,
+    /// 마지막 저장 뒤에 바뀐 NPC (저장이 성공하면 비운다).
+    dirty: BTreeSet<NpcId>,
 }
 
 impl DialogueMemory {
@@ -99,6 +102,7 @@ impl DialogueMemory {
                         .or_default()
                         .record_talk();
                     started = Some(npc_id.clone());
+                    self.dirty.insert(npc_id.clone());
                 }
             }
             EventBody::NpcEventCompleted { event_id, npc_id } => {
@@ -106,10 +110,61 @@ impl DialogueMemory {
                     .entry(npc_id.clone())
                     .or_default()
                     .note(&format!("플레이어가 '{event_id}' 일을 마쳤다."));
+                self.dirty.insert(npc_id.clone());
             }
             _ => {}
         }
         started
+    }
+
+    /// 저장해 둔 기억을 되살린다 (주요 NPC 만, 저장된 값이 있는 NPC 는 덮어쓴다). 되살린 것은 바뀐 것으로 치지 않는다.
+    pub fn restore(&mut self, records: Vec<NpcMemoryRecord>) {
+        for record in records {
+            let id = NpcId::new(&record.npc_id);
+            if !self.npcs.iter().any(|npc| npc.id == id) {
+                continue;
+            }
+            if let Some(counted) = record.counted {
+                self.counted.insert(id.clone(), counted);
+            }
+            self.memories.insert(
+                id,
+                NpcMemory {
+                    talks: record.talks,
+                    notes: record.notes,
+                },
+            );
+        }
+    }
+
+    /// 마지막 저장 뒤에 바뀐 NPC 들의 저장본. 저장에 성공하면 `mark_saved` 로 비운다 (실패하면 다음에 다시 낸다).
+    pub fn unsaved(&self) -> Vec<NpcMemoryRecord> {
+        self.dirty.iter().map(|id| self.record(id)).collect()
+    }
+
+    /// 기억이 하나라도 있나 (시작할 때 저장본이 비었는지 가릴 때 쓴다).
+    pub fn is_empty(&self) -> bool {
+        self.memories.is_empty()
+    }
+
+    /// 지금 가진 기억 전부를 저장 대상으로 표시한다 (이벤트로 처음 채운 기억을 저장할 때).
+    pub fn mark_all_unsaved(&mut self) {
+        self.dirty.extend(self.memories.keys().cloned());
+    }
+
+    /// `unsaved()` 로 받은 것을 저장했다.
+    pub fn mark_saved(&mut self) {
+        self.dirty.clear();
+    }
+
+    fn record(&self, id: &NpcId) -> NpcMemoryRecord {
+        let memory = self.memories.get(id).cloned().unwrap_or_default();
+        NpcMemoryRecord {
+            npc_id: id.0.clone(),
+            talks: memory.talks,
+            notes: memory.notes,
+            counted: self.counted.get(id).cloned(),
+        }
     }
 }
 
