@@ -1,8 +1,8 @@
 use living_world_domain::character::{Exploration, TrailProgress};
-use living_world_domain::ids::{LocationId, TrailId};
+use living_world_domain::ids::{DungeonId, ItemId, LocationId, RoomId, TrailId};
 use living_world_domain::map::{Bearing, MapPoint};
 use living_world_domain::time::GameTime;
-use living_world_domain::world::Trail;
+use living_world_domain::world::{Dungeon, DungeonLoot, DungeonRewards, Trail};
 
 use super::*;
 use crate::encounter::DepthTier;
@@ -17,7 +17,7 @@ struct Rig {
 impl Rig {
     fn new(trails: Vec<Trail>) -> Rig {
         Rig {
-            index: TrailIndex::new(&trails),
+            index: TrailIndex::new(&trails, &[]),
             trails,
             exploration: Exploration::default(),
             progress: Vec::new(),
@@ -44,6 +44,7 @@ fn input(depth: DepthTier, scouting: Option<u32>, at: MapPoint) -> TickInput {
         activity: Activity::Walking,
         depth,
         scouting,
+        tracking: None,
         position: at,
         base_radius_km: 5.0,
     }
@@ -58,6 +59,7 @@ fn trail(id: &str, at: MapPoint) -> Trail {
         id: TrailId::new(id),
         waypoints: vec![at, point(at.x + 4.0, at.y), point(at.x + 8.0, at.y)],
         hidden_location: LocationId::new("h"),
+        min_tracking: None,
     }
 }
 
@@ -220,7 +222,17 @@ fn current_hint_reports_only_the_result_of_the_nearest_chain() {
         trail("b", point(10.0, 13.0)),
     ]);
     let here = point(10.0, 12.0);
-    let hint = |rig: &Rig| current_hint(&rig.exploration, &rig.trails, &rig.progress, here, 5.0);
+    let hint = |rig: &Rig| {
+        current_hint(
+            &rig.exploration,
+            &rig.trails,
+            &rig.index,
+            &rig.progress,
+            here,
+            5.0,
+            None,
+        )
+    };
     assert_eq!(hint(&rig), None);
     rig.tick(&input(DepthTier::Edge, None, here));
     rig.tick(&input(DepthTier::Edge, None, here));
@@ -235,9 +247,11 @@ fn current_hint_reports_only_the_result_of_the_nearest_chain() {
         current_hint(
             &rig.exploration,
             &rig.trails,
+            &rig.index,
             &rig.progress,
             point(10.0, 40.0),
-            5.0
+            5.0,
+            None,
         ),
         None
     );
@@ -276,4 +290,122 @@ fn gauge_table() {
         edge.tick(&input(DepthTier::Edge, None, point(10.0, 10.0)));
     }
     assert!(edge.exploration.is_exposed(&TrailId::new("a")));
+}
+
+fn dungeon(entrance: &str, level: u32) -> Dungeon {
+    Dungeon {
+        id: DungeonId::new(entrance),
+        name: entrance.to_owned(),
+        entrance: LocationId::new(entrance),
+        recommended_level: level,
+        rooms: Vec::new(),
+        edges: Vec::new(),
+        boss_room: RoomId::new("boss"),
+        reward_table: DungeonRewards {
+            loot: DungeonLoot {
+                rolls: 0,
+                nothing: 0,
+                entries: Vec::new(),
+            },
+            boss_item: ItemId::new("item"),
+            boss_exp: 0,
+        },
+        cooldown_game_seconds: 0,
+    }
+}
+
+fn linked_trail(id: &str, hidden: &str, at: MapPoint) -> Trail {
+    Trail {
+        hidden_location: LocationId::new(hidden),
+        ..trail(id, at)
+    }
+}
+
+#[test]
+fn required_tracking_follows_the_linked_dungeon_level_bands() {
+    let levels = [
+        (2, 0),
+        (3, 0),
+        (4, 1),
+        (6, 1),
+        (7, 2),
+        (8, 2),
+        (9, 3),
+        (12, 3),
+    ];
+    let dungeons: Vec<Dungeon> = levels
+        .iter()
+        .map(|(level, _)| dungeon(&format!("h{level}"), *level))
+        .collect();
+    let trails: Vec<Trail> = levels
+        .iter()
+        .map(|(level, _)| {
+            linked_trail(
+                &format!("t{level}"),
+                &format!("h{level}"),
+                point(10.0, 10.0),
+            )
+        })
+        .collect();
+    let index = TrailIndex::new(&trails, &dungeons);
+    for (number, (_, expected)) in levels.iter().enumerate() {
+        assert_eq!(index.required(number), *expected, "{number}");
+    }
+}
+
+#[test]
+fn trail_without_a_dungeon_needs_no_tracking_and_an_explicit_value_wins() {
+    let mut explicit = linked_trail("b", "h9", point(10.0, 10.0));
+    explicit.min_tracking = Some(1);
+    let trails = vec![trail("a", point(10.0, 10.0)), explicit];
+    let index = TrailIndex::new(&trails, &[dungeon("h9", 9)]);
+    assert_eq!((index.required(0), index.required(1)), (0, 1));
+    assert_eq!(index.required(99), 0);
+}
+
+#[test]
+fn a_chain_above_the_tracking_mastery_gets_no_gauge_and_no_hint_until_it_rises() {
+    let mut hard = trail("a", point(10.0, 10.0));
+    hard.min_tracking = Some(2);
+    let mut rig = Rig::new(vec![hard]);
+    let here = point(10.0, 10.0);
+    for tracking in [None, Some(1)] {
+        let mut skipped = input(DepthTier::Core, None, here);
+        skipped.tracking = tracking;
+        for _ in 0..4 {
+            assert!(rig.tick(&skipped).is_empty());
+        }
+        assert_eq!(rig.gauge(), 0);
+        assert!(rig.exploration.is_empty(), "건드리지도 않는다");
+    }
+    let mut open = input(DepthTier::Core, None, here);
+    open.tracking = Some(2);
+    let steps: Vec<ExploreStep> = (0..3)
+        .flat_map(|_| rig.tick(&open))
+        .map(|event| event.step)
+        .collect();
+    assert!(steps.contains(&ExploreStep::Exposed));
+}
+
+#[test]
+fn hint_of_a_chain_above_the_mastery_is_hidden() {
+    let mut rig = rig();
+    let here = point(10.0, 10.0);
+    rig.tick(&input(DepthTier::Core, None, here));
+    let hint = |rig: &Rig, tracking| {
+        current_hint(
+            &rig.exploration,
+            &rig.trails,
+            &rig.index,
+            &rig.progress,
+            here,
+            5.0,
+            tracking,
+        )
+    };
+    assert!(hint(&rig, None).is_some());
+    rig.trails[0].min_tracking = Some(1);
+    rig.index = TrailIndex::new(&rig.trails, &[]);
+    assert_eq!(hint(&rig, None), None);
+    assert!(hint(&rig, Some(1)).is_some());
 }

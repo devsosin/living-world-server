@@ -22,6 +22,9 @@ pub struct Trail {
     pub waypoints: Vec<MapPoint>,
     /// 체인을 끝까지 따라가면 드러나는 숨은 장소.
     pub hidden_location: LocationId,
+    /// 이 체인을 따라가는 데 필요한 추적 숙련. 없으면 연결된 던전 권장 레벨에서 정한다 (D-100).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_tracking: Option<u32>,
 }
 
 impl StaticWorld {

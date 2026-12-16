@@ -16,7 +16,7 @@ use living_world_rules::trail::{
 };
 
 use super::emit::emit;
-use super::investigate::{SCOUTING, mastery};
+use super::investigate::{SCOUTING, TRACKING, mastery};
 use super::{dungeon, nearby, trail_text};
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
@@ -45,9 +45,11 @@ pub(super) fn view(state: &WorldState, now: GameTime) -> Option<ExplorationView>
     let (step, bearing) = current_hint(
         &state.character.exploration,
         &state.catalog.trails,
+        &state.catalog.trail_index,
         &state.character.trail_progress,
         position,
         radius,
+        mastery(state, TRACKING),
     )?;
     Some(ExplorationView {
         hint: Some(ExplorationHint { step, bearing }),
@@ -68,6 +70,7 @@ fn accrue(state: &mut WorldState, at: GameTime) {
         activity: activity(state, at),
         depth: depth_at(&state.map, position),
         scouting: mastery(state, SCOUTING),
+        tracking: mastery(state, TRACKING),
         position,
         base_radius_km: effective_radius_km(terrain, at),
     };

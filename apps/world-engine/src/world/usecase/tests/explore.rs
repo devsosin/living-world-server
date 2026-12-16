@@ -1,6 +1,7 @@
 //! 자동 발견 (design/29 6, D-073 C): 시간 경과로 게이지가 오르고, 2·4·6 에서 힌트·방위·흔적이 드러난다.
 
-use living_world_domain::ids::TrailId;
+use living_world_domain::character::SkillProgress;
+use living_world_domain::ids::{SkillId, TrailId};
 use living_world_domain::map::MapPoint;
 use living_world_domain::time::Position;
 use living_world_protocol::{EventBody, EventSeq};
@@ -149,4 +150,64 @@ async fn the_same_world_gives_the_same_discovery_events() {
         serde_json::to_string(&log).unwrap()
     };
     assert_eq!(run().await, run().await);
+}
+
+#[tokio::test]
+async fn a_chain_needing_more_tracking_than_the_character_has_is_ignored() {
+    // 고대 지하 묘지 체인(던전 권장 레벨 7 → 필요 추적 숙련 2): 숙련 0 에서는 오르지도 힌트도 없다 (D-100).
+    let fx = fixture();
+    stand_near_hidden_chain(&fx, 30.0, 57.2).await;
+    fx.store
+        .run(|state| state.character.skill_progress.clear())
+        .await
+        .unwrap();
+    for _ in 0..8 {
+        tick(&fx).await;
+    }
+    let crypt = TrailId::new("trail_crypt");
+    let untouched = fx
+        .store
+        .run(move |state| state.character.exploration.gauge(&crypt))
+        .await
+        .unwrap();
+    assert_eq!(untouched, 0);
+    assert!(hints(&bodies(&fx).await).is_empty());
+    fx.store
+        .run(|state| {
+            state.character.skill_progress.push(SkillProgress {
+                skill: SkillId::new("tracking"),
+                counter: 10,
+            });
+        })
+        .await
+        .unwrap();
+    for _ in 0..6 {
+        tick(&fx).await;
+    }
+    assert_eq!(hints(&bodies(&fx).await), vec![1, 2]);
+}
+
+#[tokio::test]
+async fn a_chain_already_exposed_stays_visible_when_the_mastery_is_below_the_requirement() {
+    // 옛 저장본: 조건이 생기기 전에 이미 드러난 체인은 그대로 보인다.
+    let fx = fixture();
+    stand_near_hidden_chain(&fx, 30.0, 57.2).await;
+    fx.store
+        .run(|state| {
+            state.character.skill_progress.clear();
+            state
+                .character
+                .exploration
+                .entry_mut(&TrailId::new("trail_crypt"))
+                .exposed = true;
+        })
+        .await
+        .unwrap();
+    assert!(
+        snapshot(&fx.store, fx.clock.clone())
+            .await
+            .unwrap()
+            .nearby
+            .is_some_and(|view| view.entries.iter().any(|e| e.id.0 == "tr_trail_crypt_1"))
+    );
 }

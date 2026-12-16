@@ -69,7 +69,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             drop_tables: world.drop_tables,
             shops: world.shops,
             taverns: world.taverns,
-            trail_index: TrailIndex::new(&world.trails),
+            trail_index: TrailIndex::new(&world.trails, &world.dungeons),
             trails: world.trails,
             hidden_locations: world.hidden_locations,
             dungeons: world.dungeons,
