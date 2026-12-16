@@ -22,7 +22,7 @@ use crate::app::router;
 use crate::battle::record::codec::{
     SeedLog, decode_replay, decode_seed_log, encode_replay, encode_seed_log,
 };
-use crate::battle::{BattleReport, StartBattle, Verdict, verify};
+use crate::battle::{BattleReport, StartBattle, Verdict, verify, verify_stored};
 use crate::world::DEV_WORLD_ID;
 
 /// 틱별 유닛 상태 `(x, y, hp, mp, state)`: 슬롯 → 값.
@@ -318,4 +318,24 @@ async fn a_failed_save_does_not_change_the_battle_result() {
     assert!(!bad.end.replay_available);
     assert_eq!(bad.end.result, good.end.result);
     assert_eq!(bad.end.tick, good.end.tick);
+}
+
+#[tokio::test(start_paused = true)]
+async fn verify_stored_reads_the_record_by_id_and_reports_missing_ones() {
+    let mut rig = rig();
+    let (_, report, _) = play(&mut rig, 9).await;
+    let records = rig.app.records();
+    let id = report.end.battle_id.0;
+    assert_eq!(
+        verify_stored(records.as_ref(), DEV_WORLD_ID, id)
+            .await
+            .unwrap(),
+        Some(Verdict::Identical)
+    );
+    assert_eq!(
+        verify_stored(records.as_ref(), DEV_WORLD_ID, id + 999)
+            .await
+            .unwrap(),
+        None
+    );
 }
