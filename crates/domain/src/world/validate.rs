@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use super::errors::WorldError;
 use super::types::StaticWorld;
 use crate::character::{
-    ClassKind, ClassRequirement, Job, LearnCondition, class_def, level_for_exp,
+    ClassKind, ClassRequirement, Job, LearnCondition, MAX_LEVEL, class_def, level_for_exp,
 };
 use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
 use crate::item::{Item, ItemKind, ItemRarity};
@@ -28,6 +28,7 @@ impl StaticWorld {
         self.validate_classes()?;
         self.validate_references()?;
         self.validate_shops()?;
+        self.validate_taverns()?;
         self.validate_politics()?;
         self.validate_roamers()?;
         self.validate_trails()?;
@@ -187,6 +188,38 @@ impl StaticWorld {
         }
         Ok(())
     }
+    /// 주점: 정착지마다 하나, 후보는 ID 가 겹치지 않고 계약금·일급·최대 HP 가 양수, 요구 레벨은 1~최고 레벨.
+    fn validate_taverns(&self) -> Result<(), WorldError> {
+        ensure_unique("주점", self.taverns.iter().map(|t| &t.id))?;
+        ensure_unique("주점 위치", self.taverns.iter().map(|t| &t.location.0))?;
+        for tavern in &self.taverns {
+            let location = self
+                .map
+                .location(&tavern.location)
+                .ok_or_else(|| unknown("장소", &tavern.location.0))?;
+            if location.kind != LocationKind::Settlement {
+                return Err(WorldError::InvalidTavern(format!(
+                    "{}: 정착지가 아니다",
+                    tavern.id
+                )));
+            }
+            ensure_unique("용병 후보", tavern.candidates.iter().map(|c| &c.id))?;
+            for preset in &tavern.candidates {
+                let invalid = preset.wage == 0
+                    || preset.signing_fee == 0
+                    || preset.stats.max_hp == 0
+                    || !(1..=MAX_LEVEL).contains(&preset.required_level);
+                if invalid {
+                    return Err(WorldError::InvalidTavern(format!(
+                        "{}: {}",
+                        tavern.id, preset.id
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn validate_character(&self) -> Result<(), WorldError> {
         let character = &self.character;
         match &character.position {

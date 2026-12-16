@@ -10,10 +10,10 @@ mod settle;
 mod upkeep;
 
 pub use convert::unit_from_tamed;
-pub use enlist::enlist;
-pub use errors::{ArmyCommandError, ReplaceCandidate};
+pub use enlist::{Recruitment, check_recruit, enlist, recruit};
+pub use errors::{ArmyCommandError, RecruitError, ReplaceCandidate};
 pub use pending::{enlist_pending, release_pending, replace_with_pending};
-pub use release::{release, replace};
+pub use release::{dismiss, release, replace};
 pub use settle::{Settlement, settle_tamed};
 pub use upkeep::{
     BattleMorale, MORALE_ABSENT_BELOW, MORALE_NORMAL_AT, MoraleCause, MoraleChange, UpkeepInput,
