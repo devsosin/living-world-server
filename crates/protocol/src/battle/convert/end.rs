@@ -66,6 +66,7 @@ impl BattleEndInfo {
             tamed: tamed.iter().map(TamedInfo::from).collect(),
             unit_records: result.records.iter().map(UnitRecordInfo::from).collect(),
             place: None,
+            replay_available: false,
         })
     }
 }

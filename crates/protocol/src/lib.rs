@@ -34,9 +34,10 @@ pub use action::{
 };
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,
-    BattleFrame, BattleId, BattleInput, BattleMessage, BattlePlace, BattleResult, BattleSetting,
-    BattleSide, BattleSnapshot, BattleStartInfo, DeltaCooldowns, DeltaUnit, TamedInfo,
-    UnitAppearance, UnitRecordInfo, UnitSlots,
+    BattleFrame, BattleId, BattleInput, BattleMessage, BattlePlace, BattleRecordList,
+    BattleRecordQuery, BattleRecordSummary, BattleReplay, BattleResult, BattleSetting, BattleSide,
+    BattleSnapshot, BattleStartInfo, DeltaCooldowns, DeltaUnit, REPLAY_FORMAT_VERSION,
+    REPLAY_KEYFRAME_INTERVAL, Recorder, TamedInfo, UnitAppearance, UnitRecordInfo, UnitSlots,
 };
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
 pub use dialogue::{

@@ -1,5 +1,6 @@
 //! PostgreSQL + SQLx 어댑터. 쿼리는 런타임 검사(`query`)라 컴파일에 DB 가 필요 없다.
 
+mod battle;
 mod catalog;
 mod events;
 mod numbers;
@@ -13,8 +14,8 @@ use sqlx::postgres::PgPoolOptions;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::error::StorageError;
-use crate::model::PersistedWorld;
-use crate::port::{CatalogStore, WorldStorage};
+use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
+use crate::port::{BattleRecordStore, CatalogStore, WorldStorage};
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
 const MAX_CONNECTIONS: u32 = 5;
@@ -102,5 +103,55 @@ impl CatalogStore for PgStorage {
 
     async fn load_catalog(&self) -> Result<CatalogSnapshot, StorageError> {
         catalog::load(&self.pool).await
+    }
+}
+
+#[async_trait]
+impl BattleRecordStore for PgStorage {
+    async fn save_battle_record(
+        &self,
+        world_id: &str,
+        record: &BattleRecord,
+        limits: RetentionLimits,
+    ) -> Result<u32, StorageError> {
+        battle::save(&self.pool, world_id, record, limits).await
+    }
+
+    async fn list_battle_records(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        before: Option<u64>,
+        limit: u32,
+    ) -> Result<Vec<BattleRecordMeta>, StorageError> {
+        battle::list(&self.pool, world_id, character_id, before, limit).await
+    }
+
+    async fn battle_record(
+        &self,
+        world_id: &str,
+        battle_id: u64,
+    ) -> Result<Option<(BattleRecordMeta, Vec<u8>)>, StorageError> {
+        battle::get(&self.pool, world_id, battle_id).await
+    }
+
+    async fn battle_seed_log(
+        &self,
+        world_id: &str,
+        battle_id: u64,
+    ) -> Result<Option<Vec<u8>>, StorageError> {
+        battle::seed_log(&self.pool, world_id, battle_id).await
+    }
+
+    async fn prune_battle_records(&self, cutoff_ms: i64) -> Result<u64, StorageError> {
+        battle::prune(&self.pool, cutoff_ms).await
+    }
+
+    async fn delete_character_battle_records(
+        &self,
+        world_id: &str,
+        character_id: u64,
+    ) -> Result<u64, StorageError> {
+        battle::delete_character(&self.pool, world_id, character_id).await
     }
 }

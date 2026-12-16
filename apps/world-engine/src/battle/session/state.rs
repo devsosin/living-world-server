@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 
 use living_world_domain::EntityId;
+use living_world_protocol::Recorder;
 use living_world_protocol::{
     BattleActionAccepted, BattleActionRequest, BattleEndInfo, BattleFrame, BattleInput,
-    BattleMessage, BattleSnapshot, ErrorCode, IdempotencyKey,
+    BattleMessage, BattleReplay, BattleSnapshot, ErrorCode, IdempotencyKey,
 };
 use living_world_rules::actions::battle_options;
 use living_world_rules::battle::{
@@ -27,11 +28,14 @@ pub(super) struct Session {
     log: Vec<(Tick, BattleCommand)>,
     keys: HashMap<IdempotencyKey, (BattleInput, Tick)>,
     previous: Option<Vec<UnitFrame>>,
+    /// 다시 보기용 델타 기록기 (SRV-151).
+    recorder: Recorder,
 }
 
 impl Session {
     /// 플레이어 캐릭터가 없는 전투는 직접 입력을 받지 않는다 (`player` 가 비면 모든 입력이 거절된다).
     pub fn new(state: BattleState) -> Session {
+        let recorder = Recorder::new(&BattleSnapshot::from(&state));
         let player = state
             .units
             .iter()
@@ -43,6 +47,7 @@ impl Session {
             log: Vec::new(),
             keys: HashMap::new(),
             previous: None,
+            recorder,
         }
     }
 
@@ -50,8 +55,9 @@ impl Session {
         &self.state
     }
 
-    pub fn into_state(self) -> BattleState {
-        self.state
+    /// 끝난 전투의 상태와 쌓은 재생 기록.
+    pub fn into_parts(self) -> (BattleState, BattleReplay) {
+        (self.state, self.recorder.finish())
     }
 
     /// 입력을 검증해 다음 틱에 적용하도록 쌓는다. 같은 키의 같은 입력은 첫 응답을 그대로 돌려준다.
@@ -96,8 +102,9 @@ impl Session {
     pub fn advance(&mut self) -> Result<Advance, BattleError> {
         let result = step(&mut self.state, &self.log)?;
         let battle_id = self.state.battle_id;
-        let frame = BattleFrame::from_tick(battle_id, &result, self.previous.as_deref())
-            .with_available_actions(&battle_options(&self.state));
+        let base = BattleFrame::from_tick(battle_id, &result, self.previous.as_deref());
+        self.recorder.push(&base);
+        let frame = base.with_available_actions(&battle_options(&self.state));
         let end = BattleEndInfo::from_tick(battle_id, &result, self.state.tamed());
         self.previous = Some(result.units);
         Ok(Advance { frame, end })

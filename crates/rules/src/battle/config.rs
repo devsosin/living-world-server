@@ -7,7 +7,7 @@ use super::constants::{
 };
 
 /// 전투 한 판의 수치 묶음.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BattleConfig {
     pub map_width: f64,
     pub map_height: f64,

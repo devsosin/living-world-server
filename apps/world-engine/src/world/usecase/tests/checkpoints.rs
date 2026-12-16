@@ -257,6 +257,7 @@ async fn a_finished_battle_starts_the_cooldown_at_the_paused_game_time() {
         tamed: Vec::new(),
         unit_records: Vec::new(),
         place: None,
+        replay_available: false,
     };
     finish_battle(&f.store, f.clock.clone(), end, |_| {})
         .await

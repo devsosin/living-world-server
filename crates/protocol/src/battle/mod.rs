@@ -19,6 +19,8 @@ mod frame;
 mod id;
 mod input;
 mod message;
+mod recorder;
+mod replay;
 mod response;
 mod start;
 
@@ -29,6 +31,11 @@ pub use frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
 pub use id::{BattleId, BattleSide};
 pub use input::{BattleActionRequest, BattleInput, Point};
 pub use message::{BattleMessage, BattleSnapshot};
+pub use recorder::Recorder;
+pub use replay::{
+    BattleRecordList, BattleRecordQuery, BattleRecordSummary, BattleReplay, REPLAY_FORMAT_VERSION,
+    REPLAY_KEYFRAME_INTERVAL,
+};
 pub use response::{BattleActionAccepted, BattleActionResponse};
 pub use start::{
     BattleMap, BattlePlace, BattleSetting, BattleStartInfo, BattleUnitInfo, UnitAppearance,
