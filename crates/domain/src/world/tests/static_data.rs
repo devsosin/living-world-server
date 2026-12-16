@@ -75,6 +75,16 @@ fn map_is_phase1_sized_with_every_location_10_to_20_km_from_the_start_except_the
 }
 
 #[test]
+fn 왕국_지역에만_kingdom_표시가_있다() {
+    let world = static_world().unwrap();
+    let kingdoms: Vec<_> = world.map.regions.iter().filter(|r| r.kingdom).collect();
+    assert_eq!(kingdoms.len(), 1);
+    assert_eq!(kingdoms[0].id.0, "arden_kingdom");
+    let json = serde_json::to_value(&world.map.regions[0]).unwrap();
+    assert_eq!(json["kingdom"], true);
+}
+
+#[test]
 fn species_table_has_two_capturable_and_one_non_capturable() {
     let world = world();
     let capturable = world.species.iter().filter(|s| s.capturable).count();
