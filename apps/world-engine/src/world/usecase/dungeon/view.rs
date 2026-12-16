@@ -33,10 +33,8 @@ pub(in crate::world::usecase) fn available(state: &WorldState, now: GameTime) ->
         if !dungeon.next_rooms(&run.current_room).is_empty() {
             ids.push(ActionId::ChooseRoom);
         }
-    } else if retry_room(state).is_some() {
-        {
-            ids.push(ActionId::ChooseRoom);
-        }
+    } else if retry_room(state, now).is_some() {
+        ids.push(ActionId::ChooseRoom);
     } else {
         match kind {
             Some(RoomKind::Trap) => ids.push(ActionId::ResolveTrap),
@@ -49,7 +47,10 @@ pub(in crate::world::usecase) fn available(state: &WorldState, now: GameTime) ->
 }
 
 /// 스냅샷 `dungeon`: 런 중일 때만.
-pub(in crate::world::usecase) fn snapshot(state: &WorldState) -> Option<DungeonView> {
+pub(in crate::world::usecase) fn snapshot(
+    state: &WorldState,
+    now: GameTime,
+) -> Option<DungeonView> {
     let dungeon = current_dungeon(state)?;
     let run = state.character.dungeon_run.as_ref()?;
     let room = dungeon.room(&run.current_room)?;
@@ -67,7 +68,7 @@ pub(in crate::world::usecase) fn snapshot(state: &WorldState) -> Option<DungeonV
         })
         .collect();
     // 도주 뒤에는 같은 방에 다시 맞서는 선택지 하나가 있다 (D-072).
-    if let Some(id) = retry_room(state) {
+    if let Some(id) = retry_room(state, now) {
         next_choices.push(RoomChoice {
             room_id: WireRoomId::new(id.0),
             kind: wire_kind(room.kind),
@@ -86,6 +87,7 @@ pub(in crate::world::usecase) fn snapshot(state: &WorldState) -> Option<DungeonV
             .map(|id| WireRoomId::new(id.0.clone()))
             .collect(),
         rest_used: run.rest_used,
+        retry_after_seconds: run.retry_after.filter(|until| now < *until),
     })
 }
 
@@ -133,12 +135,39 @@ fn kind_hint(kind: WireKind) -> &'static str {
     }
 }
 
+/// 도주·무승부 뒤 안전 시간 안인가: 이 동안은 같은 방에 다시 맞설 수 없다 (D-101).
+pub(super) fn safe_window(state: &WorldState, now: GameTime) -> bool {
+    state
+        .character
+        .dungeon_run
+        .as_ref()
+        .and_then(|run| run.retry_after)
+        .is_some_and(|until| now < until)
+}
+
 /// 도주 등으로 전투가 닫힌 해결 전 전투·보스 방: 다시 맞설 수 있다.
-pub(super) fn retry_room(state: &WorldState) -> Option<RoomId> {
+pub(super) fn retry_room(state: &WorldState, now: GameTime) -> Option<RoomId> {
     let dungeon = current_dungeon(state)?;
     let run = state.character.dungeon_run.as_ref()?;
     let room = dungeon.room(&run.current_room)?;
     let fights = matches!(room.kind, RoomKind::Combat | RoomKind::Boss);
-    (fights && !run.room_resolved && state.battle.is_none() && !state.engaging)
-        .then(|| run.current_room.clone())
+    (fights
+        && !run.room_resolved
+        && state.battle.is_none()
+        && !state.engaging
+        && !safe_window(state, now))
+    .then(|| run.current_room.clone())
+}
+
+/// 이 방이 지금 해결 전인 현재 전투·보스 방인가 (안전 시간 안의 재도전 요청을 가려낸다).
+pub(super) fn fighting_here(state: &WorldState, room: &RoomId) -> bool {
+    let (Some(dungeon), Some(run)) = (current_dungeon(state), state.character.dungeon_run.as_ref())
+    else {
+        return false;
+    };
+    &run.current_room == room
+        && !run.room_resolved
+        && dungeon
+            .room(room)
+            .is_some_and(|room| matches!(room.kind, RoomKind::Combat | RoomKind::Boss))
 }

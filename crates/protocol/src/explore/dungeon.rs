@@ -70,6 +70,9 @@ pub struct DungeonView {
     pub next_choices: Vec<RoomChoice>,
     pub cleared_rooms: Vec<RoomId>,
     pub rest_used: bool,
+    /// 도주 뒤 안전 시간이 끝나는 게임 시각. 이 전에는 같은 방에 다시 맞설 수 없다(`next_choices` 에 재도전이 없다). 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_after_seconds: Option<GameTime>,
 }
 
 /// 입구 위치에 있을 때 스냅샷 `dungeon_entrances[]`.

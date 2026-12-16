@@ -225,6 +225,7 @@ fn a_dungeon_run_and_its_counter_survive_a_restart_and_old_saves_load_without_th
             count: 2,
         }],
         mastery_at_entry: vec![(SkillId::new("scouting"), 1)],
+        retry_after: None,
         status: RunStatus::Active,
     });
     state.character.dungeon_cooldowns.push(DungeonCooldown {

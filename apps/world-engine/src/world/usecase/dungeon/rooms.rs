@@ -60,7 +60,7 @@ pub(super) fn enter_room(state: &mut WorldState, dungeon: &Dungeon, room_id: &Ro
 /// `choose_room`: 해결한 방에서 이어진 방으로만 간다 (되돌아갈 수 없다).
 pub(super) fn choose(
     state: &mut WorldState,
-    _now: GameTime,
+    now: GameTime,
     request: &ActionRequest,
 ) -> Result<(), Rejection> {
     let target = request
@@ -71,7 +71,13 @@ pub(super) fn choose(
         current_dungeon(state).ok_or_else(|| rejection(super::DungeonError::NotInDungeon))?;
     let room = RoomId::new(target);
     // 도주 뒤 같은 방에 다시 맞선다 (D-072): 해결 전 전투·보스 방을 가리키면 전투를 다시 연다.
-    if super::view::retry_room(state).is_some_and(|id| id == room) {
+    if super::view::safe_window(state, now) && super::view::fighting_here(state, &room) {
+        return Err(Rejection::new(
+            ErrorCode::InvalidAction,
+            "도망쳐 나온 직후라 아직 다시 맞설 수 없다",
+        ));
+    }
+    if super::view::retry_room(state, now).is_some_and(|id| id == room) {
         if let Some(here) = dungeon.room(&room).cloned() {
             super::combat::open(state, &dungeon, &here);
         }

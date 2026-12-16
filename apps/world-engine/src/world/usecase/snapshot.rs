@@ -79,7 +79,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         catalog: Some(catalog_view(state)),
         pending_loot: pending_loot_view(state),
         places: discover::places_view(state, now.game_time),
-        dungeon: dungeon::snapshot(state),
+        dungeon: dungeon::snapshot(state, now.game_time),
         dungeon_entrances: dungeon::entrances(state, now.game_time),
         shop: shop::view(state),
         tavern: tavern::view(state),

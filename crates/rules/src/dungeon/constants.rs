@@ -19,3 +19,7 @@ pub const SCOUTING_PREVIEW_MASTERY: u32 = 5;
 
 /// 입구 위치로 보는 거리(km): 발견한 숨은 장소에서 이 안에 서 있으면 입장할 수 있다.
 pub const ENTRANCE_RANGE_KM: f64 = 0.5;
+
+/// 던전 전투 방에서 도주·무승부로 빠져나온 뒤 같은 방에 다시 맞설 수 없는 안전 시간 (게임 분, D-101).
+/// 길이는 결정 대기 중이라 잠정값이다 (선택지 10 / 30 / 60분).
+pub const FLEE_SAFE_MINUTES: u64 = 30;
