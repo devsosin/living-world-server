@@ -10,9 +10,10 @@ use living_world_domain::world::{
 };
 use living_world_protocol::{CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
-use living_world_storage::{CatalogStore, PgStorage, WorldStorage};
+use living_world_storage::{BattleRecordStore, CatalogStore, PgStorage, WorldStorage};
 
 use crate::app::AppState;
+use crate::battle;
 use crate::clock::{Clock, RealTime, ScaledClock, SystemTime};
 use crate::config::Config;
 use crate::world::{self, DEV_WORLD_ID, Persister, SavedClock, WorldState};
@@ -44,14 +45,18 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     let storage = PgStorage::connect(url).await?;
     storage.migrate().await?;
     let catalog = load_catalog_world(&storage, config.source_commit.as_deref()).await?;
-    persisted_with(
+    let records: Arc<dyn BattleRecordStore> = Arc::new(storage.clone());
+    let app = persisted_with(
         catalog,
         Arc::new(storage),
         Arc::new(SystemTime::new()),
         config.time_scale,
         config.seed,
     )
-    .await
+    .await?
+    .with_records(Arc::clone(&records));
+    battle::spawn_pruner(records, app.clock());
+    Ok(app)
 }
 
 /// 저장소에서 월드를 되살려(없으면 새로 만들어) 영속 모드 앱 상태를 만든다. 시간 출처를 주입할 수 있다 (시험).

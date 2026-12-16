@@ -18,11 +18,13 @@ use crate::variant::TraitEffects;
 pub type Tick = u32;
 
 /// 전투 ID. 승리 보상은 전투 ID 당 한 번만 지급한다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct BattleId(pub u64);
 
 /// 진영.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Side {
     /// 플레이어 캐릭터와 부대.
     Allied,
@@ -31,7 +33,7 @@ pub enum Side {
 }
 
 /// 쓰러뜨렸을 때 얻는 보상 (적 참가자 단위, 드롭은 확정 목록).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bounty {
     pub experience: u32,
     pub gold: u32,
@@ -41,7 +43,7 @@ pub struct Bounty {
 }
 
 /// 전투 참가자. 시작 위치는 서버가 정한다.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BattleParticipant {
     pub id: EntityId,
     pub side: Side,
@@ -59,7 +61,7 @@ pub struct BattleParticipant {
 }
 
 /// 전투 시작에 필요한 모든 입력. 같은 `BattleSetup` 과 같은 명령 로그면 같은 결과가 나온다.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BattleSetup {
     pub battle_id: BattleId,
     pub seed: u64,

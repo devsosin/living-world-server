@@ -9,6 +9,7 @@ use axum::Router;
 use living_world_ai_client::AiTelemetry;
 use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
+use living_world_storage::{BattleRecordStore, MemoryBattleRecords};
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
@@ -34,6 +35,7 @@ pub struct AppState {
     shutdown: Arc<watch::Sender<bool>>,
     persister: Option<Persister>,
     ai: AiTelemetry,
+    records: Arc<dyn BattleRecordStore>,
 }
 
 impl AppState {
@@ -46,7 +48,14 @@ impl AppState {
             shutdown: Arc::new(watch::channel(false).0),
             persister: None,
             ai: AiTelemetry::default(),
+            records: Arc::new(MemoryBattleRecords::new()),
         }
+    }
+
+    /// 다시 보기 기록 저장소를 바꾼다 (영속 모드는 PostgreSQL).
+    pub fn with_records(mut self, records: Arc<dyn BattleRecordStore>) -> AppState {
+        self.records = records;
+        self
     }
 
     /// 내장 정적 월드 한 개(`dev`)로 시작하는 상태 (tokio 런타임 안에서 부른다).
@@ -154,7 +163,19 @@ impl AppState {
         request: StartBattle,
     ) -> Result<BattleStartInfo, WorldError> {
         let store = self.world(world_id)?;
-        battle::start(world_id, store, self.clock(), &self.battles, request).await
+        battle::start(
+            world_id,
+            store,
+            self.clock(),
+            &self.battles,
+            Arc::clone(&self.records),
+            request,
+        )
+        .await
+    }
+
+    pub(crate) fn records(&self) -> &Arc<dyn BattleRecordStore> {
+        &self.records
     }
 
     pub(crate) fn battles(&self) -> &BattleRegistry {
@@ -230,6 +251,7 @@ pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .merge(health::router())
         .merge(ai::router().with_state(state.clone()))
+        .merge(battle::router().with_state(state.clone()))
         .merge(world::router().with_state(state.clone()))
         .merge(ws::router().with_state(state));
     // 클라이언트(Vite 프록시)는 `/api` 접두를 떼지 않고 보낸다: 같은 경로를 `/api` 아래에도 둔다.

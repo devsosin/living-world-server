@@ -6,3 +6,4 @@ mod determinism;
 mod fixture;
 mod input;
 mod lifecycle;
+mod record;

@@ -4,7 +4,7 @@ use living_world_domain::character::{Skill, StatKind};
 use living_world_domain::stats::Stats;
 
 /// 요건 미달 사유. 프로토콜은 `SKILL_REQUIREMENT_NOT_MET` 의 메시지에 이 값을 담는다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RequirementUnmet {
     pub stat: StatKind,
     pub required: u32,

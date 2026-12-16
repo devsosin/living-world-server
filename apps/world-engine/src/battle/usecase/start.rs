@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use living_world_protocol::{BattleStartInfo, ErrorCode};
 use living_world_rules::battle::start_battle;
+use living_world_storage::BattleRecordStore;
 use tokio::sync::mpsc;
 
 use super::reject::reject;
@@ -22,9 +23,11 @@ pub(crate) async fn start(
     store: &WorldStore,
     clock: Arc<dyn Clock>,
     registry: &BattleRegistry,
+    records: Arc<dyn BattleRecordStore>,
     request: StartBattle,
 ) -> Result<BattleStartInfo, WorldError> {
     let StartBattle { setup, on_end } = request;
+    let seed_setup = setup.clone();
     let state = match start_battle(setup) {
         Ok(state) => state,
         Err(error) => return Err(reject(store, ErrorCode::InvalidAction, error.to_string()).await),
@@ -51,6 +54,8 @@ pub(crate) async fn start(
         "전투 시작"
     );
     let context = Context {
+        records,
+        setup: seed_setup,
         world_id: world_id.to_owned(),
         store: store.clone(),
         clock,

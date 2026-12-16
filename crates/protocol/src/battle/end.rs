@@ -82,6 +82,9 @@ pub struct BattleEndInfo {
     /// 전투가 벌어진 월드 좌표·지역. 월드 엔진이 이벤트를 확정할 때 채운다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<BattlePlace>,
+    /// 다시 보기 기록이 저장됐는지 (`GET /api/battles/{battle_id}/replay`). 저장에 실패했거나 옛 이벤트면 생략한다 (= false).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub replay_available: bool,
 }
 
 fn is_zero(value: &u32) -> bool {

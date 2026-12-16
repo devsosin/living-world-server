@@ -51,3 +51,41 @@ pub struct RoamerRecord {
     /// 쓰러져 사라졌다면 재생 게임 시각.
     pub respawn_at: Option<u64>,
 }
+
+/// 전투 기록의 메타데이터 (본문·seed_log 제외). 목록과 소유 확인에 쓴다 (SRV-151).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BattleRecordMeta {
+    pub battle_id: u64,
+    pub character_id: u64,
+    /// 전투가 끝난 실시간 (유닉스 밀리초).
+    pub ended_at_ms: i64,
+    pub rule_version: u32,
+    pub protocol_version: u32,
+    pub format_version: u32,
+    pub units: u32,
+    pub ticks: u32,
+    /// 전투 결과 문서 (모양은 엔진이 정한다).
+    pub result: Value,
+    pub summary: String,
+    /// 보호 슬롯 대상인가 (보스·던전 보스 방·대규모).
+    pub highlight: bool,
+    /// 전투가 벌어진 곳 문서. 모르면 `None`.
+    pub place: Option<Value>,
+    pub size_bytes: u64,
+}
+
+/// 저장할 전투 기록: 메타데이터 + 압축 본문 + 서버 전용 seed_log. `size_bytes` 는 `payload` 길이로 정한다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BattleRecord {
+    pub meta: BattleRecordMeta,
+    pub payload: Vec<u8>,
+    /// 시드·명령 로그 (서버 전용, D-095 C): 재생 API 와 클라이언트에는 내리지 않는다.
+    pub seed_log: Vec<u8>,
+}
+
+/// 캐릭터당 보관 한도. 일반 기록과 보호 슬롯(`highlight`)은 따로 센다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RetentionLimits {
+    pub normal: u32,
+    pub protected: u32,
+}
