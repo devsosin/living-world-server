@@ -205,17 +205,6 @@ async fn shutdown_signal() {
     }
 }
 
-/// 전체 라우터: 도메인별 라우터를 합친다 (`/api` 접두 아래에도 같은 경로).
-pub fn router(state: AppState) -> Router {
-    let routes = Router::new()
-        .merge(health::router())
-        .merge(ai::router().with_state(state.clone()))
-        .merge(world::router().with_state(state.clone()))
-        .merge(ws::router().with_state(state));
-    // 클라이언트(Vite 프록시)는 `/api` 접두를 떼지 않고 보낸다: 같은 경로를 `/api` 아래에도 둔다.
-    routes.clone().nest("/api", routes)
-}
-
 /// 서버를 띄우고 종료 신호(Ctrl-C, SIGTERM)까지 돈다.
 ///
 /// # Errors
@@ -234,4 +223,15 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
         .await?;
     closing.close_persistence().await;
     Ok(())
+}
+
+/// 전체 라우터: 도메인별 라우터를 합친다 (`/api` 접두 아래에도 같은 경로).
+pub fn router(state: AppState) -> Router {
+    let routes = Router::new()
+        .merge(health::router())
+        .merge(ai::router().with_state(state.clone()))
+        .merge(world::router().with_state(state.clone()))
+        .merge(ws::router().with_state(state));
+    // 클라이언트(Vite 프록시)는 `/api` 접두를 떼지 않고 보낸다: 같은 경로를 `/api` 아래에도 둔다.
+    routes.clone().nest("/api", routes)
 }

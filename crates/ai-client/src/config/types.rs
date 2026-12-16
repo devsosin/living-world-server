@@ -72,22 +72,6 @@ pub struct AiConfig {
     pub breaker: BreakerConfig,
 }
 
-impl Default for AiConfig {
-    fn default() -> AiConfig {
-        AiConfig {
-            mode: AiMode::Off,
-            downgraded_from: None,
-            budget: BudgetConfig {
-                total: DEFAULT_TOKEN_BUDGET,
-            },
-            breaker: BreakerConfig {
-                max_failures: BREAKER_FAILURES,
-                open_for: BREAKER_OPEN,
-            },
-        }
-    }
-}
-
 impl AiConfig {
     /// 키 조회 함수에서 읽는다. 값이 틀리면 시작하지 않는다(`off` 로 몰래 바꾸지 않는다).
     /// `live`·`record` 인데 공급자 키가 하나도 없으면 시작을 막지 않고 `off` 로 내린다(호출한 쪽이 경고를 남긴다).
@@ -132,6 +116,22 @@ impl AiConfig {
             AiLayer::World => INTERVAL_WORLD,
             AiLayer::Chief => INTERVAL_CHIEF,
             AiLayer::Individual => Duration::ZERO,
+        }
+    }
+}
+
+impl Default for AiConfig {
+    fn default() -> AiConfig {
+        AiConfig {
+            mode: AiMode::Off,
+            downgraded_from: None,
+            budget: BudgetConfig {
+                total: DEFAULT_TOKEN_BUDGET,
+            },
+            breaker: BreakerConfig {
+                max_failures: BREAKER_FAILURES,
+                open_for: BREAKER_OPEN,
+            },
         }
     }
 }

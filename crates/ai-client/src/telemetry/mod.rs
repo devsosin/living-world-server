@@ -4,8 +4,9 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use crate::config::AiConfig;
 use living_world_protocol::{AiBudget, AiLayer, AiMode, AiStatus, AiView, Breaker, LayerStats};
+
+use crate::config::AiConfig;
 
 /// p95 계산에 쓰는 최근 지연 표본 수 (계층별).
 const LATENCY_WINDOW: usize = 200;
@@ -24,18 +25,6 @@ pub struct AiTelemetry {
     mode: AiMode,
     budget_limit: u64,
     inner: Arc<Mutex<Inner>>,
-}
-
-#[derive(Debug, Default)]
-struct Inner {
-    breaker_open: bool,
-    layers: BTreeMap<AiLayer, LayerData>,
-}
-
-#[derive(Debug, Default)]
-struct LayerData {
-    stats: LayerStats,
-    latencies: VecDeque<u64>,
 }
 
 impl AiTelemetry {
@@ -138,6 +127,7 @@ impl Default for AiTelemetry {
         AiTelemetry::from_config(&AiConfig::default())
     }
 }
+
 /// 최근 표본의 95 백분위 (표본이 없으면 0).
 fn p95(latencies: &VecDeque<u64>) -> u64 {
     let mut sorted: Vec<u64> = latencies.iter().copied().collect();
@@ -148,6 +138,18 @@ fn p95(latencies: &VecDeque<u64>) -> u64 {
     // 가장 가까운 순위(nearest-rank): ceil(0.95 * n) 번째.
     let rank = (sorted.len() * 95).div_ceil(100).max(1) - 1;
     sorted[rank.min(last)]
+}
+
+#[derive(Debug, Default)]
+struct Inner {
+    breaker_open: bool,
+    layers: BTreeMap<AiLayer, LayerData>,
+}
+
+#[derive(Debug, Default)]
+struct LayerData {
+    stats: LayerStats,
+    latencies: VecDeque<u64>,
 }
 
 #[cfg(test)]
