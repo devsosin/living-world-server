@@ -26,6 +26,13 @@ pub struct NpcDef {
     pub dialogue: Vec<DialogueNode>,
 }
 
+impl NpcDef {
+    /// 노드를 ID 로 찾는다.
+    pub fn node(&self, id: &str) -> Option<&DialogueNode> {
+        self.dialogue.iter().find(|node| node.id == id)
+    }
+}
+
 /// NPC 역할 (클라이언트가 아이콘·분류에 쓴다).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,6 +61,13 @@ pub struct DialogueNode {
     pub choices: Vec<DialogueChoice>,
 }
 
+impl DialogueNode {
+    /// 선택지를 ID 로 찾는다.
+    pub fn choice(&self, id: &str) -> Option<&DialogueChoice> {
+        self.choices.iter().find(|choice| choice.id == id)
+    }
+}
+
 /// 선택지 하나. 노드 안에서 ID 가 유일하다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -74,18 +88,4 @@ pub struct DialogueChoice {
 pub enum ChoiceAction {
     ChooseClass { class: Job },
     AdvanceClass { class: Job },
-}
-
-impl NpcDef {
-    /// 노드를 ID 로 찾는다.
-    pub fn node(&self, id: &str) -> Option<&DialogueNode> {
-        self.dialogue.iter().find(|node| node.id == id)
-    }
-}
-
-impl DialogueNode {
-    /// 선택지를 ID 로 찾는다.
-    pub fn choice(&self, id: &str) -> Option<&DialogueChoice> {
-        self.choices.iter().find(|choice| choice.id == id)
-    }
 }
