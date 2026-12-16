@@ -10,6 +10,7 @@ mod contact;
 mod contribute;
 mod danger;
 mod discover;
+mod discovery_scenario;
 mod dungeon;
 mod dungeon_combat;
 mod enemy_skills;
