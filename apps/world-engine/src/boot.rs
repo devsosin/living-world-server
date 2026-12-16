@@ -2,6 +2,7 @@
 //! 영속 모드 순서: DB 연결 → 마이그레이션 → 카탈로그 시드 적용 → 저장본 복원 → 오프라인 따라잡기(D-009) → 시계 시작 → 저장 태스크 → (엔진이 수신 시작).
 
 use std::error::Error;
+use std::process;
 use std::sync::Arc;
 
 use living_world_ai_client::AiTelemetry;
@@ -10,13 +11,17 @@ use living_world_domain::world::{
 };
 use living_world_protocol::{CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
-use living_world_storage::{BattleRecordStore, CatalogStore, PgStorage, WorldStorage};
+use living_world_storage::{
+    BattleRecordStore, CatalogStore, CommandQueue, PgStorage, WorldStorage,
+};
 
 use crate::app::AppState;
 use crate::battle;
 use crate::clock::{Clock, RealTime, ScaledClock, SystemTime};
-use crate::config::Config;
-use crate::world::{self, DEV_WORLD_ID, Persister, SavedClock, WorldState};
+use crate::config::{Config, SchedulerMode};
+use crate::world::{
+    self, CommandSource, DEV_WORLD_ID, Persister, SavedClock, Scheduler, WorldState,
+};
 
 /// 설정대로 앱 상태를 만든다 (tokio 런타임 안에서 부른다). `DATABASE_URL` 이 있으면 영속 모드다.
 ///
@@ -42,16 +47,25 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
         let clock = Arc::new(ScaledClock::system(start, config.time_scale));
         return Ok(AppState::playable(clock, config.seed)?);
     };
-    let storage = PgStorage::connect(url).await?;
+    let storage = Arc::new(PgStorage::connect(url).await?);
     storage.migrate().await?;
-    let catalog = load_catalog_world(&storage, config.source_commit.as_deref()).await?;
-    let records: Arc<dyn BattleRecordStore> = Arc::new(storage.clone());
-    let app = persisted_with(
+    let catalog = load_catalog_world(storage.as_ref(), config.source_commit.as_deref()).await?;
+    let scheduler = match config.scheduler {
+        SchedulerMode::InProcess => Scheduler::InProcess,
+        SchedulerMode::External => Scheduler::External(CommandSource {
+            queue: Arc::clone(&storage) as Arc<dyn CommandQueue>,
+            world_id: DEV_WORLD_ID.to_owned(),
+            consumer: format!("world-engine-{}", process::id()),
+        }),
+    };
+    let records: Arc<dyn BattleRecordStore> = Arc::clone(&storage) as Arc<dyn BattleRecordStore>;
+    let app = persisted_using(
         catalog,
-        Arc::new(storage),
+        storage,
         Arc::new(SystemTime::new()),
         config.time_scale,
         config.seed,
+        scheduler,
     )
     .await?
     .with_records(Arc::clone(&records));
@@ -82,6 +96,29 @@ pub async fn persisted_with(
     source: Arc<dyn RealTime>,
     time_scale: f64,
     seed: Option<u64>,
+) -> Result<AppState, Box<dyn Error>> {
+    persisted_using(
+        catalog,
+        storage,
+        source,
+        time_scale,
+        seed,
+        Scheduler::InProcess,
+    )
+    .await
+}
+
+/// `persisted_with` 에 스케줄러 종류를 고른다 (바깥 scheduler-worker 를 쓰려면 `Scheduler::External`).
+///
+/// # Errors
+/// 월드 데이터나 저장본 복원 오류.
+pub async fn persisted_using(
+    catalog: StaticWorld,
+    storage: Arc<dyn WorldStorage>,
+    source: Arc<dyn RealTime>,
+    time_scale: f64,
+    seed: Option<u64>,
+    scheduler: Scheduler,
 ) -> Result<AppState, Box<dyn Error>> {
     let fresh_start = catalog.start_time;
     let base = world::playable_state_from(catalog, seed)?;
@@ -114,10 +151,11 @@ pub async fn persisted_with(
         Arc::clone(&clock),
         stored_seq,
     );
-    Ok(AppState::playable_with(
+    Ok(AppState::playable_scheduled(
         clock,
         opened.state,
         Some(persister),
+        scheduler,
     ))
 }
 

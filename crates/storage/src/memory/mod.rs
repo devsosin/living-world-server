@@ -2,6 +2,7 @@
 
 mod battle;
 mod catalog;
+mod commands;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard};
@@ -20,6 +21,7 @@ pub use battle::MemoryBattleRecords;
 pub struct MemoryStorage {
     worlds: Mutex<HashMap<String, Record>>,
     catalog: Mutex<catalog::MemoryCatalog>,
+    commands: Mutex<commands::MemoryCommands>,
 }
 
 impl MemoryStorage {

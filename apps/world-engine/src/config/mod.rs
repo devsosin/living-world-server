@@ -2,7 +2,7 @@
 
 mod types;
 
-pub use types::{Config, ConfigError};
+pub use types::{Config, ConfigError, SchedulerMode};
 
 #[cfg(test)]
 mod tests;

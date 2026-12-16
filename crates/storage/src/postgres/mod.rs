@@ -2,6 +2,7 @@
 
 mod battle;
 mod catalog;
+mod commands;
 mod events;
 mod numbers;
 mod snapshot;
@@ -9,13 +10,15 @@ mod snapshot;
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
 use living_world_protocol::{EventSeq, WorldEvent};
+use serde_json::Value;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
+use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
-use crate::port::{BattleRecordStore, CatalogStore, WorldStorage};
+use crate::port::{BattleRecordStore, CatalogStore, CommandQueue, WorldStorage};
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
 const MAX_CONNECTIONS: u32 = 5;
@@ -103,6 +106,52 @@ impl CatalogStore for PgStorage {
 
     async fn load_catalog(&self) -> Result<CatalogSnapshot, StorageError> {
         catalog::load(&self.pool).await
+    }
+}
+
+#[async_trait]
+impl CommandQueue for PgStorage {
+    async fn submit(&self, command: NewCommand, now_ms: u64) -> Result<Submitted, StorageError> {
+        commands::submit(&self.pool, command, now_ms).await
+    }
+
+    async fn claim(
+        &self,
+        world_id: &str,
+        consumer: &str,
+        lease_ms: u64,
+        now_ms: u64,
+    ) -> Result<Option<ClaimedCommand>, StorageError> {
+        commands::claim(&self.pool, world_id, consumer, lease_ms, now_ms).await
+    }
+
+    async fn heartbeat(
+        &self,
+        id: u64,
+        consumer: &str,
+        lease_ms: u64,
+        now_ms: u64,
+    ) -> Result<bool, StorageError> {
+        commands::heartbeat(&self.pool, id, consumer, lease_ms, now_ms).await
+    }
+
+    async fn complete(
+        &self,
+        id: u64,
+        consumer: &str,
+        failed: bool,
+        outcome: Value,
+        now_ms: u64,
+    ) -> Result<bool, StorageError> {
+        commands::complete(&self.pool, id, consumer, failed, outcome, now_ms).await
+    }
+
+    async fn state(&self, id: u64) -> Result<Option<CommandState>, StorageError> {
+        commands::state(&self.pool, id).await
+    }
+
+    async fn purge_finished(&self, finished_before_ms: u64) -> Result<u64, StorageError> {
+        commands::purge_finished(&self.pool, finished_before_ms).await
     }
 }
 

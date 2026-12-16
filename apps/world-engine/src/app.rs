@@ -21,8 +21,8 @@ use crate::clock::Clock;
 use crate::config::Config;
 use crate::health;
 use crate::world::{
-    self, DEV_WORLD_ID, Persister, Subscription, WorldError, WorldState, WorldStore, builtin_state,
-    playable_state,
+    self, DEV_WORLD_ID, Persister, Scheduler, Subscription, WorldError, WorldState, WorldStore,
+    builtin_state, playable_state,
 };
 use crate::ws;
 
@@ -93,9 +93,19 @@ impl AppState {
         state: WorldState,
         persister: Option<Persister>,
     ) -> AppState {
+        AppState::playable_scheduled(clock, state, persister, Scheduler::InProcess)
+    }
+
+    /// `playable_with` 에 스케줄러 종류를 고른다: 엔진 안 태스크(기본) 또는 바깥 scheduler-worker 의 명령 큐.
+    pub fn playable_scheduled(
+        clock: Arc<dyn Clock>,
+        state: WorldState,
+        persister: Option<Persister>,
+        scheduler: Scheduler,
+    ) -> AppState {
         let engage = state.engage.clone();
         let store = WorldStore::spawn_with(state, persister.clone());
-        world::spawn_scheduler(store.clone(), Arc::clone(&clock));
+        world::start_scheduler(scheduler, store.clone(), Arc::clone(&clock));
         let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store.clone())]);
         let mut app = AppState::new(worlds, clock);
         app.battles = BattleRegistry::tracking_presence();

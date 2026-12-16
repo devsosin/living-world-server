@@ -22,7 +22,7 @@ pub use persist::{CatchUpPlan, Opened, PersistError, Persister, SavedClock, open
 pub use repository::{
     EventLog, WorldStore, builtin_state, initial_state, playable_state, playable_state_from,
 };
-pub use scheduler::spawn as spawn_scheduler;
+pub use scheduler::{CommandSource, Scheduler, spawn as spawn_scheduler, start as start_scheduler};
 pub use types::{AwayMark, WorldState};
 pub(crate) use usecase::spawn_launcher;
 pub use usecase::{

@@ -1,3 +1,5 @@
+mod commands;
+
 use living_world_domain::world::seed_rows;
 use living_world_protocol::{EventBody, StateVersion};
 use serde_json::json;

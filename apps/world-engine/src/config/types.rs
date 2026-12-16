@@ -23,6 +23,17 @@ pub const DATABASE_URL_KEY: &str = "DATABASE_URL";
 /// 빌드한 소스 커밋 환경변수 키 (선택). `catalog.meta`·`catalog.changes` 의 `source_commit` 에 기록한다. 없으면 null.
 pub const SOURCE_COMMIT_KEY: &str = "WORLD_ENGINE_SOURCE_COMMIT";
 
+/// 스케줄러 위치 환경변수 키 (선택): `inprocess`(기본) 또는 `external`(scheduler-worker 가 명령 큐로 깨운다, `DATABASE_URL` 필요).
+pub const SCHEDULER_MODE_KEY: &str = "SCHEDULER_MODE";
+
+/// 만기 작업을 누가 깨우는가.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SchedulerMode {
+    #[default]
+    InProcess,
+    External,
+}
+
 /// 실행 설정.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
@@ -35,6 +46,9 @@ pub struct Config {
     pub database_url: Option<String>,
     /// 카탈로그 변경 기록에 남길 커밋 (없으면 null).
     pub source_commit: Option<String>,
+    /// 스케줄러 위치 (`SCHEDULER_MODE`).
+    pub scheduler: SchedulerMode,
+
     /// AI 모드·예산 (`AI_MODE` 기본 off).
     pub ai: AiConfig,
 }
@@ -65,12 +79,15 @@ impl Config {
         let seed = lookup(SEED_KEY).map(parse_seed).transpose()?;
         let database_url = lookup(DATABASE_URL_KEY).filter(|url| !url.trim().is_empty());
         let source_commit = lookup(SOURCE_COMMIT_KEY).filter(|commit| !commit.trim().is_empty());
+        let scheduler = parse_scheduler(lookup(SCHEDULER_MODE_KEY), database_url.is_some())?;
         Ok(Config {
             bind_addr,
             time_scale,
             seed,
             database_url,
             source_commit,
+            scheduler,
+
             ai: AiConfig::from_lookup(&lookup)?,
         })
     }
@@ -91,6 +108,24 @@ fn parse_seed(value: String) -> Result<u64, ConfigError> {
         key: SEED_KEY,
         value,
     })
+}
+
+fn parse_scheduler(
+    value: Option<String>,
+    has_database: bool,
+) -> Result<SchedulerMode, ConfigError> {
+    let Some(value) = value.filter(|value| !value.trim().is_empty()) else {
+        return Ok(SchedulerMode::InProcess);
+    };
+    match value.trim().to_ascii_lowercase().as_str() {
+        "inprocess" => Ok(SchedulerMode::InProcess),
+        // 명령 큐는 프로세스 사이 DB 에 있다: DB 없이는 바깥 스케줄러가 명령을 줄 길이 없다.
+        "external" if has_database => Ok(SchedulerMode::External),
+        _ => Err(ConfigError::Invalid {
+            key: SCHEDULER_MODE_KEY,
+            value,
+        }),
+    }
 }
 
 /// 설정 오류.

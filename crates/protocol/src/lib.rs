@@ -70,7 +70,7 @@ pub use item::{
     EquipSlot, EquipmentView, InventoryView, ItemDef, ItemKind, ItemRarity, ItemSource,
     PendingLoot, WeaponType,
 };
-pub use job::{JobId, JobTarget};
+pub use job::{Command, CommandOutcome, JobId, JobTarget};
 pub use living_world_domain::monster::{Rarity, StatRolls, TraitInfo, UnitTraitDef, Variant};
 pub use living_world_domain::unit::{FormationCell, GridCell};
 pub use path::{
