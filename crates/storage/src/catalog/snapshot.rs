@@ -20,7 +20,7 @@ pub struct CatalogSnapshot {
 
 impl CatalogSnapshot {
     /// `StaticWorld` 를 만들 행. 은퇴한 행은 `species`·`items`·`skills` 정의만 남기고(기존 저장본의 참조가 풀리게)
-    /// 드롭표·상점·던전은 뺀다(새로 쓰지 않는다). 행은 id 순이다.
+    /// 드롭표·상점·주점·던전은 뺀다(새로 쓰지 않는다). 행은 id 순이다.
     pub fn world_rows(&self) -> CatalogRows {
         self.tables
             .iter()

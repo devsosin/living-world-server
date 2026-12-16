@@ -33,6 +33,11 @@ pub const CATALOG_TABLES: &[CatalogTable] = &[
         include_str!("../../../../catalog/seed/shops.json"),
     ),
     table(
+        "taverns",
+        "id",
+        include_str!("../../../../catalog/seed/taverns.json"),
+    ),
+    table(
         "dungeons",
         "id",
         include_str!("../../../../catalog/seed/dungeons.json"),

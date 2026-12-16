@@ -111,18 +111,6 @@
     { "id": 32, "kind": "patrol", "anchor": { "type": "location", "location": "merchant_post", "radius_km": 4.0 }, "name": "상인 연합 호위대", "size": "few", "attitude": "friendly", "faction": "merchant_league" },
     { "id": 33, "kind": "patrol", "anchor": { "type": "location", "location": "redfang_camp", "radius_km": 4.0 }, "name": "붉은엄니 순찰대", "size": "few", "attitude": "hostile", "faction": "redfang_orcs" }
   ],
-  "taverns": [
-    { "id": "gate_tavern", "location": "gate", "candidates": [
-      { "id": "shield_soldier", "name": "방패병", "stats": { "max_hp": 80, "max_mp": 0, "attack": 6, "defense": 8, "accuracy": 4, "evasion": 2 }, "wage": 8, "signing_fee": 60, "required_level": 2 },
-      { "id": "raider", "name": "약탈병", "stats": { "max_hp": 60, "max_mp": 0, "attack": 11, "defense": 3, "accuracy": 5, "evasion": 3 }, "wage": 9, "signing_fee": 80, "required_level": 4 },
-      { "id": "scout", "name": "척후병", "stats": { "max_hp": 55, "max_mp": 0, "attack": 7, "defense": 3, "accuracy": 9, "evasion": 8 }, "wage": 9, "signing_fee": 80, "required_level": 4 }
-    ] },
-    { "id": "merchant_post_tavern", "location": "merchant_post", "candidates": [
-      { "id": "shield_soldier", "name": "방패병", "stats": { "max_hp": 80, "max_mp": 0, "attack": 6, "defense": 8, "accuracy": 4, "evasion": 2 }, "wage": 8, "signing_fee": 60, "required_level": 2 },
-      { "id": "raider", "name": "약탈병", "stats": { "max_hp": 60, "max_mp": 0, "attack": 11, "defense": 3, "accuracy": 5, "evasion": 3 }, "wage": 9, "signing_fee": 80, "required_level": 4 },
-      { "id": "scout", "name": "척후병", "stats": { "max_hp": 55, "max_mp": 0, "attack": 7, "defense": 3, "accuracy": 9, "evasion": 8 }, "wage": 9, "signing_fee": 80, "required_level": 4 }
-    ] }
-  ],
   "trails": [
     { "id": "trail_mine", "hidden_location": "hidden_abandoned_mine", "waypoints": [{ "x": 28.0, "y": 62.0 }, { "x": 22.0, "y": 58.0 }, { "x": 19.0, "y": 54.0 }] },
     { "id": "trail_swamp_cave", "hidden_location": "hidden_swamp_cave", "waypoints": [{ "x": 39.0, "y": 79.0 }, { "x": 44.0, "y": 84.0 }, { "x": 47.0, "y": 88.0 }] },
