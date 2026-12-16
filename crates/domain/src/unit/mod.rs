@@ -9,6 +9,7 @@ mod pending;
 mod skill;
 mod slots;
 mod tactic;
+mod tavern;
 mod types;
 mod upkeep;
 
@@ -24,6 +25,7 @@ pub use pending::PendingTamed;
 pub use skill::{UNIT_SKILLS, UnitSkillDef, unit_skill_of, unlocked_skill_ids};
 pub use slots::slot_cap;
 pub use tactic::Tactic;
+pub use tavern::{MercenaryPreset, Tavern};
 pub use types::{Unit, UnitKind, UnitStatus};
 pub use upkeep::UnitUpkeep;
 

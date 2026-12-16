@@ -51,7 +51,7 @@ pub use growth::{
     CharacterJob, ClassOption, MasteryFill, SkillDef, SkillKind, SkillProgress,
     StartingWeaponOption, StatKey, WeaponProficiency,
 };
-pub use ids::{CandidateId, DungeonId, PlaceId, RoomId, ShopId, TrailId};
+pub use ids::{CandidateId, DungeonId, PlaceId, RoomId, ShopId, TavernId, TrailId};
 pub use item::{
     EquipSlot, EquipmentView, InventoryView, ItemDef, ItemKind, ItemRarity, ItemSource,
     PendingLoot, WeaponType,
@@ -75,8 +75,8 @@ pub use squad::{
     UnitSkillState, UnitView, UpkeepPreview, UpkeepShortfall,
 };
 pub use trade::{
-    BulkFilter, MercenaryCandidate, SHOP_SELL_RATE_DEFAULT, ShopStock, ShopView, TavernView,
-    TradeKind,
+    BulkFilter, MercenaryCandidate, RecruitBlock, SHOP_SELL_RATE_DEFAULT, ShopStock, ShopView,
+    TavernView, TradeKind,
 };
 pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};
 pub use world::{

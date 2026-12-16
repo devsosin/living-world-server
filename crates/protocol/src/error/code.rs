@@ -52,6 +52,8 @@ pub enum ErrorCode {
     NotEnoughGold,
     /// 상점이 있는 정착지에 있지 않음 (422).
     NotAtShop,
+    /// 주점이 있는 정착지에 있지 않음 (422).
+    NotAtTavern,
     /// 조사할 흔적이 없거나 체인에 속하지 않음 (422).
     NothingToInvestigate,
     /// 던전 재입장 쿨다운 (422).
@@ -94,6 +96,7 @@ impl ErrorCode {
             | ErrorCode::SlotMismatch
             | ErrorCode::NotEnoughGold
             | ErrorCode::NotAtShop
+            | ErrorCode::NotAtTavern
             | ErrorCode::NothingToInvestigate
             | ErrorCode::DungeonCooldown
             | ErrorCode::AlreadyInDungeon

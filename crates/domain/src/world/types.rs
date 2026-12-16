@@ -13,7 +13,7 @@ use crate::monster::{EncounterTable, MonsterSpecies, VariantTitleDef, VariantTra
 use crate::roamer::Roamer;
 use crate::territory::Territory;
 use crate::time::GameTime;
-use crate::unit::Army;
+use crate::unit::{Army, Tavern};
 
 /// 새 월드가 시작할 때의 전체 상태.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,6 +36,9 @@ pub struct StaticWorld {
     /// 정착지 상점 (design/23). 옛 데이터에는 없다.
     #[serde(default)]
     pub shops: Vec<Shop>,
+    /// 정착지 주점 (design/24). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub taverns: Vec<Tavern>,
     /// 흔적 체인 (design/22). 옛 데이터에는 없다.
     #[serde(default)]
     pub trails: Vec<Trail>,

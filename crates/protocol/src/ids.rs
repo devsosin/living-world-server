@@ -45,6 +45,11 @@ wire_id! {
 }
 
 wire_id! {
+    /// 주점 ID.
+    TavernId
+}
+
+wire_id! {
     /// 주점 용병 후보 ID.
     CandidateId
 }

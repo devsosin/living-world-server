@@ -142,7 +142,7 @@ fn snapshot_with_retired(table: &str) -> CatalogSnapshot {
 }
 
 #[test]
-fn retired_definitions_stay_for_saved_references_but_not_shops_or_dungeons() {
+fn retired_definitions_stay_for_saved_references_but_not_shops_taverns_or_dungeons() {
     for table in ["species", "items", "skills"] {
         let ids: Vec<String> = snapshot_with_retired(table).world_rows()[table]
             .iter()
@@ -150,7 +150,7 @@ fn retired_definitions_stay_for_saved_references_but_not_shops_or_dungeons() {
             .collect();
         assert_eq!(ids, ["a", "b"], "{table}");
     }
-    for table in ["shops", "dungeons", "drop_tables"] {
+    for table in ["shops", "taverns", "dungeons", "drop_tables"] {
         let ids: Vec<String> = snapshot_with_retired(table).world_rows()[table]
             .iter()
             .map(|row| row.id.clone())

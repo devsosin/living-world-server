@@ -135,6 +135,7 @@ fn expected_names() -> [BTreeSet<String>; 3] {
         "SLOT_MISMATCH",
         "NOT_ENOUGH_GOLD",
         "NOT_AT_SHOP",
+        "NOT_AT_TAVERN",
         "NOTHING_TO_INVESTIGATE",
         "DUNGEON_COOLDOWN",
         "ALREADY_IN_DUNGEON",

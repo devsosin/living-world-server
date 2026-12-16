@@ -151,6 +151,19 @@ CREATE TABLE catalog.species (
 
 
 --
+-- Name: taverns; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.taverns (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
 -- Name: unit_skills; Type: TABLE; Schema: catalog; Owner: -
 --
 
@@ -262,6 +275,14 @@ ALTER TABLE ONLY catalog.species
 
 
 --
+-- Name: taverns taverns_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.taverns
+    ADD CONSTRAINT taverns_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: unit_skills unit_skills_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
 --
 
@@ -362,6 +383,8 @@ INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES (
 INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('orc_warchief', '{"id": "orc_warchief", "name": "오크 대족장", "stats": {"attack": 34, "max_hp": 520, "max_mp": 0, "defense": 17, "evasion": 7, "accuracy": 16}, "skills": ["power_strike", "guard"], "capturable": false, "exp_reward": 1100, "gold_reward": 400, "speed_percent": 80, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('tower_captain', '{"id": "tower_captain", "name": "망루 사령관", "stats": {"attack": 22, "max_hp": 260, "max_mp": 0, "defense": 11, "evasion": 5, "accuracy": 12}, "skills": ["aimed_shot", "guard"], "capturable": false, "exp_reward": 420, "gold_reward": 160, "speed_percent": 80, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('wolf', '{"id": "wolf", "name": "늑대", "pack": {"cap": 12, "max": 3, "min": 2}, "stats": {"attack": 9, "max_hp": 40, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}, "growth": {"per_level_x10": {"attack": 8, "max_hp": 38, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}}, "capturable": true, "exp_reward": 30, "gold_reward": 0, "speed_percent": 120, "base_capture_rate": 0.3, "capture_resistance": 0.05}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.taverns (id, data, version, updated_at, retired_at) VALUES ('gate_tavern', '{"id": "gate_tavern", "location": "gate", "candidates": [{"id": "shield_soldier", "name": "방패병", "wage": 8, "stats": {"attack": 6, "max_hp": 80, "max_mp": 0, "defense": 8, "evasion": 2, "accuracy": 4}, "signing_fee": 60, "required_level": 2}, {"id": "raider", "name": "약탈병", "wage": 9, "stats": {"attack": 11, "max_hp": 60, "max_mp": 0, "defense": 3, "evasion": 3, "accuracy": 5}, "signing_fee": 80, "required_level": 4}, {"id": "scout", "name": "척후병", "wage": 9, "stats": {"attack": 7, "max_hp": 55, "max_mp": 0, "defense": 3, "evasion": 8, "accuracy": 9}, "signing_fee": 80, "required_level": 4}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.taverns (id, data, version, updated_at, retired_at) VALUES ('merchant_post_tavern', '{"id": "merchant_post_tavern", "location": "merchant_post", "candidates": [{"id": "shield_soldier", "name": "방패병", "wage": 8, "stats": {"attack": 6, "max_hp": 80, "max_mp": 0, "defense": 8, "evasion": 2, "accuracy": 4}, "signing_fee": 60, "required_level": 2}, {"id": "raider", "name": "약탈병", "wage": 9, "stats": {"attack": 11, "max_hp": 60, "max_mp": 0, "defense": 3, "evasion": 3, "accuracy": 5}, "signing_fee": 80, "required_level": 4}, {"id": "scout", "name": "척후병", "wage": 9, "stats": {"attack": 7, "max_hp": 55, "max_mp": 0, "defense": 3, "evasion": 8, "accuracy": 9}, "signing_fee": 80, "required_level": 4}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.variant_titles (id, data, version, updated_at, retired_at) VALUES ('gorer', '{"id": "gorer", "name": "들이받는"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.variant_titles (id, data, version, updated_at, retired_at) VALUES ('one_eyed', '{"id": "one_eyed", "name": "외눈"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.variant_titles (id, data, version, updated_at, retired_at) VALUES ('pack_leader', '{"id": "pack_leader", "name": "우두머리"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
@@ -380,7 +403,7 @@ INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) V
 INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) VALUES ('swift', '{"id": "swift", "name": "날쌘", "effects": [{"type": "move_speed_percent", "percent": 10}], "species": "wolf", "description": "이동 속도가 {}% 빠르다."}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) VALUES ('thick_hide', '{"id": "thick_hide", "name": "두꺼운 가죽", "effects": [{"stat": "defense", "type": "stat_percent", "percent": 15}], "species": "forest_boar", "description": "방어가 {}% 높다."}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) VALUES ('veteran', '{"id": "veteran", "name": "노련", "effects": [{"stat": "max_hp", "type": "stat_percent", "percent": 15}], "species": "orc_scout", "description": "최대 HP 가 {}% 높다."}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
-INSERT INTO catalog.meta (singleton, catalog_version, content_hash, source_commit, applied_at) VALUES (true, 1, '9ed3e324c79e09de1c8167e02c8d31b2f0e5307280337feb7024f142d3e51475', NULL, '1970-01-01 00:00:00+00'::timestamptz);
+INSERT INTO catalog.meta (singleton, catalog_version, content_hash, source_commit, applied_at) VALUES (true, 1, '684628218d8067ff743349d2ff8b291695d9d29c5a74818e65332bac6bc2912a', NULL, '1970-01-01 00:00:00+00'::timestamptz);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'classes', 'mage', 'insert', NULL, '{"id": "mage", "kind": "basic", "name": "마법사", "order": 2, "requirements": [{"type": "weapon_proficiency", "level": 3, "weapon": "staff"}, {"type": "skill_discovered", "skill": "fireball"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'classes', 'merchant', 'insert', NULL, '{"id": "merchant", "kind": "advanced", "name": "상인", "order": 5, "grants_skill": "haggling", "requirements": [{"type": "skill_discovered", "skill": "trade_sense"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'classes', 'ranger', 'insert', NULL, '{"id": "ranger", "kind": "basic", "name": "사수", "order": 4, "requirements": [{"type": "weapon_proficiency", "level": 3, "weapon": "bow"}, {"type": "skill_discovered", "skill": "aimed_shot"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
@@ -452,6 +475,8 @@ INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, sou
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'orc_warchief', 'insert', NULL, '{"id": "orc_warchief", "name": "오크 대족장", "stats": {"attack": 34, "max_hp": 520, "max_mp": 0, "defense": 17, "evasion": 7, "accuracy": 16}, "skills": ["power_strike", "guard"], "capturable": false, "exp_reward": 1100, "gold_reward": 400, "speed_percent": 80, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'tower_captain', 'insert', NULL, '{"id": "tower_captain", "name": "망루 사령관", "stats": {"attack": 22, "max_hp": 260, "max_mp": 0, "defense": 11, "evasion": 5, "accuracy": 12}, "skills": ["aimed_shot", "guard"], "capturable": false, "exp_reward": 420, "gold_reward": 160, "speed_percent": 80, "base_capture_rate": 0, "capture_resistance": 1}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'wolf', 'insert', NULL, '{"id": "wolf", "name": "늑대", "pack": {"cap": 12, "max": 3, "min": 2}, "stats": {"attack": 9, "max_hp": 40, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}, "growth": {"per_level_x10": {"attack": 8, "max_hp": 38, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}}, "capturable": true, "exp_reward": 30, "gold_reward": 0, "speed_percent": 120, "base_capture_rate": 0.3, "capture_resistance": 0.05}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'taverns', 'gate_tavern', 'insert', NULL, '{"id": "gate_tavern", "location": "gate", "candidates": [{"id": "shield_soldier", "name": "방패병", "wage": 8, "stats": {"attack": 6, "max_hp": 80, "max_mp": 0, "defense": 8, "evasion": 2, "accuracy": 4}, "signing_fee": 60, "required_level": 2}, {"id": "raider", "name": "약탈병", "wage": 9, "stats": {"attack": 11, "max_hp": 60, "max_mp": 0, "defense": 3, "evasion": 3, "accuracy": 5}, "signing_fee": 80, "required_level": 4}, {"id": "scout", "name": "척후병", "wage": 9, "stats": {"attack": 7, "max_hp": 55, "max_mp": 0, "defense": 3, "evasion": 8, "accuracy": 9}, "signing_fee": 80, "required_level": 4}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'taverns', 'merchant_post_tavern', 'insert', NULL, '{"id": "merchant_post_tavern", "location": "merchant_post", "candidates": [{"id": "shield_soldier", "name": "방패병", "wage": 8, "stats": {"attack": 6, "max_hp": 80, "max_mp": 0, "defense": 8, "evasion": 2, "accuracy": 4}, "signing_fee": 60, "required_level": 2}, {"id": "raider", "name": "약탈병", "wage": 9, "stats": {"attack": 11, "max_hp": 60, "max_mp": 0, "defense": 3, "evasion": 3, "accuracy": 5}, "signing_fee": 80, "required_level": 4}, {"id": "scout", "name": "척후병", "wage": 9, "stats": {"attack": 7, "max_hp": 55, "max_mp": 0, "defense": 3, "evasion": 8, "accuracy": 9}, "signing_fee": 80, "required_level": 4}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'variant_titles', 'gorer', 'insert', NULL, '{"id": "gorer", "name": "들이받는"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'variant_titles', 'one_eyed', 'insert', NULL, '{"id": "one_eyed", "name": "외눈"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'variant_titles', 'pack_leader', 'insert', NULL, '{"id": "pack_leader", "name": "우두머리"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);

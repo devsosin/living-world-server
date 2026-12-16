@@ -62,6 +62,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             items: world.items,
             drop_tables: world.drop_tables,
             shops: world.shops,
+            taverns: world.taverns,
             trails: world.trails,
             hidden_locations: world.hidden_locations,
             dungeons: world.dungeons,

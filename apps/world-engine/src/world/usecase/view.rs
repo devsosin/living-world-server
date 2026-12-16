@@ -8,7 +8,7 @@ use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, avail
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
-use super::{bag, dungeon, feed, growth, investigate, nearby, rest, resume, shop};
+use super::{bag, dungeon, feed, growth, investigate, nearby, rest, resume, shop, tavern};
 use crate::world::faction;
 use crate::world::types::WorldState;
 
@@ -72,6 +72,8 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     ids.extend(dungeon::available(state, now));
     // 상점: 상점이 있는 정착지에 정지해 있을 때만.
     ids.extend(shop::available(state));
+    // 주점: 모집은 주점이 있는 정착지에서, 해고는 용병이 있으면 어디서나 (전투·던전 밖).
+    ids.extend(tavern::available(state));
     // 흔적: 조사할 수 있는 흔적이 보일 때.
     if investigate::available(state, now) {
         ids.push(ActionId::InvestigateSign);
