@@ -6,6 +6,7 @@
 //! 요건(검 숙련 3단계 + `power_strike`)은 실제 규칙을 쓴다: 숙련 진행도만 요건 직전 값으로 미리 두고 전투로 채운다.
 #![allow(clippy::unwrap_used)]
 
+use std::future::Future;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -209,41 +210,7 @@ async fn trainer_and_event_job(seed: u64) -> (Vec<Value>, Value) {
         "offer_npc_warrior"
     );
 
-    // 6. 이벤트 직업: 경비 대장의 순찰을 맡으면 파수꾼 제안이 열린다.
-    assert!(
-        chosen["character"]["class_options"]
-            .as_array()
-            .is_none_or(|list| !list.iter().any(|o| o["job"] == "sentinel")),
-        "이벤트 전에는 후보가 아니다"
-    );
-    let id = talk(&mut play, "gate_captain").await;
-    say(&mut play, &id, "about_patrol").await;
-    assert!(choice_ids(&play.snapshot().await).contains(&"accept_patrol".to_owned()));
-    say(&mut play, &id, "accept_patrol").await;
-    assert_eq!(kinds(&play, "npc_event_completed").len(), 1);
-    let held = play.snapshot().await;
-    assert_eq!(offers(&held), ["offer_event_sentinel"]);
-    assert_eq!(held["class_offers"][0]["source"], "event");
-    assert_eq!(held["class_offers"][0]["from_npc_id"], "gate_captain");
-    // 이벤트를 다시 끝낼 수는 없다: 같은 NPC 의 수락 선택지는 더는 보이지 않는다.
-    let id = talk(&mut play, "gate_captain").await;
-    say(&mut play, &id, "about_patrol").await;
-    assert_eq!(choice_ids(&play.snapshot().await), ["back", "bye"]);
-    ok(
-        &mut play,
-        json!({"action_id": "dialogue_end", "target_id": id}),
-    )
-    .await;
-    // 전직 (평소 `advance_class` 와 같은 검증).
-    ok(
-        &mut play,
-        json!({"action_id": "advance_class", "target_id": "sentinel"}),
-    )
-    .await;
-    let end = play.snapshot().await;
-    assert_eq!(end["character"]["job"], "sentinel");
-    assert!(offers(&end).is_empty());
-    assert_eq!(kinds(&play, "class_offer_withdrawn").len(), 2);
+    event_job(&mut play, &chosen).await;
 
     // 7. 저장했다 되살려도 같은 직업이고 제안이 없다.
     let play = play.restart(seed, &storage).await;
@@ -260,6 +227,40 @@ async fn trainer_and_event_job(seed: u64) -> (Vec<Value>, Value) {
         .map(|event| event["kind"].clone())
         .collect::<Vec<_>>();
     (vec![json!(log)], summary)
+}
+
+/// 이벤트 직업: 경비 대장의 순찰을 맡으면 파수꾼 제안이 열리고, 전직하면 철회된다.
+async fn event_job(play: &mut Play, chosen: &Value) {
+    assert!(
+        chosen["character"]["class_options"]
+            .as_array()
+            .is_none_or(|list| !list.iter().any(|o| o["job"] == "sentinel")),
+        "이벤트 전에는 후보가 아니다"
+    );
+    let id = talk(play, "gate_captain").await;
+    say(play, &id, "about_patrol").await;
+    assert!(choice_ids(&play.snapshot().await).contains(&"accept_patrol".to_owned()));
+    say(play, &id, "accept_patrol").await;
+    assert_eq!(kinds(play, "npc_event_completed").len(), 1);
+    let held = play.snapshot().await;
+    assert_eq!(offers(&held), ["offer_event_sentinel"]);
+    assert_eq!(held["class_offers"][0]["source"], "event");
+    assert_eq!(held["class_offers"][0]["from_npc_id"], "gate_captain");
+    // 이벤트를 다시 끝낼 수는 없다: 같은 NPC 의 수락 선택지는 더는 보이지 않는다.
+    let id = talk(play, "gate_captain").await;
+    say(play, &id, "about_patrol").await;
+    assert_eq!(choice_ids(&play.snapshot().await), ["back", "bye"]);
+    ok(play, json!({"action_id": "dialogue_end", "target_id": id})).await;
+    // 전직 (평소 `advance_class` 와 같은 검증).
+    ok(
+        play,
+        json!({"action_id": "advance_class", "target_id": "sentinel"}),
+    )
+    .await;
+    let end = play.snapshot().await;
+    assert_eq!(end["character"]["job"], "sentinel");
+    assert!(offers(&end).is_empty());
+    assert_eq!(kinds(play, "class_offer_withdrawn").len(), 2);
 }
 
 /// 후반 전직: 요건이 채워지면 자각·시스템 알림("전직이 가능합니다")이 오고 `advance_class` 로 전직한다.
@@ -309,7 +310,7 @@ async fn notice_then_advance(seed: u64) -> (Vec<Value>, Value) {
     )
 }
 
-fn run<F: std::future::Future>(future: F) -> F::Output {
+fn run<F: Future>(future: F) -> F::Output {
     Builder::new_current_thread()
         .enable_all()
         .start_paused(true)
