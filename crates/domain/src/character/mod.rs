@@ -22,7 +22,7 @@ pub use classes::{ClassDef, ClassKind, ClassRequirement, class_def};
 pub use codex::Codex;
 pub use constants::{BASE_STAMINA_MAX, MAX_LEVEL};
 pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
-pub use dungeon_run::{DungeonCooldown, DungeonRun, RunStatus};
+pub use dungeon_run::{BossKills, DungeonCooldown, DungeonRun, RunStatus};
 pub use effective::ProficiencyBonus;
 pub use exploration::{ChainGauge, Exploration, SpecialOffer};
 pub use job::Job;

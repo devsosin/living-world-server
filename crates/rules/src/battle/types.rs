@@ -36,6 +36,8 @@ pub struct Bounty {
     pub experience: u32,
     pub gold: u32,
     pub drops: Vec<ItemId>,
+    /// 던전 보스 방의 보스인가: 처치 경험치가 일반 풀이 아니라 보스 풀로 정산된다 (D-093).
+    pub boss: bool,
 }
 
 /// 전투 참가자. 시작 위치는 서버가 정한다.

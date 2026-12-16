@@ -1,10 +1,11 @@
 //! 경험치 획득·상실과 스킬 이전.
 
+use super::dungeon_run::BossKills;
 use super::learn::LearnCounter;
 use super::level::{exp_for_level, level_for_exp};
 use super::mastery::{MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress};
 use super::types::{Character, ExpGain};
-use crate::ids::SkillId;
+use crate::ids::{DungeonId, SkillId};
 
 /// 옛 `taming` 수치를 숙련 단계로 옮길 때의 조련 스킬 ID.
 const TAMING_SKILL: &str = "taming";
@@ -43,6 +44,29 @@ impl Character {
             .iter()
             .find(|p| &p.skill == skill)
             .map(SkillProgress::mastery)
+    }
+
+    /// 그 던전 보스를 쓰러뜨린 횟수.
+    pub fn boss_kills_of(&self, dungeon: &DungeonId) -> u32 {
+        self.boss_kills
+            .iter()
+            .find(|entry| &entry.dungeon == dungeon)
+            .map_or(0, |entry| entry.count)
+    }
+
+    /// 그 던전 보스 처치를 한 번 더 센다.
+    pub fn record_boss_kill(&mut self, dungeon: &DungeonId) {
+        match self
+            .boss_kills
+            .iter_mut()
+            .find(|entry| &entry.dungeon == dungeon)
+        {
+            Some(entry) => entry.count = entry.count.saturating_add(1),
+            None => self.boss_kills.push(BossKills {
+                dungeon: dungeon.clone(),
+                count: 1,
+            }),
+        }
     }
 
     /// 익힘 조건 카운터를 `by` 만큼 올리고 새 값을 돌려준다.

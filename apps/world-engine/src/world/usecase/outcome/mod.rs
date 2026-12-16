@@ -4,7 +4,7 @@
 mod defeat;
 mod monsters;
 mod morale;
-mod reward;
+pub(super) mod reward;
 mod roster;
 mod tamed;
 
@@ -14,25 +14,25 @@ use super::skills;
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
-pub(super) use reward::player_share;
+pub(super) use reward::{Share, player_share};
 
 /// 종료 훅: 조우를 비우고, 전투 중 입은 피해를 반영한 뒤 결과별로 처리한다.
 /// 위치는 전투 전 그대로다 (도주·무승부·승리), 패배만 성문으로 후송된다.
 pub(super) fn apply(state: &mut WorldState, report: &BattleReport) {
     state.encounter = None;
     roster::sync(state, report);
-    let mut player_xp = None;
+    let mut payout = None;
     // 규칙이 판정을 내지 못하고 끝난 전투(`outcome` 없음)는 보상 없는 무승부다.
     match &report.state.outcome {
         Some(outcome @ BattleOutcome::Victory(_)) => {
-            player_xp = reward::claim(state, report, outcome);
+            payout = reward::claim(state, report, outcome);
         }
         Some(BattleOutcome::Defeat(penalty)) => defeat::apply(state, penalty),
         Some(BattleOutcome::Fled | BattleOutcome::Draw) | None => {}
     }
     // 포획 몬스터 경험치·레벨·유대감 (승리 정산 직후, 전투 ID 당 한 번).
-    monsters::settle(state, report, player_xp);
-    morale::settle(state, report, player_xp.is_some());
+    monsters::settle(state, report, payout.as_ref().map(|share| share.monster));
+    morale::settle(state, report, payout.is_some());
     tamed::settle(state, report);
     // 전투에서 쌓은 사용·적중이 스킬 숙련·무기 숙련·새 스킬 발견이 된다 (한 번의 상태 변경).
     skills::after_battle(state, report);

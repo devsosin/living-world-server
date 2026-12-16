@@ -331,6 +331,7 @@ async fn finishing_a_won_battle_through_the_world_removes_the_group() {
         .unwrap();
     let won = BattleResult::Victory {
         experience: 1,
+        boss_experience: 0,
         gold: 1,
         drops: Vec::new(),
     };

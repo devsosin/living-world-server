@@ -33,6 +33,7 @@ fn participant(id: u64, side: rules::Side, player: bool) -> rules::BattlePartici
         bounty: rules::Bounty {
             experience: 5,
             gold: 3,
+            boss: false,
             drops: Vec::new(),
         },
     }
@@ -320,5 +321,41 @@ fn setting_terrain_is_optional_on_the_wire() {
     assert_eq!(
         serde_json::from_value::<BattleStartInfo>(json).unwrap(),
         info
+    );
+}
+
+#[test]
+fn the_boss_part_of_the_victory_experience_is_carried_and_omitted_when_zero() {
+    use crate::battle::end::BattleResult;
+    let reward = rules::BattleReward {
+        experience: 38,
+        boss_experience: 30,
+        gold: 0,
+        drops: Vec::new(),
+    };
+    let result = BattleResult::from(&rules::BattleOutcome::Victory(reward.clone()));
+    let json = serde_json::to_value(&result).unwrap();
+    assert_eq!(json["experience"], 38);
+    assert_eq!(json["boss_experience"], 30);
+    let plain = BattleResult::from(&rules::BattleOutcome::Victory(rules::BattleReward {
+        boss_experience: 0,
+        ..reward
+    }));
+    assert!(
+        serde_json::to_value(&plain)
+            .unwrap()
+            .get("boss_experience")
+            .is_none()
+    );
+    let old: BattleResult =
+        serde_json::from_str(r#"{"type":"victory","experience":5,"gold":1,"drops":[]}"#).unwrap();
+    assert_eq!(
+        old,
+        BattleResult::Victory {
+            experience: 5,
+            boss_experience: 0,
+            gold: 1,
+            drops: Vec::new()
+        }
     );
 }

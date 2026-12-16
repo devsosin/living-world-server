@@ -811,6 +811,37 @@ fn a_formation_survives_a_restart_and_old_saves_open_without_one() {
     );
 }
 
+#[test]
+fn boss_kill_counters_survive_a_restart_and_old_saves_load_without_them() {
+    use living_world_domain::ids::DungeonId;
+
+    let mut state = base();
+    let mine = DungeonId::new("abandoned_mine");
+    state.character.record_boss_kill(&mine);
+    state.character.record_boss_kill(&mine);
+    state
+        .character
+        .record_boss_kill(&DungeonId::new("swamp_cave"));
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.character.boss_kills_of(&mine), 2);
+    assert_eq!(
+        restored
+            .character
+            .boss_kills_of(&DungeonId::new("swamp_cave")),
+        1
+    );
+    assert_eq!(restored.character.boss_kills, state.character.boss_kills);
+    // 처치 횟수가 없던 옛 저장본은 처치 0 으로 읽는다 (첫 처치 보너스가 남는다).
+    let mut old = capture(&base(), NOW).unwrap();
+    old.state["character"]
+        .as_object_mut()
+        .unwrap()
+        .remove("boss_kills");
+    let opened = restore(base(), &old, Vec::new()).unwrap();
+    assert_eq!(opened.character.boss_kills_of(&mine), 0);
+}
+
 mod catch_up_plan {
     use living_world_domain::time::GameTime;
 

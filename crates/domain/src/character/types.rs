@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::dungeon_run::{DungeonCooldown, DungeonRun};
+use super::dungeon_run::{BossKills, DungeonCooldown, DungeonRun};
 use super::exploration::{Exploration, SpecialOffer};
 use super::job::Job;
 use super::learn::LearnCounter;
@@ -73,6 +73,9 @@ pub struct Character {
     /// 클리어한 던전의 재입장 쿨다운.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dungeon_cooldowns: Vec<DungeonCooldown>,
+    /// 던전별 보스 처치 횟수 (D-093, 서버 내부). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boss_kills: Vec<BossKills>,
     /// 착용 장비 4칸. 옛 저장본에는 없어 빈 장비로 읽는다.
     #[serde(default, skip_serializing_if = "Equipment::is_empty")]
     pub equipment: Equipment,

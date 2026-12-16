@@ -26,7 +26,7 @@ use crate::clock::ClockReading;
 use crate::world::types::WorldState;
 
 pub(super) use combat::after_battle;
-pub(in crate::world::usecase) use combat::{DungeonFoe, boss_exp, foes};
+pub(in crate::world::usecase) use combat::{BossRoom, DungeonFoe, boss_room, foes};
 pub(super) use view::{available, entrances, snapshot};
 
 /// 이 모듈이 처리하는 행동인가.

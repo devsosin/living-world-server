@@ -5,10 +5,11 @@ use living_world_protocol::{BattleEndInfo, BattleResult, BattleSide};
 use living_world_rules::battle::constants::TICKS_PER_SECOND;
 
 use super::josa::{attach, eul_reul, euro, i_ga, wa_gwa};
+use super::outcome::Share;
 use super::place;
 
-/// 전투 종료 이벤트 문장. `enemy` 는 조우 상대의 이름, `share` 는 플레이어가 받는 경험치 몫 (나누지 않으면 `None`, D-053).
-pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
+/// 전투 종료 이벤트 문장. `enemy` 는 조우 상대의 이름, `share` 는 플레이어가 받는 경험치 정산 (D-053·D-093, 승리가 아니면 `None`).
+pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str, share: Option<&Share>) -> String {
     let mut text = format!("{}\n{}", summary(end, enemy, share), numbers(end));
     if let Some(place) = &end.place {
         text.push_str(&format!("\n{}", place::line(place)));
@@ -16,26 +17,26 @@ pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str, share: Option<u64>)
     text
 }
 
-fn summary(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
+fn summary(end: &BattleEndInfo, enemy: &str, share: Option<&Share>) -> String {
     if !end.tamed.is_empty() {
         return format!("{} 길들였다.", attach(enemy, eul_reul));
     }
     match &end.result {
         BattleResult::Victory {
             experience,
+            boss_experience,
             gold,
             drops,
         } => {
-            if *experience == 0 && *gold == 0 && drops.is_empty() {
+            if *experience == 0
+                && *gold == 0
+                && drops.is_empty()
+                && share.is_none_or(|share| share.boss.is_none())
+            {
                 // 상대가 달아났거나 틱 상한에서 살아 있었다: 쓰러뜨린 적이 없으면 보상도 없다.
                 format!("{} 물리쳤지만 얻은 것은 없다.", attach(enemy, eul_reul))
             } else {
-                let exp = match share {
-                    Some(share) if share != u64::from(*experience) => {
-                        format!("경험치 +{share} (전체 {experience}, 파티 규모 반영)")
-                    }
-                    _ => format!("경험치 +{experience}"),
-                };
+                let exp = exp_text(*experience - *boss_experience, share);
                 format!(
                     "{} 쓰러뜨렸다. {exp}, 골드 +{gold}.",
                     attach(enemy, eul_reul)
@@ -47,6 +48,33 @@ fn summary(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
         }
         BattleResult::Fled => format!("{enemy}에게서 달아났다. 얻은 것은 없다."),
         BattleResult::Draw => format!("{} 결판을 내지 못하고 물러섰다.", attach(enemy, wa_gwa)),
+    }
+}
+
+/// 경험치 문장: 일반 풀은 플레이어 몫과 전체, 보스 방이면 보스 몫을 따로 보인다 (`normal` 은 보스 처치 경험치를 뺀 전체).
+fn exp_text(normal: u32, share: Option<&Share>) -> String {
+    let normal_part = share.map_or(u64::from(normal), |share| {
+        share.player - share.boss.as_ref().map_or(0, |boss| boss.player)
+    });
+    let boss = share.and_then(|share| share.boss.as_ref());
+    let normal_text = if normal_part != u64::from(normal) {
+        format!("경험치 +{normal_part} (전체 {normal}, 파티 규모 반영)")
+    } else {
+        format!("경험치 +{normal_part}")
+    };
+    let Some(boss) = boss else {
+        return normal_text;
+    };
+    let nth = match boss.kills_before {
+        0 => "첫 처치",
+        1 => "두 번째 처치",
+        _ => "반복 처치",
+    };
+    let boss_text = format!("보스 경험치 +{} ({nth})", boss.player);
+    if normal == 0 {
+        boss_text
+    } else {
+        format!("{normal_text}, {boss_text}")
     }
 }
 
@@ -228,6 +256,7 @@ mod tests {
     fn a_victory_is_a_summary_line_and_a_numbers_line() {
         let victory = BattleResult::Victory {
             experience: 30,
+            boss_experience: 0,
             gold: 5,
             drops: Vec::new(),
         };
@@ -241,20 +270,59 @@ mod tests {
     fn a_shared_victory_shows_the_players_part_and_the_total() {
         let victory = BattleResult::Victory {
             experience: 210,
+            boss_experience: 0,
             gold: 0,
             drops: Vec::new(),
         };
         assert!(
-            battle_ended(&end(victory), "숲멧돼지 6마리", Some(23)).starts_with(
+            battle_ended(
+                &end(victory),
+                "숲멧돼지 6마리",
+                Some(&Share {
+                    player: 23,
+                    monster: 11,
+                    boss: None
+                })
+            )
+            .starts_with(
                 "숲멧돼지 6마리를 쓰러뜨렸다. 경험치 +23 (전체 210, 파티 규모 반영), 골드 +0."
             )
         );
     }
 
     #[test]
+    fn a_boss_room_victory_shows_the_boss_part_apart_and_counts_it_in_the_total() {
+        use crate::world::usecase::outcome::reward::BossShareLine;
+        let victory = BattleResult::Victory {
+            experience: 120,
+            boss_experience: 90,
+            gold: 0,
+            drops: Vec::new(),
+        };
+        let share = |kills_before| Share {
+            player: 15 + 450,
+            monster: 7 + 56,
+            boss: Some(BossShareLine {
+                player: 450,
+                kills_before,
+            }),
+        };
+        let first = battle_ended(&end(victory.clone()), "광산 감독관", Some(&share(0)));
+        assert!(
+            first.contains("경험치 +15 (전체 30, 파티 규모 반영), 보스 경험치 +450 (첫 처치)"),
+            "{first}"
+        );
+        let again = battle_ended(&end(victory.clone()), "광산 감독관", Some(&share(1)));
+        assert!(again.contains("보스 경험치 +450 (두 번째 처치)"), "{again}");
+        let later = battle_ended(&end(victory), "광산 감독관", Some(&share(5)));
+        assert!(later.contains("보스 경험치 +450 (반복 처치)"), "{later}");
+    }
+
+    #[test]
     fn a_victory_without_bounty_says_nothing_was_gained() {
         let empty = BattleResult::Victory {
             experience: 0,
+            boss_experience: 0,
             gold: 0,
             drops: Vec::new(),
         };

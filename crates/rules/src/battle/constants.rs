@@ -1,7 +1,8 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-pub const RULE_VERSION: u32 = 14;
+/// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
+pub const RULE_VERSION: u32 = 15;
 
 /// 진형 격자 열·행 수와 한 칸의 한 변 (단위, design/28). 칸 `(col, row)` 의 중심은 `(4·col+2, 4·row+2)`.
 pub const FORMATION_COLS: u32 = 12;
