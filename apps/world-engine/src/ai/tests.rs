@@ -78,3 +78,29 @@ async fn recorded_calls_show_up_in_status() {
     assert_eq!(body["by_layer"]["world"]["calls"], 1);
     assert_eq!(body["budget"]["used"], 15);
 }
+
+#[tokio::test]
+async fn proposals_lists_recorded_decisions_read_only() {
+    use living_world_protocol::{DecisionSource, ProposalDecided};
+
+    let state = app(AiMode::Mock).await;
+    let (_, empty) = get(state.clone(), "/api/ai/proposals").await;
+    assert_eq!(empty["recent"].as_array().unwrap().len(), 0);
+    state
+        .world("dev")
+        .unwrap()
+        .run(|world| {
+            world.proposals.push(ProposalDecided {
+                layer: AiLayer::World,
+                proposer: "world".into(),
+                accepted: true,
+                reject_reason: None,
+                source: DecisionSource::Ai,
+            });
+        })
+        .await
+        .unwrap();
+    let (status, body) = get(state, "/api/ai/proposals").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["recent"][0]["accepted"], true);
+}

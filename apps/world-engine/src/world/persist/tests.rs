@@ -1032,3 +1032,60 @@ fn completed_npc_events_survive_a_restart() {
             .has_completed_event("gate_patrol")
     );
 }
+
+#[test]
+fn evaluated_proposals_survive_a_restart_and_the_same_id_is_not_judged_twice() {
+    use living_world_ai_client::{Accepted, ValidationContext, validate};
+    use living_world_protocol::{
+        AiLayer, DecisionSource, ProposalBody, ProposalDecided, ProposalEnvelope,
+    };
+    use living_world_rules::chief::ChiefAction;
+
+    let mut state = base();
+    assert!(state.proposals.seen.first_time("seen-1"));
+    state.proposals.push(ProposalDecided {
+        layer: AiLayer::Chief,
+        proposer: "redfang_orcs".into(),
+        accepted: false,
+        reject_reason: Some("duplicate".into()),
+        source: DecisionSource::Ai,
+    });
+    let saved = capture(&state, NOW).unwrap();
+    let mut restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.proposals.recent().count(), 1);
+    assert!(!restored.proposals.seen.first_time("seen-1"));
+    // 옛 저장본(필드 없음)은 빈 장부다.
+    let mut old = saved.clone();
+    old.state.as_object_mut().unwrap().remove("proposals");
+    assert_eq!(
+        restore(base(), &old, Vec::new())
+            .unwrap()
+            .proposals
+            .recent()
+            .count(),
+        0
+    );
+    // 같은 ID 는 재시작 뒤에도 `duplicate` 로 거부된다.
+    let envelope = ProposalEnvelope {
+        proposal_id: "seen-1".into(),
+        layer: AiLayer::Chief,
+        proposer: "redfang_orcs".into(),
+        based_on_version: restored.state_version.0,
+        body: ProposalBody::Chief {
+            action: ChiefAction::Wait,
+        },
+    };
+    let ctx = ValidationContext {
+        state_version: restored.state_version.0,
+        max_stale_versions: 10,
+        now: GameTime(0),
+        factions: &restored.politics.factions,
+        territories: &restored.politics.territories,
+        regions: &restored.map.regions,
+        events: &restored.politics.events,
+        risk: 0,
+        trade_blocked: false,
+    };
+    let result: Result<Accepted, _> = validate(&envelope, &ctx, &mut restored.proposals.seen);
+    assert_eq!(result.unwrap_err().code(), "duplicate");
+}

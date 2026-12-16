@@ -30,4 +30,18 @@ impl SeenProposals {
         }
         true
     }
+
+    /// 기억하는 ID 를 들어온 순서대로 (저장용).
+    pub fn ids(&self) -> Vec<String> {
+        self.order.iter().cloned().collect()
+    }
+
+    /// 저장해 둔 ID 들로 장부를 되살린다 (오래된 것부터, 한도를 넘으면 오래된 것이 밀려난다).
+    pub fn from_ids(ids: impl IntoIterator<Item = String>) -> SeenProposals {
+        let mut seen = SeenProposals::new();
+        for id in ids {
+            seen.first_time(&id);
+        }
+        seen
+    }
 }
