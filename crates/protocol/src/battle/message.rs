@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::delta::BattleDelta;
 use super::frame::BattleFrame;
 use super::start::BattleStartInfo;
 
@@ -13,10 +14,12 @@ pub struct BattleSnapshot {
     pub frame: BattleFrame,
 }
 
-/// `kind` 로 구분한다: `battle_frame`, `battle_snapshot`.
+/// `kind` 로 구분한다: `battle_frame`, `battle_snapshot`, `battle_delta`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BattleMessage {
     BattleFrame(BattleFrame),
     BattleSnapshot(BattleSnapshot),
+    /// 컴팩트 델타 (SRV-158). 엔진이 기본으로 내보내지 않는다: 클라이언트가 고르는 방식은 클라이언트 작업에서 정한다.
+    BattleDelta(BattleDelta),
 }

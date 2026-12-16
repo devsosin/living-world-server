@@ -1,0 +1,15 @@
+{
+  "kind": "battle_delta",
+  "battle_id": 7,
+  "tick": 13,
+  "units": [
+    [0, 850, 800, 52, 10, 2],
+    [1, 990, 800, 22, 0, 0]
+  ],
+  "cd": [
+    [1, [{ "skill": "bite", "ticks": 2 }]]
+  ],
+  "events": [
+    { "type": "attacked", "attacker": 1, "target": 2, "hit": true, "damage": 9, "target_hp": 22 }
+  ]
+}

@@ -32,9 +32,10 @@ pub use action::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse, TrapChoice,
 };
 pub use battle::{
-    BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleEndInfo, BattleFrame,
-    BattleId, BattleInput, BattleMessage, BattleResult, BattleSetting, BattleSide, BattleSnapshot,
-    BattleStartInfo, TamedInfo, UnitAppearance, UnitRecordInfo,
+    BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,
+    BattleFrame, BattleId, BattleInput, BattleMessage, BattleResult, BattleSetting, BattleSide,
+    BattleSnapshot, BattleStartInfo, DeltaCooldowns, DeltaUnit, TamedInfo, UnitAppearance,
+    UnitRecordInfo, UnitSlots,
 };
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
 pub use discovery::{ExplorationHint, ExplorationView, SpecialAction, SpecialActionKind};
