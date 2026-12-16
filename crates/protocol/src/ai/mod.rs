@@ -76,6 +76,63 @@ pub struct LayerStats {
     pub fallbacks: u64,
     /// 호출이 없으면 0.
     pub p95_ms: u64,
+    /// 오늘(UTC) 누적 사용량 (D-118). 저장소가 있으면 재시작·다른 프로세스 호출까지 포함한다.
+    #[serde(default)]
+    pub today: UsageTotals,
+    /// 이번 달(UTC) 누적 사용량 (월간 요약).
+    #[serde(default)]
+    pub month: UsageTotals,
+}
+
+/// 사용량 합계 (일·월 집계 한 칸). `cost_micro_usd` 는 호출 당시 단가로 계산해 쌓은 값이라 단가가 바뀌어도 과거는 변하지 않는다.
+/// `replay`·`mock` 호출은 비용 0 으로 `simulated_calls` 에 센다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct UsageTotals {
+    pub calls: u64,
+    pub errors: u64,
+    pub fallbacks: u64,
+    pub tokens_in: u64,
+    pub tokens_out: u64,
+    /// 실호출(live) 비용, micro-USD (1e-6 달러).
+    pub cost_micro_usd: u64,
+    /// 단가가 없어 비용이 빠진 live 호출 수.
+    pub unpriced_calls: u64,
+    /// replay·mock 호출 수.
+    pub simulated_calls: u64,
+    /// 호출 지연 합계(ms): 평균 = `latency_ms_sum / calls`.
+    pub latency_ms_sum: u64,
+    /// 가장 느린 호출(ms).
+    pub latency_ms_max: u64,
+}
+
+impl UsageTotals {
+    /// 다른 합계를 더한다 (지연 최댓값은 큰 쪽).
+    pub fn add(&mut self, other: &UsageTotals) {
+        self.calls += other.calls;
+        self.errors += other.errors;
+        self.fallbacks += other.fallbacks;
+        self.tokens_in += other.tokens_in;
+        self.tokens_out += other.tokens_out;
+        self.cost_micro_usd += other.cost_micro_usd;
+        self.unpriced_calls += other.unpriced_calls;
+        self.simulated_calls += other.simulated_calls;
+        self.latency_ms_sum += other.latency_ms_sum;
+        self.latency_ms_max = self.latency_ms_max.max(other.latency_ms_max);
+    }
+}
+
+/// 일별 사용량 한 행: (날짜, 계층, 공급자, 모델, 모드)별 합계. 저장소 `ai_usage_daily` 와 같은 모양.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiUsageRow {
+    /// `YYYY-MM-DD` (UTC, 서버 시간 배속과 무관한 실제 날짜).
+    pub day: String,
+    pub layer: AiLayer,
+    /// 폴백·실패로 모르면 빈 문자열.
+    pub provider: String,
+    pub model: String,
+    /// `live`·`replay`·`mock`.
+    pub mode: String,
+    pub totals: UsageTotals,
 }
 
 /// `GET /api/ai/status` 응답 (읽기 전용, 운영·개발용, 인증 없음). `by_layer` 는 호출이 없어도 세 계층을 모두 0 으로 싣는다.
@@ -85,6 +142,14 @@ pub struct AiStatus {
     pub breaker: Breaker,
     pub budget: AiBudget,
     pub by_layer: BTreeMap<AiLayer, LayerStats>,
+}
+
+/// `GET /api/ai/usage?month=YYYY-MM` 응답: 월간 사용량 요약 (D-118, 운영용). `rows` 는 달 전체를 (계층, 공급자, 모델, 모드)별로 합친 것이고 `day` 에 달(`YYYY-MM`)을 싣는다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiUsageSummary {
+    pub month: String,
+    pub by_layer: BTreeMap<AiLayer, UsageTotals>,
+    pub rows: Vec<AiUsageRow>,
 }
 
 /// 이벤트 선택 필드 `narration`: 연출 서술. 사실 필드(`kind`·`payload`)와 별개이고, AI 가 늦거나 실패하면 `template` 으로 채운다.

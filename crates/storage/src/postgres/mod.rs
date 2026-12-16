@@ -1,5 +1,6 @@
 //! PostgreSQL + SQLx 어댑터. 쿼리는 런타임 검사(`query`)라 컴파일에 DB 가 필요 없다.
 
+mod ai_usage;
 mod battle;
 mod catalog;
 mod commands;
@@ -9,7 +10,7 @@ mod snapshot;
 
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
-use living_world_protocol::{EventSeq, WorldEvent};
+use living_world_protocol::{AiUsageRow, EventSeq, WorldEvent};
 use serde_json::Value;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -18,7 +19,7 @@ use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
-use crate::port::{BattleRecordStore, CatalogStore, CommandQueue, WorldStorage};
+use crate::port::{AiUsageStore, BattleRecordStore, CatalogStore, CommandQueue, WorldStorage};
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
 const MAX_CONNECTIONS: u32 = 5;
@@ -202,5 +203,21 @@ impl BattleRecordStore for PgStorage {
         character_id: u64,
     ) -> Result<u64, StorageError> {
         battle::delete_character(&self.pool, world_id, character_id).await
+    }
+}
+
+#[async_trait]
+impl AiUsageStore for PgStorage {
+    async fn add_ai_usage(&self, world_id: &str, rows: &[AiUsageRow]) -> Result<(), StorageError> {
+        ai_usage::add(&self.pool, world_id, rows).await
+    }
+
+    async fn ai_usage(
+        &self,
+        world_id: &str,
+        from_day: &str,
+        to_day: &str,
+    ) -> Result<Vec<AiUsageRow>, StorageError> {
+        ai_usage::range(&self.pool, world_id, from_day, to_day).await
     }
 }

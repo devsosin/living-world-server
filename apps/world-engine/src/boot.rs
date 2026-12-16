@@ -12,7 +12,7 @@ use living_world_domain::world::{
 use living_world_protocol::{CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{
-    BattleRecordStore, CatalogStore, CommandQueue, PgStorage, WorldStorage,
+    AiUsageStore, BattleRecordStore, CatalogStore, CommandQueue, PgStorage, WorldStorage,
 };
 
 use crate::app::AppState;
@@ -59,6 +59,7 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
         }),
     };
     let records: Arc<dyn BattleRecordStore> = Arc::clone(&storage) as Arc<dyn BattleRecordStore>;
+    let ai_usage: Arc<dyn AiUsageStore> = Arc::clone(&storage) as Arc<dyn AiUsageStore>;
     let app = persisted_using(
         catalog,
         storage,
@@ -68,7 +69,8 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
         scheduler,
     )
     .await?
-    .with_records(Arc::clone(&records));
+    .with_records(Arc::clone(&records))
+    .with_ai_usage(ai_usage);
     battle::spawn_pruner(records, app.clock());
     Ok(app)
 }

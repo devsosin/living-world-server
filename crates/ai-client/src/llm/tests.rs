@@ -115,3 +115,40 @@ async fn a_recording_made_with_the_mock_replays_the_same_answer() {
     assert_eq!(replayed.text, recorded.text);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[tokio::test]
+async fn price_file_prices_live_calls_but_a_bad_file_fails_the_build() {
+    let dir = env::temp_dir().join(format!("lw-ai-price-{}", process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let bad = AiConfig {
+        mode: AiMode::Mock,
+        price_table: Some(dir.join("missing.toml")),
+        ..AiConfig::default()
+    };
+    assert!(matches!(
+        build_client(&bad, |_| None, &AiTelemetry::default()),
+        Err(BuildError::Llm(_))
+    ));
+    let file = dir.join("prices.toml");
+    fs::write(
+        &file,
+        "[models.m]\ninput_micro_usd_per_mtok = 1\noutput_micro_usd_per_mtok = 2\n",
+    )
+    .unwrap();
+    let good = AiConfig {
+        mode: AiMode::Mock,
+        price_table: Some(file),
+        ..AiConfig::default()
+    };
+    let telemetry = AiTelemetry::from_config(&good);
+    let client = build_client(&good, |_| None, &telemetry).unwrap().unwrap();
+    client.complete(chief_request(&brief())).await.unwrap();
+    // 모의 호출은 비용 0 이고 모의 호출로 센다.
+    let today = telemetry.status().by_layer[&AiLayer::Chief].today;
+    assert_eq!(
+        (today.calls, today.simulated_calls, today.cost_micro_usd),
+        (1, 1, 0)
+    );
+    assert!(today.tokens_in > 0);
+    fs::remove_dir_all(dir).unwrap();
+}

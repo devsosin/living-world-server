@@ -1,0 +1,10 @@
+# AI_PRICE_TABLE 이 가리키는 단가 파일의 예 (SRV-177, D-118). 단위: 100만 토큰당 micro-USD (3.00달러/M = 3_000_000).
+# 모델 이름은 라우팅 파일(llm.example.toml)과 같게 쓴다. 단가를 확인한 날짜를 as_of 에 적는다.
+# 단가가 없는 live 호출은 비용 없이 unpriced_calls 로 센다. replay·mock 은 비용 0 이다.
+# 비용은 호출 당시 단가로 계산해 쌓으므로 이 파일을 바꿔도 과거 집계는 변하지 않는다.
+as_of = "2026-12-16"
+
+[models.REPLACE-WITH-FRONTIER-MODEL]
+input_micro_usd_per_mtok = 5_000_000
+output_micro_usd_per_mtok = 25_000_000
+# cached_input_micro_usd_per_mtok = 500_000
