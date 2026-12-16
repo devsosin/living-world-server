@@ -7,6 +7,7 @@ pub mod bond;
 pub mod capture;
 pub mod chief;
 pub mod class;
+pub mod dialogue;
 pub mod dungeon;
 pub mod encounter;
 pub mod events;

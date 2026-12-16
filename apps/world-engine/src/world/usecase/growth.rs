@@ -4,6 +4,7 @@
 
 use living_world_domain::character::{Character, ClassDef, Job};
 use living_world_domain::ids::ItemId;
+use living_world_domain::npc::ChoiceAction;
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, CharacterJob, ClassOption, EquipSlot,
     ErrorCode, EventBody, StartingWeaponOption,
@@ -20,6 +21,9 @@ use super::josa::{attach, eul_reul, euro};
 use super::{effective, loot, recovery, skill_text, view};
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
+
+/// 직업 요건 규칙 (`choose_class`·`advance_class`).
+type ClassRule = fn(&[ClassDef], &Character, Job) -> Result<ClassChange, ClassError>;
 
 /// 이 모듈이 처리하는 행동인가.
 pub(super) fn handles(action: ActionId) -> bool {
@@ -43,8 +47,8 @@ pub(super) fn apply(
     recovery::commit(state, now.game_time);
     match request.action_id {
         ActionId::ChooseStartingWeapon => start_weapon(state, target)?,
-        ActionId::ChooseClass => change_class(state, target, choose_class)?,
-        _ => change_class(state, target, advance_class)?,
+        ActionId::ChooseClass => change_class(state, parse_job(target)?, choose_class)?,
+        _ => change_class(state, parse_job(target)?, advance_class)?,
     }
     state.last_job += 1;
     Ok(ActionAccepted {
@@ -86,12 +90,7 @@ fn start_weapon(state: &mut WorldState, target: &str) -> Result<(), Rejection> {
     Ok(())
 }
 
-fn change_class(
-    state: &mut WorldState,
-    target: &str,
-    rule: fn(&[ClassDef], &Character, Job) -> Result<ClassChange, ClassError>,
-) -> Result<(), Rejection> {
-    let job = parse_job(target)?;
+fn change_class(state: &mut WorldState, job: Job, rule: ClassRule) -> Result<(), Rejection> {
     let change = rule(&state.catalog.classes, &state.character, job).map_err(class_rejection)?;
     state.character = change.character;
     clamp_to_effective(state);
@@ -122,6 +121,20 @@ fn change_class(
         );
     }
     Ok(())
+}
+
+/// NPC 대화 선택지에 묶인 행동을 평소 `choose_class`·`advance_class` 와 같은 검증으로 확정한다.
+pub(super) fn apply_choice(
+    state: &mut WorldState,
+    now: ClockReading,
+    action: ChoiceAction,
+) -> Result<(), Rejection> {
+    recovery::commit(state, now.game_time);
+    let (job, rule): (Job, ClassRule) = match action {
+        ChoiceAction::ChooseClass { class } => (class, choose_class),
+        ChoiceAction::AdvanceClass { class } => (class, advance_class),
+    };
+    change_class(state, job, rule)
 }
 
 /// 능력치 곡선·장비가 바뀌어 최대치가 줄었으면 현재 HP·MP 를 깎는다.

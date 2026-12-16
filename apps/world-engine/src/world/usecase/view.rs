@@ -8,7 +8,9 @@ use living_world_rules::actions::{ActionContext, ActionOption, ArmyOption, avail
 use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
-use super::{bag, dungeon, feed, growth, investigate, nearby, rest, resume, shop, tavern};
+use super::{
+    bag, dialogue, dungeon, feed, growth, investigate, nearby, rest, resume, shop, tavern,
+};
 use crate::world::faction;
 use crate::world::types::WorldState;
 
@@ -84,6 +86,8 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     }
     // 시작 무기·직업 선택·전직: 후보가 있을 때만.
     ids.extend(growth::available(state));
+    // NPC 대화: 말을 걸 NPC 가 있거나 대화가 열려 있을 때.
+    ids.extend(dialogue::available(state));
     // 전술 프리셋은 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용).
     ids.push(ActionId::SetTactic);
     // 진형도 전투 밖이면 언제나 바꿀 수 있다 (다음 전투부터 적용, design/28).

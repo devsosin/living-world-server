@@ -21,7 +21,7 @@ use super::nearby::NearbyBus;
 use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::scheduler::{JobKind, JobQueue};
-use crate::world::types::WorldState;
+use crate::world::types::{DialogueSession, WorldState};
 use crate::world::usecase::{backfill_codex, next_midnight};
 
 /// 정적 월드 한 벌에서 새 월드 상태를 만든다 (복제·변형한 월드도 같은 길로 시작한다).
@@ -60,6 +60,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         battle: None,
         battle_seed: None,
         away: None,
+        dialogue: DialogueSession::default(),
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,
