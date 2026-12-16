@@ -48,6 +48,9 @@ pub enum EventBody {
         /// 전투 뒤 `continue_after_battle` 로 서버가 자동으로 이어 간 이동이면 `true`.
         #[serde(default, skip_serializing_if = "is_false")]
         resumed: bool,
+        /// 이동 중에 새 목적지를 받아 이전 이동을 바꿔 시작한 이동이면 `true` (취소 이벤트는 없다. 출발점은 그때의 보간 지점).
+        #[serde(default, skip_serializing_if = "is_false")]
+        redirected: bool,
     },
     /// 도착. 장소에 닿으면 `location`, 임의 지점이면 `point`(목적지 좌표)가 온다.
     MoveCompleted {

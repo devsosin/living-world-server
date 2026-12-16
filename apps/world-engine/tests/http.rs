@@ -210,12 +210,11 @@ async fn rule_violations_map_to_codes_without_changing_state() {
 }
 
 #[tokio::test]
-async fn second_move_while_moving_is_already_moving() {
+async fn second_move_while_moving_redirects() {
     let (app, _) = app();
     act(&app, mv("north_forest", 1, "k1")).await;
     let (status, body) = act(&app, mv("east_trade_road", 2, "k2")).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(body["code"], "ALREADY_MOVING");
+    assert_eq!(status, StatusCode::OK, "{body}");
 }
 
 #[tokio::test]

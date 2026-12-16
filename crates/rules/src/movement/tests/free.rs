@@ -100,6 +100,38 @@ fn free_move_while_moving_is_rejected() {
 }
 
 #[test]
+fn redirect_plans_from_the_interpolated_point() {
+    let moving = free("a", point(0.0, 10.0)).unwrap();
+    let mut character = character_at("a");
+    character.position = moving.position();
+    let now = GameTime(T0.0 + 600);
+    let here = cancel(&moving, now).unwrap().point;
+    let next = plan_redirect(
+        &line_map(),
+        &character,
+        &moving,
+        Engagement::Free,
+        point(9.0, 9.0),
+        WALK,
+        now,
+    )
+    .unwrap();
+    assert_eq!(next.departed_at, now);
+    assert_eq!(next.path.points.first().copied(), Some(here));
+    let after_arrival = GameTime(moving.arrives_at().0 + 1);
+    let late = plan_redirect(
+        &line_map(),
+        &character,
+        &moving,
+        Engagement::Free,
+        point(9.0, 9.0),
+        WALK,
+        after_arrival,
+    );
+    assert_eq!(late.unwrap_err(), MoveError::AlreadyArrived);
+}
+
+#[test]
 fn cancelling_a_free_move_stops_at_the_interpolated_point() {
     let travel = free("a", point(0.0, 10.0)).unwrap();
     let outcome = cancel(&travel, GameTime(T0.0 + 600)).unwrap();

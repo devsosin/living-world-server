@@ -37,7 +37,7 @@ pub use pathing::{
     RUN_SPEED_FACTOR, TravelPath, TravelSegment, find_path, find_path_with, road_route_at,
     road_seconds, route_path, route_seconds,
 };
-pub use plan::{plan_free_move, plan_move};
+pub use plan::{plan_free_move, plan_move, plan_redirect};
 pub use resume::{Stop, resume_options};
 pub use timeline::ModeChange;
 pub use travel::{Travel, TravelKind};

@@ -37,6 +37,7 @@ fn envelope_has_seq_kind_payload_state_version() {
         started_at_seconds: GameTime(100),
         arrives_at_seconds: GameTime(1900),
         resumed: false,
+        redirected: false,
     });
     assert_eq!(
         roundtrip(&event),

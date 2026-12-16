@@ -202,19 +202,7 @@ fn commit(
         JobEffect::StartApproach(travel, roamer) => {
             start_travel(state, now.game_time, travel, Some(roamer), None);
         }
-        JobEffect::CancelArrival => {
-            travel_log::evaluate(state, now.game_time);
-            if let Some(travel) = &state.travel {
-                trip_stats::ended(travel, now.game_time, TripEnd::Cancelled);
-            }
-            stamina::settle(state, now.game_time);
-            state.travel = None;
-            state.resume = None;
-            state.approach = None;
-            state.jobs.cancel(JobKind::MoveArrival);
-            state.jobs.cancel(JobKind::EncounterCheck);
-            state.jobs.cancel(JobKind::ModeSwitch);
-        }
+        JobEffect::CancelArrival => halt_travel(state, now.game_time),
         JobEffect::ChangeMode(travel) => mode::apply(state, now.game_time, travel),
         JobEffect::None => {}
     }
@@ -242,6 +230,22 @@ fn commit(
     accepted
 }
 
+/// 진행 중인 이동을 지금 보간 지점에서 접는다: 서술·통계·스태미나를 확정하고 이동 상태와 예약을 지운다. 이동 중이 아니면 아무것도 안 한다.
+fn halt_travel(state: &mut WorldState, now: GameTime) {
+    let Some(travel) = state.travel.clone() else {
+        return;
+    };
+    travel_log::evaluate(state, now);
+    trip_stats::ended(&travel, now, TripEnd::Cancelled);
+    stamina::settle(state, now);
+    state.travel = None;
+    state.resume = None;
+    state.approach = None;
+    state.jobs.cancel(JobKind::MoveArrival);
+    state.jobs.cancel(JobKind::EncounterCheck);
+    state.jobs.cancel(JobKind::ModeSwitch);
+}
+
 /// 이동을 진행 상태로 올린다: 도착 작업·첫 조우 판정 예약, 접근 대상(있으면)과 이어 갈 이동 기록.
 pub(super) fn start_travel(
     state: &mut WorldState,
@@ -250,6 +254,8 @@ pub(super) fn start_travel(
     approach: Option<RoamerId>,
     resume: Option<ResumeMove>,
 ) {
+    // 이동 중에 받은 새 이동: 이전 이동을 같은 행동 안에서 접는다 (취소 이벤트 없이).
+    halt_travel(state, now);
     trip_stats::started(&travel, state.resume.is_some());
     state.resume = resume;
     state.encounter = None;

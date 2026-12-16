@@ -5,6 +5,7 @@ use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::map::{GameMap, MapPoint};
 use living_world_domain::time::{GameTime, Position};
 
+use super::cancel::cancel;
 use super::errors::MoveError;
 use super::locate::resting_point;
 use super::pathing::{MovementMode, PathError, find_path, route_path};
@@ -94,6 +95,26 @@ pub fn plan_free_move(
         start_stamina: Some(character.stamina_or_full()),
     }
     .with_exhaustion_planned())
+}
+
+/// 이동 중에 새 지점으로 다시 가는 계획: 지금(`now`) 보간 지점에서 정지 상태와 같은 규칙으로 길찾기한다.
+/// `character` 의 스태미나는 `now` 의 값이어야 한다. 기존 이동의 교체는 호출자가 같은 행동에서 한다.
+///
+/// # Errors
+/// `plan_free_move` 와 같고, 이미 도착 시각이 지났으면 `AlreadyArrived`.
+pub fn plan_redirect(
+    map: &GameMap,
+    character: &Character,
+    current: &Travel,
+    engagement: Engagement,
+    target: MapPoint,
+    mode: MovementMode,
+    now: GameTime,
+) -> Result<Travel, MoveError> {
+    let here = cancel(current, now)?.point;
+    let mut standing = character.clone();
+    standing.position = Position::AtPoint { point: here };
+    plan_free_move(map, &standing, engagement, target, mode, now)
 }
 
 /// `route` 위를 `from` 에서 반대편으로 가는 이동 (`departed_at` 출발).
