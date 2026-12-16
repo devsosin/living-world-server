@@ -24,6 +24,21 @@ pub enum UnitState {
     Withdrawn,
 }
 
+impl UnitState {
+    /// 컴팩트 델타(`battle_delta`)에 싣는 숫자: idle 0, moving 1, attacking 2, casting 3, defeated 4, fleeing 5, withdrawn 6.
+    pub fn code(self) -> u8 {
+        match self {
+            UnitState::Idle => 0,
+            UnitState::Moving => 1,
+            UnitState::Attacking => 2,
+            UnitState::Casting => 3,
+            UnitState::Defeated => 4,
+            UnitState::Fleeing => 5,
+            UnitState::Withdrawn => 6,
+        }
+    }
+}
+
 /// 남은 재사용 대기(틱). `skill` 은 스킬 ID 문자열.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cooldown {

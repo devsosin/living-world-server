@@ -1,5 +1,8 @@
 //! 틱 결과 → 프레임·이벤트 변환.
 
+use std::collections::{HashMap, HashSet};
+
+use living_world_domain::EntityId;
 use living_world_rules::battle as rules;
 
 use super::super::frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
@@ -77,7 +80,7 @@ impl BattleFrame {
         result: &rules::TickResult,
         previous: Option<&[rules::UnitFrame]>,
     ) -> BattleFrame {
-        let acting = |wanted_cast: bool| -> Vec<_> {
+        let acting = |wanted_cast: bool| -> HashSet<EntityId> {
             result
                 .events
                 .iter()
@@ -95,13 +98,14 @@ impl BattleFrame {
                 .collect()
         };
         let (attackers, casters) = (acting(false), acting(true));
+        let before: HashMap<EntityId, rules::Vec2> = previous
+            .map(|prev| prev.iter().map(|p| (p.id, p.position)).collect())
+            .unwrap_or_default();
         let units = result
             .units
             .iter()
             .map(|u| {
-                let moved = previous
-                    .and_then(|prev| prev.iter().find(|p| p.id == u.id))
-                    .is_some_and(|p| p.position != u.position);
+                let moved = before.get(&u.id).is_some_and(|&p| p != u.position);
                 let state = if u.withdrawn {
                     UnitState::Withdrawn
                 } else if u.hp == 0 {
@@ -145,7 +149,7 @@ pub(super) fn cooldowns(active: &[rules::AbilityCooldown]) -> Vec<Cooldown> {
 }
 
 pub(super) fn frame_unit(
-    id: living_world_domain::EntityId,
+    id: EntityId,
     position: rules::Vec2,
     hp: u32,
     mp: u32,
