@@ -1,0 +1,1 @@
+{ "seq": 322, "state_version": 1405, "text": "대화가 끝났다.", "kind": "dialogue_ended", "payload": { "dialogue_id": "dlg_1", "outcome": "completed" } }

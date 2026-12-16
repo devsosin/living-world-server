@@ -33,7 +33,7 @@ pub enum NpcRole {
     /// 직업을 설명하고 제안하는 교관 (design/21).
     ClassInstructor,
     /// 경비·치안.
-    Guard,
+    Watch,
     /// 상인.
     Merchant,
     /// 주점 주인.

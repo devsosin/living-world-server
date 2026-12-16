@@ -61,6 +61,10 @@ pub enum EventKind {
     UnitLevelUp,
     UnitSkillUnlocked,
     BondChanged,
+    DialogueLine,
+    DialogueEnded,
+    ClassOfferAvailable,
+    ClassOfferWithdrawn,
 }
 
 impl EventBody {
@@ -120,6 +124,10 @@ impl EventBody {
             EventBody::UnitLevelUp { .. } => EventKind::UnitLevelUp,
             EventBody::UnitSkillUnlocked { .. } => EventKind::UnitSkillUnlocked,
             EventBody::BondChanged { .. } => EventKind::BondChanged,
+            EventBody::DialogueLine { .. } => EventKind::DialogueLine,
+            EventBody::DialogueEnded { .. } => EventKind::DialogueEnded,
+            EventBody::ClassOfferAvailable { .. } => EventKind::ClassOfferAvailable,
+            EventBody::ClassOfferWithdrawn { .. } => EventKind::ClassOfferWithdrawn,
         }
     }
 }

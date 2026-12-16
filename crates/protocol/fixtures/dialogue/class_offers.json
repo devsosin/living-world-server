@@ -1,0 +1,4 @@
+[
+  { "offer_id": "offer_npc_warrior", "class_id": "warrior", "source": "npc", "from_npc_id": "class_instructor" },
+  { "offer_id": "offer_realization_merchant", "class_id": "merchant", "source": "realization" }
+]

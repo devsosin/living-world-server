@@ -1,0 +1,89 @@
+//! NPC 대화·직업 제안 계약 (design/15 "NPC 대화·직업 제안", design/21·08, D-106 D·D-113).
+//!
+//! 대화는 **선택지만** 있다: 자유 입력 필드는 없다. 선택지는 서버가 만든 허용 행동에만 묶이고,
+//! 선택의 상태 변경은 평소 행동(`choose_class`·`advance_class`)과 같은 검증을 거친다. 모두 선택 필드·새 행동·새 이벤트이므로
+//! `PROTOCOL_VERSION` 은 1 그대로이고, 필드가 없으면 클라이언트는 "NPC 없음" 으로 본다(옛 서버 호환).
+//!
+//! 제출 방식 (`POST /actions`, 새 필드는 `choice_id` 하나):
+//! - `talk_npc`: `target_id` = `npcs_here[].npc_id`. 대화가 열리고 `dialogue_line` 이 온다.
+//! - `dialogue_choose`: `target_id` = 열린 대화의 `dialogue_id`, `choice_id` = 마지막 `dialogue_line.choices[].choice_id`.
+//! - `dialogue_end`: `target_id` = `dialogue_id`. 대화를 닫는다.
+
+use living_world_domain::ids::NpcId;
+use living_world_domain::npc::NpcRole;
+use serde::{Deserialize, Serialize};
+
+use crate::growth::CharacterJob;
+
+/// 대화 한 줄·제안 문구가 어디서 왔는지. PHASE 2 는 항상 `template`, `ai` 는 PHASE 3 이 같은 계약 위에 얹는다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineSource {
+    Template,
+    Ai,
+}
+
+/// 스냅샷 `npcs_here[]`: 지금 있는 장소의 NPC. 장소의 NPC 는 ID 순이고 재시작 뒤에도 같다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NpcHere {
+    /// 요청 `talk_npc` 의 `target_id`.
+    pub npc_id: NpcId,
+    pub name: String,
+    pub role: NpcRole,
+    /// 지금 말을 걸 수 있는가 (정지해 있고 전투·던전 중이 아닐 때). `false` 면 `talk_npc` 는 거절된다.
+    pub can_talk: bool,
+}
+
+/// 대화 문구: 본문과 출처.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DialogueText {
+    pub text: String,
+    pub source: LineSource,
+}
+
+/// 선택지 하나. 문구는 서버 템플릿이고 눌러 보내는 값은 `choice_id` 뿐이다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DialogueChoiceView {
+    pub choice_id: String,
+    pub label: String,
+}
+
+/// `dialogue_ended.outcome`: 대화가 어떻게 끝났는가. 생략하면 알 수 없는 사유로 본다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DialogueOutcome {
+    /// 대화 트리가 끝까지 갔다.
+    Completed,
+    /// 플레이어가 `dialogue_end` 로 닫았다.
+    Left,
+    /// 서버가 닫았다 (이동 시작·전투 같은 장소 이탈).
+    Interrupted,
+}
+
+/// 직업 제안의 출처 (design/21 "직업 획득 경로").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClassOfferSource {
+    /// 직업 전문가 NPC 의 제안.
+    Npc,
+    /// 자각·시스템 알림 ("전직이 가능합니다").
+    Realization,
+    /// 이벤트 직업.
+    Event,
+}
+
+/// 스냅샷 `class_offers[]`: 지금 받을 수 있는 직업 제안. **만료 시각이 없다**: 요건이 깨지면(다른 직업으로 바뀐 경우)
+/// 서버가 목록에서 빼고 `class_offer_withdrawn` 을 보낸다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassOffer {
+    /// 결정적 ID (`offer_<source>_<class_id>`).
+    pub offer_id: String,
+    pub class_id: CharacterJob,
+    pub source: ClassOfferSource,
+    /// `source` 가 `npc` 일 때 제안한 NPC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_npc_id: Option<NpcId>,
+}
+
+#[cfg(test)]
+mod tests;

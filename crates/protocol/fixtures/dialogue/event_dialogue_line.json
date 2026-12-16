@@ -1,0 +1,11 @@
+{
+  "seq": 320, "state_version": 1401, "text": "교관 하이델이 말을 건다.", "kind": "dialogue_line",
+  "payload": {
+    "dialogue_id": "dlg_1", "npc_id": "class_instructor",
+    "line": { "text": "모험가인가. 무엇이 궁금한가?", "source": "template" },
+    "choices": [
+      { "choice_id": "about_classes", "label": "직업이 무엇인지 알고 싶다." },
+      { "choice_id": "bye", "label": "그럼 이만." }
+    ]
+  }
+}

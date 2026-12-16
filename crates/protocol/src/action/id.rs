@@ -72,4 +72,10 @@ pub enum ActionId {
     DismissUnit,
     /// `target_id` = 부대 포획 몬스터의 유닛 ID(문자열). 식량 1, 유닛당 게임 하루 1회, 유대감 +3 (D-043 C).
     FeedUnit,
+    /// `target_id` = `npcs_here[].npc_id`. 지금 장소의 NPC 에게만, `can_talk` 일 때만. 대화를 열고 `dialogue_line` 이벤트가 온다. 다른 장소의 NPC 는 `NOT_AT_NPC`, 모르는 NPC 는 `TARGET_NOT_FOUND`.
+    TalkNpc,
+    /// `target_id` = 열린 대화의 `dialogue_id`, `choice_id` = 마지막 `dialogue_line.choices[].choice_id`. 선택지에 묶인 행동(`choose_class`·`advance_class`)은 평소와 같은 검증을 거친다. 모르는 대화·선택지는 `TARGET_NOT_FOUND`, 같은 선택의 되풀이는 첫 결과를 그대로 돌려준다(멱등).
+    DialogueChoose,
+    /// `target_id` = `dialogue_id`. 대화를 닫는다(`dialogue_ended`, `outcome` = `left`). 이미 닫힌 대화는 같은 응답을 돌려준다.
+    DialogueEnd,
 }

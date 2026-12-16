@@ -56,6 +56,8 @@ fn sample() -> Snapshot {
         formation: None,
         special_actions: Vec::new(),
         exploration: None,
+        npcs_here: Vec::new(),
+        class_offers: Vec::new(),
     }
 }
 
@@ -193,4 +195,29 @@ fn snapshot_formation_is_optional_and_roundtrips() {
     let value = serde_json::to_value(&snap).unwrap();
     assert_eq!(value["formation"]["grid"]["cols"], 12);
     assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
+}
+
+#[test]
+fn snapshot_without_npc_fields_parses_and_omits_them_when_empty() {
+    let value = serde_json::to_value(sample()).unwrap();
+    assert!(value.get("npcs_here").is_none());
+    assert!(value.get("class_offers").is_none());
+    let parsed: Snapshot = serde_json::from_value(value).unwrap();
+    assert!(parsed.npcs_here.is_empty());
+    assert!(parsed.class_offers.is_empty());
+}
+
+#[test]
+fn snapshot_with_npcs_here_and_class_offers_roundtrips() {
+    let mut snap = sample();
+    snap.npcs_here = serde_json::from_value(json!([
+        { "npc_id": "gate_captain", "name": "경비 대장 브란", "role": "watch", "can_talk": true }
+    ]))
+    .unwrap();
+    snap.class_offers = serde_json::from_value(json!([
+        { "offer_id": "offer_realization_merchant", "class_id": "merchant", "source": "realization" }
+    ]))
+    .unwrap();
+    let text = serde_json::to_string(&snap).unwrap();
+    assert_eq!(serde_json::from_str::<Snapshot>(&text).unwrap(), snap);
 }

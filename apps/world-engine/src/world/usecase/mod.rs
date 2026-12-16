@@ -29,6 +29,7 @@ mod mode;
 mod moves;
 mod narration;
 mod nearby;
+mod npc;
 mod outcome;
 mod place;
 mod preview;

@@ -114,6 +114,7 @@ fn phase2_codes_map_to_design_http_statuses() {
         (ErrorCode::NotEnoughGold, "NOT_ENOUGH_GOLD", 422),
         (ErrorCode::NotAtShop, "NOT_AT_SHOP", 422),
         (ErrorCode::NotAtTavern, "NOT_AT_TAVERN", 422),
+        (ErrorCode::NotAtNpc, "NOT_AT_NPC", 422),
         (
             ErrorCode::NothingToInvestigate,
             "NOTHING_TO_INVESTIGATE",
