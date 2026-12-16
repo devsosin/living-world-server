@@ -84,23 +84,27 @@ pub(super) fn apply(
             ),
         ));
     }
-    // 흔적을 살피는 동안(게임 20분)은 이동·휴식을 시작할 수 없다.
-    if state
+    // 흔적을 살피는 동안(게임 20분)에도 이동은 막지 않는다: 이동을 시작하면 조사는 거기서 끝난다 (이미 받은 단서는 남는다).
+    // 쉬기는 조사를 마친 뒤에 할 수 있다.
+    let investigating = state
         .investigating_until
-        .is_some_and(|until| now.game_time < until)
+        .is_some_and(|until| now.game_time < until);
+    if investigating && request.action_id == ActionId::Rest {
+        return Err(reject(
+            state,
+            Rejection::new(ErrorCode::InvalidAction, "흔적을 살피는 중이다"),
+        ));
+    }
+    if investigating
         && matches!(
             request.action_id,
             ActionId::MoveToLocation
                 | ActionId::MoveToPoint
                 | ActionId::ApproachNearby
                 | ActionId::ResumeMove
-                | ActionId::Rest
         )
     {
-        return Err(reject(
-            state,
-            Rejection::new(ErrorCode::InvalidAction, "흔적을 살피는 중이다"),
-        ));
+        state.investigating_until = None;
     }
     // 던전 중에는 월드 이동·휴식·조사·사건 기여가 잠긴다 (design/22).
     if dungeon::locks(state, request.action_id) {
