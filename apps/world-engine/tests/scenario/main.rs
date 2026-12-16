@@ -9,8 +9,11 @@ mod job_paths;
 mod phase2;
 mod play;
 
+use std::sync::Arc;
+
 use axum::http::StatusCode;
 use living_world_domain::time::Position;
+use living_world_storage::{BattleRecordStore, MemoryBattleRecords};
 use serde_json::{Value, json};
 use tokio::runtime::Builder;
 
@@ -194,4 +197,22 @@ fn a_dungeon_combat_room_runs_through_the_engine_and_replays_identically() {
             .block_on(dungeon_room(seed))
     };
     assert_eq!(run(SEED), run(SEED));
+}
+
+/// 조우가 시작한 전투의 기록이, 월드를 만든 뒤에 바꿔 끼운 저장소에 쌓인다 (server#380).
+#[tokio::test(start_paused = true)]
+async fn encounter_battle_record_goes_to_the_swapped_store() {
+    let records = Arc::new(MemoryBattleRecords::new());
+    let mut play = Play::recording(SEED, records.clone()).await;
+    play.walk_into_battle().await;
+    play.time.advance_ms(BATTLE_REAL_MS);
+    play.finish_battle().await;
+    let ended = play.last("battle_ended");
+    assert_eq!(ended["payload"]["replay_available"], true);
+    let battle_id = ended["payload"]["battle_id"].as_u64().unwrap();
+    let saved = records.battle_record("dev", battle_id).await.unwrap();
+    assert!(
+        saved.is_some(),
+        "저장소에 전투 {battle_id} 기록이 있어야 한다"
+    );
 }

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::future::pending;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use axum::Router;
 use living_world_ai_client::AiTelemetry;
@@ -40,7 +40,8 @@ pub struct AppState {
     shutdown: Arc<watch::Sender<bool>>,
     persister: Option<Persister>,
     ai: AiTelemetry,
-    records: Arc<dyn BattleRecordStore>,
+    /// 조우 시작 태스크가 `AppState` 복제본을 먼저 쥐므로, 저장소를 나중에 바꿔도 모두가 같은 자리를 보도록 공유한다.
+    records: Arc<RwLock<Arc<dyn BattleRecordStore>>>,
     ai_usage: Arc<dyn AiUsageStore>,
     ai_worker_status: Arc<dyn AiWorkerStatusStore>,
     admin_token: Option<Arc<str>>,
@@ -56,7 +57,7 @@ impl AppState {
             shutdown: Arc::new(watch::channel(false).0),
             persister: None,
             ai: AiTelemetry::default(),
-            records: Arc::new(MemoryBattleRecords::new()),
+            records: Arc::new(RwLock::new(Arc::new(MemoryBattleRecords::new()))),
             ai_usage: Arc::new(MemoryAiUsage::new()),
             ai_worker_status: Arc::new(MemoryAiWorkerStatus::new()),
             admin_token: None,
@@ -64,8 +65,11 @@ impl AppState {
     }
 
     /// 다시 보기 기록 저장소를 바꾼다 (영속 모드는 PostgreSQL).
-    pub fn with_records(mut self, records: Arc<dyn BattleRecordStore>) -> AppState {
-        self.records = records;
+    pub fn with_records(self, records: Arc<dyn BattleRecordStore>) -> AppState {
+        *self
+            .records
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = records;
         self
     }
 
@@ -237,14 +241,19 @@ impl AppState {
             store,
             self.clock(),
             &self.battles,
-            Arc::clone(&self.records),
+            self.records(),
             request,
         )
         .await
     }
 
-    pub(crate) fn records(&self) -> &Arc<dyn BattleRecordStore> {
-        &self.records
+    pub(crate) fn records(&self) -> Arc<dyn BattleRecordStore> {
+        Arc::clone(
+            &self
+                .records
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        )
     }
 
     pub(crate) fn battles(&self) -> &BattleRegistry {
