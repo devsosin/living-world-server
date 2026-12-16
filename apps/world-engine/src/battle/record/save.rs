@@ -9,6 +9,7 @@ use tokio::task::spawn_blocking;
 
 use super::codec::{SeedLog, encode_replay, encode_seed_log};
 use super::constants::{HIGHLIGHT_UNITS, MAX_RECORD_BYTES, RETAIN_NORMAL, RETAIN_PROTECTED};
+use super::thin::{THIN_STRIDES, thin_positions};
 
 /// 저장에 필요한 것: 전투가 끝난 시점의 값들.
 pub struct Finished {
@@ -24,10 +25,15 @@ pub struct Finished {
 
 /// 기록을 압축해 저장한다. 저장했으면 `true`.
 pub async fn save(store: &dyn BattleRecordStore, finished: Finished) -> bool {
+    save_within(store, finished, MAX_RECORD_BYTES).await
+}
+
+/// `save` 인데 본문 상한을 정한다. 넘으면 위치 델타를 솎아 다시 부호화하고, 그래도 넘으면 저장하지 않는다.
+pub async fn save_within(store: &dyn BattleRecordStore, finished: Finished, limit: usize) -> bool {
     let world_id = finished.world_id.clone();
     let battle_id = finished.end.battle_id.0;
     // 큰 전투의 직렬화·압축은 워커를 막지 않게 블로킹 풀에서 한다.
-    let built = spawn_blocking(move || build(finished)).await;
+    let built = spawn_blocking(move || build(finished, limit)).await;
     let record = match built {
         Ok(Some(record)) => record,
         Ok(None) => return false,
@@ -50,7 +56,7 @@ pub async fn save(store: &dyn BattleRecordStore, finished: Finished) -> bool {
 }
 
 /// 저장할 기록을 만든다. 상한을 넘거나 인코딩이 실패하면 `None`.
-fn build(finished: Finished) -> Option<BattleRecord> {
+fn build(finished: Finished, limit: usize) -> Option<BattleRecord> {
     let Finished {
         world_id: _,
         ended_at_ms,
@@ -73,18 +79,7 @@ fn build(finished: Finished) -> Option<BattleRecord> {
             .participants
             .iter()
             .any(|participant| participant.bounty.boss);
-    let payload = encode_replay(&replay)
-        .inspect_err(|error| tracing::error!(%error, "전투 기록을 인코딩하지 못했다"))
-        .ok()?;
-    if payload.len() > MAX_RECORD_BYTES {
-        tracing::warn!(
-            size = payload.len(),
-            limit = MAX_RECORD_BYTES,
-            battle_id = end.battle_id.0,
-            "전투 기록이 상한을 넘어 저장하지 않는다"
-        );
-        return None;
-    }
+    let payload = fit(&replay, limit, end.battle_id.0)?;
     let seed_log = encode_seed_log(&SeedLog {
         rule_version,
         setup,
@@ -112,6 +107,39 @@ fn build(finished: Finished) -> Option<BattleRecord> {
         payload,
         seed_log,
     })
+}
+
+/// 본문을 부호화한다. 상한을 넘으면 위치 델타를 2·4·8틱 간격으로 솎아 다시 부호화하고, 그래도 넘으면 `None`.
+fn fit(replay: &BattleReplay, limit: usize, battle_id: u64) -> Option<Vec<u8>> {
+    let encode = |replay: &BattleReplay| {
+        encode_replay(replay)
+            .inspect_err(|error| tracing::error!(%error, "전투 기록을 인코딩하지 못했다"))
+            .ok()
+    };
+    let full = encode(replay)?;
+    if full.len() <= limit {
+        return Some(full);
+    }
+    for stride in THIN_STRIDES {
+        let thinned = encode(&thin_positions(replay, stride))?;
+        if thinned.len() <= limit {
+            tracing::warn!(
+                full = full.len(),
+                size = thinned.len(),
+                stride,
+                battle_id,
+                "전투 기록이 상한을 넘어 위치 델타를 솎아 저장한다"
+            );
+            return Some(thinned);
+        }
+    }
+    tracing::warn!(
+        size = full.len(),
+        limit,
+        battle_id,
+        "전투 기록이 상한을 넘어 저장하지 않는다"
+    );
+    None
 }
 
 /// 목록의 한 줄 요약.

@@ -50,6 +50,10 @@ pub struct Region {
     pub danger: u8,
     /// 분쟁 지역 여부 (설계상 세력 영향력 표시용).
     pub contested: bool,
+    /// 왕국 지역 여부 (D-119 왕국 외곽 장면 판정용). 왕국 정착지 위치는 `locations` 의
+    /// `settlement` 중 이 지역 소속 장소의 `point` 로 안다.
+    #[serde(default)]
+    pub kingdom: bool,
     /// 지역이 차지하는 칸 사각형 (없으면 가장 가까운 장소의 지역으로 본다).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub area: Vec<CellRect>,

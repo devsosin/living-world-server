@@ -2,7 +2,7 @@
   "note": "가칭 데이터: 지명·수치는 설계 검증용 가설이다 (docs/design/03, 06, 10). 좌표가 거리의 단일 기준이다: 경로(도로)의 거리·시간은 양 끝 장소 좌표에서 파생한다. MVP 장소는 시작 지점(성문)에서 10~20 km 안에 두고(도로 약 2.5~5 게임시간), 바깥 지도는 탐험용이다. MVP 전체 규모(지역 5, 장소 약 10)는 이 파일에 항목을 더해 늘린다.",
   "map": {
     "regions": [
-      { "id": "arden_kingdom", "name": "아르덴 왕국", "danger": 1, "contested": false, "area": [{ "x": [0, 30], "y": [64, 99] }] },
+      { "id": "arden_kingdom", "name": "아르덴 왕국", "danger": 1, "contested": false, "kingdom": true, "area": [{ "x": [0, 30], "y": [64, 99] }] },
       { "id": "north_woods", "name": "북쪽 숲 지대", "danger": 2, "contested": false, "area": [{ "x": [0, 30], "y": [0, 63] }, { "x": [31, 47], "y": [39, 58] }] },
       { "id": "gray_borderlands", "name": "회색 협곡 지대", "danger": 4, "contested": true, "area": [{ "x": [31, 99], "y": [0, 38] }] },
       { "id": "east_trade_region", "name": "동부 교역로 지대", "danger": 2, "contested": false, "area": [{ "x": [31, 99], "y": [59, 79] }, { "x": [48, 99], "y": [39, 58] }] },

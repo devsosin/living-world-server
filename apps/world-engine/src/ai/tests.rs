@@ -1,6 +1,8 @@
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use living_world_ai_client::{AiConfig, AiTelemetry, CallRecord, day_of, month_of, now_unix_secs};
@@ -26,10 +28,26 @@ async fn app(mode: AiMode) -> AppState {
 }
 
 async fn get(app: AppState, path: &str) -> (StatusCode, Value) {
-    let response = router(app)
-        .oneshot(Request::get(path).body(Body::empty()).unwrap())
-        .await
-        .unwrap();
+    get_from(app, path, Some("127.0.0.1:5000"), None).await
+}
+
+/// 접속 주소(`None` 이면 모름)와 `Authorization` 값을 정해서 부른다.
+async fn get_from(
+    app: AppState,
+    path: &str,
+    peer: Option<&str>,
+    auth: Option<&str>,
+) -> (StatusCode, Value) {
+    let mut request = Request::get(path);
+    if let Some(auth) = auth {
+        request = request.header("authorization", auth);
+    }
+    let mut request = request.body(Body::empty()).unwrap();
+    if let Some(peer) = peer {
+        let addr: SocketAddr = peer.parse().unwrap();
+        request.extensions_mut().insert(ConnectInfo(addr));
+    }
+    let response = router(app).oneshot(request).await.unwrap();
     let status = response.status();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     (
@@ -162,4 +180,39 @@ async fn stored_usage_feeds_status_and_the_monthly_summary() {
     assert_eq!(old["by_layer"]["chief"]["cost_micro_usd"], 999);
     let (bad, _) = get(state, "/api/ai/usage?month=2020-13").await;
     assert_eq!(bad, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn usage_and_proposals_only_answer_loopback_when_no_token_is_set() {
+    for path in ["/api/ai/usage", "/api/ai/proposals"] {
+        let (status, _) = get_from(app(AiMode::Off).await, path, Some("10.0.0.5:1"), None).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path} 바깥 접속");
+        let (status, _) = get_from(app(AiMode::Off).await, path, None, None).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path} 주소 모름");
+        let (status, _) = get_from(app(AiMode::Off).await, path, Some("[::1]:1"), None).await;
+        assert_eq!(status, StatusCode::OK, "{path} 루프백");
+    }
+    let (status, _) = get_from(
+        app(AiMode::Off).await,
+        "/api/ai/status",
+        Some("10.0.0.5:1"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "status 는 열려 있다");
+}
+
+#[tokio::test]
+async fn usage_and_proposals_need_the_bearer_token_when_one_is_set() {
+    let mut state = app(AiMode::Off).await;
+    state.set_admin_token(Some("s3cret".into()));
+    for path in ["/api/ai/usage", "/api/ai/proposals"] {
+        let remote = Some("10.0.0.5:1");
+        let (status, _) = get_from(state.clone(), path, remote, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, _) = get_from(state.clone(), path, remote, Some("Bearer wrong!")).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, _) = get_from(state.clone(), path, remote, Some("Bearer s3cret")).await;
+        assert_eq!(status, StatusCode::OK);
+    }
 }

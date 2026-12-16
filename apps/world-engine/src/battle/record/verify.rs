@@ -9,6 +9,7 @@ use living_world_rules::battle::{BattleError, constants::RULE_VERSION, replay, s
 use living_world_storage::{BattleRecordStore, StorageError};
 
 use super::codec::{SeedLog, decode_replay, decode_seed_log};
+use super::thin::{THIN_STRIDES, thin_positions};
 
 /// 다시 돌려 본 결과.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,7 +53,13 @@ pub fn verify(seed_log: &[u8], payload: &[u8]) -> Result<Verdict, VerifyError> {
         });
     }
     let stored = decode_replay(payload)?;
-    Ok(if resimulate(log)? == stored {
+    let fresh = resimulate(log)?;
+    // 상한을 넘어 위치 델타를 솎아 저장한 기록은 솎은 사본과 같으면 같은 것으로 본다 (`thin`).
+    let same = fresh == stored
+        || THIN_STRIDES
+            .iter()
+            .any(|stride| thin_positions(&fresh, *stride) == stored);
+    Ok(if same {
         Verdict::Identical
     } else {
         Verdict::Diverged
