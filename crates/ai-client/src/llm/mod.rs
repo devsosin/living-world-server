@@ -16,6 +16,7 @@ use thiserror::Error;
 
 use crate::config::AiConfig;
 use crate::telemetry::{AiTelemetry, CallRecord};
+use crate::usage::row_of;
 
 pub use mock::{MockBehavior, MockLlm};
 
@@ -37,6 +38,7 @@ struct TelemetrySink(AiTelemetry);
 
 impl Meter for TelemetrySink {
     fn record(&self, record: &UsageRecord) {
+        self.0.record_usage(row_of(record));
         if record.outcome == Outcome::Ok {
             self.0.record_call(
                 layer_of(record.tier),
@@ -50,7 +52,7 @@ impl Meter for TelemetrySink {
     }
 }
 
-fn layer_of(tier: Tier) -> AiLayer {
+pub(crate) fn layer_of(tier: Tier) -> AiLayer {
     match tier {
         Tier::World => AiLayer::World,
         Tier::Chief => AiLayer::Chief,
@@ -77,7 +79,10 @@ pub fn build_client(
     telemetry: &AiTelemetry,
 ) -> Result<Option<Arc<dyn LlmClient>>, BuildError> {
     let sink: Arc<dyn Meter> = Arc::new(TelemetrySink(telemetry.clone()));
-    let prices = PriceTable::new();
+    let prices = match &config.price_table {
+        Some(path) => PriceTable::from_file(path)?,
+        None => PriceTable::new(),
+    };
     let client: Arc<dyn LlmClient> = match config.mode {
         AiMode::Off => return Ok(None),
         AiMode::Mock => Arc::new(

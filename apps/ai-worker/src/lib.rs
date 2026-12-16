@@ -6,7 +6,9 @@
 mod config;
 mod run;
 mod submit;
+mod usage;
 
 pub use config::{Config, ConfigError};
 pub use run::{RunError, run};
 pub use submit::{ProposalJob, SubmitError, propose_and_submit};
+pub use usage::{flush, spawn_flusher};
