@@ -11,6 +11,7 @@ use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
 use crate::action::ActionId;
+use crate::ai::AiView;
 use crate::dialogue::{ClassOffer, NpcHere, OpenDialogue};
 use crate::discovery::{ExplorationView, SpecialAction};
 use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
@@ -98,4 +99,7 @@ pub struct Snapshot {
     /// 열려 있는 NPC 대화 (마지막 줄과 선택지). 없으면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dialogue: Option<OpenDialogue>,
+    /// AI 상태 (PHASE 3). 없으면 생략 = "AI 없음"(옛 서버).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai: Option<AiView>,
 }

@@ -10,6 +10,7 @@ publish = false
 rust-version = "1.99"
 
 [workspace.dependencies]
+living-world-ai-client = { path = "crates/ai-client" }
 living-world-domain = { path = "crates/domain" }
 living-world-protocol = { path = "crates/protocol" }
 living-world-rules = { path = "crates/rules" }

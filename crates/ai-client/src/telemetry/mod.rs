@@ -1,0 +1,156 @@
+//! AI 계측: 계층별 호출 수·토큰·p95 지연·폴백 수와 차단기·예산 상태 (`GET /api/ai/status`, 스냅샷 `ai`).
+//! 공급자·키 이름은 담지 않는다. 호출 기록은 #123 의 호출 경로가 남긴다.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use living_world_protocol::{AiBudget, AiLayer, AiMode, AiStatus, AiView, Breaker, LayerStats};
+
+use crate::config::AiConfig;
+
+/// p95 계산에 쓰는 최근 지연 표본 수 (계층별).
+const LATENCY_WINDOW: usize = 200;
+
+/// 호출 하나의 계측 값. `mock`·`replay` 도 토큰은 센다(비용만 0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CallRecord {
+    pub tokens_in: u64,
+    pub tokens_out: u64,
+    pub latency_ms: u64,
+}
+
+/// 공유 계측 손잡이 (복제하면 같은 값을 본다).
+#[derive(Debug, Clone)]
+pub struct AiTelemetry {
+    mode: AiMode,
+    budget_limit: u64,
+    inner: Arc<Mutex<Inner>>,
+}
+
+impl AiTelemetry {
+    pub fn new(mode: AiMode, budget_limit: u64) -> AiTelemetry {
+        AiTelemetry {
+            mode,
+            budget_limit,
+            inner: Arc::new(Mutex::new(Inner::default())),
+        }
+    }
+
+    /// 실제로 쓰는 모드와 총 토큰 예산으로 만든다.
+    pub fn from_config(config: &AiConfig) -> AiTelemetry {
+        AiTelemetry::new(config.mode, config.budget.total)
+    }
+
+    pub fn mode(&self) -> AiMode {
+        self.mode
+    }
+
+    /// 성공한 호출을 센다.
+    pub fn record_call(&self, layer: AiLayer, call: CallRecord) {
+        let mut inner = self.lock();
+        let data = inner.layers.entry(layer).or_default();
+        data.stats.calls += 1;
+        data.stats.tokens_in += call.tokens_in;
+        data.stats.tokens_out += call.tokens_out;
+        if data.latencies.len() == LATENCY_WINDOW {
+            data.latencies.pop_front();
+        }
+        data.latencies.push_back(call.latency_ms);
+    }
+
+    /// 규칙·템플릿으로 대신한 횟수를 센다 (호출 실패·차단·예산 소진·검증 거부 모두).
+    pub fn record_fallback(&self, layer: AiLayer) {
+        self.lock().layers.entry(layer).or_default().stats.fallbacks += 1;
+    }
+
+    /// 차단기 상태를 바꾼다 (차단기 로직은 호출 경로가 가진다).
+    pub fn set_breaker(&self, breaker: Breaker) {
+        self.lock().breaker_open = breaker == Breaker::Open;
+    }
+
+    /// 스냅샷 `ai`.
+    pub fn view(&self) -> AiView {
+        let inner = self.lock();
+        AiView {
+            mode: self.mode,
+            degraded: inner.breaker_open || self.used(&inner) >= self.budget_limit,
+        }
+    }
+
+    /// `GET /api/ai/status` 본문. 세 계층을 모두 싣는다.
+    pub fn status(&self) -> AiStatus {
+        let inner = self.lock();
+        let by_layer = AiLayer::ALL
+            .into_iter()
+            .map(|layer| {
+                let stats = inner
+                    .layers
+                    .get(&layer)
+                    .map_or_else(LayerStats::default, |data| LayerStats {
+                        p95_ms: p95(&data.latencies),
+                        ..data.stats
+                    });
+                (layer, stats)
+            })
+            .collect();
+        AiStatus {
+            mode: self.mode,
+            breaker: if inner.breaker_open {
+                Breaker::Open
+            } else {
+                Breaker::Closed
+            },
+            budget: AiBudget {
+                used: self.used(&inner),
+                limit: self.budget_limit,
+            },
+            by_layer,
+        }
+    }
+
+    fn used(&self, inner: &Inner) -> u64 {
+        inner
+            .layers
+            .values()
+            .map(|data| data.stats.tokens_in + data.stats.tokens_out)
+            .sum()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Default for AiTelemetry {
+    /// AI 를 끈 기본 설정의 계측.
+    fn default() -> AiTelemetry {
+        AiTelemetry::from_config(&AiConfig::default())
+    }
+}
+
+/// 최근 표본의 95 백분위 (표본이 없으면 0).
+fn p95(latencies: &VecDeque<u64>) -> u64 {
+    let mut sorted: Vec<u64> = latencies.iter().copied().collect();
+    sorted.sort_unstable();
+    let Some(last) = sorted.len().checked_sub(1) else {
+        return 0;
+    };
+    // 가장 가까운 순위(nearest-rank): ceil(0.95 * n) 번째.
+    let rank = (sorted.len() * 95).div_ceil(100).max(1) - 1;
+    sorted[rank.min(last)]
+}
+
+#[derive(Debug, Default)]
+struct Inner {
+    breaker_open: bool,
+    layers: BTreeMap<AiLayer, LayerData>,
+}
+
+#[derive(Debug, Default)]
+struct LayerData {
+    stats: LayerStats,
+    latencies: VecDeque<u64>,
+}
+
+#[cfg(test)]
+mod tests;

@@ -151,3 +151,43 @@ fn npcs_at_lists_the_place_in_id_order_and_is_stable_across_builds() {
     assert_eq!(ids(&first, "merchant_post"), ["merchant_broker"]);
     assert!(ids(&first, "north_forest").is_empty());
 }
+
+#[test]
+fn appended_events_carry_a_template_narration() {
+    let mut log = EventLog::new();
+    let event = log.append(
+        StateVersion(2),
+        "문장".into(),
+        EventBody::MoveCompleted {
+            location: None,
+            point: None,
+        },
+    );
+    let narration = event.narration.clone().unwrap();
+    assert_eq!(narration.text, "문장");
+    assert_eq!(
+        narration.source,
+        living_world_protocol::LineSource::Template
+    );
+}
+
+#[test]
+fn restored_events_get_their_template_narration_back() {
+    let mut source = EventLog::new();
+    let mut stored = source
+        .append(
+            StateVersion(2),
+            "문장".into(),
+            EventBody::MoveCompleted {
+                location: None,
+                point: None,
+            },
+        )
+        .clone();
+    stored.narration = None;
+    let log = EventLog::restore(vec![stored], EventSeq(1));
+    assert_eq!(
+        log.since(EventSeq(0))[0].narration.as_ref().unwrap().text,
+        "문장"
+    );
+}

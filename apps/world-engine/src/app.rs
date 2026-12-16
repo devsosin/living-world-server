@@ -6,6 +6,7 @@ use std::future::pending;
 use std::sync::Arc;
 
 use axum::Router;
+use living_world_ai_client::AiTelemetry;
 use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use living_world_storage::{BattleRecordStore, MemoryBattleRecords};
@@ -13,6 +14,7 @@ use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
 
+use crate::ai;
 use crate::battle::{self, BattleRegistry, StartBattle};
 use crate::boot;
 use crate::clock::Clock;
@@ -32,6 +34,7 @@ pub struct AppState {
     battles: BattleRegistry,
     shutdown: Arc<watch::Sender<bool>>,
     persister: Option<Persister>,
+    ai: AiTelemetry,
     records: Arc<dyn BattleRecordStore>,
 }
 
@@ -44,6 +47,7 @@ impl AppState {
             battles: BattleRegistry::new(),
             shutdown: Arc::new(watch::channel(false).0),
             persister: None,
+            ai: AiTelemetry::default(),
             records: Arc::new(MemoryBattleRecords::new()),
         }
     }
@@ -112,6 +116,24 @@ impl AppState {
         resume_from: Option<EventSeq>,
     ) -> Result<Subscription, WorldError> {
         world::subscribe(self.world(world_id)?, self.clock(), resume_from).await
+    }
+
+    /// AI 설정대로 계측 손잡이를 바꿔 끼운다: 스냅샷 `ai` 와 `GET /api/ai/status` 가 같은 값을 본다
+    /// (tokio 런타임 안에서 부른다). 시작 조립이 월드를 만든 직후 한 번 부른다.
+    ///
+    /// # Errors
+    /// 월드가 없거나 액터가 멈췄을 때 `WorldError`.
+    pub async fn set_ai(&mut self, ai: AiTelemetry) -> Result<(), WorldError> {
+        let handle = ai.clone();
+        self.world(DEV_WORLD_ID)?
+            .run(move |state| state.ai = handle)
+            .await?;
+        self.ai = ai;
+        Ok(())
+    }
+
+    pub(crate) fn ai(&self) -> &AiTelemetry {
+        &self.ai
     }
 
     pub(crate) fn world(&self, id: &str) -> Result<&WorldStore, WorldError> {
@@ -204,17 +226,6 @@ async fn shutdown_signal() {
     }
 }
 
-/// 전체 라우터: 도메인별 라우터를 합친다 (`/api` 접두 아래에도 같은 경로).
-pub fn router(state: AppState) -> Router {
-    let routes = Router::new()
-        .merge(health::router())
-        .merge(world::router().with_state(state.clone()))
-        .merge(battle::router().with_state(state.clone()))
-        .merge(ws::router().with_state(state));
-    // 클라이언트(Vite 프록시)는 `/api` 접두를 떼지 않고 보낸다: 같은 경로를 `/api` 아래에도 둔다.
-    routes.clone().nest("/api", routes)
-}
-
 /// 서버를 띄우고 종료 신호(Ctrl-C, SIGTERM)까지 돈다.
 ///
 /// # Errors
@@ -233,4 +244,16 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
         .await?;
     closing.close_persistence().await;
     Ok(())
+}
+
+/// 전체 라우터: 도메인별 라우터를 합친다 (`/api` 접두 아래에도 같은 경로).
+pub fn router(state: AppState) -> Router {
+    let routes = Router::new()
+        .merge(health::router())
+        .merge(ai::router().with_state(state.clone()))
+        .merge(battle::router().with_state(state.clone()))
+        .merge(world::router().with_state(state.clone()))
+        .merge(ws::router().with_state(state));
+    // 클라이언트(Vite 프록시)는 `/api` 접두를 떼지 않고 보낸다: 같은 경로를 `/api` 아래에도 둔다.
+    routes.clone().nest("/api", routes)
 }

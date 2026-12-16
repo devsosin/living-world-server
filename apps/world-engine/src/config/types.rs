@@ -3,6 +3,7 @@
 use std::env;
 use std::net::SocketAddr;
 
+use living_world_ai_client::{AiConfig, AiConfigError};
 use thiserror::Error;
 
 use crate::clock::DEFAULT_TIME_SCALE;
@@ -34,6 +35,8 @@ pub struct Config {
     pub database_url: Option<String>,
     /// 카탈로그 변경 기록에 남길 커밋 (없으면 null).
     pub source_commit: Option<String>,
+    /// AI 모드·예산 (`AI_MODE` 기본 off).
+    pub ai: AiConfig,
 }
 
 impl Config {
@@ -68,6 +71,7 @@ impl Config {
             seed,
             database_url,
             source_commit,
+            ai: AiConfig::from_lookup(&lookup)?,
         })
     }
 }
@@ -96,4 +100,6 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("환경변수 {key} 값이 올바르지 않다: {value}")]
     Invalid { key: &'static str, value: String },
+    #[error(transparent)]
+    Ai(#[from] AiConfigError),
 }

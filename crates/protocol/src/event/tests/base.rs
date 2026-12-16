@@ -14,6 +14,7 @@ fn envelope(body: EventBody) -> WorldEvent {
         seq: crate::EventSeq(5),
         state_version: crate::StateVersion(1249),
         text: "서술".into(),
+        narration: None,
         body,
     }
 }

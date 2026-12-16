@@ -8,6 +8,7 @@
 //! 필드·열거형 값 추가는 올리지 않으며, 클라이언트는 모르는 필드를 무시한다.
 
 pub mod action;
+pub mod ai;
 pub mod battle;
 pub mod codex;
 pub mod dialogue;
@@ -31,6 +32,10 @@ pub mod world;
 
 pub use action::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse, TrapChoice,
+};
+pub use ai::{
+    AiBudget, AiLayer, AiMode, AiStatus, AiView, Breaker, DecisionSource, EventNarration,
+    LayerStats, ProposalDecided,
 };
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,
