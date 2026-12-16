@@ -110,17 +110,6 @@ fn parse_seed(value: String) -> Result<u64, ConfigError> {
     })
 }
 
-/// 설정 오류.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-pub enum ConfigError {
-    #[error("필수 환경변수 {0} 가 없다")]
-    Missing(&'static str),
-    #[error("환경변수 {key} 값이 올바르지 않다: {value}")]
-    Invalid { key: &'static str, value: String },
-    #[error(transparent)]
-    Ai(#[from] AiConfigError),
-}
-
 fn parse_scheduler(
     value: Option<String>,
     has_database: bool,
@@ -137,4 +126,15 @@ fn parse_scheduler(
             value,
         }),
     }
+}
+
+/// 설정 오류.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ConfigError {
+    #[error("필수 환경변수 {0} 가 없다")]
+    Missing(&'static str),
+    #[error("환경변수 {key} 값이 올바르지 않다: {value}")]
+    Invalid { key: &'static str, value: String },
+    #[error(transparent)]
+    Ai(#[from] AiConfigError),
 }

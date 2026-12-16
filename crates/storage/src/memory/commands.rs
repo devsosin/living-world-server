@@ -48,12 +48,6 @@ impl MemoryStorage {
     }
 }
 
-fn lock(commands: &Mutex<MemoryCommands>) -> MutexGuard<'_, MemoryCommands> {
-    commands
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 #[async_trait]
 impl CommandQueue for MemoryStorage {
     async fn submit(&self, command: NewCommand, _now_ms: u64) -> Result<Submitted, StorageError> {
@@ -171,4 +165,10 @@ impl CommandQueue for MemoryStorage {
         });
         Ok(u64::try_from(before - queue.rows.len()).unwrap_or(u64::MAX))
     }
+}
+
+fn lock(commands: &Mutex<MemoryCommands>) -> MutexGuard<'_, MemoryCommands> {
+    commands
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
