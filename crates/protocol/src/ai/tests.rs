@@ -20,8 +20,8 @@ fn fixtures_roundtrip() {
     let status: AiStatus = roundtrip(include_str!("../../fixtures/ai/status.json"));
     assert_eq!(status.by_layer.len(), AiLayer::ALL.len());
     assert_eq!(status.by_layer[&AiLayer::Individual].fallbacks, 1);
-    let narration: EventNarration = roundtrip(include_str!("../../fixtures/ai/narration.json"));
-    assert_eq!(narration.source, LineSource::Template);
+    let staging: EventStaging = roundtrip(include_str!("../../fixtures/ai/staging.json"));
+    assert_eq!(staging.source, LineSource::Template);
     let decided: ProposalDecided =
         roundtrip(include_str!("../../fixtures/ai/proposal_decided.json"));
     assert_eq!(decided.source, DecisionSource::Policy);
@@ -42,24 +42,24 @@ fn mode_names_and_default() {
 }
 
 #[test]
-fn event_without_narration_reads_and_omits_it() {
+fn event_without_staging_reads_and_omits_it() {
     let raw = json!({
         "seq": 5, "state_version": 9, "text": "서술",
         "kind": "move_completed", "payload": {}
     });
     let event: WorldEvent = serde_json::from_value(raw).unwrap();
-    assert_eq!(event.narration, None);
+    assert_eq!(event.staging, None);
     assert!(
         serde_json::to_value(&event)
             .unwrap()
-            .get("narration")
+            .get("staging")
             .is_none()
     );
     let with = WorldEvent {
         seq: EventSeq(1),
         state_version: StateVersion(1),
         text: "문장".into(),
-        narration: Some(EventNarration {
+        staging: Some(EventStaging {
             text: "문장".into(),
             source: LineSource::Template,
         }),
@@ -69,7 +69,7 @@ fn event_without_narration_reads_and_omits_it() {
         },
     };
     let value = serde_json::to_value(&with).unwrap();
-    assert_eq!(value["narration"]["source"], "template");
+    assert_eq!(value["staging"]["source"], "template");
     assert_eq!(serde_json::from_value::<WorldEvent>(value).unwrap(), with);
 }
 

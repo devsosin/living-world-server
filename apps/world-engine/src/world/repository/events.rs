@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 
 use living_world_protocol::{
-    EventBody, EventNarration, EventSeq, LineSource, StateVersion, WorldEvent,
+    EventBody, EventSeq, EventStaging, LineSource, StateVersion, WorldEvent,
 };
 use tokio::sync::broadcast;
 
@@ -35,12 +35,12 @@ impl EventLog {
         body: EventBody,
     ) -> &WorldEvent {
         self.last_seq = EventSeq(self.last_seq.0 + 1);
-        let narration = Some(template_narration(&text));
+        let staging = Some(template_staging(&text));
         let event = WorldEvent {
             seq: self.last_seq,
             state_version,
             text,
-            narration,
+            staging,
             body,
         };
         // 구독자가 없으면 보낼 곳이 없을 뿐이다.
@@ -81,7 +81,7 @@ impl EventLog {
         log.events = events
             .into_iter()
             .skip(skip)
-            .map(with_template_narration)
+            .map(with_template_staging)
             .collect();
         log
     }
@@ -129,17 +129,17 @@ impl Default for EventLog {
 }
 
 /// 템플릿 문장 그대로의 연출 서술 (AI 가 꺼져 있거나 늦을 때의 폴백이자 기본).
-fn template_narration(text: &str) -> EventNarration {
-    EventNarration {
+fn template_staging(text: &str) -> EventStaging {
+    EventStaging {
         text: text.to_owned(),
         source: LineSource::Template,
     }
 }
 
-/// 저장소에는 `narration` 이 없다(본문·`text` 만 저장): 되살린 이벤트는 `text` 로 템플릿 서술을 채운다.
-fn with_template_narration(mut event: WorldEvent) -> WorldEvent {
-    if event.narration.is_none() {
-        event.narration = Some(template_narration(&event.text));
+/// 저장소에는 `staging` 이 없다(본문·`text` 만 저장): 되살린 이벤트는 `text` 로 템플릿 서술을 채운다.
+fn with_template_staging(mut event: WorldEvent) -> WorldEvent {
+    if event.staging.is_none() {
+        event.staging = Some(template_staging(&event.text));
     }
     event
 }

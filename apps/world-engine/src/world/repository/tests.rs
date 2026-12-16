@@ -153,7 +153,7 @@ fn npcs_at_lists_the_place_in_id_order_and_is_stable_across_builds() {
 }
 
 #[test]
-fn appended_events_carry_a_template_narration() {
+fn appended_events_carry_a_template_staging() {
     let mut log = EventLog::new();
     let event = log.append(
         StateVersion(2),
@@ -163,16 +163,13 @@ fn appended_events_carry_a_template_narration() {
             point: None,
         },
     );
-    let narration = event.narration.clone().unwrap();
-    assert_eq!(narration.text, "문장");
-    assert_eq!(
-        narration.source,
-        living_world_protocol::LineSource::Template
-    );
+    let staging = event.staging.clone().unwrap();
+    assert_eq!(staging.text, "문장");
+    assert_eq!(staging.source, living_world_protocol::LineSource::Template);
 }
 
 #[test]
-fn restored_events_get_their_template_narration_back() {
+fn restored_events_get_their_template_staging_back() {
     let mut source = EventLog::new();
     let mut stored = source
         .append(
@@ -184,10 +181,33 @@ fn restored_events_get_their_template_narration_back() {
             },
         )
         .clone();
-    stored.narration = None;
+    stored.staging = None;
     let log = EventLog::restore(vec![stored], EventSeq(1));
     assert_eq!(
-        log.since(EventSeq(0))[0].narration.as_ref().unwrap().text,
+        log.since(EventSeq(0))[0].staging.as_ref().unwrap().text,
         "문장"
     );
+}
+
+#[test]
+fn an_ai_staging_is_kept_on_restore_and_never_replaced_by_the_template() {
+    let mut source = EventLog::new();
+    let mut stored = source
+        .append(
+            StateVersion(2),
+            "템플릿 문장".into(),
+            EventBody::MoveCompleted {
+                location: None,
+                point: None,
+            },
+        )
+        .clone();
+    stored.staging = Some(living_world_protocol::EventStaging {
+        text: "AI 서술".into(),
+        source: living_world_protocol::LineSource::Ai,
+    });
+    let log = EventLog::restore(vec![stored], EventSeq(1));
+    let staging = log.since(EventSeq(0))[0].staging.clone().unwrap();
+    assert_eq!(staging.text, "AI 서술");
+    assert_eq!(staging.source, living_world_protocol::LineSource::Ai);
 }
