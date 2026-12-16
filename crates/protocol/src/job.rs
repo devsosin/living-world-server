@@ -3,7 +3,7 @@
 use living_world_domain::EntityId;
 use serde::{Deserialize, Serialize};
 
-use crate::ai::ProposalEnvelope;
+use crate::ai::{ProposalEnvelope, StagingProposal};
 
 /// 작업을 식별하는 ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -27,6 +27,8 @@ pub enum Command {
     SettleDue,
     /// AI 제안 한 건을 검증하라 (ai-worker, SRV-67). 확정은 계층별 이슈(Chief SRV-68, World SRV-69)가 연결한다.
     Proposal(ProposalEnvelope),
+    /// 이벤트에 AI 연출 서술을 입히라 (ai-worker, SRV-71). 검증을 통과해야 반영되고, 아니면 템플릿 서술이 남는다.
+    Staging(StagingProposal),
 }
 
 impl Command {
@@ -35,6 +37,7 @@ impl Command {
         match self {
             Command::SettleDue => "settle_due",
             Command::Proposal(_) => "proposal",
+            Command::Staging(_) => "staging",
         }
     }
 }

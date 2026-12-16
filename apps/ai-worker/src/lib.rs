@@ -5,10 +5,12 @@
 
 mod config;
 mod run;
+mod staging;
 mod submit;
 mod usage;
 
 pub use config::{Config, ConfigError};
 pub use run::{RunError, run};
+pub use staging::{StagingPass, stage_and_submit, stage_new_events, staged_kind};
 pub use submit::{ProposalJob, SubmitError, propose_and_submit};
 pub use usage::{flush, spawn_flusher};

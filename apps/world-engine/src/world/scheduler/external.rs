@@ -75,6 +75,12 @@ async fn handle(
             usecase::evaluate_proposal(store, Arc::clone(clock), envelope).await?;
             CommandOutcome::Done
         }
+        Ok(Command::Staging(proposal)) => match usecase::apply_staging(store, proposal).await? {
+            Ok(()) => CommandOutcome::Done,
+            Err(reject) => CommandOutcome::Failed {
+                reason: format!("staging_rejected:{reject}"),
+            },
+        },
         Ok(_) | Err(_) => CommandOutcome::Failed {
             reason: format!("unsupported_command:{}", claimed.kind),
         },

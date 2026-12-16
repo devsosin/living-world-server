@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use living_world_protocol::{AiLayer, AiMode, Breaker, ProposalBody};
+use living_world_protocol::{AiLayer, AiMode, Breaker, ProposalBody, RejectReason};
 use llmapi::LlmError;
 
 use super::*;
@@ -10,6 +10,8 @@ use crate::config::{AiConfig, BudgetConfig};
 use crate::llm::{MockBehavior, MockLlm};
 use crate::proposal::{ChiefBrief, FactionBrief, chief_request};
 use crate::telemetry::CallRecord;
+
+const TEMPLATE: &str = "붉은엄니 부족이 3일째 국경에 모여 있다.";
 
 fn gateway(behavior: MockBehavior, config: AiConfig) -> AiGateway {
     let telemetry = AiTelemetry::from_config(&config);
@@ -164,4 +166,89 @@ async fn an_exhausted_layer_budget_falls_back_without_calling() {
     );
     let result = gw.propose(AiLayer::Chief, chief_request(&brief()), 0).await;
     assert_eq!(result, Err(Fallback::BudgetExhausted));
+}
+
+fn staging() -> LlmRequest {
+    use crate::staging::{StagingBrief, staging_request};
+    staging_request(&StagingBrief {
+        kind: "world_event_started".into(),
+        text: TEMPLATE.into(),
+    })
+}
+
+#[tokio::test]
+async fn a_staging_keeps_the_facts_and_is_deterministic() {
+    let gw = gateway(MockBehavior::Valid, mock_config());
+    let first = gw.stage(staging(), TEMPLATE, 0).await.unwrap();
+    assert!(first.starts_with(TEMPLATE));
+    let again = gateway(MockBehavior::Valid, mock_config())
+        .stage(staging(), TEMPLATE, 0)
+        .await
+        .unwrap();
+    assert_eq!(first, again);
+    assert_eq!(
+        gw.telemetry().status().by_layer[&AiLayer::Individual].fallbacks,
+        0
+    );
+}
+
+#[tokio::test]
+async fn a_staging_that_invents_facts_or_breaks_the_shape_falls_back_without_opening_the_breaker() {
+    for behavior in [MockBehavior::Violating, MockBehavior::Malformed] {
+        let gw = gateway(behavior, mock_config());
+        for round in 0..6 {
+            let result = gw.stage(staging(), TEMPLATE, round).await;
+            assert_eq!(result, Err(Fallback::Rejected(RejectReason::SchemaInvalid)));
+        }
+        assert_eq!(gw.telemetry().status().breaker, Breaker::Closed);
+        assert_eq!(
+            gw.telemetry().status().by_layer[&AiLayer::Individual].fallbacks,
+            6
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn staging_timeouts_errors_and_budget_exhaustion_all_end_in_the_template() {
+    let slow = gateway(MockBehavior::Slow(Duration::from_secs(3600)), mock_config());
+    assert_eq!(
+        slow.stage(staging(), TEMPLATE, 0).await,
+        Err(Fallback::Timeout)
+    );
+    let broken = gateway(
+        MockBehavior::Fail(LlmError::Auth("x".into())),
+        mock_config(),
+    );
+    assert_eq!(
+        broken.stage(staging(), TEMPLATE, 0).await,
+        Err(Fallback::Call("auth"))
+    );
+    let config = AiConfig {
+        mode: AiMode::Mock,
+        budget: BudgetConfig { total: 1 },
+        ..AiConfig::default()
+    };
+    let spent = gateway(MockBehavior::Valid, config);
+    spent.telemetry().record_call(
+        AiLayer::Individual,
+        CallRecord {
+            tokens_in: 5,
+            tokens_out: 5,
+            latency_ms: 1,
+        },
+    );
+    assert_eq!(
+        spent.stage(staging(), TEMPLATE, 0).await,
+        Err(Fallback::BudgetExhausted)
+    );
+}
+
+#[tokio::test]
+async fn staging_with_ai_off_never_calls() {
+    let config = AiConfig::default();
+    let gw = AiGateway::new(None, config.clone(), AiTelemetry::from_config(&config));
+    assert_eq!(
+        gw.stage(staging(), TEMPLATE, 0).await,
+        Err(Fallback::Disabled)
+    );
 }

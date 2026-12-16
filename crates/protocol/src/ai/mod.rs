@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::dialogue::LineSource;
+use crate::version::EventSeq;
 
 pub use proposal::{ProposalBody, ProposalEnvelope, RejectReason};
 
@@ -157,6 +158,14 @@ pub struct AiUsageSummary {
 pub struct EventStaging {
     pub text: String,
     pub source: LineSource,
+}
+
+/// 이미 기록된 이벤트에 AI 연출 서술을 입히라는 제안 (ai-worker → world-engine 명령 `staging`, SRV-71).
+/// 엔진이 이벤트가 아직 템플릿 서술인지, 서술이 사실(`text`)을 바꾸지 않는지 다시 검증한 뒤에만 반영한다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StagingProposal {
+    pub event_seq: EventSeq,
+    pub text: String,
 }
 
 /// 제안 기록의 결정 주체.

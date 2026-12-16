@@ -12,7 +12,7 @@ pub enum SubmitError {
     /// AI 를 쓸 수 없다. 규칙·템플릿으로 계속하면 된다 (게임은 멈추지 않는다).
     #[error("AI 제안 없음: {0}")]
     Fallback(#[from] Fallback),
-    #[error("명령 큐 오류: {0}")]
+    #[error("저장소 오류: {0}")]
     Queue(#[from] StorageError),
 }
 

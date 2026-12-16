@@ -1,0 +1,175 @@
+use std::sync::Arc;
+
+use living_world_ai_client::{AiConfig, AiGateway, AiTelemetry, MockBehavior, MockLlm};
+use living_world_protocol::{AiMode, EventBody, StateVersion, WorldEvent};
+use living_world_storage::{MemoryStorage, PersistedWorld};
+use serde_json::json;
+
+use super::*;
+
+fn gateway(behavior: MockBehavior) -> AiGateway {
+    let config = AiConfig {
+        mode: AiMode::Mock,
+        ..AiConfig::default()
+    };
+    AiGateway::new(
+        Some(Arc::new(MockLlm::new(behavior))),
+        config.clone(),
+        AiTelemetry::from_config(&config),
+    )
+}
+
+fn event(seq: u64, text: &str, body: EventBody) -> WorldEvent {
+    WorldEvent {
+        seq: EventSeq(seq),
+        state_version: StateVersion(seq),
+        text: text.to_owned(),
+        staging: None,
+        body,
+    }
+}
+
+fn started(seq: u64) -> WorldEvent {
+    event(
+        seq,
+        "붉은엄니 부족이 3일째 국경에 모여 있다.",
+        serde_json::from_value(json!({
+            "kind": "world_event_started",
+            "payload": {
+                "event": {
+                    "id": "evt_1", "template": "orc_dispute", "state": "active",
+                    "region_id": "gray_borderlands", "factions": [], "title": "국경 분쟁",
+                    "deadline_game_seconds": 0, "progress": 0.0, "my_contribution": null
+                }
+            }
+        }))
+        .unwrap(),
+    )
+}
+
+fn plain(seq: u64) -> WorldEvent {
+    event(
+        seq,
+        "이동을 마쳤다.",
+        EventBody::MoveCompleted {
+            location: None,
+            point: None,
+        },
+    )
+}
+
+async fn stored(events: &[WorldEvent]) -> MemoryStorage {
+    let storage = MemoryStorage::new();
+    let last = events.last().map_or(0, |event| event.seq.0);
+    let world = PersistedWorld {
+        last_seq: last,
+        state_version: last,
+        game_time: 0,
+        time_scale: 6.0,
+        clock_running: true,
+        saved_at_ms: 0,
+        state: json!({}),
+        jobs: vec![],
+        roamers: vec![],
+        factions: vec![],
+        territories: vec![],
+        incidents: vec![],
+    };
+    storage.commit("dev", events, &world).await.unwrap();
+    storage
+}
+
+#[test]
+fn only_major_event_kinds_are_staged() {
+    assert_eq!(
+        staged_kind(&started(1)).as_deref(),
+        Some("world_event_started")
+    );
+    assert_eq!(staged_kind(&plain(2)), None);
+}
+
+#[tokio::test]
+async fn a_new_event_is_staged_once_and_the_cursor_moves_past_it() {
+    let events = [plain(1), started(2), plain(3)];
+    let storage = stored(&events).await;
+    let gw = gateway(MockBehavior::Valid);
+    let pass = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
+        .await
+        .unwrap();
+    assert_eq!(
+        pass,
+        StagingPass {
+            cursor: EventSeq(3),
+            submitted: 1,
+            fell_back: 0
+        }
+    );
+    let command = storage
+        .claim("dev", "engine", 100, 0)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(command.kind, "staging");
+    assert_eq!(command.payload["event_seq"], 2);
+    assert!(
+        command.payload["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("붉은엄니 부족이 3일째")
+    );
+    // 같은 이벤트를 다시 훑어도 같은 키라 한 번만 들어간다.
+    let again = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
+        .await
+        .unwrap();
+    assert_eq!(again.submitted, 1);
+    assert!(
+        storage
+            .claim("dev", "engine", 100, 0)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn off_or_failing_ai_submits_nothing_and_leaves_the_template() {
+    let events = [started(1), started(2)];
+    let storage = stored(&events).await;
+    let off = AiGateway::new(None, AiConfig::default(), AiTelemetry::default());
+    let pass = stage_new_events(&off, &storage, &storage, "dev", EventSeq(0), 0)
+        .await
+        .unwrap();
+    assert_eq!((pass.submitted, pass.fell_back), (0, 0));
+    for behavior in [MockBehavior::Violating, MockBehavior::Malformed] {
+        let gw = gateway(behavior);
+        let pass = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
+            .await
+            .unwrap();
+        assert_eq!((pass.submitted, pass.fell_back), (0, 2));
+    }
+    assert!(
+        storage
+            .claim("dev", "engine", 100, 0)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn one_pass_calls_the_ai_a_bounded_number_of_times() {
+    let events: Vec<_> = (1..=12).map(started).collect();
+    let storage = stored(&events).await;
+    let gw = gateway(MockBehavior::Valid);
+    let first = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
+        .await
+        .unwrap();
+    assert_eq!((first.submitted, first.cursor), (MAX_PER_PASS, EventSeq(5)));
+    let second = stage_new_events(&gw, &storage, &storage, "dev", first.cursor, 0)
+        .await
+        .unwrap();
+    assert_eq!(
+        (second.submitted, second.cursor),
+        (MAX_PER_PASS, EventSeq(10))
+    );
+}

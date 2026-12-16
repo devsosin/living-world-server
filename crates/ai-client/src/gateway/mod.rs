@@ -13,6 +13,7 @@ use tokio::time::timeout;
 
 use crate::config::AiConfig;
 use crate::proposal::parse_body;
+use crate::staging::parse_staging;
 use crate::telemetry::AiTelemetry;
 
 /// 재시도 횟수 (D-104 A: 1회). 재시도가 도움이 되는 오류(`is_retryable`)에만 한다.
@@ -91,6 +92,33 @@ impl AiGateway {
         request: LlmRequest,
         now_ms: u64,
     ) -> Result<ProposalBody, Fallback> {
+        let text = self.ask(layer, request, now_ms).await?;
+        self.accept(layer, parse_body(layer, &text))
+    }
+
+    /// 사건 연출 서술 하나를 요청한다 (`Individual` 계층의 예산·타임아웃, SRV-71). `template` 은 서버가 확정한 사실 문장이고,
+    /// 응답은 그 사실을 바꾸지 않은 문장만 돌려준다. 어떤 `Err` 든 템플릿 서술이 그대로 남는다.
+    ///
+    /// # Errors
+    /// 호출하지 못했거나 응답을 쓸 수 없을 때의 `Fallback`.
+    pub async fn stage(
+        &self,
+        request: LlmRequest,
+        template: &str,
+        now_ms: u64,
+    ) -> Result<String, Fallback> {
+        let layer = AiLayer::Individual;
+        let text = self.ask(layer, request, now_ms).await?;
+        self.accept(layer, parse_staging(template, &text))
+    }
+
+    /// 호출 하나: 꺼짐 확인 → 허용(차단기·예산·주기) → 타임아웃·재시도 호출. 호출 실패는 차단기에 센다.
+    async fn ask(
+        &self,
+        layer: AiLayer,
+        request: LlmRequest,
+        now_ms: u64,
+    ) -> Result<String, Fallback> {
         let Some(client) = self
             .client
             .as_ref()
@@ -99,20 +127,23 @@ impl AiGateway {
             return Err(Fallback::Disabled);
         };
         self.admit(layer, now_ms)?;
-        let result = self.call(client.as_ref(), layer, request).await;
-        match result {
-            Ok(text) => match parse_body(layer, &text) {
-                Ok(body) => {
-                    self.succeeded();
-                    Ok(body)
-                }
-                // 응답은 왔지만 쓸 수 없다: 호출 자체는 성공이라 차단기는 건드리지 않는다.
-                Err(reason) => Err(self.fell_back(layer, Fallback::Rejected(reason))),
-            },
+        match self.call(client.as_ref(), layer, request).await {
+            Ok(text) => Ok(text),
             Err(fallback) => {
                 self.failed(now_ms);
                 Err(self.fell_back(layer, fallback))
             }
+        }
+    }
+
+    /// 파싱·검증 결과를 맞아들인다. 쓸 수 없으면 폴백으로 센다 (호출 자체는 성공이라 차단기는 건드리지 않는다).
+    fn accept<T>(&self, layer: AiLayer, parsed: Result<T, RejectReason>) -> Result<T, Fallback> {
+        match parsed {
+            Ok(value) => {
+                self.succeeded();
+                Ok(value)
+            }
+            Err(reason) => Err(self.fell_back(layer, Fallback::Rejected(reason))),
         }
     }
 
