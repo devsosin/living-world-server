@@ -91,3 +91,60 @@ fn ai_lines_unknown_npcs_and_non_dialogue_events_get_no_brief() {
             .is_none()
     );
 }
+
+#[tokio::test]
+async fn memory_survives_a_restart_through_the_store_and_a_known_dialogue_is_not_counted_twice() {
+    use living_world_storage::{MemoryNpcMemory, NpcMemoryStore};
+
+    let store = MemoryNpcMemory::new();
+    let mut before = memory();
+    assert!(before.unsaved().is_empty());
+    before.absorb(&line(1, "dlg_1", "gate_captain", LineSource::Template));
+    before.absorb(&WorldEvent {
+        seq: EventSeq(2),
+        state_version: StateVersion(2),
+        text: String::new(),
+        staging: None,
+        body: EventBody::NpcEventCompleted {
+            event_id: "gate_patrol".into(),
+            npc_id: NpcId::new("gate_captain"),
+        },
+    });
+    let unsaved = before.unsaved();
+    assert_eq!(unsaved.len(), 1);
+    store.save_npc_memories("w", &unsaved).await.unwrap();
+    before.mark_saved();
+    assert!(before.unsaved().is_empty());
+
+    // 재시작: 새 인스턴스가 저장본에서 되살아나고, 이미 센 대화의 다음 줄은 횟수를 올리지 않는다.
+    let mut after = memory();
+    after.restore(store.npc_memories("w").await.unwrap());
+    assert!(after.unsaved().is_empty());
+    assert_eq!(
+        after.absorb(&line(3, "dlg_1", "gate_captain", LineSource::Template)),
+        None
+    );
+    let brief = after
+        .brief(&line(4, "dlg_2", "gate_captain", LineSource::Template))
+        .unwrap();
+    assert_eq!(brief.memory[0], "플레이어와 1번 이야기를 나눴다.");
+    assert!(brief.memory[1].contains("gate_patrol"));
+}
+
+#[test]
+fn restore_ignores_npcs_that_are_not_major_and_unsaved_stays_until_marked_saved() {
+    let mut memory = memory();
+    memory.restore(vec![NpcMemoryRecord {
+        npc_id: "nobody".into(),
+        talks: 5,
+        notes: vec![],
+        counted: None,
+    }]);
+    assert!(memory.is_empty());
+    memory.absorb(&line(1, "dlg_1", "gate_captain", LineSource::Template));
+    assert_eq!(memory.unsaved().len(), 1);
+    assert_eq!(memory.unsaved().len(), 1, "저장하기 전에는 계속 남는다");
+    memory.mark_saved();
+    memory.mark_all_unsaved();
+    assert_eq!(memory.unsaved()[0].talks, 1);
+}

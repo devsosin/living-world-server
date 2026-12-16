@@ -4,6 +4,7 @@ mod ai_usage;
 mod battle;
 mod catalog;
 mod commands;
+mod npc_memory;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard};
@@ -17,6 +18,7 @@ use crate::port::WorldStorage;
 
 pub use ai_usage::MemoryAiUsage;
 pub use battle::MemoryBattleRecords;
+pub use npc_memory::MemoryNpcMemory;
 
 /// 월드별 메모리 기록.
 #[derive(Debug, Default)]

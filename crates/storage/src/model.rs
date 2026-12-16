@@ -89,3 +89,13 @@ pub struct RetentionLimits {
     pub normal: u32,
     pub protected: u32,
 }
+
+/// NPC 하나의 기억 저장본 (SRV-349): 요약과 마지막으로 센 대화 ID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NpcMemoryRecord {
+    pub npc_id: String,
+    pub talks: u32,
+    pub notes: Vec<String>,
+    /// 마지막으로 대화 횟수에 센 대화 ID.
+    pub counted: Option<String>,
+}

@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use living_world_ai_client::{AiGateway, AiTelemetry, BuildError, build_client};
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventSeq};
-use living_world_storage::{AiUsageStore, PgStorage, StorageError, WorldStorage};
+use living_world_storage::{AiUsageStore, NpcMemoryStore, PgStorage, StorageError, WorldStorage};
 use thiserror::Error;
 use tokio::signal;
 use tokio::time::sleep;
@@ -89,6 +89,7 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
     let mut memory = ChiefMemory::default();
     let mut world_memory = WorldMemory::default();
     let mut dialogue_memory = dialogue_memory(storage.as_ref(), world_id).await;
+    save_dialogue_memory(storage.as_ref(), world_id, &mut dialogue_memory).await;
     let mut cursor = match storage.recent_events(world_id, 1).await {
         Ok(events) => events.last().map_or(EventSeq(0), |event| event.seq),
         Err(error) => {
@@ -114,6 +115,7 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
                 tracing::warn!(%error, "연출 서술을 확인하지 못했다 (템플릿 서술로 계속한다)")
             }
         }
+        save_dialogue_memory(storage.as_ref(), world_id, &mut dialogue_memory).await;
         if let Err(error) = propose_chiefs(
             gateway,
             storage.as_ref(),
@@ -142,10 +144,24 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
     }
 }
 
-/// 주요 NPC 의 기억을 최근 이벤트로 다시 채운다 (읽지 못하면 빈 기억으로 시작한다: 대사는 기억 없이도 만들어진다).
-async fn dialogue_memory(storage: &dyn WorldStorage, world_id: &str) -> DialogueMemory {
+/// 주요 NPC 의 기억을 되살린다: 저장본이 있으면 그것을, 없으면(처음 켜거나 읽지 못하면) 최근 이벤트로 채우고 저장 대상으로 표시한다.
+/// 읽지 못해도 빈 기억으로 시작한다: 대사는 기억 없이도 만들어진다.
+async fn dialogue_memory<S>(storage: &S, world_id: &str) -> DialogueMemory
+where
+    S: WorldStorage + NpcMemoryStore,
+{
     let mut memory =
         DialogueMemory::new(static_world().map(|world| world.npcs).unwrap_or_default());
+    match storage.npc_memories(world_id).await {
+        Ok(records) if !records.is_empty() => {
+            memory.restore(records);
+            return memory;
+        }
+        Ok(_) => {}
+        Err(error) => {
+            tracing::warn!(%error, "저장된 NPC 기억을 읽지 못했다 (최근 이벤트로 채운다)")
+        }
+    }
     match storage.recent_events(world_id, MEMORY_SEED_EVENTS).await {
         Ok(events) => events.iter().for_each(|event| {
             memory.absorb(event);
@@ -154,7 +170,24 @@ async fn dialogue_memory(storage: &dyn WorldStorage, world_id: &str) -> Dialogue
             tracing::warn!(%error, "NPC 기억을 채울 이벤트를 읽지 못했다 (빈 기억으로 시작한다)")
         }
     }
+    memory.mark_all_unsaved();
     memory
+}
+
+/// 바뀐 NPC 기억을 저장한다. 실패하면 표시를 남겨 다음 확인에서 다시 저장한다 (기억은 AI 컨텍스트일 뿐이라 진행을 막지 않는다).
+async fn save_dialogue_memory(
+    store: &dyn NpcMemoryStore,
+    world_id: &str,
+    memory: &mut DialogueMemory,
+) {
+    let unsaved = memory.unsaved();
+    if unsaved.is_empty() {
+        return;
+    }
+    match store.save_npc_memories(world_id, &unsaved).await {
+        Ok(()) => memory.mark_saved(),
+        Err(error) => tracing::warn!(%error, "NPC 기억을 저장하지 못했다 (다음에 다시 저장한다)"),
+    }
 }
 
 fn now_ms() -> u64 {
