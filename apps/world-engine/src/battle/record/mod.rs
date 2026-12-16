@@ -3,11 +3,9 @@
 
 pub(in crate::battle) mod codec;
 mod constants;
-mod prune;
 mod save;
 mod verify;
 
 pub use constants::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT};
-pub use prune::{prune_expired, spawn_pruner};
 pub use save::{Finished, save};
 pub use verify::{StoredVerifyError, Verdict, VerifyError, verify, verify_stored};
