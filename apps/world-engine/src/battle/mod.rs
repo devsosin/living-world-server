@@ -17,7 +17,7 @@ use axum::routing::get;
 use crate::app::AppState;
 
 pub(crate) use handler::submit_input;
-pub use record::{Verdict, VerifyError, verify};
+pub use record::{StoredVerifyError, Verdict, VerifyError, verify, verify_stored};
 pub use repository::BattleRegistry;
 pub use types::{BattleReport, EndHook, StartBattle};
 pub(crate) use usecase::{snapshot, start};

@@ -8,4 +8,4 @@ mod verify;
 
 pub use constants::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT};
 pub use save::{Finished, save};
-pub use verify::{Verdict, VerifyError, verify};
+pub use verify::{StoredVerifyError, Verdict, VerifyError, verify, verify_stored};
