@@ -230,6 +230,7 @@ fn entry(sighting: Sighting) -> NearbyEntry {
         trend: sighting.trend,
         location_id,
         notable: None,
+        engageable: false,
     }
 }
 

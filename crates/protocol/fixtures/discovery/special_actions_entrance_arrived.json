@@ -1,0 +1,4 @@
+[
+  { "id": "sa_enter_dungeon_abandoned_mine", "kind": "discovery", "label": "숨은 입구로 들어간다",
+    "action_id": "enter_dungeon", "target_id": "abandoned_mine", "expires_at_seconds": 63197400 }
+]

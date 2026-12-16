@@ -1,0 +1,4 @@
+[
+  { "id": "sa_investigate_sign_tr_mine_1", "kind": "hidden", "label": "눈에 띈 흔적을 살핀다",
+    "action_id": "investigate_sign", "target_id": "tr_mine_1" }
+]
