@@ -7,7 +7,7 @@ use living_world_protocol::{EventBody, StateVersion};
 use living_world_rules::movement::{Travel, TravelKind};
 
 use super::trip_stats::{self, TripEnd};
-use super::{encounter, mode, nearby, rest, stamina, text, travel_log, upkeep, view};
+use super::{encounter, explore, mode, nearby, rest, stamina, text, travel_log, upkeep, view};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::faction;
@@ -43,6 +43,7 @@ pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Opt
             JobKind::WarStage => war::run(state, due),
             JobKind::EventStage => {}
             JobKind::UpkeepTick => upkeep::run(state, due),
+            JobKind::ExplorationTick => explore::tick(state, due, now),
         }
     }
     // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.

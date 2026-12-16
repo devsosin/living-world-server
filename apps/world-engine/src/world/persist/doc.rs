@@ -8,7 +8,7 @@ use living_world_domain::ids::LocationId;
 use living_world_domain::item::PendingLoot;
 use living_world_domain::roamer::RoamerId;
 use living_world_domain::territory::Territory;
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{
     BattleId as ProtocolBattleId, Encounter, EventSeq, StateVersion, WorldEvent,
@@ -18,6 +18,7 @@ use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::{ResumeMove, Travel};
 use living_world_rules::random::SeededRandom;
 use living_world_rules::recovery::RestState;
+use living_world_rules::trail::EXPLORE_TICK_MINUTES;
 use living_world_storage::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
 use serde::{Deserialize, Serialize};
 
@@ -262,6 +263,18 @@ pub(super) fn restore(
         entries.push(ScheduledJob {
             due: next_midnight(GameTime(saved.game_time)),
             kind: JobKind::UpkeepTick,
+            seq: registered,
+        });
+    }
+    // 자동 발견 틱이 생기기 전의 저장본에는 예약이 없다: 저장 시각 뒤 한 주기로 이어 붙인다.
+    if entries
+        .iter()
+        .all(|job| job.kind != JobKind::ExplorationTick)
+    {
+        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
+        entries.push(ScheduledJob {
+            due: GameTime(saved.game_time + EXPLORE_TICK_MINUTES * SECONDS_PER_MINUTE),
+            kind: JobKind::ExplorationTick,
             seq: registered,
         });
     }

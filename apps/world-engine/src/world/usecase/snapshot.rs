@@ -14,8 +14,8 @@ use living_world_rules::variant::describe;
 
 use super::settle::settle_due;
 use super::{
-    discover, dungeon, effective, feed, formation, growth, nearby, recovery, rest, resume, shop,
-    skills, tavern, upkeep, view,
+    discover, dungeon, effective, explore, feed, formation, growth, nearby, recovery, rest, resume,
+    shop, skills, tavern, upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -86,7 +86,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         codex_rev: Some(state.codex.rev()),
         formation: Some(formation::view(state)),
         special_actions: Vec::new(),
-        exploration: None,
+        exploration: explore::view(state, now.game_time),
     }
 }
 

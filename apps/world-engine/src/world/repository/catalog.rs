@@ -8,6 +8,7 @@ use living_world_domain::monster::{
 };
 use living_world_domain::unit::Tavern;
 use living_world_domain::world::{Dungeon, HiddenLocation, Trail};
+use living_world_rules::trail::TrailIndex;
 
 /// 시작 때 정해지고 바뀌지 않는 목록.
 #[derive(Debug, Clone, Default)]
@@ -26,6 +27,8 @@ pub struct Catalog {
     pub taverns: Vec<Tavern>,
     /// 흔적 체인 (design/22).
     pub trails: Vec<Trail>,
+    /// 체인 첫 지점의 칸 색인 (자동 발견 틱이 전체 흔적을 훑지 않게 한다). `trails` 와 함께 만든다.
+    pub trail_index: TrailIndex,
     /// 숨은 장소와 던전 (design/22).
     pub hidden_locations: Vec<HiddenLocation>,
     pub dungeons: Vec<Dungeon>,

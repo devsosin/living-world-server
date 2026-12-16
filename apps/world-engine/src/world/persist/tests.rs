@@ -2,6 +2,7 @@ mod scenario;
 mod war;
 
 use living_world_domain::EntityId;
+use living_world_domain::ids::TrailId;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{CatchUpReason, EventBody, EventSeq, StateVersion};
 use living_world_rules::battle::{BattleId, RewardLedger};
@@ -682,6 +683,31 @@ fn a_save_from_before_upkeep_gets_the_next_midnight_job() {
     assert_eq!(ticks.len(), 1);
     assert_eq!(ticks[0].due.0 % 86_400, 0);
     assert!(ticks[0].due.0 > saved.game_time);
+}
+
+#[test]
+fn the_exploration_gauge_survives_a_restart_and_old_saves_get_a_tick_job() {
+    let mut state = base();
+    {
+        let chain = state
+            .character
+            .exploration
+            .entry_mut(&TrailId::new("trail_mine"));
+        chain.gauge = 3;
+    }
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.character.exploration, state.character.exploration);
+    let mut old = capture(&state, NOW).unwrap();
+    old.jobs.retain(|job| job.kind != "exploration_tick");
+    let restored = restore(base(), &old, Vec::new()).unwrap();
+    let ticks = restored
+        .jobs
+        .entries()
+        .into_iter()
+        .filter(|job| job.kind == JobKind::ExplorationTick)
+        .count();
+    assert_eq!(ticks, 1);
 }
 
 #[test]

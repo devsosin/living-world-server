@@ -3,13 +3,14 @@
 use std::sync::Arc;
 
 use living_world_domain::character::Codex;
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::{StaticWorld, WorldError, static_world};
 use living_world_protocol::StateVersion;
 use living_world_rules::battle::RewardLedger;
 use living_world_rules::capture::TameLedger;
 use living_world_rules::random::SeededRandom;
+use living_world_rules::trail::{EXPLORE_TICK_MINUTES, TrailIndex};
 use tokio::sync::Notify;
 
 use super::super::faction::{Politics, TICK_SECONDS};
@@ -36,6 +37,11 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
     );
     // 부대 정산은 첫 게임 자정에 처음 돈다 (D-033).
     jobs.schedule(next_midnight(world.start_time), JobKind::UpkeepTick);
+    // 탐색 게이지 틱은 시작 시각 + 10 게임분에 처음 돈다 (D-097).
+    jobs.schedule(
+        GameTime(world.start_time.0 + EXPLORE_TICK_MINUTES * SECONDS_PER_MINUTE),
+        JobKind::ExplorationTick,
+    );
     let mut state = WorldState {
         map: world.map,
         character: world.character,
@@ -63,6 +69,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             drop_tables: world.drop_tables,
             shops: world.shops,
             taverns: world.taverns,
+            trail_index: TrailIndex::new(&world.trails),
             trails: world.trails,
             hidden_locations: world.hidden_locations,
             dungeons: world.dungeons,
