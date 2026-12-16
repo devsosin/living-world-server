@@ -27,6 +27,10 @@ fn calm_world(seed: u64) -> WorldState {
     for route in &mut state.map.routes {
         route.danger = 0;
     }
+    // 이동 서술 시험이다: 자동 발견(탐색 게이지)이 만드는 줄이 섞이지 않게 체인을 드러난 상태로 둔다.
+    for trail in state.catalog.trails.clone() {
+        state.character.exploration.entry_mut(&trail.id).exposed = true;
+    }
     state
 }
 

@@ -27,6 +27,8 @@ pub enum JobKind {
     RestEnd,
     /// 부대 일일 정산 (SRV-80, D-033): 게임 자정마다 급여·식량을 치르고 사기를 바꾼다. 처리하면서 스스로 다음 자정을 예약한다.
     UpkeepTick,
+    /// 자동 발견 탐색 게이지 틱 (SRV-137, D-097): 게임 10분마다 캐릭터의 게이지를 올린다. 처리하면서 스스로 다음을 예약한다.
+    ExplorationTick,
 }
 
 impl JobKind {
@@ -42,6 +44,7 @@ impl JobKind {
             JobKind::ModeSwitch => "mode_switch",
             JobKind::RestEnd => "rest_end",
             JobKind::UpkeepTick => "upkeep_tick",
+            JobKind::ExplorationTick => "exploration_tick",
         }
     }
 
@@ -57,6 +60,7 @@ impl JobKind {
             "mode_switch" => Some(JobKind::ModeSwitch),
             "rest_end" => Some(JobKind::RestEnd),
             "upkeep_tick" => Some(JobKind::UpkeepTick),
+            "exploration_tick" => Some(JobKind::ExplorationTick),
             _ => None,
         }
     }

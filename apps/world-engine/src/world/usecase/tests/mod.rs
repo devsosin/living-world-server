@@ -13,6 +13,7 @@ mod discover;
 mod dungeon;
 mod dungeon_combat;
 mod enemy_skills;
+mod explore;
 mod feed;
 mod fixture;
 mod formation;

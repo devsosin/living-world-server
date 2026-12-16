@@ -31,3 +31,21 @@ pub(super) fn plain_sign(label: &str) -> String {
         attach(label, eul_reul)
     )
 }
+
+/// 탐색 게이지 2: 방향 없는 막연한 느낌.
+pub(super) fn exploration_vague() -> String {
+    "누군가 다닌 흔적이 이 근처에 있는 듯하다.".to_owned()
+}
+
+/// 탐색 게이지 4: 가장 가까운 미발견 체인의 방위 (거리는 말하지 않는다).
+pub(super) fn exploration_bearing(bearing: Bearing) -> String {
+    format!(
+        "{}쪽 어딘가에 누군가 다닌 흔적이 있는 듯하다.",
+        bearing.korean()
+    )
+}
+
+/// 탐색 게이지 6: 체인 첫 지점이 눈에 띈다.
+pub(super) fn exploration_exposed() -> String {
+    "바닥에서 낯선 발자국이 눈에 띈다.".to_owned()
+}
