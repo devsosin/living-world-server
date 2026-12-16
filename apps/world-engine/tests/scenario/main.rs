@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod growth;
+mod phase2;
 mod play;
 
 use axum::http::StatusCode;
