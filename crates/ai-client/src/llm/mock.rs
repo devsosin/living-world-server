@@ -10,6 +10,7 @@ use llmapi::{
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
+use crate::dialogue::PROMPT_DIALOGUE;
 use crate::staging::PROMPT_STAGING;
 
 /// 모의 LLM 이 하는 일.
@@ -153,9 +154,12 @@ fn ids(input: &Value, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// 연출 서술 요청인가 (프롬프트 버전으로 안다).
+/// 연출 서술·NPC 대사 요청인가 (프롬프트 버전으로 안다: 둘 다 `text` 하나를 돌려준다).
 fn is_staging(req: &LlmRequest) -> bool {
-    req.prompt_version.as_deref() == Some(PROMPT_STAGING)
+    matches!(
+        req.prompt_version.as_deref(),
+        Some(PROMPT_STAGING | PROMPT_DIALOGUE)
+    )
 }
 
 /// 연출 서술 응답: 템플릿 문장(입력 `text`)에 결정적으로 고른 맺음말을 붙인다. `invent` 면 새 수치를 지어낸다.

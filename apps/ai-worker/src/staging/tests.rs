@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
 use living_world_ai_client::{AiConfig, AiGateway, AiTelemetry, MockBehavior, MockLlm};
+use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventBody, StateVersion, WorldEvent};
 use living_world_storage::{MemoryStorage, PersistedWorld};
 use serde_json::json;
 
 use super::*;
+use crate::dialogue::DialogueMemory;
 
 fn gateway(behavior: MockBehavior) -> AiGateway {
     let config = AiConfig {
@@ -93,9 +95,17 @@ async fn a_new_event_is_staged_once_and_the_cursor_moves_past_it() {
     let events = [plain(1), started(2), plain(3)];
     let storage = stored(&events).await;
     let gw = gateway(MockBehavior::Valid);
-    let pass = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
-        .await
-        .unwrap();
+    let pass = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut DialogueMemory::default(),
+        0,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         pass,
         StagingPass {
@@ -118,9 +128,17 @@ async fn a_new_event_is_staged_once_and_the_cursor_moves_past_it() {
             .starts_with("붉은엄니 부족이 3일째")
     );
     // 같은 이벤트를 다시 훑어도 같은 키라 한 번만 들어간다.
-    let again = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
-        .await
-        .unwrap();
+    let again = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut DialogueMemory::default(),
+        0,
+    )
+    .await
+    .unwrap();
     assert_eq!(again.submitted, 1);
     assert!(
         storage
@@ -136,15 +154,31 @@ async fn off_or_failing_ai_submits_nothing_and_leaves_the_template() {
     let events = [started(1), started(2)];
     let storage = stored(&events).await;
     let off = AiGateway::new(None, AiConfig::default(), AiTelemetry::default());
-    let pass = stage_new_events(&off, &storage, &storage, "dev", EventSeq(0), 0)
-        .await
-        .unwrap();
+    let pass = stage_new_events(
+        &off,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut DialogueMemory::default(),
+        0,
+    )
+    .await
+    .unwrap();
     assert_eq!((pass.submitted, pass.fell_back), (0, 0));
     for behavior in [MockBehavior::Violating, MockBehavior::Malformed] {
         let gw = gateway(behavior);
-        let pass = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
-            .await
-            .unwrap();
+        let pass = stage_new_events(
+            &gw,
+            &storage,
+            &storage,
+            "dev",
+            EventSeq(0),
+            &mut DialogueMemory::default(),
+            0,
+        )
+        .await
+        .unwrap();
         assert_eq!((pass.submitted, pass.fell_back), (0, 2));
     }
     assert!(
@@ -161,15 +195,114 @@ async fn one_pass_calls_the_ai_a_bounded_number_of_times() {
     let events: Vec<_> = (1..=12).map(started).collect();
     let storage = stored(&events).await;
     let gw = gateway(MockBehavior::Valid);
-    let first = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), 0)
-        .await
-        .unwrap();
+    let first = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut DialogueMemory::default(),
+        0,
+    )
+    .await
+    .unwrap();
     assert_eq!((first.submitted, first.cursor), (MAX_PER_PASS, EventSeq(5)));
-    let second = stage_new_events(&gw, &storage, &storage, "dev", first.cursor, 0)
-        .await
-        .unwrap();
+    let second = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        first.cursor,
+        &mut DialogueMemory::default(),
+        0,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         (second.submitted, second.cursor),
         (MAX_PER_PASS, EventSeq(10))
+    );
+}
+
+fn npc_line(seq: u64, dialogue: &str, npc: &str) -> WorldEvent {
+    event(
+        seq,
+        "경비 대장 브란: 성문은 내가 지킨다.",
+        serde_json::from_value(json!({
+            "kind": "dialogue_line",
+            "payload": {
+                "dialogue_id": dialogue, "npc_id": npc,
+                "line": { "text": "성문은 내가 지킨다.", "source": "template" },
+                "choices": []
+            }
+        }))
+        .unwrap(),
+    )
+}
+
+fn key_npcs() -> DialogueMemory {
+    DialogueMemory::new(static_world().unwrap().npcs)
+}
+
+#[tokio::test]
+async fn a_key_npc_line_is_restaged_with_the_dialogue_prompt_and_unknown_npcs_are_skipped() {
+    let events = [
+        npc_line(1, "dlg_1", "gate_captain"),
+        npc_line(2, "dlg_2", "villager"),
+    ];
+    let storage = stored(&events).await;
+    let gw = gateway(MockBehavior::Valid);
+    let pass = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut key_npcs(),
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!((pass.submitted, pass.cursor), (1, EventSeq(2)));
+    let command = storage
+        .claim("dev", "engine", 100, 0)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(command.kind, "staging");
+    assert_eq!(command.payload["event_seq"], 1);
+    assert!(
+        command.payload["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("성문은 내가 지킨다.")
+    );
+}
+
+#[tokio::test]
+async fn a_failing_or_inventing_ai_leaves_the_template_line() {
+    let events = [npc_line(1, "dlg_1", "gate_captain")];
+    let storage = stored(&events).await;
+    for behavior in [MockBehavior::Violating, MockBehavior::Malformed] {
+        let gw = gateway(behavior);
+        let pass = stage_new_events(
+            &gw,
+            &storage,
+            &storage,
+            "dev",
+            EventSeq(0),
+            &mut key_npcs(),
+            0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(pass.submitted, 0);
+    }
+    assert!(
+        storage
+            .claim("dev", "engine", 100, 0)
+            .await
+            .unwrap()
+            .is_none()
     );
 }

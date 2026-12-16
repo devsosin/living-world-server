@@ -2,11 +2,14 @@
 //! 서술은 늦게 와도 되고 실패해도 된다: 어떤 `Fallback` 이든 제출하지 않으며 템플릿 서술이 그대로 남는다.
 //! 한 번에 부르는 횟수는 상한이 있고(`MAX_PER_PASS`), 게이트웨이의 예산·차단기·타임아웃이 한 번 더 막는다.
 
-use living_world_ai_client::{AiGateway, Fallback, StagingBrief, staging_request};
+use living_world_ai_client::{
+    AiGateway, Fallback, LlmRequest, StagingBrief, dialogue_request, staging_request,
+};
 use living_world_protocol::{Command, EventSeq, StagingProposal, WorldEvent};
 use living_world_storage::{CommandQueue, NewCommand, Submitted, WorldStorage};
 use serde_json::Value;
 
+use crate::dialogue::DialogueMemory;
 use crate::submit::SubmitError;
 
 /// 서술을 입히는 이벤트 종류: 사건의 시작·전개·결말과 전쟁 보고 (design/16 "선택적 서술").
@@ -55,6 +58,18 @@ pub async fn stage_and_submit(
         kind,
         text: event.text.clone(),
     });
+    submit_staging(gateway, queue, world_id, event, request, now_ms).await
+}
+
+/// 요청 하나를 보내 받은 문장을 `Command::Staging` 으로 제출한다 (사건 서술·NPC 대사 공통).
+async fn submit_staging(
+    gateway: &AiGateway,
+    queue: &dyn CommandQueue,
+    world_id: &str,
+    event: &WorldEvent,
+    request: LlmRequest,
+    now_ms: u64,
+) -> Result<Submitted, SubmitError> {
     let text = gateway.stage(request, &event.text, now_ms).await?;
     let command = Command::Staging(StagingProposal {
         event_seq: event.seq,
@@ -77,7 +92,8 @@ pub async fn stage_and_submit(
     Ok(submitted)
 }
 
-/// `cursor` 뒤에 새로 기록된 사건 이벤트를 훑어 서술을 요청한다. 폴백은 세고 넘어간다(재시도 없음).
+/// `cursor` 뒤에 새로 기록된 사건 이벤트와 주요 NPC 의 템플릿 대사를 훑어 서술을 요청한다. 폴백은 세고 넘어간다(재시도 없음).
+/// NPC 대사(SRV-70)는 같은 `Command::Staging` 으로 늦게 입혀지고, 실패하면 템플릿 대사가 그대로 남는다.
 ///
 /// # Errors
 /// 이벤트를 읽지 못했거나 큐에 넣지 못했을 때.
@@ -87,6 +103,7 @@ pub async fn stage_new_events(
     queue: &dyn CommandQueue,
     world_id: &str,
     cursor: EventSeq,
+    memory: &mut DialogueMemory,
     now_ms: u64,
 ) -> Result<StagingPass, SubmitError> {
     let events = storage.events_after(world_id, cursor, READ_LIMIT).await?;
@@ -97,15 +114,25 @@ pub async fn stage_new_events(
     };
     let mut calls = 0;
     for event in &events {
-        let Some(kind) = staged_kind(event) else {
+        let request = match (staged_kind(event), memory.brief(event)) {
+            (Some(kind), _) => Some(staging_request(&StagingBrief {
+                kind,
+                text: event.text.clone(),
+            })),
+            (None, Some(brief)) => Some(dialogue_request(&brief)),
+            (None, None) => None,
+        };
+        let Some(request) = request else {
+            memory.absorb(event);
             pass.cursor = event.seq;
             continue;
         };
         if calls == MAX_PER_PASS {
             break;
         }
+        memory.absorb(event);
         pass.cursor = event.seq;
-        match stage_and_submit(gateway, queue, world_id, event, kind, now_ms).await {
+        match submit_staging(gateway, queue, world_id, event, request, now_ms).await {
             Ok(_) => {
                 calls += 1;
                 pass.submitted += 1;

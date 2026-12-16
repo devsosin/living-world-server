@@ -8,7 +8,7 @@ use living_world_domain::ids::NpcId;
 use living_world_domain::npc::{ChoiceAction, DialogueNode, NpcDef};
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, DialogueChoiceView, DialogueOutcome,
-    DialogueText, ErrorCode, EventBody, LineSource, OpenDialogue,
+    DialogueText, ErrorCode, EventBody, EventSeq, LineSource, OpenDialogue,
 };
 use living_world_rules::class::{advance_options, basic_options};
 use living_world_rules::dialogue::{self, DialogueError};
@@ -114,6 +114,7 @@ fn talk(state: &mut WorldState, npc_id: &str) -> Result<(), Rejection> {
         id: id.clone(),
         npc: def.id.clone(),
         node: start.id.clone(),
+        line_seq: None,
     });
     say(state, &id, &def, start);
     Ok(())
@@ -225,12 +226,27 @@ pub(super) fn open_view(state: &WorldState) -> Option<OpenDialogue> {
     Some(OpenDialogue {
         dialogue_id: active.id.clone(),
         npc_id: def.id.clone(),
-        line: DialogueText {
+        line: current_line(state, active.line_seq, node),
+        choices: choice_views(node, &allowed_actions(state)),
+    })
+}
+
+/// 지금 보여 줄 대사: 그 줄에 AI 대사가 입혀졌으면 그것, 아니면 템플릿 (AI 가 늦거나 실패하면 템플릿이 남는다).
+fn current_line(state: &WorldState, seq: Option<EventSeq>, node: &DialogueNode) -> DialogueText {
+    let staged = seq
+        .and_then(|seq| state.events.get(seq))
+        .and_then(|event| event.staging.as_ref())
+        .filter(|staging| staging.source == LineSource::Ai);
+    match staged {
+        Some(staging) => DialogueText {
+            text: staging.text.clone(),
+            source: LineSource::Ai,
+        },
+        None => DialogueText {
             text: node.text.clone(),
             source: LineSource::Template,
         },
-        choices: choice_views(node, &allowed_actions(state)),
-    })
+    }
 }
 
 fn choice_views(node: &DialogueNode, allowed: &AllowedActions) -> Vec<DialogueChoiceView> {
@@ -261,6 +277,15 @@ fn say(state: &mut WorldState, dialogue_id: &str, def: &NpcDef, node: &DialogueN
             ends,
         },
     );
+    let seq = state.events.last_seq();
+    if let Some(open) = state
+        .dialogue
+        .active
+        .as_mut()
+        .filter(|open| open.id == dialogue_id)
+    {
+        open.line_seq = Some(seq);
+    }
     if ends {
         close(state, dialogue_id, DialogueOutcome::Completed);
     }

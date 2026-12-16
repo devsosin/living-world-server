@@ -5,6 +5,7 @@
 
 mod chief;
 mod config;
+mod dialogue;
 mod run;
 mod staging;
 mod submit;
@@ -13,6 +14,7 @@ mod world;
 
 pub use chief::{ChiefMemory, ChiefPass, propose_chiefs};
 pub use config::{Config, ConfigError};
+pub use dialogue::DialogueMemory;
 pub use run::{RunError, run};
 pub use staging::{StagingPass, stage_and_submit, stage_new_events, staged_kind};
 pub use submit::{ProposalJob, SubmitError, propose_and_submit};

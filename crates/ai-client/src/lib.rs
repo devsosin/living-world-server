@@ -4,6 +4,7 @@
 //! 모드가 `off` 이거나 호출이 실패해도 게임은 규칙·템플릿으로 계속 돈다 (`Fallback`).
 
 mod config;
+mod dialogue;
 mod gateway;
 mod llm;
 mod proposal;
@@ -20,6 +21,9 @@ pub use config::{
     AI_TIMEOUT_INDIVIDUAL_SECS_KEY, AI_TIMEOUT_STRATEGIC_SECS_KEY, AI_TOKEN_BUDGET_KEY, AiConfig,
     AiConfigError, BreakerConfig, BudgetConfig, LLM_CONFIG_KEY, LimitConfig, PRICE_TABLE_KEY,
     PROVIDER_KEY_NAMES, REPLAY_DIR_KEY,
+};
+pub use dialogue::{
+    DialogueBrief, MAX_MEMORY_CHARS, PROMPT_DIALOGUE, dialogue_request, trim_memory,
 };
 pub use gateway::{AiGateway, Fallback};
 pub use llm::{BuildError, MockBehavior, MockLlm, build_client, tier_of};

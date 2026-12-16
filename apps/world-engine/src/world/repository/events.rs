@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 
 use living_world_protocol::{
-    EventBody, EventSeq, EventStaging, LineSource, StateVersion, WorldEvent,
+    DialogueText, EventBody, EventSeq, EventStaging, LineSource, StateVersion, WorldEvent,
 };
 use tokio::sync::broadcast;
 
@@ -56,6 +56,15 @@ impl EventLog {
     /// 구독자에게는 다시 보내지 않는다: 새 서술은 이벤트 조회·재시작 뒤에 보인다. 이벤트가 로그에 없으면 `None`.
     pub fn restage(&mut self, seq: EventSeq, staging: EventStaging) -> Option<&WorldEvent> {
         let event = self.events.iter_mut().find(|event| event.seq == seq)?;
+        if staging.source == LineSource::Ai
+            && let EventBody::DialogueLine { line, .. } = &mut event.body
+        {
+            // NPC 대사는 본문의 `line` 도 AI 대사로 바꾼다 (본문 `line` 은 서술일 뿐 사실이 아니다: 선택지·행동은 그대로).
+            *line = DialogueText {
+                text: staging.text.clone(),
+                source: LineSource::Ai,
+            };
+        }
         event.staging = Some(staging);
         Some(&*event)
     }
