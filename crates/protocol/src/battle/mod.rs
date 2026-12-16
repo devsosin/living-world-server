@@ -30,7 +30,9 @@ pub use id::{BattleId, BattleSide};
 pub use input::{BattleActionRequest, BattleInput, Point};
 pub use message::{BattleMessage, BattleSnapshot};
 pub use response::{BattleActionAccepted, BattleActionResponse};
-pub use start::{BattleMap, BattleSetting, BattleStartInfo, BattleUnitInfo, UnitAppearance};
+pub use start::{
+    BattleMap, BattlePlace, BattleSetting, BattleStartInfo, BattleUnitInfo, UnitAppearance,
+};
 
 #[cfg(test)]
 mod tests;

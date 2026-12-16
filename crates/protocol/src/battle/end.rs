@@ -6,6 +6,7 @@ use living_world_domain::monster::Variant;
 use serde::{Deserialize, Serialize};
 
 use super::id::{BattleId, BattleSide};
+use super::start::BattlePlace;
 
 /// 전투 결과. `type` 으로 구분한다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -74,4 +75,7 @@ pub struct BattleEndInfo {
     /// 유닛별 전투 기록 (포획으로 빠진 유닛은 없다). 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unit_records: Vec<UnitRecordInfo>,
+    /// 전투가 벌어진 월드 좌표·지역. 월드 엔진이 이벤트를 확정할 때 채운다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<BattlePlace>,
 }

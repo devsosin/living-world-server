@@ -25,6 +25,7 @@ impl From<&rules::BattleState> for BattleStartInfo {
             tick_ms: MILLIS_PER_SECOND / config.ticks_per_second.max(1),
             max_ticks: config.max_ticks,
             setting: state.terrain.map(|terrain| BattleSetting { terrain }),
+            place: None,
             units: state
                 .units
                 .iter()

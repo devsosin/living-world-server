@@ -30,6 +30,7 @@ mod moves;
 mod narration;
 mod nearby;
 mod outcome;
+mod place;
 mod preview;
 mod recent;
 mod recovery;

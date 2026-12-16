@@ -318,6 +318,7 @@ fn end(result: BattleResult) -> BattleEndInfo {
         result,
         tamed: Vec::new(),
         unit_records: Vec::new(),
+        place: None,
     }
 }
 
@@ -351,4 +352,29 @@ async fn finishing_a_won_battle_through_the_world_removes_the_group() {
         g.store.run(|s| s.roamers[0].respawn_at).await.unwrap(),
         None
     );
+}
+
+#[tokio::test]
+async fn the_battle_end_event_carries_where_it_happened() {
+    use living_world_protocol::{EventBody, EventSeq};
+
+    let f = fixture_with(world(1, vec![roamer(1, "north_forest", Attitude::Hostile)]));
+    finish_battle(&f.store, f.clock.clone(), end(BattleResult::Fled), |_| {})
+        .await
+        .unwrap();
+    let events = f
+        .store
+        .run(|state| state.events.since(EventSeq(0)))
+        .await
+        .unwrap();
+    let ended = events
+        .iter()
+        .find(|event| matches!(event.body, EventBody::BattleEnded(_)))
+        .unwrap();
+    let EventBody::BattleEnded(info) = &ended.body else {
+        unreachable!()
+    };
+    let place = info.place.as_ref().expect("전투 장소");
+    assert!(place.region.is_some());
+    assert!(ended.text.contains("장소: "), "{}", ended.text);
 }

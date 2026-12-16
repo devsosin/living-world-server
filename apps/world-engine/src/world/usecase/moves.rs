@@ -10,7 +10,7 @@ use living_world_rules::perception::roamer_point;
 use living_world_rules::state::Engagement;
 
 use super::change::{Change, JobEffect, Rejection};
-use super::{discover, nearby, stamina, text, view};
+use super::{discover, nearby, stamina, text};
 use crate::world::types::WorldState;
 
 impl From<&MoveError> for Rejection {
@@ -147,26 +147,11 @@ pub(super) fn started(state: &WorldState, travel: Travel) -> Change {
     let path = Some(PathView::from(&travel.path));
     // 이동 중에 받은 새 목적지: 같은 행동이 이전 이동을 교체한다 (취소 이벤트 없음).
     let redirected = state.travel.is_some();
-    let (text, route, from, to) = match &travel.kind {
-        TravelKind::Route { route, from, to } => (
-            text::move_started(&view::place_name(state, from), &view::place_name(state, to)),
-            Some(route.clone()),
-            Some(from.clone()),
-            Some(to.clone()),
-        ),
-        TravelKind::Free => {
-            let target = travel.destination();
-            (
-                if redirected {
-                    text::move_redirected(&view::point_phrase(state, target))
-                } else {
-                    text::point_move_started(&view::point_phrase(state, target))
-                },
-                None,
-                None,
-                None,
-            )
+    let (route, from, to) = match &travel.kind {
+        TravelKind::Route { route, from, to } => {
+            (Some(route.clone()), Some(from.clone()), Some(to.clone()))
         }
+        TravelKind::Free => (None, None, None),
     };
     Change {
         position: travel.position(),
@@ -180,7 +165,7 @@ pub(super) fn started(state: &WorldState, travel: Travel) -> Change {
             resumed: false,
             redirected,
         },
-        text,
+        text: text::NO_LOG_LINE.to_owned(),
         timing: Some((travel.departed_at, travel.arrives_at())),
         job: JobEffect::StartTravel(travel),
         roster: None,
@@ -197,26 +182,20 @@ pub(super) fn cancel_move(state: &WorldState, now: GameTime) -> Result<Change, R
         .as_ref()
         .ok_or_else(|| Rejection::from(&MoveError::NotMoving))?;
     let outcome = movement::cancel(travel, now).map_err(|error| Rejection::from(&error))?;
-    let (text, body) = match &travel.kind {
-        TravelKind::Route { from, to, .. } => (
-            text::move_stopped(&view::place_name(state, from), &view::place_name(state, to)),
-            EventBody::MoveCancelled {
-                position: Some(outcome.position.clone()),
-                point: None,
-            },
-        ),
-        TravelKind::Free => (
-            text::point_move_stopped(&view::point_phrase(state, outcome.point)),
-            EventBody::MoveCancelled {
-                position: None,
-                point: Some(outcome.point),
-            },
-        ),
+    let body = match &travel.kind {
+        TravelKind::Route { .. } => EventBody::MoveCancelled {
+            position: Some(outcome.position.clone()),
+            point: None,
+        },
+        TravelKind::Free => EventBody::MoveCancelled {
+            position: None,
+            point: Some(outcome.point),
+        },
     };
     Ok(Change {
         position: outcome.position,
         body,
-        text,
+        text: text::NO_LOG_LINE.to_owned(),
         timing: None,
         job: JobEffect::CancelArrival,
         roster: None,

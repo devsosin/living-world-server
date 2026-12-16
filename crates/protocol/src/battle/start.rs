@@ -18,6 +18,17 @@ pub struct BattleMap {
     pub height: f64,
 }
 
+/// 전투가 벌어진 곳 (`battle_started.place`·`battle_ended.place`, 선택): 월드 지도 좌표와 지역 이름.
+/// 플레이 로그가 "어디서 싸웠나" 를 보이는 데 쓴다. 위치를 모르면 생략한다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BattlePlace {
+    pub x: f64,
+    pub y: f64,
+    /// 그 지점이 속한 지역 이름.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+}
+
 /// 전투 배경 정보 (`battle_started.setting`, 선택). 클라이언트가 배경 그림을 고르는 데 쓴다.
 /// 전투 규칙에는 영향이 없고 `PROTOCOL_VERSION` 은 그대로다 (SRV-131).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,4 +90,7 @@ pub struct BattleStartInfo {
     /// 전투 배경 정보. 위치를 모르거나 옛 저장본이면 생략한다 (클라이언트는 단색 필드로 폴백).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setting: Option<BattleSetting>,
+    /// 전투가 벌어진 월드 좌표·지역. 월드 엔진이 이벤트를 확정할 때 채운다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<BattlePlace>,
 }

@@ -50,6 +50,8 @@ async fn accepted_move_appends_event_with_seq_and_version() {
     assert_eq!(events[0].seq, EventSeq(1));
     assert_eq!(events[0].state_version, StateVersion(2));
     assert!(matches!(events[0].body, EventBody::MoveStarted { .. }));
+    // 이동 시작은 플레이 로그에 줄을 남기지 않는다 (빈 `text`).
+    assert!(events[0].text.is_empty());
 }
 
 #[tokio::test]

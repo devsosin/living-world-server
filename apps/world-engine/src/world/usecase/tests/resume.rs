@@ -57,6 +57,7 @@ async fn end_battle(f: &Fixture, result: BattleResult, hp: u32) {
                 result,
                 tamed: Vec::new(),
                 unit_records: Vec::new(),
+                place: None,
             };
             conclude(state, now, end, move |state| state.character.hp = hp);
         })
