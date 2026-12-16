@@ -67,6 +67,7 @@ fn response(req: &LlmRequest, text: String) -> LlmResponse {
             output_tokens: tokens(text.len()),
             cached_input_tokens: 0,
             reasoning_tokens: 0,
+            cache_write_tokens: 0,
         },
         text,
         latency: Duration::ZERO,
@@ -76,6 +77,7 @@ fn response(req: &LlmRequest, text: String) -> LlmResponse {
         response_id: None,
         finish_reason: FinishReason::Stop,
         prompt_version: req.prompt_version.clone(),
+        fallback: None,
     }
 }
 
