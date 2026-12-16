@@ -4,6 +4,7 @@
 
 mod mock;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use living_world_protocol::{AiLayer, AiMode};
@@ -26,6 +27,9 @@ pub enum BuildError {
     Llm(#[from] LlmError),
     #[error("{mode:?} 모드에 필요한 설정이 없다: {missing}")]
     Missing { mode: AiMode, missing: &'static str },
+    /// 재생 폴더가 없다: 녹화를 안 했거나 경로가 틀렸다. 빈 채로 돌지 않고 시작에서 막는다.
+    #[error("재생 폴더가 없다: {0} (LLM_REPLAY_DIR 확인, 녹화 방법은 docs/ai-record-replay.md)")]
+    ReplayDirMissing(PathBuf),
 }
 
 /// 호출 하나가 끝날 때마다 계측(`AiTelemetry`)에 성공 호출을 남기는 llmapi 계량 출구.
@@ -90,6 +94,9 @@ pub fn build_client(
                 mode: AiMode::Replay,
                 missing: "LLM_REPLAY_DIR",
             })?;
+            if !dir.is_dir() {
+                return Err(BuildError::ReplayDirMissing(dir));
+            }
             // 안쪽 클라이언트는 쓰이지 않는다: 녹화가 없으면 `NoRecording` 으로 실패할 뿐 네트워크로 가지 않는다.
             let replay = RecordReplayClient::new(MockClient::new(), dir, ReplayMode::Replay);
             Arc::new(MeteredClient::new(replay, Mode::Replay, prices).with_sink(sink))
