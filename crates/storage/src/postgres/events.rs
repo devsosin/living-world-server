@@ -73,6 +73,7 @@ fn event(row: &PgRow) -> Result<WorldEvent, StorageError> {
         seq: EventSeq(from_db(row.try_get("seq")?)?),
         state_version: StateVersion(from_db(row.try_get("state_version")?)?),
         text: row.try_get("text")?,
+        narration: None,
         body: body.0,
     })
 }

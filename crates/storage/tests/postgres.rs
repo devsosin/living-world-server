@@ -15,6 +15,7 @@ fn event(seq: u64) -> WorldEvent {
         seq: EventSeq(seq),
         state_version: StateVersion(seq + 1),
         text: format!("이벤트 {seq}"),
+        narration: None,
         body: EventBody::MoveCompleted {
             location: None,
             point: None,

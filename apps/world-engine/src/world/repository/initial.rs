@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use living_world_ai_client::AiTelemetry;
 use living_world_domain::character::Codex;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{PendingTamed, Tactic};
@@ -62,6 +63,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         away: None,
         dialogue: DialogueSession::default(),
         offers: Vec::new(),
+        ai: AiTelemetry::default(),
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,

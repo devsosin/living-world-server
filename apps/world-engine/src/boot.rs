@@ -5,6 +5,7 @@ use std::error::Error;
 use std::process;
 use std::sync::Arc;
 
+use living_world_ai_client::AiTelemetry;
 use living_world_domain::world::{
     StaticWorld, seed_rows, static_world, static_world_from_rows, static_world_from_seed,
 };
@@ -24,6 +25,20 @@ use crate::world::{
 /// # Errors
 /// 월드 데이터·DB 연결·마이그레이션·복원 오류.
 pub async fn build(config: &Config) -> Result<AppState, Box<dyn Error>> {
+    let mut app = build_world(config).await?;
+    if let Some(requested) = config.ai.downgraded_from {
+        // 키 값은 읽지도 찍지도 않는다: 없다는 사실만 알린다.
+        tracing::warn!(
+            requested = ?requested,
+            "AI 공급자 키가 없어 AI 를 끈다 (규칙·템플릿으로 계속 돈다)"
+        );
+    }
+    tracing::info!(mode = ?config.ai.mode, "AI 모드");
+    app.set_ai(AiTelemetry::from_config(&config.ai)).await?;
+    Ok(app)
+}
+
+async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     let Some(url) = &config.database_url else {
         let start = static_world()?.start_time;
         let clock = Arc::new(ScaledClock::system(start, config.time_scale));

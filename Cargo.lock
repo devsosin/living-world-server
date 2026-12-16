@@ -824,6 +824,7 @@ name = "living-world-ai-client"
 version = "0.1.0"
 dependencies = [
  "living-world-domain",
+ "living-world-protocol",
  "serde",
  "thiserror",
 ]
@@ -1920,6 +1921,7 @@ dependencies = [
  "axum",
  "futures-util",
  "http-body-util",
+ "living-world-ai-client",
  "living-world-domain",
  "living-world-protocol",
  "living-world-rules",

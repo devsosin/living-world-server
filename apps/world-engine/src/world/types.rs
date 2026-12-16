@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use living_world_ai_client::AiTelemetry;
 use living_world_domain::character::{Character, Codex};
 use living_world_domain::ids::{LocationId, NpcId};
 use living_world_domain::item::PendingLoot;
@@ -106,6 +107,8 @@ pub struct WorldState {
     pub dialogue: DialogueSession,
     /// 알린 직업 제안 (design/21): 시간 제한이 없고 요건을 잃을 때만 빠진다. 저장본에 함께 저장된다.
     pub offers: Vec<ClassOffer>,
+    /// AI 계측·상태 손잡이 (스냅샷 `ai`). 저장하지 않는다. 시작 조립이 설정대로 바꿔 끼운다.
+    pub ai: AiTelemetry,
 }
 
 impl WorldState {
