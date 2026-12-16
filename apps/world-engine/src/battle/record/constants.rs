@@ -4,12 +4,6 @@
 pub const RETAIN_NORMAL: u32 = 20;
 /// 캐릭터당 보호 슬롯 수 (보스·던전 보스 방·대규모).
 pub const RETAIN_PROTECTED: u32 = 10;
-/// 기록을 보관하는 기간 (실시간 일).
-pub const RETAIN_DAYS: u64 = 90;
-/// 하루의 밀리초.
-pub const DAY_MS: i64 = 86_400_000;
-/// 만료 기록을 지우는 간격(초).
-pub const PRUNE_INTERVAL_SECONDS: u64 = 86_400;
 
 /// 이 수 이상의 유닛이 있는 전투는 보호 슬롯 대상 (대규모).
 pub const HIGHLIGHT_UNITS: usize = 50;

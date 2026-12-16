@@ -16,7 +16,6 @@ use living_world_storage::{
 };
 
 use crate::app::AppState;
-use crate::battle;
 use crate::clock::{Clock, RealTime, ScaledClock, SystemTime};
 use crate::config::{Config, SchedulerMode};
 use crate::world::{
@@ -69,9 +68,8 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
         scheduler,
     )
     .await?
-    .with_records(Arc::clone(&records))
+    .with_records(records)
     .with_ai_usage(ai_usage);
-    battle::spawn_pruner(records, app.clock());
     Ok(app)
 }
 
