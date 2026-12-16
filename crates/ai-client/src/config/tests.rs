@@ -130,3 +130,43 @@ fn timeouts_and_intervals_follow_the_design_defaults() {
     assert_eq!(config.min_interval(AiLayer::World).as_secs(), 300);
     assert_eq!(config.min_interval(AiLayer::Chief).as_secs(), 60);
 }
+
+#[test]
+fn limits_are_read_from_the_environment() {
+    let config = read(&[
+        ("AI_BUDGET_SHARES", "5, 25, 70"),
+        ("AI_BREAKER_FAILURES", "3"),
+        ("AI_BREAKER_OPEN_SECS", "60"),
+        ("AI_TIMEOUT_STRATEGIC_SECS", "30"),
+        ("AI_TIMEOUT_INDIVIDUAL_SECS", "4"),
+        ("AI_INTERVAL_CHIEF_SECS", "10"),
+        ("AI_INTERVAL_WORLD_SECS", "20"),
+        ("AI_MAX_CONCURRENT", "2"),
+        ("AI_TOKEN_BUDGET", "1000"),
+    ]);
+    assert_eq!(config.budget.layer_limit(AiLayer::World), 50);
+    assert_eq!(config.budget.layer_limit(AiLayer::Chief), 250);
+    assert_eq!(config.breaker.max_failures, 3);
+    assert_eq!(config.breaker.open_for.as_secs(), 60);
+    assert_eq!(config.timeout(AiLayer::World).as_secs(), 30);
+    assert_eq!(config.timeout(AiLayer::Individual).as_secs(), 4);
+    assert_eq!(config.min_interval(AiLayer::Chief).as_secs(), 10);
+    assert_eq!(config.min_interval(AiLayer::World).as_secs(), 20);
+    assert_eq!(config.limits.max_concurrent, 2);
+}
+
+#[test]
+fn bad_limits_fail_fast_and_defaults_stay_without_them() {
+    for pair in [
+        ("AI_BUDGET_SHARES", "10,20"),
+        ("AI_BUDGET_SHARES", "10,20,700"),
+        ("AI_MAX_CONCURRENT", "0"),
+        ("AI_BREAKER_FAILURES", "x"),
+        ("AI_INTERVAL_WORLD_SECS", "-1"),
+    ] {
+        let error = AiConfig::from_lookup(lookup(&[pair])).unwrap_err();
+        assert!(matches!(error, AiConfigError::InvalidLimit(key, _) if key == pair.0));
+    }
+    assert_eq!(read(&[]), AiConfig::default());
+    assert_eq!(AiConfig::default().limits.max_concurrent, 4);
+}

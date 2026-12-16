@@ -1,6 +1,7 @@
 //! 설정 타입과 환경변수 읽기.
 
 use std::path::PathBuf;
+use std::str::FromStr;
 use std::time::Duration;
 
 use living_world_protocol::{AiLayer, AiMode};
@@ -27,39 +28,59 @@ pub const PROVIDER_KEY_NAMES: [&str; 3] = ["OPENAI_API_KEY", "GOOGLE_API_KEY", "
 /// 기본 토큰 예산 (24시간, 가설: 측정 전, open-questions 27번).
 const DEFAULT_TOKEN_BUDGET: u64 = 200_000;
 
-/// 계층별 예산 몫 (World : Chief : Individual = 10 : 20 : 70, 가설).
-const BUDGET_SHARES: [(AiLayer, u64); 3] = [
-    (AiLayer::World, 10),
-    (AiLayer::Chief, 20),
-    (AiLayer::Individual, 70),
-];
+/// 한도 환경변수 키 (모두 선택, 없으면 아래 기본값). 값은 가설이며 소유자가 검토한다 (docs#55).
+/// 계층별 예산 몫 `세계,수장,개별` (쉼표, 합이 100 이 아니어도 각 몫은 백분율로 쓴다).
+pub const AI_BUDGET_SHARES_KEY: &str = "AI_BUDGET_SHARES";
+/// 연속 실패 상한 (회).
+pub const AI_BREAKER_FAILURES_KEY: &str = "AI_BREAKER_FAILURES";
+/// 차단 시간 (초).
+pub const AI_BREAKER_OPEN_SECS_KEY: &str = "AI_BREAKER_OPEN_SECS";
+/// Chief·World 호출 타임아웃 (초).
+pub const AI_TIMEOUT_STRATEGIC_SECS_KEY: &str = "AI_TIMEOUT_STRATEGIC_SECS";
+/// NPC(Individual) 호출 타임아웃 (초).
+pub const AI_TIMEOUT_INDIVIDUAL_SECS_KEY: &str = "AI_TIMEOUT_INDIVIDUAL_SECS";
+/// Chief 호출 간격 하한 (초).
+pub const AI_INTERVAL_CHIEF_SECS_KEY: &str = "AI_INTERVAL_CHIEF_SECS";
+/// World 호출 간격 하한 (초).
+pub const AI_INTERVAL_WORLD_SECS_KEY: &str = "AI_INTERVAL_WORLD_SECS";
+/// 동시에 진행하는 호출 상한 (프로세스당).
+pub const AI_MAX_CONCURRENT_KEY: &str = "AI_MAX_CONCURRENT";
 
-/// 한 번의 연속 실패 상한과 차단 시간 (가설: 5회 / 5분).
+/// 계층별 예산 몫 기본값 (World : Chief : Individual = 10 : 20 : 70, 가설).
+const DEFAULT_SHARES: [u64; 3] = [10, 20, 70];
+
+/// 한 번의 연속 실패 상한과 차단 시간 기본값 (가설: 5회 / 5분).
 const BREAKER_FAILURES: u32 = 5;
-const BREAKER_OPEN: Duration = Duration::from_secs(300);
+const BREAKER_OPEN_SECS: u64 = 300;
 
-/// 호출 타임아웃 (가설: Chief·World 20초, NPC 8초).
-const TIMEOUT_STRATEGIC: Duration = Duration::from_secs(20);
-const TIMEOUT_INDIVIDUAL: Duration = Duration::from_secs(8);
+/// 호출 타임아웃 기본값 (가설: Chief·World 20초, NPC 8초).
+const TIMEOUT_STRATEGIC_SECS: u64 = 20;
+const TIMEOUT_INDIVIDUAL_SECS: u64 = 8;
 
-/// 직전 호출과의 실시간 간격 하한 (가설: Chief 60초, World 300초, 개별은 없음 — D-108).
-const INTERVAL_CHIEF: Duration = Duration::from_secs(60);
-const INTERVAL_WORLD: Duration = Duration::from_secs(300);
+/// 직전 호출과의 실시간 간격 하한 기본값 (가설: Chief 60초, World 300초, 개별은 없음 — D-108).
+const INTERVAL_CHIEF_SECS: u64 = 60;
+const INTERVAL_WORLD_SECS: u64 = 300;
+
+/// 동시 호출 상한 기본값 (가설: 4).
+const MAX_CONCURRENT: usize = 4;
 
 /// 토큰 예산.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BudgetConfig {
     /// 월드별 24시간 총 토큰.
     pub total: u64,
+    /// 계층 몫(백분율) `[World, Chief, Individual]`.
+    pub shares: [u64; 3],
 }
 
 impl BudgetConfig {
     /// 계층 몫의 토큰 상한.
     pub fn layer_limit(&self, layer: AiLayer) -> u64 {
-        let share = BUDGET_SHARES
-            .iter()
-            .find(|(candidate, _)| *candidate == layer)
-            .map_or(0, |(_, share)| *share);
+        let share = match layer {
+            AiLayer::World => self.shares[0],
+            AiLayer::Chief => self.shares[1],
+            AiLayer::Individual => self.shares[2],
+        };
         self.total / 100 * share + self.total % 100 * share / 100
     }
 }
@@ -69,6 +90,17 @@ impl BudgetConfig {
 pub struct BreakerConfig {
     pub max_failures: u32,
     pub open_for: Duration,
+}
+
+/// 호출 타임아웃과 주기 하한.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LimitConfig {
+    pub timeout_strategic: Duration,
+    pub timeout_individual: Duration,
+    pub interval_chief: Duration,
+    pub interval_world: Duration,
+    /// 동시에 진행하는 호출 상한.
+    pub max_concurrent: usize,
 }
 
 /// AI 설정 전체.
@@ -86,6 +118,7 @@ pub struct AiConfig {
     pub price_table: Option<PathBuf>,
     pub budget: BudgetConfig,
     pub breaker: BreakerConfig,
+    pub limits: LimitConfig,
 }
 
 impl AiConfig {
@@ -106,6 +139,7 @@ impl AiConfig {
                 .parse::<u64>()
                 .map_err(|_| AiConfigError::InvalidBudget(value))?;
         }
+        read_limits(&lookup, &mut config)?;
         let present = |name: &str| lookup(name).filter(|value| !value.trim().is_empty());
         let has_key = PROVIDER_KEY_NAMES
             .iter()
@@ -125,16 +159,16 @@ impl AiConfig {
     /// 계층별 호출 타임아웃.
     pub fn timeout(&self, layer: AiLayer) -> Duration {
         match layer {
-            AiLayer::World | AiLayer::Chief => TIMEOUT_STRATEGIC,
-            AiLayer::Individual => TIMEOUT_INDIVIDUAL,
+            AiLayer::World | AiLayer::Chief => self.limits.timeout_strategic,
+            AiLayer::Individual => self.limits.timeout_individual,
         }
     }
 
     /// 계층별 직전 호출과의 실시간 간격 하한 (D-108).
     pub fn min_interval(&self, layer: AiLayer) -> Duration {
         match layer {
-            AiLayer::World => INTERVAL_WORLD,
-            AiLayer::Chief => INTERVAL_CHIEF,
+            AiLayer::World => self.limits.interval_world,
+            AiLayer::Chief => self.limits.interval_chief,
             AiLayer::Individual => Duration::ZERO,
         }
     }
@@ -150,10 +184,18 @@ impl Default for AiConfig {
             price_table: None,
             budget: BudgetConfig {
                 total: DEFAULT_TOKEN_BUDGET,
+                shares: DEFAULT_SHARES,
             },
             breaker: BreakerConfig {
                 max_failures: BREAKER_FAILURES,
-                open_for: BREAKER_OPEN,
+                open_for: Duration::from_secs(BREAKER_OPEN_SECS),
+            },
+            limits: LimitConfig {
+                timeout_strategic: Duration::from_secs(TIMEOUT_STRATEGIC_SECS),
+                timeout_individual: Duration::from_secs(TIMEOUT_INDIVIDUAL_SECS),
+                interval_chief: Duration::from_secs(INTERVAL_CHIEF_SECS),
+                interval_world: Duration::from_secs(INTERVAL_WORLD_SECS),
+                max_concurrent: MAX_CONCURRENT,
             },
         }
     }
@@ -167,6 +209,76 @@ fn satisfied(mode: AiMode, has_key: bool, config: &AiConfig) -> bool {
         AiMode::Live => has_key && config.llm_config.is_some(),
         AiMode::Record => has_key && config.llm_config.is_some() && config.replay_dir.is_some(),
     }
+}
+
+fn read_limits(
+    lookup: &impl Fn(&str) -> Option<String>,
+    config: &mut AiConfig,
+) -> Result<(), AiConfigError> {
+    let secs = |key: &'static str, into: &mut Duration| -> Result<(), AiConfigError> {
+        if let Some(value) = number::<u64>(lookup, key)? {
+            *into = Duration::from_secs(value);
+        }
+        Ok(())
+    };
+    secs(AI_BREAKER_OPEN_SECS_KEY, &mut config.breaker.open_for)?;
+    secs(
+        AI_TIMEOUT_STRATEGIC_SECS_KEY,
+        &mut config.limits.timeout_strategic,
+    )?;
+    secs(
+        AI_TIMEOUT_INDIVIDUAL_SECS_KEY,
+        &mut config.limits.timeout_individual,
+    )?;
+    secs(
+        AI_INTERVAL_CHIEF_SECS_KEY,
+        &mut config.limits.interval_chief,
+    )?;
+    secs(
+        AI_INTERVAL_WORLD_SECS_KEY,
+        &mut config.limits.interval_world,
+    )?;
+    if let Some(value) = number(lookup, AI_BREAKER_FAILURES_KEY)? {
+        config.breaker.max_failures = value;
+    }
+    if let Some(value) = number::<usize>(lookup, AI_MAX_CONCURRENT_KEY)? {
+        if value == 0 {
+            return Err(AiConfigError::InvalidLimit(
+                AI_MAX_CONCURRENT_KEY,
+                "0".into(),
+            ));
+        }
+        config.limits.max_concurrent = value;
+    }
+    if let Some(value) = lookup(AI_BUDGET_SHARES_KEY).filter(|value| !value.trim().is_empty()) {
+        config.budget.shares =
+            parse_shares(&value).ok_or(AiConfigError::InvalidLimit(AI_BUDGET_SHARES_KEY, value))?;
+    }
+    Ok(())
+}
+
+fn number<T: FromStr>(
+    lookup: &impl Fn(&str) -> Option<String>,
+    key: &'static str,
+) -> Result<Option<T>, AiConfigError> {
+    match lookup(key).filter(|value| !value.trim().is_empty()) {
+        None => Ok(None),
+        Some(value) => value
+            .trim()
+            .parse::<T>()
+            .map(Some)
+            .map_err(|_| AiConfigError::InvalidLimit(key, value)),
+    }
+}
+
+/// `10,20,70` → `[10, 20, 70]`. 세 개가 아니거나 100 을 넘는 몫이 있으면 `None`.
+fn parse_shares(value: &str) -> Option<[u64; 3]> {
+    let parts: Vec<u64> = value
+        .split(',')
+        .map(|part| part.trim().parse::<u64>().ok())
+        .collect::<Option<_>>()?;
+    let shares: [u64; 3] = parts.try_into().ok()?;
+    shares.iter().all(|share| *share <= 100).then_some(shares)
 }
 
 fn parse_mode(value: &str) -> Result<AiMode, AiConfigError> {
@@ -187,4 +299,6 @@ pub enum AiConfigError {
     InvalidMode(String),
     #[error("환경변수 AI_TOKEN_BUDGET 값이 올바르지 않다: {0}")]
     InvalidBudget(String),
+    #[error("환경변수 {0} 값이 올바르지 않다: {1}")]
+    InvalidLimit(&'static str, String),
 }
