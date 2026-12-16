@@ -13,7 +13,7 @@ use living_world_rules::battle::{
 };
 
 use crate::battle::constants::MAX_INPUTS;
-use crate::battle::record::Recorder;
+use living_world_protocol::Recorder;
 
 /// 한 틱을 진행한 결과: 낼 프레임과, 이 틱에 끝났다면 종료 정보.
 pub(super) struct Advance {

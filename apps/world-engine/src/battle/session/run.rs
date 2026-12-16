@@ -3,9 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use living_world_protocol::{
-    BattleEndInfo, BattleMessage, BattleReplay, BattleResult, BattleStartInfo,
-};
+use living_world_protocol::{BattleEndInfo, BattleMessage, BattleResult, BattleStartInfo};
 use living_world_rules::battle::{BattleError, BattleSetup, BattleState};
 use living_world_storage::BattleRecordStore;
 use tokio::runtime::{Handle, RuntimeFlavor};
@@ -122,10 +120,17 @@ async fn conclude(session: Session, mut end: BattleEndInfo, context: Context) {
     } = context;
     registry.remove(&world_id, end.battle_id);
     let (state, replay) = session.into_parts();
-    end.replay_available = save_record(
-        &records, &world_id, &store, &clock, setup, &state, replay, &end,
-    )
-    .await;
+    let finished = Finished {
+        world_id: world_id.clone(),
+        ended_at_ms: i64::try_from(clock.now().server_time_ms).unwrap_or(i64::MAX),
+        rule_version: state.rule_version(),
+        setup,
+        commands: state.command_log().to_vec(),
+        replay,
+        end: end.clone(),
+        place: current_battle_place(&store).await.unwrap_or_default(),
+    };
+    end.replay_available = save(records.as_ref(), finished).await;
     let report = BattleReport {
         end: end.clone(),
         state,
@@ -138,31 +143,6 @@ async fn conclude(session: Session, mut end: BattleEndInfo, context: Context) {
     if finish_battle(&store, clock, end, apply).await.is_err() {
         tracing::error!(world = %world_id, "전투 종료를 월드에 확정하지 못했다");
     }
-}
-
-/// 다시 보기 기록을 저장한다. 실패하거나 상한을 넘으면 `false` 이고 전투 결과에는 영향이 없다.
-async fn save_record(
-    records: &Arc<dyn BattleRecordStore>,
-    world_id: &str,
-    store: &WorldStore,
-    clock: &Arc<dyn Clock>,
-    setup: BattleSetup,
-    state: &BattleState,
-    replay: BattleReplay,
-    end: &BattleEndInfo,
-) -> bool {
-    let place = current_battle_place(store).await.unwrap_or_default();
-    let finished = Finished {
-        world_id: world_id.to_owned(),
-        ended_at_ms: i64::try_from(clock.now().server_time_ms).unwrap_or(i64::MAX),
-        rule_version: state.rule_version(),
-        setup,
-        commands: state.command_log().to_vec(),
-        replay,
-        end: end.clone(),
-        place,
-    };
-    save(records.as_ref(), finished).await
 }
 
 /// 틱 하나를 진행한다. 큰 전투는 워커를 막지 않게 `block_in_place` 안에서 돌리고, 느리면 경고한다.

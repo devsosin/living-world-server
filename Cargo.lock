@@ -118,6 +118,7 @@ dependencies = [
  "living-world-protocol",
  "living-world-rules",
  "serde_json",
+ "zstd",
 ]
 
 [[package]]

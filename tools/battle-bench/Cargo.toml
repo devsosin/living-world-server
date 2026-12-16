@@ -12,6 +12,7 @@ living-world-domain.workspace = true
 living-world-protocol.workspace = true
 living-world-rules.workspace = true
 serde_json.workspace = true
+zstd.workspace = true
 
 [lints]
 workspace = true

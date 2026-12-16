@@ -1,9 +1,10 @@
 //! 틱마다 컴팩트 델타를 메모리에 쌓는다. 틱 경로에서는 바뀐 유닛만 훑는 비교와 복제 한 번뿐이고,
 //! 직렬화·압축·저장은 전투가 끝난 뒤에 한다 (design/31 "쓰기 시점").
 
-use living_world_protocol::{
-    BattleDelta, BattleFrame, BattleReplay, BattleSnapshot, REPLAY_KEYFRAME_INTERVAL, UnitSlots,
-};
+use super::delta::{BattleDelta, UnitSlots};
+use super::frame::BattleFrame;
+use super::message::BattleSnapshot;
+use super::replay::{BattleReplay, REPLAY_KEYFRAME_INTERVAL};
 
 /// 전투 하나의 기록기.
 #[derive(Debug)]

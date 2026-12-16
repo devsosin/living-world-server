@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
 use living_world_domain::EntityId;
 use living_world_protocol::{
@@ -19,9 +19,14 @@ use tower::ServiceExt;
 
 use super::fixture::{Captured, Rig, rig, setup_for};
 use crate::app::router;
-use crate::battle::record::{SeedLog, decode_replay, decode_seed_log, encode_seed_log};
+use crate::battle::record::{
+    SeedLog, decode_replay, decode_seed_log, encode_replay, encode_seed_log,
+};
 use crate::battle::{BattleReport, StartBattle, Verdict, verify};
 use crate::world::DEV_WORLD_ID;
+
+/// 틱별 유닛 상태 `(x, y, hp, mp, state)`: 슬롯 → 값.
+type UnitSnapshot = HashMap<u32, (i32, i32, u32, u32, u8)>;
 
 /// 월드 캐릭터가 플레이어인 전투 하나를 끝까지 돌린다.
 async fn play(rig: &mut Rig, seed: u64) -> (EntityId, BattleReport, Vec<BattleFrame>) {
@@ -46,7 +51,7 @@ async fn play(rig: &mut Rig, seed: u64) -> (EntityId, BattleReport, Vec<BattleFr
     (player, report, frames)
 }
 
-async fn get(rig: &Rig, path: &str) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+async fn get(rig: &Rig, path: &str) -> (StatusCode, HeaderMap, Vec<u8>) {
     let response = router(rig.app.clone())
         .oneshot(Request::get(path).body(Body::empty()).unwrap())
         .await
@@ -57,8 +62,8 @@ async fn get(rig: &Rig, path: &str) -> (StatusCode, axum::http::HeaderMap, Vec<u
 }
 
 /// 클라이언트가 하는 일: 키프레임 + 델타를 적용해 틱별 유닛 상태 `(x, y, hp, mp, state)` 를 복원한다.
-fn restore(replay: &BattleReplay) -> Vec<HashMap<u32, (i32, i32, u32, u32, u8)>> {
-    let mut state: HashMap<u32, (i32, i32, u32, u32, u8)> = HashMap::new();
+fn restore(replay: &BattleReplay) -> Vec<UnitSnapshot> {
+    let mut state = UnitSnapshot::new();
     for unit in &replay.keyframes[0].units {
         state.insert(unit.0, (unit.1, unit.2, unit.3, unit.4, unit.5));
     }
@@ -155,7 +160,7 @@ async fn the_replay_reproduces_the_original_bit_for_bit_under_the_same_rule_vers
     // 틀어진 저장본은 알아챈다.
     let mut tampered = decode_replay(&payload).unwrap();
     tampered.deltas[0].tick += 1;
-    let tampered = crate::battle::record::encode_replay(&tampered).unwrap();
+    let tampered = encode_replay(&tampered).unwrap();
     assert_eq!(verify(&seed_log, &tampered).unwrap(), Verdict::Diverged);
 }
 
