@@ -15,17 +15,17 @@ use serde::Deserialize;
 use crate::app::AppState;
 use crate::world::DEV_WORLD_ID;
 
+#[derive(Debug, Deserialize)]
+struct UsageQuery {
+    /// `YYYY-MM` (UTC). 없으면 이번 달.
+    month: Option<String>,
+}
+
 /// 경로 표 (`/api` 접두 아래에도 `app::router` 가 같은 경로를 둔다).
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/ai/status", get(status))
         .route("/ai/usage", get(usage))
-}
-
-#[derive(Debug, Deserialize)]
-struct UsageQuery {
-    /// `YYYY-MM` (UTC). 없으면 이번 달.
-    month: Option<String>,
 }
 
 async fn status(State(app): State<AppState>) -> Result<Json<AiStatus>, StatusCode> {
