@@ -3,6 +3,25 @@
 version = 4
 
 [[package]]
+name = "ai-scenario"
+version = "0.1.0"
+dependencies = [
+ "ai-worker",
+ "axum",
+ "http-body-util",
+ "living-world-ai-client",
+ "living-world-domain",
+ "living-world-protocol",
+ "living-world-storage",
+ "llmapi",
+ "scheduler-worker",
+ "serde_json",
+ "tokio",
+ "tower",
+ "world-engine",
+]
+
+[[package]]
 name = "ai-worker"
 version = "0.1.0"
 dependencies = [

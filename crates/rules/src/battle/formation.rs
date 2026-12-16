@@ -1,7 +1,7 @@
 //! 전술 진형: 격자 칸 → 시작 위치, 허용 칸 검증 (design/28, D-050·D-051·D-052).
 //!
 //! 필드(48×32)를 12×8 정사각 칸(4 단위)으로 나눈다. 칸 `(col, row)` 의 중심은 `(4·col + 2, 4·row + 2)`.
-//! 놓을 수 있는 칸은 `col` 0~4 중 칸 중심이 도주 구역 밖인 칸이다 (`col` 1~4 × `row` 1~6, 24칸).
+//! 놓을 수 있는 칸은 `col` 0~4 중 칸 중심이 경계 여백(`FORMATION_EDGE_MARGIN`) 밖인 칸이다 (`col` 1~4 × `row` 1~6, 24칸).
 
 use std::collections::{HashMap, HashSet};
 
@@ -10,7 +10,9 @@ use living_world_domain::unit::{FormationCell, GridCell};
 use thiserror::Error;
 
 use super::config::BattleConfig;
-use super::constants::{FORMATION_CELL, FORMATION_COLS, FORMATION_MAX_COL, FORMATION_ROWS};
+use super::constants::{
+    FORMATION_CELL, FORMATION_COLS, FORMATION_EDGE_MARGIN, FORMATION_MAX_COL, FORMATION_ROWS,
+};
 use super::geometry::Vec2;
 
 /// 진형 검증·배치 오류.
@@ -39,8 +41,16 @@ pub fn cell_center(cell: GridCell) -> Vec2 {
 pub fn allowed_cells(config: &BattleConfig) -> Vec<GridCell> {
     (0..=FORMATION_MAX_COL.min(FORMATION_COLS - 1))
         .flat_map(|col| (0..FORMATION_ROWS).map(move |row| GridCell { col, row }))
-        .filter(|cell| !config.in_flee_zone(cell_center(*cell)))
+        .filter(|cell| !in_edge_margin(config, cell_center(*cell)))
         .collect()
+}
+
+/// 맵 경계에서 `FORMATION_EDGE_MARGIN` 안쪽(경계 포함)인지.
+fn in_edge_margin(config: &BattleConfig, p: Vec2) -> bool {
+    p.x <= FORMATION_EDGE_MARGIN
+        || p.y <= FORMATION_EDGE_MARGIN
+        || p.x >= config.map_width - FORMATION_EDGE_MARGIN
+        || p.y >= config.map_height - FORMATION_EDGE_MARGIN
 }
 
 /// 입력 칸이 모두 허용 칸이고 칸·유닛이 겹치지 않는지 본다. 부분 적용은 없다.

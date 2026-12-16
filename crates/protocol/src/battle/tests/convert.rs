@@ -284,6 +284,7 @@ fn a_monster_skill_is_framed_as_unit_skill_used_with_the_tick() {
             skill: "pack_hunt".to_owned(),
             target: Some(EntityId(2)),
             tick: 20,
+            damage: 0,
         }
     );
     // 플레이어 스킬은 그대로 `skill_used` 다.
@@ -295,8 +296,42 @@ fn a_monster_skill_is_framed_as_unit_skill_used_with_the_tick() {
     };
     assert!(matches!(
         FrameEvent::from_rules_at(&fireball, 20),
-        FrameEvent::SkillUsed { .. }
+        FrameEvent::SkillUsed { damage: 9, .. }
     ));
+}
+
+/// 떠오르는 숫자: 스킬 피해는 `damage`, 회복은 `healed` 로 오고, 피해 0 은 생략한다.
+#[test]
+fn floating_numbers_come_as_numbers_not_text() {
+    let healed = FrameEvent::from_rules(&rules::BattleEvent::Healed {
+        unit: EntityId(1),
+        target: EntityId(2),
+        amount: 7,
+        target_hp: 40,
+    });
+    assert_eq!(
+        serde_json::to_value(&healed).unwrap(),
+        serde_json::json!({"type": "healed", "unit": 1, "target": 2, "amount": 7, "target_hp": 40})
+    );
+    let guard = FrameEvent::from_rules(&rules::BattleEvent::SkillUsed {
+        unit: EntityId(1),
+        skill: rules::Ability::Guard,
+        target: None,
+        damage: 0,
+    });
+    assert!(
+        serde_json::to_value(&guard)
+            .unwrap()
+            .get("damage")
+            .is_none()
+    );
+    let strike = FrameEvent::from_rules(&rules::BattleEvent::SkillUsed {
+        unit: EntityId(1),
+        skill: rules::Ability::PowerStrike,
+        target: Some(EntityId(2)),
+        damage: 12,
+    });
+    assert_eq!(serde_json::to_value(&strike).unwrap()["damage"], 12);
 }
 
 #[test]

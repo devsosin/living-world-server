@@ -18,12 +18,13 @@ impl FrameEvent {
                 unit,
                 skill,
                 target,
-                ..
+                damage,
             } if skill.is_unit_skill() => FrameEvent::UnitSkillUsed {
                 unit,
                 skill: skill.id().to_owned(),
                 target,
                 tick,
+                damage,
             },
             _ => FrameEvent::from_rules(event),
         }
@@ -53,11 +54,23 @@ impl FrameEvent {
                 unit,
                 skill,
                 target,
-                ..
+                damage,
             } => FrameEvent::SkillUsed {
                 unit,
                 skill: skill.id().to_owned(),
                 target,
+                damage,
+            },
+            rules::BattleEvent::Healed {
+                unit,
+                target,
+                amount,
+                target_hp,
+            } => FrameEvent::Healed {
+                unit,
+                target,
+                amount,
+                target_hp,
             },
             rules::BattleEvent::TameAttempted {
                 unit,
