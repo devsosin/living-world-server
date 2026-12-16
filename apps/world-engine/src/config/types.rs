@@ -3,9 +3,8 @@
 use std::env;
 use std::net::SocketAddr;
 
-use thiserror::Error;
-
 use living_world_ai_client::{AiConfig, AiConfigError};
+use thiserror::Error;
 
 use crate::clock::DEFAULT_TIME_SCALE;
 
