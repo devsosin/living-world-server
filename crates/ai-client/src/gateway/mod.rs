@@ -1,0 +1,217 @@
+//! AI 게이트웨이: 호출 한 번의 정책(주기 하한·예산·차단기·타임아웃·재시도 1회)을 지키고, 실패는 폴백 사유로 돌려준다.
+//! 게임은 AI 없이도 멈추지 않는다: 어떤 `Err` 든 호출한 쪽이 규칙·템플릿으로 계속한다 (`Err` 는 폴백 횟수에 센다).
+
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use living_world_protocol::{AiLayer, AiMode, Breaker, ProposalBody, RejectReason};
+use llmapi::{LlmClient, LlmRequest};
+use thiserror::Error;
+use tokio::time::timeout;
+
+use crate::config::AiConfig;
+use crate::proposal::parse_body;
+use crate::telemetry::AiTelemetry;
+
+/// 재시도 횟수 (D-104 A: 1회). 재시도가 도움이 되는 오류(`is_retryable`)에만 한다.
+const RETRIES: u32 = 1;
+
+/// 호출하지 못했거나 쓸 수 없는 응답일 때의 사유. 모두 "규칙·템플릿으로 계속" 이라는 뜻이다.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum Fallback {
+    /// AI 가 꺼져 있다 (`off`) 또는 클라이언트가 없다. 폴백으로 세지 않는다.
+    #[error("AI 가 꺼져 있다")]
+    Disabled,
+    /// 직전 호출과의 실시간 간격이 하한보다 짧다 (D-108).
+    #[error("호출 주기 하한 전이다")]
+    Throttled,
+    /// 계층 토큰 예산이 바닥났다.
+    #[error("토큰 예산이 바닥났다")]
+    BudgetExhausted,
+    /// 연속 실패로 서킷이 열려 있다.
+    #[error("서킷 차단 중이다")]
+    BreakerOpen,
+    /// 호출이 실패했다 (오류 분류 이름만, 본문·키 없음).
+    #[error("호출 실패: {0}")]
+    Call(&'static str),
+    /// 시간 안에 끝나지 않았다.
+    #[error("타임아웃")]
+    Timeout,
+    /// 응답이 스키마와 맞지 않는다.
+    #[error("응답이 거부됐다: {}", .0.code())]
+    Rejected(RejectReason),
+}
+
+/// 호출 시각 장부와 차단기 상태 (프로세스 안).
+#[derive(Debug, Default)]
+struct State {
+    last_call_ms: HashMap<AiLayer, u64>,
+    failures: u32,
+    open_until_ms: Option<u64>,
+}
+
+/// AI 호출 게이트웨이. 복제하면 같은 장부·계측을 본다.
+#[derive(Clone)]
+pub struct AiGateway {
+    client: Option<Arc<dyn LlmClient>>,
+    config: AiConfig,
+    telemetry: AiTelemetry,
+    state: Arc<Mutex<State>>,
+}
+
+impl AiGateway {
+    /// `client` 가 `None` 이거나 모드가 `off` 면 모든 호출이 `Fallback::Disabled` 다.
+    pub fn new(
+        client: Option<Arc<dyn LlmClient>>,
+        config: AiConfig,
+        telemetry: AiTelemetry,
+    ) -> AiGateway {
+        AiGateway {
+            client,
+            config,
+            telemetry,
+            state: Arc::new(Mutex::new(State::default())),
+        }
+    }
+
+    pub fn telemetry(&self) -> &AiTelemetry {
+        &self.telemetry
+    }
+
+    /// 제안 하나를 요청한다. `now_ms` 는 실제 시각(호출한 쪽이 준다). 응답은 스키마로 파싱한 본문까지만 돌려주고,
+    /// 규칙 검증과 확정은 호출한 쪽(엔진)의 몫이다.
+    ///
+    /// # Errors
+    /// 호출하지 못했거나 응답을 쓸 수 없을 때의 `Fallback`. 규칙·템플릿으로 계속하면 된다.
+    pub async fn propose(
+        &self,
+        layer: AiLayer,
+        request: LlmRequest,
+        now_ms: u64,
+    ) -> Result<ProposalBody, Fallback> {
+        let Some(client) = self
+            .client
+            .as_ref()
+            .filter(|_| self.config.mode != AiMode::Off)
+        else {
+            return Err(Fallback::Disabled);
+        };
+        self.admit(layer, now_ms)?;
+        let result = self.call(client.as_ref(), layer, request).await;
+        match result {
+            Ok(text) => match parse_body(layer, &text) {
+                Ok(body) => {
+                    self.succeeded();
+                    Ok(body)
+                }
+                // 응답은 왔지만 쓸 수 없다: 호출 자체는 성공이라 차단기는 건드리지 않는다.
+                Err(reason) => Err(self.fell_back(layer, Fallback::Rejected(reason))),
+            },
+            Err(fallback) => {
+                self.failed(now_ms);
+                Err(self.fell_back(layer, fallback))
+            }
+        }
+    }
+
+    /// 호출해도 되는지: 차단기 → 예산 → 주기 하한 순으로 본다. 통과하면 호출 시각을 남긴다.
+    fn admit(&self, layer: AiLayer, now_ms: u64) -> Result<(), Fallback> {
+        let mut state = self.lock();
+        if let Some(until) = state.open_until_ms {
+            if now_ms < until {
+                drop(state);
+                return Err(self.fell_back(layer, Fallback::BreakerOpen));
+            }
+            // 열린 시간이 지났다: 반쯤 열어 한 번 시험한다 (실패하면 다시 열린다).
+            state.open_until_ms = None;
+            self.telemetry.set_breaker(Breaker::Closed);
+        }
+        let used = self.telemetry.layer_tokens(layer);
+        if used >= self.config.budget.layer_limit(layer) {
+            drop(state);
+            return Err(self.fell_back(layer, Fallback::BudgetExhausted));
+        }
+        let floor = u64::try_from(self.config.min_interval(layer).as_millis()).unwrap_or(u64::MAX);
+        if let Some(last) = state.last_call_ms.get(&layer)
+            && now_ms.saturating_sub(*last) < floor
+        {
+            drop(state);
+            return Err(self.fell_back(layer, Fallback::Throttled));
+        }
+        state.last_call_ms.insert(layer, now_ms);
+        Ok(())
+    }
+
+    /// 타임아웃을 걸고 한 번, 재시도할 만한 오류면 한 번 더 부른다.
+    async fn call(
+        &self,
+        client: &dyn LlmClient,
+        layer: AiLayer,
+        request: LlmRequest,
+    ) -> Result<String, Fallback> {
+        let limit = self.config.timeout(layer);
+        let request = request.timeout(limit);
+        let mut attempts = 0;
+        loop {
+            attempts += 1;
+            // 클라이언트 자체 타임아웃보다 조금 더 기다린 바깥 한도 (클라이언트가 멈춰도 게임은 안 멈춘다).
+            let outcome = timeout(
+                limit + Duration::from_secs(1),
+                client.complete(request.clone()),
+            )
+            .await;
+            match outcome {
+                Err(_) if attempts > RETRIES => return Err(Fallback::Timeout),
+                Ok(Err(error)) if attempts > RETRIES || !error.is_retryable() => {
+                    return Err(Fallback::Call(error.kind()));
+                }
+                Ok(Ok(response)) => return Ok(response.text),
+                _ => {}
+            }
+        }
+    }
+
+    fn succeeded(&self) {
+        let mut state = self.lock();
+        state.failures = 0;
+    }
+
+    fn failed(&self, now_ms: u64) {
+        let mut state = self.lock();
+        state.failures += 1;
+        if state.failures >= self.config.breaker.max_failures {
+            let open_ms =
+                u64::try_from(self.config.breaker.open_for.as_millis()).unwrap_or(u64::MAX);
+            state.open_until_ms = Some(now_ms.saturating_add(open_ms));
+            state.failures = 0;
+            self.telemetry.set_breaker(Breaker::Open);
+            tracing::warn!("AI 연속 실패로 서킷을 연다 (규칙·템플릿으로 계속한다)");
+        }
+    }
+
+    /// 폴백으로 센다 (꺼진 것은 세지 않는다).
+    fn fell_back(&self, layer: AiLayer, fallback: Fallback) -> Fallback {
+        if fallback != Fallback::Disabled {
+            self.telemetry.record_fallback(layer);
+        }
+        fallback
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl fmt::Debug for AiGateway {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AiGateway")
+            .field("mode", &self.config.mode)
+            .field("has_client", &self.client.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests;

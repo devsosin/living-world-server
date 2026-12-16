@@ -3,6 +3,8 @@
 use living_world_domain::EntityId;
 use serde::{Deserialize, Serialize};
 
+use crate::ai::ProposalEnvelope;
+
 /// 작업을 식별하는 ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct JobId(pub u64);
@@ -23,6 +25,8 @@ pub struct JobTarget {
 pub enum Command {
     /// 만기가 된 예약 작업을 처리하라 (scheduler-worker). 처리할 것이 없으면 아무 일도 하지 않는다.
     SettleDue,
+    /// AI 제안 한 건을 검증하라 (ai-worker, SRV-67). 확정은 계층별 이슈(Chief SRV-68, World SRV-69)가 연결한다.
+    Proposal(ProposalEnvelope),
 }
 
 impl Command {
@@ -30,6 +34,7 @@ impl Command {
     pub fn kind(&self) -> &'static str {
         match self {
             Command::SettleDue => "settle_due",
+            Command::Proposal(_) => "proposal",
         }
     }
 }

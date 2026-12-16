@@ -1,0 +1,7 @@
+{
+  "proposal_id": "dev:world:world:7",
+  "layer": "world",
+  "proposer": "world",
+  "based_on_version": 7,
+  "body": { "type": "world", "template_id": "scout_patrol", "region_id": "north_woods", "factions": ["redfang_orcs"] }
+}

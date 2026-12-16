@@ -1,0 +1,7 @@
+{
+  "proposal_id": "dev:chief:redfang_orcs:7",
+  "layer": "chief",
+  "proposer": "redfang_orcs",
+  "based_on_version": 7,
+  "body": { "type": "chief", "action": { "action": "scout", "target": "kingdom" } }
+}

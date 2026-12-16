@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 
 use living_world_protocol::{AiLayer, AiMode};
 
@@ -12,44 +13,89 @@ fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
     move |key| map.get(key).cloned()
 }
 
+fn read(pairs: &[(&str, &str)]) -> AiConfig {
+    AiConfig::from_lookup(lookup(pairs)).unwrap()
+}
+
 #[test]
 fn default_is_off() {
-    let config = AiConfig::from_lookup(lookup(&[])).unwrap();
+    let config = read(&[]);
     assert_eq!(config.mode, AiMode::Off);
     assert_eq!(config.downgraded_from, None);
 }
 
 #[test]
-fn reads_every_mode_without_a_key_when_no_call_is_made() {
-    for (raw, mode) in [
-        ("off", AiMode::Off),
-        ("MOCK", AiMode::Mock),
-        ("replay", AiMode::Replay),
-    ] {
-        let config = AiConfig::from_lookup(lookup(&[("AI_MODE", raw)])).unwrap();
+fn off_and_mock_need_nothing() {
+    for (raw, mode) in [("off", AiMode::Off), ("MOCK", AiMode::Mock)] {
+        let config = read(&[("AI_MODE", raw)]);
         assert_eq!(config.mode, mode);
         assert_eq!(config.downgraded_from, None);
     }
 }
 
 #[test]
+fn replay_needs_a_recording_dir_but_no_key() {
+    let none = read(&[("AI_MODE", "replay")]);
+    assert_eq!(
+        (none.mode, none.downgraded_from),
+        (AiMode::Off, Some(AiMode::Replay))
+    );
+    let ok = read(&[("AI_MODE", "replay"), ("LLM_REPLAY_DIR", "/rec")]);
+    assert_eq!(ok.mode, AiMode::Replay);
+    assert_eq!(ok.replay_dir.as_deref(), Some(Path::new("/rec")));
+}
+
+#[test]
 fn live_and_record_without_key_fall_back_to_off() {
     for (raw, requested) in [("live", AiMode::Live), ("record", AiMode::Record)] {
-        let config = AiConfig::from_lookup(lookup(&[("AI_MODE", raw)])).unwrap();
+        let config = read(&[
+            ("AI_MODE", raw),
+            ("AI_LLM_CONFIG", "llm.toml"),
+            ("LLM_REPLAY_DIR", "/rec"),
+        ]);
         assert_eq!(config.mode, AiMode::Off);
         assert_eq!(config.downgraded_from, Some(requested));
     }
-    let blank =
-        AiConfig::from_lookup(lookup(&[("AI_MODE", "live"), ("ANTHROPIC_API_KEY", " ")])).unwrap();
+    let blank = read(&[
+        ("AI_MODE", "live"),
+        ("AI_LLM_CONFIG", "llm.toml"),
+        ("ANTHROPIC_API_KEY", " "),
+    ]);
     assert_eq!(blank.mode, AiMode::Off);
 }
 
 #[test]
-fn live_with_any_provider_key_stays_live() {
+fn live_needs_a_key_and_a_routing_file() {
     for name in PROVIDER_KEY_NAMES {
-        let config = AiConfig::from_lookup(lookup(&[("AI_MODE", "live"), (name, "x")])).unwrap();
+        let config = read(&[
+            ("AI_MODE", "live"),
+            ("AI_LLM_CONFIG", "llm.toml"),
+            (name, "x"),
+        ]);
         assert_eq!(config.mode, AiMode::Live);
         assert_eq!(config.downgraded_from, None);
+    }
+    let no_file = read(&[("AI_MODE", "live"), ("OPENAI_API_KEY", "x")]);
+    assert_eq!(no_file.mode, AiMode::Off);
+}
+
+#[test]
+fn record_needs_key_routing_file_and_recording_dir() {
+    let all = [
+        ("AI_MODE", "record"),
+        ("OPENAI_API_KEY", "x"),
+        ("AI_LLM_CONFIG", "llm.toml"),
+        ("LLM_REPLAY_DIR", "/rec"),
+    ];
+    assert_eq!(read(&all).mode, AiMode::Record);
+    for skip in 1..all.len() {
+        let partial: Vec<_> = all
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index != skip)
+            .map(|(_, pair)| *pair)
+            .collect();
+        assert_eq!(read(&partial).mode, AiMode::Off, "빠진 항목 {skip}");
     }
 }
 
@@ -70,7 +116,7 @@ fn error_text_never_contains_a_key_value() {
 
 #[test]
 fn layer_limits_split_the_budget_10_20_70() {
-    let config = AiConfig::from_lookup(lookup(&[("AI_TOKEN_BUDGET", "1000")])).unwrap();
+    let config = read(&[("AI_TOKEN_BUDGET", "1000")]);
     assert_eq!(config.budget.layer_limit(AiLayer::World), 100);
     assert_eq!(config.budget.layer_limit(AiLayer::Chief), 200);
     assert_eq!(config.budget.layer_limit(AiLayer::Individual), 700);

@@ -86,3 +86,6 @@ pub const AWAY_SUMMARY_MIN_GAME_SECONDS: u64 = 3_600;
 
 /// 요약 하이라이트 상한 (D-019).
 pub const SUMMARY_HIGHLIGHT_LIMIT: usize = 5;
+
+/// AI 제안이 근거로 삼은 상태 버전이 이보다 더 낡으면 거부한다 (가설, open-questions 27번).
+pub const PROPOSAL_MAX_STALE_VERSIONS: u64 = 50;

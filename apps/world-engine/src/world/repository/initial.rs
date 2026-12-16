@@ -19,6 +19,7 @@ use super::catalog::Catalog;
 use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
 use super::nearby::NearbyBus;
+use super::proposals::ProposalLedger;
 use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::scheduler::{JobKind, JobQueue};
@@ -64,6 +65,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         dialogue: DialogueSession::default(),
         offers: Vec::new(),
         ai: AiTelemetry::default(),
+        proposals: ProposalLedger::new(),
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,

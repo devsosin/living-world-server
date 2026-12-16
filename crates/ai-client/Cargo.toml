@@ -1,6 +1,6 @@
 [package]
 name = "living-world-ai-client"
-description = "LLM API 어댑터, 응답 스키마, AI 모드 설정과 계측"
+description = "LLM API 어댑터(llmapi), 제안 계약·검증, AI 모드 설정과 계측"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,8 +10,17 @@ rust-version.workspace = true
 [dependencies]
 living-world-domain.workspace = true
 living-world-protocol.workspace = true
+living-world-rules.workspace = true
+llmapi.workspace = true
+async-trait.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 
 [lints]
 workspace = true

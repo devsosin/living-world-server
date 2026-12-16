@@ -1,5 +1,6 @@
 //! 설정 타입과 환경변수 읽기.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use living_world_protocol::{AiLayer, AiMode};
@@ -7,6 +8,12 @@ use thiserror::Error;
 
 /// AI 모드 환경변수 키: `off`(기본)·`mock`·`record`·`replay`·`live`.
 pub const AI_MODE_KEY: &str = "AI_MODE";
+
+/// 녹화 스냅샷 폴더 환경변수 키 (llmapi 규칙). `record`·`replay` 에 필요하다.
+pub const REPLAY_DIR_KEY: &str = "LLM_REPLAY_DIR";
+
+/// 계층별 공급자·모델 라우팅 파일(TOML) 경로 환경변수 키. `live`·`record` 에 필요하다. 키 값은 파일에 두지 않는다.
+pub const LLM_CONFIG_KEY: &str = "AI_LLM_CONFIG";
 
 /// 월드별 24시간 토큰 예산 환경변수 키 (선택). 정수.
 pub const AI_TOKEN_BUDGET_KEY: &str = "AI_TOKEN_BUDGET";
@@ -68,6 +75,10 @@ pub struct AiConfig {
     pub mode: AiMode,
     /// 요청한 모드가 키 부족으로 내려갔다면 요청한 값 (로그·경고용).
     pub downgraded_from: Option<AiMode>,
+    /// 녹화 스냅샷 폴더 (`replay`·`record`).
+    pub replay_dir: Option<PathBuf>,
+    /// 라우팅 파일 (`live`·`record`).
+    pub llm_config: Option<PathBuf>,
     pub budget: BudgetConfig,
     pub breaker: BreakerConfig,
 }
@@ -90,14 +101,17 @@ impl AiConfig {
                 .parse::<u64>()
                 .map_err(|_| AiConfigError::InvalidBudget(value))?;
         }
+        let present = |name: &str| lookup(name).filter(|value| !value.trim().is_empty());
         let has_key = PROVIDER_KEY_NAMES
             .iter()
-            .any(|name| lookup(name).is_some_and(|value| !value.trim().is_empty()));
-        if needs_key(requested) && !has_key {
+            .any(|name| present(name).is_some());
+        config.replay_dir = present(REPLAY_DIR_KEY).map(PathBuf::from);
+        config.llm_config = present(LLM_CONFIG_KEY).map(PathBuf::from);
+        if satisfied(requested, has_key, &config) {
+            config.mode = requested;
+        } else {
             config.mode = AiMode::Off;
             config.downgraded_from = Some(requested);
-        } else {
-            config.mode = requested;
         }
         Ok(config)
     }
@@ -125,6 +139,8 @@ impl Default for AiConfig {
         AiConfig {
             mode: AiMode::Off,
             downgraded_from: None,
+            replay_dir: None,
+            llm_config: None,
             budget: BudgetConfig {
                 total: DEFAULT_TOKEN_BUDGET,
             },
@@ -136,9 +152,14 @@ impl Default for AiConfig {
     }
 }
 
-/// 실호출이 일어나는 모드는 키가 있어야 한다.
-fn needs_key(mode: AiMode) -> bool {
-    matches!(mode, AiMode::Live | AiMode::Record)
+/// 모드에 필요한 것이 갖춰졌나: `live` 는 키와 라우팅 파일, `record` 는 거기에 녹화 폴더, `replay` 는 녹화 폴더만 있으면 된다.
+fn satisfied(mode: AiMode, has_key: bool, config: &AiConfig) -> bool {
+    match mode {
+        AiMode::Off | AiMode::Mock => true,
+        AiMode::Replay => config.replay_dir.is_some(),
+        AiMode::Live => has_key && config.llm_config.is_some(),
+        AiMode::Record => has_key && config.llm_config.is_some() && config.replay_dir.is_some(),
+    }
 }
 
 fn parse_mode(value: &str) -> Result<AiMode, AiConfigError> {

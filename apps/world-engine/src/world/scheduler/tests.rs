@@ -343,3 +343,83 @@ mod external_scheduler {
         );
     }
 }
+
+mod proposal_commands {
+    //! `Command::Proposal` 이 명령 큐를 거쳐 월드 액터에서 평가·기록되는 길.
+
+    use living_world_protocol::{AiLayer, Command, ProposalBody, ProposalEnvelope};
+    use living_world_rules::chief::ChiefAction;
+    use living_world_storage::{CommandQueue, CommandState, MemoryStorage, NewCommand, Submitted};
+
+    use super::*;
+
+    fn proposal(id: &str, proposer: &str) -> NewCommand {
+        let command = Command::Proposal(ProposalEnvelope {
+            proposal_id: id.into(),
+            layer: AiLayer::Chief,
+            proposer: proposer.into(),
+            based_on_version: 1,
+            body: ProposalBody::Chief {
+                action: ChiefAction::Wait,
+            },
+        });
+        let value = serde_json::to_value(&command).unwrap();
+        NewCommand {
+            world_id: "dev".into(),
+            kind: command.kind().into(),
+            payload: value["payload"].clone(),
+            idempotency_key: id.into(),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queued_proposal_is_validated_and_recorded_without_changing_state() {
+        let queue = Arc::new(MemoryStorage::new());
+        let clock = Arc::new(ScaledClock::new(
+            Arc::new(ManualTime::new()),
+            GameTime(63_189_600),
+            6.0,
+        ));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        start(
+            Scheduler::External(CommandSource {
+                queue: queue.clone(),
+                world_id: "dev".into(),
+                consumer: "engine-1".into(),
+            }),
+            store.clone(),
+            clock,
+        );
+        let proposer = store
+            .run(|state| state.politics.factions[0].id.0.clone())
+            .await
+            .unwrap();
+        let version = store.run(|state| state.state_version).await.unwrap();
+        let Submitted::Queued(good) = queue.submit(proposal("p1", &proposer), 0).await.unwrap()
+        else {
+            panic!("새 명령이어야 한다");
+        };
+        let Submitted::Queued(ghost) = queue.submit(proposal("p2", "ghost"), 0).await.unwrap()
+        else {
+            panic!("새 명령이어야 한다");
+        };
+        sleep(Duration::from_secs(1)).await;
+        assert_eq!(queue.state(good).await.unwrap(), Some(CommandState::Done));
+        assert_eq!(queue.state(ghost).await.unwrap(), Some(CommandState::Done));
+        let (accepted, version_after) = store
+            .run(|state| {
+                (
+                    state
+                        .proposals
+                        .recent()
+                        .map(|r| r.accepted)
+                        .collect::<Vec<_>>(),
+                    state.state_version,
+                )
+            })
+            .await
+            .unwrap();
+        assert_eq!(accepted, vec![true, false]);
+        assert_eq!(version_after, version);
+    }
+}
