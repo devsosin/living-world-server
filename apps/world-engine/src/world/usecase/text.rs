@@ -1,7 +1,6 @@
 //! 이벤트 서술 템플릿 (서버 고정 문장, AI 서술이 아니다). 문체는 해라체 과거형.
 
 use living_world_protocol::{BattlePlace, RestEndReason};
-use living_world_rules::movement::PauseReason;
 use living_world_rules::recovery::RestPlace;
 
 use super::josa::{attach, wa_gwa};
@@ -36,16 +35,6 @@ pub(super) fn battle_started(notables: &[String], place: Option<&BattlePlace>) -
         text.push_str(&format!("\n특이한 개체: {}", notables.join(", ")));
     }
     text
-}
-
-pub(super) fn move_paused(reason: PauseReason) -> String {
-    let cause = match reason {
-        PauseReason::Defeat => "패배해서",
-        PauseReason::Fled => "도망쳐 나와서",
-        PauseReason::Draw => "승부가 나지 않아서",
-        PauseReason::LowHp => "체력이 너무 낮아서",
-    };
-    format!("{cause} 이동을 멈췄다. 이어 갈지, 쉴지 고른다.")
 }
 
 pub(super) fn rest_started(place: RestPlace) -> String {

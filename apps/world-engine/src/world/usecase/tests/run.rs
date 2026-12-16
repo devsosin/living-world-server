@@ -178,6 +178,8 @@ async fn turning_run_on_with_an_empty_bar_is_answered_with_walk_not_rejected() {
             ..
         }
     ));
+    // 이동 수단 변경은 로그 줄을 남기지 않는다.
+    assert!(events.last().unwrap().text.is_empty());
     assert_eq!(arrival(&f).await, START + 1800);
 }
 

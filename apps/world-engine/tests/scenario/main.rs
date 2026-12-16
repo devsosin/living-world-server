@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod growth;
+mod job;
 mod phase2;
 mod play;
 

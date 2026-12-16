@@ -284,7 +284,9 @@ fn fireball_is_discovered_at_mastery_one_for_the_starting_character() {
 }
 
 mod learn {
-    use living_world_domain::character::{LearnCondition, Skill, SkillKind, SkillLearn, StatKind};
+    use living_world_domain::character::{
+        LearnCondition, Skill, SkillKind, SkillLearn, SkillTier, StatKind,
+    };
     use living_world_domain::ids::RegionId;
     use living_world_domain::stats::Stats;
 
@@ -299,6 +301,7 @@ mod learn {
             requirements: Vec::new(),
             mastery_effects: Vec::new(),
             icon: None,
+            tier: SkillTier::Basic,
             learn: Some(SkillLearn {
                 hint: "…".into(),
                 conditions,

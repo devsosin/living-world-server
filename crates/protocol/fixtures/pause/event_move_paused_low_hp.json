@@ -1,7 +1,7 @@
 {
   "seq": 51,
   "state_version": 1270,
-  "text": "체력이 너무 낮아 이동을 멈췄다. 이어 갈지, 쉴지 고른다.",
+  "text": "",
   "kind": "move_paused",
   "payload": {
     "reason": "low_hp",

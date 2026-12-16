@@ -51,17 +51,17 @@ fn a_guarding_enemy_is_seen_and_the_skill_becomes_known() {
 }
 
 #[test]
-fn power_strike_is_learned_after_defeating_its_users_twice() {
+fn power_strike_is_learned_after_defeating_its_user_once() {
     let mut state = orc_with(&["power_strike"], 60);
     let encounter = state.encounter.clone().unwrap();
-    for round in 0..2 {
+    for round in 0..1 {
         let report = fight(&mut state, &[]);
         assert!(matches!(report.end.result, BattleResult::Victory { .. }));
         apply(&mut state, &report);
         let learned = bodies(&state).iter().any(
             |body| matches!(body, EventBody::SkillLearned { skill } if skill.0 == "power_strike"),
         );
-        assert_eq!(learned, round == 1, "round {round}");
+        assert!(learned, "round {round}");
         state.encounter = Some(encounter.clone());
         state.character.hp = u32::MAX;
     }

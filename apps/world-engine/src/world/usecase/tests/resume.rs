@@ -123,6 +123,15 @@ async fn low_hp_after_a_victory_pauses_with_choices() {
     assert_eq!(paused.destination.unwrap().0, "north_forest");
     assert!(snap.available_actions.contains(&ActionId::ResumeMove));
     assert!(snap.available_actions.contains(&ActionId::Rest));
+    let texts = f
+        .store
+        .run(|state| state.events.since(EventSeq(0)))
+        .await
+        .unwrap();
+    assert!(
+        texts.last().unwrap().text.is_empty(),
+        "멈춤은 로그 줄을 남기지 않는다"
+    );
     assert!(matches!(
         bodies(&f).await.last(),
         Some(EventBody::MovePaused {

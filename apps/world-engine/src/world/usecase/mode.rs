@@ -34,18 +34,13 @@ pub(super) fn set(
         .with_mode(now, wanted)
         .map_err(|error| Rejection::new(ErrorCode::from(&error), error.to_string()))?;
     let mode = changed.mode_at(now);
-    let (reason, text) = match (wanted, mode) {
-        (MovementMode::Run, MovementMode::Run) => (MoveModeReason::Player, "달리기 시작."),
-        (MovementMode::Run, MovementMode::Walk) => {
-            (MoveModeReason::StaminaDepleted, "숨이 차서 달릴 수 없다.")
-        }
-        (MovementMode::Walk, _) => (MoveModeReason::Player, "걷기로 바꿨다."),
+    let reason = match (wanted, mode) {
+        (MovementMode::Run, MovementMode::Walk) => MoveModeReason::StaminaDepleted,
+        _ => MoveModeReason::Player,
     };
-    let mut change = Change::instant(
-        changed.position(),
-        text.to_owned(),
-        body(&changed, now, reason),
-    );
+    // 이동 수단 변경은 로그 줄을 남기지 않는다 (빈 `text`, SRV-165 후속).
+    let text = String::new();
+    let mut change = Change::instant(changed.position(), text, body(&changed, now, reason));
     change.timing = Some((now, changed.arrives_at()));
     change.job = JobEffect::ChangeMode(changed);
     Ok(change)
@@ -89,7 +84,7 @@ pub(super) fn on_switch(state: &mut WorldState, due: GameTime) {
     nearby::request(state, true);
     state.state_version = StateVersion(state.state_version.0 + 1);
     let body = body(&travel, due, MoveModeReason::StaminaDepleted);
-    let text = "숨이 차서 걷기로 돌아왔다.".to_owned();
+    let text = String::new();
     state.append_event(text, body);
     schedule_switch(state, due);
 }

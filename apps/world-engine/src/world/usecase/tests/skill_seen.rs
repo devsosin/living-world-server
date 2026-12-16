@@ -16,6 +16,9 @@ fn fresh() -> WorldState {
     state.character.skills.clear();
     state.character.skill_progress.clear();
     state.codex = Default::default();
+    // 능력치 조건(화염구 max_mp 34)이 첫 목격에서 바로 채워지지 않게 모험가 Lv1(max_mp 22)로 낮춰 둔다.
+    state.character.level = 1;
+    state.character.exp = 0;
     state
 }
 
@@ -165,16 +168,16 @@ fn defeating_the_user_of_a_skill_teaches_it_in_the_same_battle() {
 }
 
 #[test]
-fn surviving_the_skill_three_times_teaches_it_across_battles() {
+fn surviving_the_skill_twice_teaches_it_across_battles() {
     let mut state = fresh();
     state.character.hp = state.character.stats.max_hp;
-    for round in 0..3 {
+    for round in 0..2 {
         state.encounter = world("wolf").encounter;
         enemy_casts(&mut state, Ability::Fireball);
         let learned = state
             .character
             .mastery_of(&SkillId::new("fireball"))
             .is_some();
-        assert_eq!(learned, round == 2, "라운드 {round}");
+        assert_eq!(learned, round == 1, "라운드 {round}");
     }
 }
