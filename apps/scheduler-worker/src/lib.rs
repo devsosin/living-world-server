@@ -3,7 +3,9 @@
 //! 워커가 여러 개 떠도 같은 구간의 멱등 키가 같아 명령은 한 번만 들어간다.
 
 mod config;
+mod prune;
 mod submit;
 
 pub use config::{Config, ConfigError};
+pub use prune::{RETAIN_DAYS, prune_if_due};
 pub use submit::{run, submit_tick};
