@@ -437,8 +437,16 @@ async fn a_late_ai_line_replaces_only_the_wording_of_the_open_line() {
     );
     assert_eq!(fx.version().await, version);
     let recorded = events(&fx).await;
-    let Some(EventBody::DialogueLine { line, .. }) = recorded.last() else {
-        panic!("마지막은 대사여야 한다");
+    assert!(matches!(
+        recorded.last(),
+        Some(EventBody::StagingUpdated { .. })
+    ));
+    let Some(EventBody::DialogueLine { line, .. }) = recorded
+        .iter()
+        .rev()
+        .find(|body| matches!(body, EventBody::DialogueLine { .. }))
+    else {
+        panic!("대사 이벤트가 있어야 한다");
     };
     assert_eq!(line.source, LineSource::Ai);
     // 다음 노드의 대사는 다시 템플릿으로 시작한다.

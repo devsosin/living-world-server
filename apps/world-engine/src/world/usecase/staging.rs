@@ -1,9 +1,9 @@
 //! AI 연출 서술 반영 (SRV-71, D-108): ai-worker 가 보낸 서술을 **이미 기록된** 이벤트에 입힌다.
-//! 사실(`kind`·`payload`·`text`)과 `state_version` 은 바뀌지 않는다. 서술이 사실을 바꾸거나(새 수치) 이벤트가 없거나
+//! 사실(`kind`·`payload`·`text`)과 `state_version` 은 바뀌지 않는다. 반영하면 새 `seq` 의 `staging_updated` 를 방송한다(D-119). 서술이 사실을 바꾸거나(새 수치) 이벤트가 없거나
 //! 이미 AI 서술이면 거절하고, 템플릿 서술이 그대로 남는다. 반영한 서술은 상태 문서에 저장되어 재시작 뒤에도 같다.
 
 use living_world_ai_client::check_staging;
-use living_world_protocol::{AiLayer, EventStaging, LineSource, StagingProposal};
+use living_world_protocol::{AiLayer, EventBody, EventStaging, LineSource, StagingProposal};
 use thiserror::Error;
 
 use crate::world::errors::WorldError;
@@ -43,11 +43,17 @@ pub(in crate::world) fn apply_in(
     let result = check(state, proposal);
     match result {
         Ok(()) => {
-            state.events.restage(
-                proposal.event_seq,
-                EventStaging {
-                    text: proposal.text.trim().to_owned(),
-                    source: LineSource::Ai,
+            let staging = EventStaging {
+                text: proposal.text.trim().to_owned(),
+                source: LineSource::Ai,
+            };
+            state.events.restage(proposal.event_seq, staging.clone());
+            // 이미 방송된 이벤트라 라이브 구독자에게는 새 `seq` 의 갱신 이벤트로 알린다 (D-119). 상태 버전은 올리지 않는다.
+            state.append_event(
+                "연출 서술이 갱신됐다.".to_owned(),
+                EventBody::StagingUpdated {
+                    event_seq: proposal.event_seq,
+                    staging,
                 },
             );
             tracing::info!(seq = proposal.event_seq.0, "AI 연출 서술을 반영했다");

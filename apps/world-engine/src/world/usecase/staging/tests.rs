@@ -90,3 +90,49 @@ fn invented_facts_unknown_events_and_a_second_staging_are_rejected_and_counted()
         3
     );
 }
+
+#[test]
+fn an_applied_staging_is_broadcast_as_a_new_seq_without_touching_the_version() {
+    let (mut state, seq) = state_with_event();
+    let mut live = state.events.subscribe();
+    let version = state.state_version;
+    apply_in(
+        &mut state,
+        &proposal(seq, "국경에 붉은엄니 부족이 3일째 모였다."),
+    )
+    .unwrap();
+    let update = live.try_recv().expect("라이브 구독자가 받는다");
+    assert!(
+        update.seq > seq,
+        "seq 는 단조 증가한다: 같은 seq 를 다시 보내지 않는다"
+    );
+    assert_eq!(update.state_version, version);
+    let EventBody::StagingUpdated { event_seq, staging } = update.body else {
+        panic!("staging_updated 여야 한다");
+    };
+    assert_eq!(event_seq, seq);
+    assert_eq!(staging.source, LineSource::Ai);
+    // 같은 이벤트에 되풀이하면 거절되고 새 갱신은 나가지 않는다.
+    let again = proposal(seq, "국경에 붉은엄니 부족이 3일째 있다.");
+    assert_eq!(
+        apply_in(&mut state, &again),
+        Err(StagingReject::AlreadyStaged)
+    );
+    assert!(live.try_recv().is_err());
+    // 재접속한 클라이언트는 `since` 로 같은 갱신을 받는다.
+    assert!(
+        state
+            .events
+            .since(seq)
+            .iter()
+            .any(|event| event.seq == update.seq)
+    );
+}
+
+#[test]
+fn rejected_stagings_broadcast_nothing() {
+    let (mut state, seq) = state_with_event();
+    let mut live = state.events.subscribe();
+    assert!(apply_in(&mut state, &proposal(seq, "병사 900명이 모였다.")).is_err());
+    assert!(live.try_recv().is_err());
+}
