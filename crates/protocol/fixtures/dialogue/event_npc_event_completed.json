@@ -1,0 +1,1 @@
+{ "seq": 350, "state_version": 1430, "text": "경비 대장 브란의 일을 마쳤다.", "kind": "npc_event_completed", "payload": { "event_id": "gate_patrol", "npc_id": "gate_captain" } }

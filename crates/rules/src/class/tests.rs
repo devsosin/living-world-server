@@ -1,5 +1,5 @@
 use living_world_domain::character::{
-    Character, ClassDef, ClassKind, Job, MASTERY_THRESHOLDS, WeaponProficiency,
+    Character, ClassDef, ClassKind, ClassRequirement, Job, MASTERY_THRESHOLDS, WeaponProficiency,
 };
 use living_world_domain::ids::{ItemId, SkillId};
 use living_world_domain::item::{Item, WeaponType};
@@ -240,4 +240,45 @@ fn an_offer_has_no_time_limit_and_only_goes_away_when_the_requirement_is_lost_by
         .unwrap()
         .character;
     assert!(open_offers(&classes(), &merchant).is_empty());
+}
+
+#[test]
+fn an_event_requirement_is_met_only_after_that_event_is_completed() {
+    let mut classes = classes();
+    let sentinel = classes
+        .iter_mut()
+        .find(|def| def.id == Job::Sentinel)
+        .unwrap();
+    assert!(matches!(
+        sentinel.requirements[0],
+        ClassRequirement::EventCompleted { .. }
+    ));
+    let base = choose_class(
+        &classes,
+        &knows(trained(hero(), WeaponType::Sword, 3), "power_strike"),
+        Job::Warrior,
+    )
+    .unwrap()
+    .character;
+    assert!(
+        !open_offers(&classes, &base)
+            .iter()
+            .any(|offer| offer.job == Job::Sentinel)
+    );
+    assert_eq!(
+        advance_class(&classes, &base, Job::Sentinel).unwrap_err(),
+        ClassError::RequirementNotMet
+    );
+    let mut done = base;
+    assert!(done.complete_event("gate_patrol"));
+    assert!(!done.complete_event("gate_patrol"));
+    let change = advance_class(&classes, &done, Job::Sentinel).unwrap();
+    assert_eq!(change.to, Job::Sentinel);
+    // 부모(전사) 곡선을 이어받는다.
+    assert_eq!(change.character.stats, done.base_stats(done.level));
+    assert!(
+        open_offers(&classes, &change.character)
+            .iter()
+            .all(|offer| offer.job != Job::Sentinel)
+    );
 }

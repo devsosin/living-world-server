@@ -1,0 +1,4 @@
+{
+  "seq": 351, "state_version": 1430, "text": "특별한 인연이 닿았다. 파수꾼으로 전직이 가능합니다.", "kind": "class_offer_available",
+  "payload": { "offer_id": "offer_event_sentinel", "class_id": "sentinel", "source": "event", "text": "특별한 인연이 닿았다. 파수꾼으로 전직이 가능합니다.", "source_kind": "template" }
+}

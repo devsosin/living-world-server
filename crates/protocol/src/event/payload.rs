@@ -396,6 +396,11 @@ pub enum EventBody {
     ClassOfferWithdrawn {
         offer_id: String,
     },
+    /// NPC 이벤트를 마쳤다 (대화 선택지 `complete_event`). 이벤트 직업 요건이 이 완료를 읽고, 제안은 `class_offer_available` 로 따로 온다.
+    NpcEventCompleted {
+        event_id: String,
+        npc_id: NpcId,
+    },
 }
 
 /// `skill_seen` 이 스킬을 본 경로.

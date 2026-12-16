@@ -202,3 +202,175 @@ async fn changing_class_withdraws_only_the_offers_that_no_longer_apply_and_opens
     .unwrap();
     assert!(offers(&fx).await.is_empty());
 }
+
+// --- 이벤트 직업 (SRV-174) ---
+
+use living_world_protocol::ErrorCode;
+
+use crate::world::errors::WorldError;
+
+fn talk(npc: &str, key: &str) -> living_world_protocol::ActionRequest {
+    request(ActionId::TalkNpc, Some(npc), 0, key)
+}
+
+fn choose(dialogue: &str, choice: &str, key: &str) -> living_world_protocol::ActionRequest {
+    let mut req = request(ActionId::DialogueChoose, Some(dialogue), 0, key);
+    req.choice_id = Some(choice.into());
+    req
+}
+
+async fn act(
+    fx: &Fixture,
+    mut req: living_world_protocol::ActionRequest,
+) -> Result<(), WorldError> {
+    req.expected_state_version = fx.version().await;
+    fx.act(req).await
+}
+
+async fn open_dialogue_id(fx: &Fixture) -> String {
+    events(fx)
+        .await
+        .into_iter()
+        .rev()
+        .find_map(|body| match body {
+            EventBody::DialogueLine { dialogue_id, .. } => Some(dialogue_id),
+            _ => None,
+        })
+        .unwrap()
+}
+
+/// 경비 대장의 순찰 이벤트를 대화로 끝낸다.
+async fn finish_patrol(fx: &Fixture, key: &str) {
+    act(fx, talk("gate_captain", &format!("{key}-t")))
+        .await
+        .unwrap();
+    let id = open_dialogue_id(fx).await;
+    act(fx, choose(&id, "about_patrol", &format!("{key}-a")))
+        .await
+        .unwrap();
+    act(fx, choose(&id, "accept_patrol", &format!("{key}-b")))
+        .await
+        .unwrap();
+}
+
+/// 기본 직업(전사)을 고른 캐릭터.
+async fn warrior(fx: &Fixture) {
+    unlock_warrior(fx).await;
+    let version = fx.version().await.0;
+    fx.act(request(
+        ActionId::ChooseClass,
+        Some("warrior"),
+        version,
+        "w",
+    ))
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn the_event_job_is_offered_only_after_the_npc_event_and_a_basic_class() {
+    let fx = fixture();
+    warrior(&fx).await;
+    // 이벤트 전에는 제안도 후보도 없다.
+    assert!(offers(&fx).await.is_empty());
+    let version = fx.version().await.0;
+    let early = fx
+        .act(request(
+            ActionId::AdvanceClass,
+            Some("sentinel"),
+            version,
+            "early",
+        ))
+        .await;
+    match early {
+        Err(WorldError::Rejected(error)) => {
+            assert_eq!(error.code, ErrorCode::ClassRequirementNotMet)
+        }
+        other => panic!("거절이어야 한다: {other:?}"),
+    }
+    finish_patrol(&fx, "p").await;
+    let log = events(&fx).await;
+    assert!(log.iter().any(|body| matches!(
+        body,
+        EventBody::NpcEventCompleted { event_id, npc_id } if event_id == "gate_patrol" && npc_id.0 == "gate_captain"
+    )));
+    let held = offers(&fx).await;
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].offer_id, "offer_event_sentinel");
+    assert_eq!(held[0].class_id, CharacterJob::Sentinel);
+    assert_eq!(held[0].source, ClassOfferSource::Event);
+    assert_eq!(held[0].from_npc_id.as_ref().unwrap().0, "gate_captain");
+    let notice = log.iter().filter_map(available).next_back().unwrap();
+    assert!(notice.2.contains("전직이 가능합니다"), "{}", notice.2);
+    // 전직한다: 직업이 바뀌고 제안은 철회되며, 곡선은 고른 기본 직업을 이어받는다.
+    let before = snapshot(&fx.store, fx.clock.clone())
+        .await
+        .unwrap()
+        .character;
+    let version = fx.version().await.0;
+    fx.act(request(
+        ActionId::AdvanceClass,
+        Some("sentinel"),
+        version,
+        "adv",
+    ))
+    .await
+    .unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    assert_eq!(snap.character.job, CharacterJob::Sentinel);
+    assert_eq!(snap.character.stats, before.stats);
+    assert!(snap.class_offers.is_empty());
+}
+
+#[tokio::test]
+async fn an_event_can_be_completed_only_once() {
+    let fx = fixture();
+    finish_patrol(&fx, "p").await;
+    let count = |log: &[EventBody]| {
+        log.iter()
+            .filter(|body| matches!(body, EventBody::NpcEventCompleted { .. }))
+            .count()
+    };
+    assert_eq!(count(&events(&fx).await), 1);
+    // 같은 NPC 에게 다시 가도 수락 선택지가 보이지 않아 다시 끝낼 수 없다.
+    act(&fx, talk("gate_captain", "again")).await.unwrap();
+    let id = open_dialogue_id(&fx).await;
+    act(&fx, choose(&id, "about_patrol", "again-a"))
+        .await
+        .unwrap();
+    assert!(matches!(
+        act(&fx, choose(&id, "accept_patrol", "again-b")).await,
+        Err(WorldError::Rejected(error)) if error.code == ErrorCode::InvalidAction
+    ));
+    assert_eq!(count(&events(&fx).await), 1);
+}
+
+#[tokio::test]
+async fn a_completed_event_is_kept_and_the_offer_comes_when_the_class_is_chosen() {
+    // 모험가 때 이벤트를 끝내도 기록은 남고, 기본 직업을 고르면 제안이 열린다.
+    let fx = fixture();
+    finish_patrol(&fx, "p").await;
+    assert!(offers(&fx).await.is_empty());
+    let done = fx
+        .store
+        .run(|state| state.character.has_completed_event("gate_patrol"))
+        .await
+        .unwrap();
+    assert!(done);
+    unlock_warrior(&fx).await;
+    let version = fx.version().await.0;
+    fx.act(request(
+        ActionId::ChooseClass,
+        Some("warrior"),
+        version,
+        "w",
+    ))
+    .await
+    .unwrap();
+    let ids: Vec<_> = offers(&fx)
+        .await
+        .into_iter()
+        .map(|offer| offer.offer_id)
+        .collect();
+    assert_eq!(ids, ["offer_event_sentinel"]);
+}

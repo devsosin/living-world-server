@@ -65,6 +65,7 @@ pub enum EventKind {
     DialogueEnded,
     ClassOfferAvailable,
     ClassOfferWithdrawn,
+    NpcEventCompleted,
 }
 
 impl EventBody {
@@ -128,6 +129,7 @@ impl EventBody {
             EventBody::DialogueEnded { .. } => EventKind::DialogueEnded,
             EventBody::ClassOfferAvailable { .. } => EventKind::ClassOfferAvailable,
             EventBody::ClassOfferWithdrawn { .. } => EventKind::ClassOfferWithdrawn,
+            EventBody::NpcEventCompleted { .. } => EventKind::NpcEventCompleted,
         }
     }
 }

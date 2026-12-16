@@ -83,9 +83,17 @@ pub struct DialogueChoice {
 }
 
 /// 선택지가 묶일 수 있는 허용 행동 (design/21: 선택은 `choose_class`·`advance_class` 로만 일어난다).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ChoiceAction {
-    ChooseClass { class: Job },
-    AdvanceClass { class: Job },
+    ChooseClass {
+        class: Job,
+    },
+    AdvanceClass {
+        class: Job,
+    },
+    /// NPC 이벤트를 완료한다 (한 번만). 완료는 직업 요건 `event_completed` 가 읽는다.
+    CompleteEvent {
+        event: String,
+    },
 }

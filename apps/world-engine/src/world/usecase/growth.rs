@@ -3,7 +3,7 @@
 //! 이벤트가 상태 변경을 확정하므로 이동 변경 경로(`Change`)를 거치지 않는다 (`bag` 과 같다).
 
 use living_world_domain::character::{Character, ClassDef, Job};
-use living_world_domain::ids::ItemId;
+use living_world_domain::ids::{ItemId, NpcId};
 use living_world_domain::npc::ChoiceAction;
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, CharacterJob, ClassOption, EquipSlot,
@@ -128,13 +128,35 @@ pub(super) fn apply_choice(
     state: &mut WorldState,
     now: ClockReading,
     action: ChoiceAction,
+    npc: &NpcId,
 ) -> Result<(), Rejection> {
     recovery::commit(state, now.game_time);
     let (job, rule): (Job, ClassRule) = match action {
         ChoiceAction::ChooseClass { class } => (class, choose_class),
         ChoiceAction::AdvanceClass { class } => (class, advance_class),
+        ChoiceAction::CompleteEvent { event } => return complete_event(state, npc, &event),
     };
     change_class(state, job, rule)
+}
+
+/// NPC 이벤트를 한 번 완료한다 (직업 요건 `event_completed` 가 읽는다). 이미 끝낸 이벤트는 선택지가 보이지 않으므로 거절한다.
+fn complete_event(state: &mut WorldState, npc: &NpcId, event: &str) -> Result<(), Rejection> {
+    if !state.character.complete_event(event) {
+        return Err(Rejection::new(ErrorCode::InvalidAction, "이미 마친 일이다"));
+    }
+    let name = state
+        .catalog
+        .npc(npc)
+        .map_or_else(|| npc.0.clone(), |def| def.name.clone());
+    emit(
+        state,
+        format!("{name}의 일을 마쳤다."),
+        EventBody::NpcEventCompleted {
+            event_id: event.to_owned(),
+            npc_id: npc.clone(),
+        },
+    );
+    Ok(())
 }
 
 /// 능력치 곡선·장비가 바뀌어 최대치가 줄었으면 현재 HP·MP 를 깎는다.
@@ -179,6 +201,7 @@ fn job_label(job: CharacterJob) -> &'static str {
         CharacterJob::Scout => "정찰자",
         CharacterJob::Ranger => "사수",
         CharacterJob::Merchant => "상인",
+        CharacterJob::Sentinel => "파수꾼",
     }
 }
 

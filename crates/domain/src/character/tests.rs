@@ -38,6 +38,7 @@ fn hero(level: u32) -> Character {
         equipment: Equipment::default(),
         starting_weapon_chosen: false,
         class_base: None,
+        completed_events: Vec::new(),
         stamina: None,
     }
 }

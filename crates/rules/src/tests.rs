@@ -95,6 +95,7 @@ pub fn character_at(location: &str) -> Character {
         equipment: Equipment::default(),
         starting_weapon_chosen: false,
         class_base: None,
+        completed_events: Vec::new(),
         stamina: None,
     }
 }

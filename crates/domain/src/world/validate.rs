@@ -96,6 +96,14 @@ impl StaticWorld {
                     }
                     ClassRequirement::WeaponProficiency { .. } => {}
                     ClassRequirement::SkillDiscovered { skill } => self.require_skill(skill)?,
+                    ClassRequirement::EventCompleted { event } => {
+                        if !self.npc_event_exists(event) {
+                            return Err(WorldError::InvalidClass(format!(
+                                "{:?}: 이벤트 {event} 를 끝내는 NPC 선택지가 없다",
+                                def.id
+                            )));
+                        }
+                    }
                 }
             }
         }
@@ -222,6 +230,17 @@ impl StaticWorld {
         Ok(())
     }
 
+    /// 어떤 NPC 선택지가 그 이벤트를 완료시키는가.
+    fn npc_event_exists(&self, event: &str) -> bool {
+        self.npcs
+            .iter()
+            .flat_map(|npc| &npc.dialogue)
+            .flat_map(|node| &node.choices)
+            .any(|choice| {
+                matches!(&choice.action, Some(ChoiceAction::CompleteEvent { event: id }) if id == event)
+            })
+    }
+
     /// NPC: ID 유일, 장소·세력·직업 참조가 있고 대화 트리가 닫혀 있다. 직업 행동은 종류가 맞아야 한다.
     fn validate_npcs(&self) -> Result<(), WorldError> {
         ensure_unique("NPC", self.npcs.iter().map(|npc| &npc.id.0))?;
@@ -236,12 +255,19 @@ impl StaticWorld {
             }
             npc.validate_dialogue().map_err(WorldError::InvalidNpc)?;
             for choice in npc.dialogue.iter().flat_map(|node| &node.choices) {
-                let Some(action) = choice.action else {
+                let Some(action) = &choice.action else {
                     continue;
                 };
                 let (class, kind) = match action {
-                    ChoiceAction::ChooseClass { class } => (class, ClassKind::Basic),
-                    ChoiceAction::AdvanceClass { class } => (class, ClassKind::Advanced),
+                    ChoiceAction::ChooseClass { class } => (*class, ClassKind::Basic),
+                    ChoiceAction::AdvanceClass { class } => (*class, ClassKind::Advanced),
+                    ChoiceAction::CompleteEvent { event } if event.trim().is_empty() => {
+                        return Err(WorldError::InvalidNpc(format!(
+                            "{}: 선택지 {} 의 이벤트 ID 가 비어 있다",
+                            npc.id.0, choice.id
+                        )));
+                    }
+                    ChoiceAction::CompleteEvent { .. } => continue,
                 };
                 if self
                     .classes
