@@ -1,0 +1,17 @@
+[package]
+name = "battle-bench"
+description = "전투 틱 성능 측정 도구 (12v20·200v200·1000v1000: 틱 시간 p50/p99/max, 이벤트·페이로드 크기)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+living-world-domain.workspace = true
+living-world-protocol.workspace = true
+living-world-rules.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
