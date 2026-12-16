@@ -978,8 +978,8 @@ dependencies = [
 
 [[package]]
 name = "llmapi"
-version = "0.1.0"
-source = "git+https://github.com/devsosin/LLMAPI?tag=v0.1.0#378fac2eed3b78909f999fd45670589c01c2c802"
+version = "0.3.0"
+source = "git+https://github.com/devsosin/LLMAPI?tag=v0.3.0#ca8a2a93826955d5f630f647f9973bc0a72c91ff"
 dependencies = [
  "async-trait",
  "reqwest",

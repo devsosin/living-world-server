@@ -22,6 +22,7 @@ fn record(mode: Mode, cost: Option<u64>, outcome: Outcome, at: u64) -> UsageReco
         outcome,
         mode,
         at_unix_secs: at,
+        fallback: None,
     }
 }
 
