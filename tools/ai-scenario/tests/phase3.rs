@@ -13,6 +13,7 @@ use std::{env, fs, process};
 use living_world_ai_client::MockBehavior;
 use llmapi::LlmError;
 use serde_json::{Value, json};
+
 use support::{Ai, Rig, Setup};
 
 /// 오크 분쟁(식량난 → 정찰대 → 경비대 습격 → 국경 긴장 → 국경전)이 끝나고도 남는 게임 일수.

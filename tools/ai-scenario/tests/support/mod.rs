@@ -295,11 +295,6 @@ impl Rig {
     }
 }
 
-/// 가상 시간을 조금 흘려 엔진·퍼시스터 태스크가 일하게 한다.
-pub async fn settle_wait() {
-    sleep(Duration::from_millis(500)).await;
-}
-
 impl Rig {
     /// 엔진이 기록한 제안 판정 (`GET /api/ai/proposals`, 관리자 토큰).
     pub async fn proposals(&self) -> Vec<Value> {
@@ -312,4 +307,9 @@ impl Rig {
         let view: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         view["recent"].as_array().cloned().unwrap_or_default()
     }
+}
+
+/// 가상 시간을 조금 흘려 엔진·퍼시스터 태스크가 일하게 한다.
+pub async fn settle_wait() {
+    sleep(Duration::from_millis(500)).await;
 }
