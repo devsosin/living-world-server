@@ -46,13 +46,14 @@ pub(super) fn view(state: &WorldState, now: GameTime) -> Vec<SpecialAction> {
 }
 
 /// 새 후보를 알리고(`special_action_offered`, 항목마다 한 번) 사라진 후보의 기록을 지운다.
+/// 만료된 기록도 지우므로, 조건이 그대로인 후보는 만료마다 한 번 다시 알린다 (만료 전에는 중복 없음).
 /// 만기 작업을 처리한 직후 불린다: 도착·정지·시간 경과로 후보가 달라진다.
 pub(super) fn refresh(state: &mut WorldState, now: GameTime) {
     let found = candidates(state, now);
     state
         .character
         .special_offers
-        .retain(|offer| found.iter().any(|c| c.action.id == offer.id));
+        .retain(|offer| now < offer.expires_at && found.iter().any(|c| c.action.id == offer.id));
     for candidate in found {
         if state
             .character
