@@ -135,13 +135,23 @@ async fn the_same_waypoint_is_not_counted_twice_and_the_clock_blocks_other_actio
         ErrorCode::NothingToInvestigate
     );
     assert_eq!(scouting_counter(&fx).await, Some(1));
-    // 조사 20분 동안 이동은 거절된다 (새로 조사해 시계를 건다).
+    // 조사 20분 동안에도 쉬기는 거절되고, 이동은 받아들여져 조사를 끝낸다 (새로 조사해 시계를 건다).
     stand_at(&fx, 22.2, 58.0).await;
     investigate(&fx, MINE_2, "i4").await.unwrap();
     let version = fx.version().await.0;
+    assert_eq!(
+        code(fx.act(request(ActionId::Rest, None, version, "r1")).await),
+        ErrorCode::InvalidAction
+    );
     let mut go = request(ActionId::MoveToPoint, None, version, "m1");
     go.target = Some(MapPoint { x: 28.0, y: 63.0 });
-    assert_eq!(code(fx.act(go).await), ErrorCode::InvalidAction);
+    fx.act(go).await.unwrap();
+    let left = fx
+        .store
+        .run(|state| state.investigating_until)
+        .await
+        .unwrap();
+    assert_eq!(left, None, "이동하면 조사가 끝난다");
 }
 
 #[tokio::test]
