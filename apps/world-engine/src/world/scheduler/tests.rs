@@ -407,7 +407,11 @@ mod proposal_commands {
             clock,
         );
         let proposer = store
-            .run(|state| state.politics.factions[0].id.0.clone())
+            .run(|state| {
+                let id = state.politics.factions[0].id.clone();
+                state.politics.ai_chief.push(id.clone());
+                id.0
+            })
             .await
             .unwrap();
         let version = store.run(|state| state.state_version).await.unwrap();
