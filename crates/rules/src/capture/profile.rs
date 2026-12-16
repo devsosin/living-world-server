@@ -4,7 +4,7 @@ use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::MonsterSpecies;
 
 /// 포획 가능 종의 성공률 입력. 포획 불가 종은 프로필 자체가 없다 (`None`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TameProfile {
     /// 포획 뒤 개체가 기억하는 종. 종 정의 없이 만든 테스트 참가자는 `None`.
     pub species: Option<MonsterSpeciesId>,

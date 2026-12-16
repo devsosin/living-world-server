@@ -249,6 +249,7 @@ mod tests {
                 withdrawn_tick: None,
             }],
             place: None,
+            replay_available: false,
         }
     }
 

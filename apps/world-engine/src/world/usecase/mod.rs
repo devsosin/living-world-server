@@ -60,7 +60,7 @@ mod upkeep;
 mod view;
 
 pub(super) use act::{act, malformed};
-pub use battle::{abort_engaging, begin_battle, finish_battle};
+pub use battle::{abort_engaging, begin_battle, character_id, current_battle_place, finish_battle};
 pub use catch_up::{CatchUpReport, catch_up};
 pub(super) use codex::{backfill as backfill_codex, observe as observe_codex};
 pub(super) use codex_view::{index as codex_index, table as codex_table};

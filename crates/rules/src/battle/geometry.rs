@@ -4,7 +4,7 @@ use super::config::BattleConfig;
 use super::constants::RANGE_EPSILON;
 
 /// 전투 맵 위의 점 (단위).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Vec2 {
     pub x: f64,
     pub y: f64,

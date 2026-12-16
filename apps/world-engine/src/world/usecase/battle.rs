@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use living_world_domain::time::GameTime;
 use living_world_protocol::{
-    BattleEndInfo, BattleResult, BattleSide, BattleStartInfo, ErrorCode, EventBody, RestEndReason,
+    BattleEndInfo, BattlePlace, BattleResult, BattleSide, BattleStartInfo, ErrorCode, EventBody,
+    RestEndReason,
 };
 use living_world_rules::movement::cooldown_until;
 
@@ -126,4 +127,14 @@ where
     // 접촉 종료: 주변을 즉시 1회 갱신한다 (멈춘 게임 시각 기준).
     nearby::request(state, true);
     nearby::flush(state, now);
+}
+
+/// 전투가 끝나기 직전의 위치 (다시 보기 기록에 붙인다: `battle_ended.place` 와 같은 값).
+pub async fn current_battle_place(store: &WorldStore) -> Result<Option<BattlePlace>, WorldError> {
+    store.run(|state| place::battle_place(state)).await
+}
+
+/// 월드의 플레이어 캐릭터 ID (기록 소유 확인용).
+pub async fn character_id(store: &WorldStore) -> Result<u64, WorldError> {
+    store.run(|state| state.character.id.0).await
 }

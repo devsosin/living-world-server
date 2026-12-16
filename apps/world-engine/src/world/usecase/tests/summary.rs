@@ -40,6 +40,7 @@ fn battle(state: &mut WorldState, result: BattleResult) {
             tamed: Vec::new(),
             unit_records: Vec::new(),
             place: None,
+            replay_available: false,
         }),
     );
 }

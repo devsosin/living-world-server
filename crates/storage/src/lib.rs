@@ -12,7 +12,10 @@ mod postgres;
 pub use catalog::{ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow};
 pub use commands::{ClaimedCommand, CommandState, MAX_ATTEMPTS, NewCommand, Submitted};
 pub use error::StorageError;
-pub use memory::MemoryStorage;
-pub use model::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
-pub use port::{CatalogStore, CommandQueue, WorldStorage};
+pub use memory::{MemoryBattleRecords, MemoryStorage};
+pub use model::{
+    BattleRecord, BattleRecordMeta, DocRecord, JobRecord, PersistedWorld, RetentionLimits,
+    RoamerRecord,
+};
+pub use port::{BattleRecordStore, CatalogStore, CommandQueue, WorldStorage};
 pub use postgres::PgStorage;

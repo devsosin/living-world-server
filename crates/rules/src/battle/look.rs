@@ -5,7 +5,7 @@ use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::item::WeaponType;
 
 /// 유닛 하나의 외형. 모두 선택이며 모르는 값은 비워 둔다.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct UnitLook {
     /// 몬스터(적·포획 개체)의 종.
     pub species: Option<MonsterSpeciesId>,

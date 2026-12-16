@@ -14,7 +14,7 @@ use super::constants::{
 };
 
 /// 재사용 대기가 있는 전투 능력. 일반 공격은 간격(`attack_interval_ticks`)으로 따로 센다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Ability {
     Fireball,
     Guard,

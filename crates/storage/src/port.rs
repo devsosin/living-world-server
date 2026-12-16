@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
-use crate::model::PersistedWorld;
+use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 
 /// 월드 저장소. 쓰기는 `commit` 하나뿐이고 이벤트와 저장본이 한 트랜잭션이다.
 #[async_trait]
@@ -136,4 +136,68 @@ pub trait CommandQueue: Send + Sync + Debug {
     /// # Errors
     /// DB 오류.
     async fn purge_finished(&self, finished_before_ms: u64) -> Result<u64, StorageError>;
+}
+
+/// 전투 기록 저장소 (SRV-151): 쓰기는 전투가 끝날 때 한 번, 읽기는 목록·재생.
+#[async_trait]
+pub trait BattleRecordStore: Send + Sync + Debug {
+    /// 기록을 쓰고 같은 캐릭터의 한도를 넘은 가장 오래된 기록을 지운다 (일반·보호 따로). 같은 `battle_id` 는 덮어쓴다.
+    /// 지운 기록 수를 돌려준다.
+    ///
+    /// # Errors
+    /// DB 오류. 실패하면 아무것도 쓰이지 않는다.
+    async fn save_battle_record(
+        &self,
+        world_id: &str,
+        record: &BattleRecord,
+        limits: RetentionLimits,
+    ) -> Result<u32, StorageError>;
+
+    /// 캐릭터의 기록 메타데이터를 최신순(전투 ID 큰 순)으로. `before` 가 있으면 그보다 작은 ID 만.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn list_battle_records(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        before: Option<u64>,
+        limit: u32,
+    ) -> Result<Vec<BattleRecordMeta>, StorageError>;
+
+    /// 기록 하나의 메타데이터와 압축 본문 (seed_log 는 읽지 않는다). 없으면 `None`.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn battle_record(
+        &self,
+        world_id: &str,
+        battle_id: u64,
+    ) -> Result<Option<(BattleRecordMeta, Vec<u8>)>, StorageError>;
+
+    /// 서버 전용 seed_log (버그 재현·검증용). API 로 내보내지 않는다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn battle_seed_log(
+        &self,
+        world_id: &str,
+        battle_id: u64,
+    ) -> Result<Option<Vec<u8>>, StorageError>;
+
+    /// `ended_at_ms` 가 `cutoff_ms` 보다 이른 기록을 모두 지운다 (90일 보관, 일일 정리). 지운 수.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn prune_battle_records(&self, cutoff_ms: i64) -> Result<u64, StorageError>;
+
+    /// 캐릭터가 지워졌을 때 그 기록을 모두 지운다. 지운 수.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn delete_character_battle_records(
+        &self,
+        world_id: &str,
+        character_id: u64,
+    ) -> Result<u64, StorageError>;
 }

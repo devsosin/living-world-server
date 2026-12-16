@@ -8,7 +8,7 @@ use super::constants::{CAPTURE_PERCENT, EFFECT_PERCENT, VALUE_PLACEHOLDER, XP_PE
 use super::roll::rarity_index;
 
 /// 개체 특성이 전투에 주는 효과의 합 (SRV-115). 모두 등급 배율을 곱한 정수이고 특성이 없으면 0 이다.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TraitEffects {
     /// 치명타 확률 가산 (%p).
     pub crit_points: u32,
