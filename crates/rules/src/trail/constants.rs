@@ -42,3 +42,8 @@ pub const GAUGE_TICK_MAX: u32 = 3;
 pub const TRACE_DEPTH_FACTOR: [f64; 4] = [1.0, 1.0, 0.8, 0.8];
 /// 체인 색인의 칸 한 변 (km).
 pub const TRAIL_CELL_KM: f64 = 5.0;
+
+/// 체인이 요구하는 추적 숙련: 연결된 던전 권장 레벨 구간 `(구간 상한 레벨, 숙련)` (D-100, 수치는 가설).
+/// 상한을 넘으면 `REQUIRED_TRACKING_TOP`.
+pub const REQUIRED_TRACKING_BANDS: [(u32, u32); 3] = [(3, 0), (6, 1), (8, 2)];
+pub const REQUIRED_TRACKING_TOP: u32 = 3;

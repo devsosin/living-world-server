@@ -7,12 +7,13 @@ use std::collections::HashMap;
 use living_world_domain::character::{Exploration, TrailProgress};
 use living_world_domain::ids::TrailId;
 use living_world_domain::map::{Bearing, MapPoint};
-use living_world_domain::world::Trail;
+use living_world_domain::world::{Dungeon, Trail};
 
 use crate::encounter::DepthTier;
 use crate::trail::constants::{
     GAUGE_BEARING, GAUGE_EXPOSE, GAUGE_PER_TICK, GAUGE_SCOUT_BONUS, GAUGE_SCOUT_MASTERY,
-    GAUGE_TICK_MAX, GAUGE_VAGUE, TRACE_DEPTH_FACTOR, TRAIL_CELL_KM,
+    GAUGE_TICK_MAX, GAUGE_VAGUE, REQUIRED_TRACKING_BANDS, REQUIRED_TRACKING_TOP,
+    TRACE_DEPTH_FACTOR, TRAIL_CELL_KM,
 };
 use crate::trail::investigate::scouting_radius_factor;
 
@@ -62,6 +63,8 @@ pub struct TickInput {
     pub depth: DepthTier,
     /// 정찰 숙련 (발견 전이면 `None`).
     pub scouting: Option<u32>,
+    /// 추적 숙련 (발견 전이면 `None`, 0 과 같다). 체인의 필요 숙련에 모자라면 그 체인은 무시한다 (D-100).
+    pub tracking: Option<u32>,
     pub position: MapPoint,
     /// 지형·시간대로 정한 유효 지각 반경 `R` (정찰 보정 전, km).
     pub base_radius_km: f64,
@@ -71,17 +74,30 @@ pub struct TickInput {
 #[derive(Debug, Clone, Default)]
 pub struct TrailIndex {
     cells: HashMap<(i64, i64), Vec<usize>>,
+    /// 체인 번호별 필요 추적 숙련 (색인을 만들 때 한 번 계산해 틱마다 값만 읽는다).
+    required: Vec<u32>,
 }
 
 impl TrailIndex {
-    pub fn new(trails: &[Trail]) -> TrailIndex {
+    pub fn new(trails: &[Trail], dungeons: &[Dungeon]) -> TrailIndex {
         let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
         for (index, trail) in trails.iter().enumerate() {
             if let Some(first) = trail.waypoints.first() {
                 cells.entry(cell_of(*first)).or_default().push(index);
             }
         }
-        TrailIndex { cells }
+        TrailIndex {
+            cells,
+            required: trails
+                .iter()
+                .map(|trail| required_tracking(trail, dungeons))
+                .collect(),
+        }
+    }
+
+    /// 체인 번호의 필요 추적 숙련 (없는 번호는 0).
+    pub fn required(&self, number: usize) -> u32 {
+        self.required.get(number).copied().unwrap_or(0)
     }
 
     /// `point` 에서 `radius_km` 안일 수 있는 체인 번호 (칸 단위로 거른 후보, 번호 순).
@@ -99,6 +115,24 @@ impl TrailIndex {
         found.sort_unstable();
         found
     }
+}
+
+/// 체인의 필요 추적 숙련: 명시 값이 우선이고, 없으면 연결된 던전 권장 레벨 구간 (던전이 없으면 0).
+fn required_tracking(trail: &Trail, dungeons: &[Dungeon]) -> u32 {
+    if let Some(explicit) = trail.min_tracking {
+        return explicit;
+    }
+    let Some(level) = dungeons
+        .iter()
+        .find(|dungeon| dungeon.entrance == trail.hidden_location)
+        .map(|dungeon| dungeon.recommended_level)
+    else {
+        return 0;
+    };
+    REQUIRED_TRACKING_BANDS
+        .iter()
+        .find(|(max_level, _)| level <= *max_level)
+        .map_or(REQUIRED_TRACKING_TOP, |(_, mastery)| *mastery)
 }
 
 fn cell_of(point: MapPoint) -> (i64, i64) {
@@ -138,6 +172,7 @@ pub fn explore_tick(
     }
     let radius = trace_radius_km(input.base_radius_km, input.depth, input.scouting);
     let step = gauge_increment(input.depth, input.scouting);
+    let tracked = input.tracking.unwrap_or(0);
     let mut events = Vec::new();
     for number in index.near(input.position, radius) {
         let Some(trail) = trails.get(number) else {
@@ -146,7 +181,10 @@ pub fn explore_tick(
         let Some(first) = trail.waypoints.first().copied() else {
             continue;
         };
-        if first.distance(input.position) > radius || started(progress, &trail.id) {
+        if index.required(number) > tracked
+            || first.distance(input.position) > radius
+            || started(progress, &trail.id)
+        {
             continue;
         }
         let entry = exploration.entry_mut(&trail.id);
@@ -180,14 +218,16 @@ pub fn explore_tick(
     events
 }
 
-/// 지금 유효한 힌트 하나: 게이지 2 이상인 미노출 체인 중 가장 가까운 것 (첫 지점이 흔적 지각 반경 안일 때만).
+/// 지금 유효한 힌트 하나: 게이지 2 이상인 미노출 체인 중 가장 가까운 것 (첫 지점이 흔적 지각 반경 안일 때만, 추적 숙련이 모자란 체인은 제외, D-100).
 /// `(단계 1·2, 단계 2 의 방위)`. 건드린 체인만 훑으므로 체인 전체를 보지 않는다.
 pub fn current_hint(
     exploration: &Exploration,
     trails: &[Trail],
+    index: &TrailIndex,
     progress: &[TrailProgress],
     position: MapPoint,
     radius_km: f64,
+    tracking: Option<u32>,
 ) -> Option<(u8, Option<Bearing>)> {
     exploration
         .chains
@@ -195,12 +235,11 @@ pub fn current_hint(
         .filter(|chain| !chain.exposed && chain.gauge >= GAUGE_VAGUE)
         .filter(|chain| !started(progress, &chain.trail))
         .filter_map(|chain| {
-            let first = trails
-                .iter()
-                .find(|trail| trail.id == chain.trail)?
-                .waypoints
-                .first()
-                .copied()?;
+            let number = trails.iter().position(|trail| trail.id == chain.trail)?;
+            if index.required(number) > tracking.unwrap_or(0) {
+                return None;
+            }
+            let first = trails[number].waypoints.first().copied()?;
             let distance = first.distance(position);
             (distance <= radius_km).then_some((distance, chain.gauge, first))
         })

@@ -17,6 +17,7 @@ fn trail() -> Trail {
         id: TrailId::new("t"),
         waypoints: vec![point(10.0, 10.0), point(14.0, 6.0), point(18.0, 2.0)],
         hidden_location: LocationId::new("h"),
+        min_tracking: None,
     }
 }
 
