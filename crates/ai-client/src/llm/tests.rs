@@ -1,6 +1,6 @@
 //! 클라이언트 만들기: 실호출 없는 모드(mock·replay)만 만들고, 키·설정이 없으면 만들지 않는다.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 
 use living_world_domain::world::static_world;
@@ -111,4 +111,85 @@ async fn a_recording_made_with_the_mock_replays_the_same_answer() {
     let replayed = client.complete(chief_request(&brief())).await.unwrap();
     assert_eq!(replayed.text, recorded.text);
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn price_file_prices_live_calls_but_a_bad_file_fails_the_build() {
+    let dir = env::temp_dir().join(format!("lw-ai-price-{}", process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let bad = AiConfig {
+        mode: AiMode::Mock,
+        price_table: Some(dir.join("missing.toml")),
+        ..AiConfig::default()
+    };
+    assert!(matches!(
+        build_client(&bad, |_| None, &AiTelemetry::default()),
+        Err(BuildError::Llm(_))
+    ));
+    let file = dir.join("prices.toml");
+    fs::write(
+        &file,
+        "[models.m]\ninput_micro_usd_per_mtok = 1\noutput_micro_usd_per_mtok = 2\n",
+    )
+    .unwrap();
+    let good = AiConfig {
+        mode: AiMode::Mock,
+        price_table: Some(file),
+        ..AiConfig::default()
+    };
+    let telemetry = AiTelemetry::from_config(&good);
+    let client = build_client(&good, |_| None, &telemetry).unwrap().unwrap();
+    client.complete(chief_request(&brief())).await.unwrap();
+    // 모의 호출은 비용 0 이고 모의 호출로 센다.
+    let today = telemetry.status().by_layer[&AiLayer::Chief].today;
+    assert_eq!(
+        (today.calls, today.simulated_calls, today.cost_micro_usd),
+        (1, 1, 0)
+    );
+    assert!(today.tokens_in > 0);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn replay_with_a_missing_directory_fails_at_build() {
+    let cfg = AiConfig {
+        mode: AiMode::Replay,
+        replay_dir: Some(PathBuf::from("/nonexistent/lw-ai-snapshots")),
+        ..AiConfig::default()
+    };
+    let result = build_client(&cfg, |_| None, &AiTelemetry::from_config(&cfg));
+    assert!(matches!(result, Err(BuildError::ReplayDirMissing(_))));
+}
+
+#[tokio::test]
+async fn snapshots_hold_no_key_values() {
+    const FAKE_KEY: &str = "sk-test-not-a-real-key-123456";
+    let dir = env::temp_dir().join(format!("lw-ai-nokey-{}", process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let recorder = RecordReplayClient::new(
+        MockLlm::new(MockBehavior::Valid),
+        dir.clone(),
+        ReplayMode::Record,
+    );
+    recorder.complete(chief_request(&brief())).await.unwrap();
+    let files = walk(&dir);
+    assert!(!files.is_empty());
+    for file in files {
+        let body = fs::read_to_string(&file).unwrap().to_lowercase();
+        assert!(!body.contains(FAKE_KEY) && !body.contains("authorization"));
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
 }

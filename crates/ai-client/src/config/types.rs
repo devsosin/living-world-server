@@ -15,6 +15,9 @@ pub const REPLAY_DIR_KEY: &str = "LLM_REPLAY_DIR";
 /// 계층별 공급자·모델 라우팅 파일(TOML) 경로 환경변수 키. `live`·`record` 에 필요하다. 키 값은 파일에 두지 않는다.
 pub const LLM_CONFIG_KEY: &str = "AI_LLM_CONFIG";
 
+/// 모델별 단가 파일(TOML/JSON) 경로 환경변수 키 (선택, D-118). 없으면 비용 없이 토큰만 센다.
+pub const PRICE_TABLE_KEY: &str = "AI_PRICE_TABLE";
+
 /// 월드별 24시간 토큰 예산 환경변수 키 (선택). 정수.
 pub const AI_TOKEN_BUDGET_KEY: &str = "AI_TOKEN_BUDGET";
 
@@ -79,6 +82,8 @@ pub struct AiConfig {
     pub replay_dir: Option<PathBuf>,
     /// 라우팅 파일 (`live`·`record`).
     pub llm_config: Option<PathBuf>,
+    /// 단가 파일 (선택).
+    pub price_table: Option<PathBuf>,
     pub budget: BudgetConfig,
     pub breaker: BreakerConfig,
 }
@@ -107,6 +112,7 @@ impl AiConfig {
             .any(|name| present(name).is_some());
         config.replay_dir = present(REPLAY_DIR_KEY).map(PathBuf::from);
         config.llm_config = present(LLM_CONFIG_KEY).map(PathBuf::from);
+        config.price_table = present(PRICE_TABLE_KEY).map(PathBuf::from);
         if satisfied(requested, has_key, &config) {
             config.mode = requested;
         } else {
@@ -141,6 +147,7 @@ impl Default for AiConfig {
             downgraded_from: None,
             replay_dir: None,
             llm_config: None,
+            price_table: None,
             budget: BudgetConfig {
                 total: DEFAULT_TOKEN_BUDGET,
             },

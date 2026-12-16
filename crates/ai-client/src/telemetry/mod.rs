@@ -4,9 +4,12 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use living_world_protocol::{AiBudget, AiLayer, AiMode, AiStatus, AiView, Breaker, LayerStats};
+use living_world_protocol::{
+    AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiView, Breaker, LayerStats,
+};
 
 use crate::config::AiConfig;
+use crate::usage::{Ledger, day_of, fallback_row, month_of, now_unix_secs};
 
 /// p95 계산에 쓰는 최근 지연 표본 수 (계층별).
 const LATENCY_WINDOW: usize = 200;
@@ -60,7 +63,26 @@ impl AiTelemetry {
 
     /// 규칙·템플릿으로 대신한 횟수를 센다 (호출 실패·차단·예산 소진·검증 거부 모두).
     pub fn record_fallback(&self, layer: AiLayer) {
-        self.lock().layers.entry(layer).or_default().stats.fallbacks += 1;
+        let mut inner = self.lock();
+        inner.layers.entry(layer).or_default().stats.fallbacks += 1;
+        inner
+            .ledger
+            .add(fallback_row(layer, self.mode, now_unix_secs()));
+    }
+
+    /// 호출 하나의 사용량(실패·재생·모의 포함)을 일 합계에 쌓는다 (D-118).
+    pub fn record_usage(&self, row: AiUsageRow) {
+        self.lock().ledger.add(row);
+    }
+
+    /// 아직 저장소로 내보내지 않은 일 합계를 꺼낸다 (내보내는 태스크가 주기적으로 부른다).
+    pub fn drain_usage(&self) -> Vec<AiUsageRow> {
+        self.lock().ledger.drain()
+    }
+
+    /// 내보내기에 실패한 행을 되돌려 다음에 다시 내보내게 한다.
+    pub fn restore_usage(&self, rows: Vec<AiUsageRow>) {
+        self.lock().ledger.restore(rows);
     }
 
     /// 차단기 상태를 바꾼다 (차단기 로직은 호출 경로가 가진다).
@@ -87,6 +109,7 @@ impl AiTelemetry {
 
     /// `GET /api/ai/status` 본문. 세 계층을 모두 싣는다.
     pub fn status(&self) -> AiStatus {
+        let today = day_of(now_unix_secs());
         let inner = self.lock();
         let by_layer = AiLayer::ALL
             .into_iter()
@@ -98,6 +121,11 @@ impl AiTelemetry {
                         p95_ms: p95(&data.latencies),
                         ..data.stats
                     });
+                let stats = LayerStats {
+                    today: inner.ledger.day_total(&today, layer),
+                    month: inner.ledger.month_total(month_of(&today), layer),
+                    ..stats
+                };
                 (layer, stats)
             })
             .collect();
@@ -151,6 +179,7 @@ fn p95(latencies: &VecDeque<u64>) -> u64 {
 #[derive(Debug, Default)]
 struct Inner {
     breaker_open: bool,
+    ledger: Ledger,
     layers: BTreeMap<AiLayer, LayerData>,
 }
 

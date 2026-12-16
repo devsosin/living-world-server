@@ -10,7 +10,7 @@ use living_world_ai_client::AiTelemetry;
 use living_world_domain::ids::FactionId;
 use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
-use living_world_storage::{BattleRecordStore, MemoryBattleRecords};
+use living_world_storage::{AiUsageStore, BattleRecordStore, MemoryAiUsage, MemoryBattleRecords};
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
@@ -37,6 +37,7 @@ pub struct AppState {
     persister: Option<Persister>,
     ai: AiTelemetry,
     records: Arc<dyn BattleRecordStore>,
+    ai_usage: Arc<dyn AiUsageStore>,
 }
 
 impl AppState {
@@ -50,6 +51,7 @@ impl AppState {
             persister: None,
             ai: AiTelemetry::default(),
             records: Arc::new(MemoryBattleRecords::new()),
+            ai_usage: Arc::new(MemoryAiUsage::new()),
         }
     }
 
@@ -57,6 +59,16 @@ impl AppState {
     pub fn with_records(mut self, records: Arc<dyn BattleRecordStore>) -> AppState {
         self.records = records;
         self
+    }
+
+    /// AI 사용량 저장소를 바꾼다 (영속 모드는 PostgreSQL): `GET /api/ai/status`·`/api/ai/usage` 가 읽는다.
+    pub fn with_ai_usage(mut self, ai_usage: Arc<dyn AiUsageStore>) -> AppState {
+        self.ai_usage = ai_usage;
+        self
+    }
+
+    pub(crate) fn ai_usage(&self) -> &Arc<dyn AiUsageStore> {
+        &self.ai_usage
     }
 
     /// 내장 정적 월드 한 개(`dev`)로 시작하는 상태 (tokio 런타임 안에서 부른다).

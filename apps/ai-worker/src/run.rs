@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use living_world_ai_client::{AiGateway, AiTelemetry, BuildError, build_client};
 use living_world_protocol::{AiMode, EventSeq};
-use living_world_storage::{PgStorage, StorageError, WorldStorage};
+use living_world_storage::{AiUsageStore, PgStorage, StorageError, WorldStorage};
 use thiserror::Error;
 use tokio::signal;
 use tokio::time::sleep;
@@ -16,6 +16,7 @@ use tokio::time::sleep;
 use crate::chief::{ChiefMemory, propose_chiefs};
 use crate::config::Config;
 use crate::staging::stage_new_events;
+use crate::usage::{flush, spawn_flusher};
 
 /// 새 사건 이벤트를 확인하는 간격 (실시간).
 const STAGING_POLL: Duration = Duration::from_secs(5);
@@ -40,8 +41,8 @@ pub async fn run(config: Config) -> Result<(), RunError> {
     }
     let telemetry = AiTelemetry::from_config(&config.ai);
     let client = build_client(&config.ai, |key| env::var(key).ok(), &telemetry)?;
-    let gateway = AiGateway::new(client, config.ai.clone(), telemetry);
-    let storage = match &config.database_url {
+    let gateway = AiGateway::new(client, config.ai.clone(), telemetry.clone());
+    let queue = match &config.database_url {
         Some(url) => {
             let storage = Arc::new(PgStorage::connect(url).await?);
             storage.migrate().await?;
@@ -49,8 +50,16 @@ pub async fn run(config: Config) -> Result<(), RunError> {
         }
         None => None,
     };
+    // 사용량 합계는 DB 가 있을 때만 내보낸다 (D-118): 호출 경로는 저장소를 기다리지 않는다.
+    let flusher = queue.as_ref().map(|storage| {
+        let store: Arc<dyn AiUsageStore> = Arc::clone(storage) as Arc<dyn AiUsageStore>;
+        (
+            Arc::clone(&store),
+            spawn_flusher(telemetry.clone(), store, config.world_id.clone()),
+        )
+    });
     tracing::info!(mode = ?config.ai.mode, world = %config.world_id, ?gateway, "ai-worker 대기 중");
-    match storage {
+    match queue {
         Some(storage) if config.ai.mode != AiMode::Off => {
             tokio::select! {
                 _ = signal::ctrl_c() => {}
@@ -60,6 +69,10 @@ pub async fn run(config: Config) -> Result<(), RunError> {
         _ => {
             let _ = signal::ctrl_c().await;
         }
+    }
+    if let Some((store, task)) = flusher {
+        task.abort();
+        flush(&telemetry, store.as_ref(), &config.world_id).await;
     }
     Ok(())
 }

@@ -3,14 +3,16 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use living_world_ai_client::{AiConfig, AiTelemetry, CallRecord};
+use living_world_ai_client::{AiConfig, AiTelemetry, CallRecord, day_of, month_of, now_unix_secs};
 use living_world_domain::time::GameTime;
-use living_world_protocol::{AiLayer, AiMode, AiStatus, Breaker};
+use living_world_protocol::{AiLayer, AiMode, AiStatus, AiUsageRow, Breaker, UsageTotals};
+use living_world_storage::{AiUsageStore, MemoryAiUsage};
 use serde_json::Value;
 use tower::ServiceExt;
 
 use crate::app::{AppState, router};
 use crate::clock::FrozenClock;
+use crate::world::DEV_WORLD_ID;
 
 async fn app(mode: AiMode) -> AppState {
     let clock = Arc::new(FrozenClock::new(GameTime(0)));
@@ -30,7 +32,10 @@ async fn get(app: AppState, path: &str) -> (StatusCode, Value) {
         .unwrap();
     let status = response.status();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap())
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 #[tokio::test]
@@ -103,4 +108,58 @@ async fn proposals_lists_recorded_decisions_read_only() {
     let (status, body) = get(state, "/api/ai/proposals").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["recent"][0]["accepted"], true);
+}
+
+fn row(day: &str, layer: AiLayer, cost: u64) -> AiUsageRow {
+    AiUsageRow {
+        day: day.into(),
+        layer,
+        provider: "openai".into(),
+        model: "m".into(),
+        mode: "live".into(),
+        totals: UsageTotals {
+            calls: 1,
+            cost_micro_usd: cost,
+            ..UsageTotals::default()
+        },
+    }
+}
+
+#[tokio::test]
+async fn stored_usage_feeds_status_and_the_monthly_summary() {
+    let store = Arc::new(MemoryAiUsage::new());
+    let today = day_of(now_unix_secs());
+    let month = month_of(&today).to_owned();
+    let first = format!("{month}-01");
+    store
+        .add_ai_usage(
+            DEV_WORLD_ID,
+            &[
+                row(&today, AiLayer::Chief, 700),
+                row(&first, AiLayer::Chief, 300),
+                row("2020-01-05", AiLayer::Chief, 999),
+            ],
+        )
+        .await
+        .unwrap();
+    let state = app(AiMode::Live).await.with_ai_usage(store);
+    let (_, body) = get(state.clone(), "/api/ai/status").await;
+    let chief = &body["by_layer"]["chief"];
+    // 오늘이 1일이면 두 행이 같은 날이다.
+    let same_day = today == first;
+    assert_eq!(
+        chief["today"]["cost_micro_usd"],
+        if same_day { 1000 } else { 700 }
+    );
+    assert_eq!(chief["month"]["cost_micro_usd"], 1000);
+    assert_eq!(body["by_layer"]["world"]["month"]["calls"], 0);
+    let (status, summary) = get(state.clone(), "/api/ai/usage").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(summary["month"], month.as_str());
+    assert_eq!(summary["by_layer"]["chief"]["cost_micro_usd"], 1000);
+    assert_eq!(summary["rows"].as_array().unwrap().len(), 1);
+    let (_, old) = get(state.clone(), "/api/ai/usage?month=2020-01").await;
+    assert_eq!(old["by_layer"]["chief"]["cost_micro_usd"], 999);
+    let (bad, _) = get(state, "/api/ai/usage?month=2020-13").await;
+    assert_eq!(bad, StatusCode::BAD_REQUEST);
 }
