@@ -603,3 +603,70 @@ mod staging_commands {
         assert_eq!(source(&store, seq).await, LineSource::Ai);
     }
 }
+
+mod quest_offer_commands {
+    //! `Command::QuestOffer` 가 명령 큐를 거쳐 NPC 의뢰 힌트가 되는 길 (SRV-178).
+
+    use living_world_domain::ids::NpcId;
+    use living_world_protocol::{Command, QuestOfferProposal};
+    use living_world_storage::{CommandQueue, CommandState, MemoryStorage, NewCommand, Submitted};
+
+    use super::*;
+
+    fn offer(template: &str, text: &str) -> NewCommand {
+        let command = Command::QuestOffer(QuestOfferProposal {
+            npc_id: NpcId::new("gate_innkeeper"),
+            template_id: template.into(),
+            text: text.into(),
+        });
+        let value = serde_json::to_value(&command).unwrap();
+        NewCommand {
+            world_id: "dev".into(),
+            kind: command.kind().into(),
+            payload: value["payload"].clone(),
+            idempotency_key: format!("quest_offer:{template}:{text}"),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_valid_hint_is_done_and_an_unknown_template_or_invented_number_is_failed() {
+        let queue = Arc::new(MemoryStorage::new());
+        let clock = Arc::new(ScaledClock::new(
+            Arc::new(ManualTime::new()),
+            GameTime(63_189_600),
+            6.0,
+        ));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        start(
+            Scheduler::External(CommandSource {
+                queue: queue.clone(),
+                world_id: "dev".into(),
+                consumer: "engine-1".into(),
+            }),
+            store.clone(),
+            clock,
+        );
+        let mut outcomes = Vec::new();
+        for command in [
+            offer("free_gold", "공짜 골드"),
+            offer("errand_post", "교역소까지 다녀오면 900골드를 주지."),
+            offer("errand_post", "교역소까지 다녀오면 20골드를 드릴게요."),
+        ] {
+            let Submitted::Queued(id) = queue.submit(command, 0).await.unwrap() else {
+                panic!("새 명령이어야 한다");
+            };
+            sleep(Duration::from_secs(1)).await;
+            outcomes.push(queue.state(id).await.unwrap());
+        }
+        assert_eq!(
+            outcomes,
+            [
+                Some(CommandState::Failed),
+                Some(CommandState::Failed),
+                Some(CommandState::Done)
+            ]
+        );
+        let hinted = store.run(|state| state.dialogue.hints.len()).await.unwrap();
+        assert_eq!(hinted, 1);
+    }
+}

@@ -18,6 +18,7 @@ use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
 use crate::formation::FormationView;
 use crate::item::PendingLoot;
 use crate::pause::PausedMove;
+use crate::quest::QuestView;
 use crate::rest::RestView;
 use crate::squad::ArmyView;
 use crate::trade::{ShopView, TavernView};
@@ -99,6 +100,9 @@ pub struct Snapshot {
     /// 열려 있는 NPC 대화 (마지막 줄과 선택지). 없으면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dialogue: Option<OpenDialogue>,
+    /// 진행 중인 의뢰 (SRV-178). 없으면 생략.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quests: Vec<QuestView>,
     /// AI 상태 (PHASE 3). 없으면 생략 = "AI 없음"(옛 서버).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<AiView>,

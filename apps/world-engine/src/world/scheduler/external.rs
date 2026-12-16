@@ -81,6 +81,14 @@ async fn handle(
                 reason: format!("staging_rejected:{reject}"),
             },
         },
+        Ok(Command::QuestOffer(proposal)) => {
+            match usecase::apply_quest_offer(store, proposal).await? {
+                Ok(()) => CommandOutcome::Done,
+                Err(reject) => CommandOutcome::Failed {
+                    reason: format!("quest_offer_rejected:{reject}"),
+                },
+            }
+        }
         Ok(_) | Err(_) => CommandOutcome::Failed {
             reason: format!("unsupported_command:{}", claimed.kind),
         },

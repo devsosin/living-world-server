@@ -30,6 +30,7 @@ mod npc;
 mod offers;
 mod outcome;
 mod pace;
+mod quest;
 mod rest;
 mod rest_army;
 mod resume;

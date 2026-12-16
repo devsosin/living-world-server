@@ -1,0 +1,1 @@
+{ "seq": 362, "state_version": 1442, "text": "성문 밖 사냥을(를) 마쳤다. 30골드를 받았다.", "kind": "quest_completed", "payload": { "quest_id": "patrol_beasts", "title": "성문 밖 사냥", "reward_gold": 30 } }

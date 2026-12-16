@@ -2,6 +2,7 @@ mod scenario;
 mod war;
 
 use living_world_domain::EntityId;
+use living_world_domain::ids::NpcId;
 use living_world_domain::ids::TrailId;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{CatchUpReason, EventBody, EventSeq, StateVersion};
@@ -1139,5 +1140,30 @@ fn an_ai_staging_survives_a_restart_and_a_template_one_is_refilled() {
             .since(EventSeq(0))
             .iter()
             .all(|event| event.staging.as_ref().unwrap().source == LineSource::Template)
+    );
+}
+
+#[test]
+fn the_quest_log_survives_a_restart_and_an_old_save_has_none() {
+    let mut state = base();
+    state
+        .character
+        .quests
+        .accept("patrol_beasts", &NpcId::new("gate_captain"), 3);
+    state
+        .character
+        .quests
+        .cool_down(&NpcId::new("gate_innkeeper"), GameTime(99));
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.character.quests, state.character.quests);
+    let fresh = capture(&base(), NOW).unwrap();
+    assert!(fresh.state["character"].get("quests").is_none());
+    assert!(
+        restore(base(), &fresh, Vec::new())
+            .unwrap()
+            .character
+            .quests
+            .is_empty()
     );
 }

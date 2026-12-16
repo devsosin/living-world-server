@@ -1,5 +1,6 @@
 //! 월드 한 개의 메모리 상태. 월드 액터(`WorldStore`)만 가진다.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use living_world_ai_client::AiTelemetry;
@@ -10,7 +11,9 @@ use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
-use living_world_protocol::{BattleId, ClassOffer, Encounter, EventBody, EventSeq, StateVersion};
+use living_world_protocol::{
+    BattleId, ClassOffer, Encounter, EventBody, EventSeq, LineSource, StateVersion,
+};
 use living_world_rules::battle::RewardLedger;
 use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::{ResumeMove, Travel};
@@ -21,7 +24,9 @@ use tokio::sync::Notify;
 use super::faction::Politics;
 use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog};
 use super::scheduler::JobQueue;
-use super::usecase::{observe_codex, reconcile_offers, reevaluates_offers};
+use super::usecase::{
+    observe_codex, observe_quests, quest_trigger, reconcile_offers, reevaluates_offers,
+};
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
@@ -118,7 +123,9 @@ impl WorldState {
     pub fn append_event(&mut self, text: String, body: EventBody) {
         observe_codex(self, &body);
         let reevaluate = reevaluates_offers(&body);
+        let trigger = quest_trigger(&body);
         self.events.append(self.state_version, text, body);
+        observe_quests(self, trigger);
         if reevaluate {
             reconcile_offers(self);
         }
@@ -138,12 +145,29 @@ pub struct AwayMark {
 /// NPC 대화 세션 (한 번에 하나, 저장하지 않는다). 대화는 읽기 전용이라 월드 상태 버전을 올리지 않는다.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DialogueSession {
+    /// AI 가 보낸 NPC 별 의뢰 힌트 (SRV-178, 저장하지 않는다. 제안이 열릴 때 조건을 다시 본다).
+    pub hints: BTreeMap<NpcId, QuestHint>,
     /// 지금 열려 있는 대화.
     pub active: Option<ActiveDialogue>,
     /// 가장 최근 선택 (같은 선택의 되풀이를 한 번만 처리하는 멱등 기준).
     pub last_choice: Option<LastChoice>,
     /// 가장 최근에 닫힌 대화 ID (`dialogue_end` 를 되풀이해도 같은 응답을 주기 위해).
     pub last_closed: Option<String>,
+}
+
+/// AI 가 고른 의뢰 템플릿과 문구 (힌트일 뿐, 목표·보상은 서버 표).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuestHint {
+    pub template: String,
+    pub text: String,
+}
+
+/// 지금 열려 있는 의뢰 제안 (제안 줄 노드에 있을 때).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenOffer {
+    pub template: String,
+    pub text: String,
+    pub source: LineSource,
 }
 
 /// 열려 있는 대화: 어느 NPC 와 어느 노드에 있는가.
@@ -154,6 +178,8 @@ pub struct ActiveDialogue {
     pub node: String,
     /// 지금 노드 대사를 기록한 `dialogue_line` 이벤트 순번 (AI 대사가 늦게 도착하면 그 줄에 입힌다).
     pub line_seq: Option<EventSeq>,
+    /// 제안 줄 노드(`quest_offer`)에 있을 때의 의뢰 제안.
+    pub offer: Option<OpenOffer>,
 }
 
 /// 마지막으로 처리한 선택.

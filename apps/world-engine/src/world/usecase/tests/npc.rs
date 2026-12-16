@@ -140,7 +140,17 @@ async fn talking_opens_a_dialogue_without_changing_the_state_version() {
     act(&fx, talk("gate_captain", "t1")).await.unwrap();
     assert_eq!(fx.version().await, before);
     let (id, choices, ends) = last_line(&fx).await;
-    assert_eq!(choices, ["about_road", "about_orcs", "about_patrol", "bye"]);
+    // 서버 조건을 통과한 NPC 의 시작 노드에는 의뢰 선택지(SRV-178)가 끝내는 선택지 앞에 더해진다.
+    assert_eq!(
+        choices,
+        [
+            "about_road",
+            "about_orcs",
+            "about_patrol",
+            "quest_ask",
+            "bye"
+        ]
+    );
     assert!(!ends);
     let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
     assert!(snap.available_actions.contains(&ActionId::DialogueChoose));

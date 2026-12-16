@@ -401,6 +401,25 @@ pub enum EventBody {
         event_id: String,
         npc_id: NpcId,
     },
+    /// 의뢰를 맡았다 (대화 선택지 `quest_accept`). 목표·제목은 서버 템플릿이다.
+    QuestAccepted {
+        quest_id: String,
+        title: String,
+        npc_id: NpcId,
+        goal: u32,
+    },
+    /// 의뢰 진행이 올랐다 (전투 승리·도착·던전 정복).
+    QuestProgressed {
+        quest_id: String,
+        progress: u32,
+        goal: u32,
+    },
+    /// 의뢰를 끝냈다. 보상은 서버 표의 골드이고 이 이벤트와 함께 캐릭터 골드에 들어간다.
+    QuestCompleted {
+        quest_id: String,
+        title: String,
+        reward_gold: u32,
+    },
 }
 
 /// `skill_seen` 이 스킬을 본 경로.

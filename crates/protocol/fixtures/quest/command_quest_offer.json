@@ -1,0 +1,1 @@
+{ "kind": "quest_offer", "payload": { "npc_id": "gate_innkeeper", "template_id": "errand_post", "text": "교역소까지 다녀오면 20골드를 드릴게요." } }

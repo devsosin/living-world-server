@@ -66,6 +66,9 @@ pub enum EventKind {
     ClassOfferAvailable,
     ClassOfferWithdrawn,
     NpcEventCompleted,
+    QuestAccepted,
+    QuestProgressed,
+    QuestCompleted,
 }
 
 impl EventBody {
@@ -130,6 +133,9 @@ impl EventBody {
             EventBody::ClassOfferAvailable { .. } => EventKind::ClassOfferAvailable,
             EventBody::ClassOfferWithdrawn { .. } => EventKind::ClassOfferWithdrawn,
             EventBody::NpcEventCompleted { .. } => EventKind::NpcEventCompleted,
+            EventBody::QuestAccepted { .. } => EventKind::QuestAccepted,
+            EventBody::QuestProgressed { .. } => EventKind::QuestProgressed,
+            EventBody::QuestCompleted { .. } => EventKind::QuestCompleted,
         }
     }
 }

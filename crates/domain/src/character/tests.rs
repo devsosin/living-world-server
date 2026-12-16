@@ -3,6 +3,7 @@ use super::*;
 use crate::EntityId;
 use crate::ids::{LocationId, SkillId};
 use crate::item::{Equipment, Inventory};
+use crate::quest::QuestLog;
 use crate::time::Position;
 use crate::world::static_world;
 
@@ -39,6 +40,7 @@ fn hero(level: u32) -> Character {
         starting_weapon_chosen: false,
         class_base: None,
         completed_events: Vec::new(),
+        quests: QuestLog::default(),
         stamina: None,
     }
 }

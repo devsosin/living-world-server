@@ -4,6 +4,7 @@ use living_world_domain::EntityId;
 use serde::{Deserialize, Serialize};
 
 use crate::ai::{ProposalEnvelope, StagingProposal};
+use crate::quest::QuestOfferProposal;
 
 /// 작업을 식별하는 ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -29,6 +30,8 @@ pub enum Command {
     Proposal(ProposalEnvelope),
     /// 이벤트에 AI 연출 서술을 입히라 (ai-worker, SRV-71). 검증을 통과해야 반영되고, 아니면 템플릿 서술이 남는다.
     Staging(StagingProposal),
+    /// NPC 가 제안할 의뢰 템플릿과 문구를 정하라 (ai-worker, SRV-178). 엔진이 허용 템플릿·문구를 검증한 뒤 힌트로만 쓴다.
+    QuestOffer(QuestOfferProposal),
 }
 
 impl Command {
@@ -38,6 +41,7 @@ impl Command {
             Command::SettleDue => "settle_due",
             Command::Proposal(_) => "proposal",
             Command::Staging(_) => "staging",
+            Command::QuestOffer(_) => "quest_offer",
         }
     }
 }

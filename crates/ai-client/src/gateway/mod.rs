@@ -13,6 +13,7 @@ use tokio::time::timeout;
 
 use crate::config::AiConfig;
 use crate::proposal::parse_body;
+use crate::quest::{QuestPick, parse_quest};
 use crate::staging::parse_staging;
 use crate::telemetry::AiTelemetry;
 
@@ -110,6 +111,22 @@ impl AiGateway {
         let layer = AiLayer::Individual;
         let text = self.ask(layer, request, now_ms).await?;
         self.accept(layer, parse_staging(template, &text))
+    }
+
+    /// NPC 의뢰 제안 하나를 요청한다 (`Individual` 계층, SRV-178). `allowed` 는 서버가 조건을 통과시킨 템플릿 ID 후보이고, 응답은
+    /// 그 안의 템플릿과 사실(숫자)을 바꾸지 않은 문구만 돌려준다. 어떤 `Err` 든 서버가 표의 첫 후보와 템플릿 문구로 제안한다.
+    ///
+    /// # Errors
+    /// 호출하지 못했거나 응답을 쓸 수 없을 때의 `Fallback`.
+    pub async fn quest(
+        &self,
+        request: LlmRequest,
+        allowed: &[String],
+        now_ms: u64,
+    ) -> Result<QuestPick, Fallback> {
+        let layer = AiLayer::Individual;
+        let text = self.ask(layer, request, now_ms).await?;
+        self.accept(layer, parse_quest(allowed, &text))
     }
 
     /// 계층의 실시간 주기 하한이 지났는가 (호출하지 않고 본다: 구동하는 쪽이 하한 전에는 부르지도, 폴백으로 세지도 않으려고).

@@ -5,10 +5,13 @@
 
 use std::collections::BTreeMap;
 
-use living_world_ai_client::{DialogueBrief, trim_memory};
+use living_world_ai_client::{DialogueBrief, QuestBrief, QuestOptionBrief, trim_memory};
 use living_world_domain::ids::NpcId;
 use living_world_domain::npc::{NpcDef, NpcMemory};
 use living_world_protocol::{EventBody, LineSource, WorldEvent};
+use living_world_rules::quest::TEMPLATES;
+
+use crate::quest::QuestAsk;
 
 /// 주요 NPC 의 정의와 플레이어에 대한 기억.
 #[derive(Debug, Default)]
@@ -44,18 +47,45 @@ impl DialogueMemory {
         let memory = self.memories.get(npc_id).map(NpcMemory::summary);
         Some(DialogueBrief {
             speaker: npc.name.clone(),
-            role: serde_json::to_value(npc.role)
-                .ok()
-                .and_then(|value| value.as_str().map(str::to_owned))
-                .unwrap_or_default(),
+            role: role_code(npc),
             traits: npc.traits.clone(),
             memory: trim_memory(memory.unwrap_or_default()),
             text: line.text.clone(),
         })
     }
 
-    /// 이벤트를 기억에 반영한다: 새 대화는 대화 횟수를, NPC 의 일을 끝내면 메모를 남긴다.
-    pub fn absorb(&mut self, event: &WorldEvent) {
+    /// 그 NPC 가 의뢰 템플릿을 맡길 수 있으면 AI 에게 물을 입력 (후보는 역할이 맞는 템플릿 전부: 레벨 같은 조건은 엔진이 제안이 열릴 때 본다).
+    pub fn quest_ask(&self, npc_id: &NpcId) -> Option<QuestAsk> {
+        let npc = self.npcs.iter().find(|npc| &npc.id == npc_id)?;
+        let options: Vec<QuestOptionBrief> = TEMPLATES
+            .iter()
+            .filter(|template| template.givers.contains(&npc.role))
+            .map(|template| QuestOptionBrief {
+                template_id: template.id.to_owned(),
+                title: template.title.to_owned(),
+                offer: template.offer.to_owned(),
+            })
+            .collect();
+        if options.is_empty() {
+            return None;
+        }
+        let memory = self.memories.get(npc_id).map(NpcMemory::summary);
+        Some(QuestAsk {
+            npc: npc_id.clone(),
+            allowed: options.iter().map(|o| o.template_id.clone()).collect(),
+            brief: QuestBrief {
+                speaker: npc.name.clone(),
+                role: role_code(npc),
+                traits: npc.traits.clone(),
+                memory: trim_memory(memory.unwrap_or_default()),
+                options,
+            },
+        })
+    }
+
+    /// 이벤트를 기억에 반영한다: 새 대화는 대화 횟수를, NPC 의 일을 끝내면 메모를 남긴다. 주요 NPC 와 새 대화가 시작되면 그 NPC 를 돌려준다.
+    pub fn absorb(&mut self, event: &WorldEvent) -> Option<NpcId> {
+        let mut started = None;
         match &event.body {
             EventBody::DialogueLine {
                 dialogue_id,
@@ -68,6 +98,7 @@ impl DialogueMemory {
                         .entry(npc_id.clone())
                         .or_default()
                         .record_talk();
+                    started = Some(npc_id.clone());
                 }
             }
             EventBody::NpcEventCompleted { event_id, npc_id } => {
@@ -78,7 +109,16 @@ impl DialogueMemory {
             }
             _ => {}
         }
+        started
     }
+}
+
+/// NPC 역할의 와이어 코드 (`class_instructor` 등).
+fn role_code(npc: &NpcDef) -> String {
+    serde_json::to_value(npc.role)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
