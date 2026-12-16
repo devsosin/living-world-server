@@ -33,6 +33,8 @@ struct FoeParams<'a> {
     tier: DepthTier,
     level: u32,
     leader: bool,
+    /// 던전 보스 방의 보스인가: 처치 경험치가 보스 풀로 정산된다 (D-093).
+    boss: bool,
     /// 포획할 수 있는가 (던전은 아니다).
     tameable: bool,
     /// 개체 변이 (보스는 없다).
@@ -121,6 +123,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
                 tier: foe.tier,
                 level: foe.level,
                 leader: foe.leader,
+                boss: foe.leader,
                 tameable: false,
                 variant: foe_variants[index].as_ref(),
             };
@@ -262,6 +265,7 @@ fn foe(
         tier,
         level: encounter.level,
         leader: is_leader(encounter, tier, index),
+        boss: false,
         tameable: true,
         variant,
     };
@@ -337,6 +341,7 @@ fn build_foe(
         tier,
         level,
         leader,
+        boss,
         tameable,
         variant,
     } = *params;
@@ -367,6 +372,7 @@ fn build_foe(
         },
         taming_skill: 0,
         bounty: Bounty {
+            boss,
             experience: scaled_reward(
                 scaled_xp(
                     u32::try_from(species.exp_reward).unwrap_or(u32::MAX),

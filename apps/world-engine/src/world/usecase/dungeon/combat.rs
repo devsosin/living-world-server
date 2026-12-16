@@ -2,7 +2,7 @@
 //! 레벨·보상은 D-054 깊이 단계(입구 좌표에서 파생)를 쓰고 보스 방의 첫 몬스터는 우두머리다. 마릿수는 늘리지 않는다.
 
 use living_world_domain::EntityId;
-use living_world_domain::ids::ItemId;
+use living_world_domain::ids::{DungeonId, ItemId};
 use living_world_domain::monster::MonsterSpecies;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::world::{Dungeon, Room, RoomKind};
@@ -25,22 +25,25 @@ pub(in crate::world::usecase) struct DungeonFoe {
     pub leader: bool,
 }
 
-/// 지금 열린(해결 전) 보스 방의 보스 경험치 총량. 보스 방이 아니면 0.
-/// 일반 전투 경험치 총량에 더해 출전자가 똑같이 나눠 받는다(보스도 일반 전투와 같은 분배).
-pub(in crate::world::usecase) fn boss_exp(state: &WorldState) -> u64 {
-    let (Some(dungeon), Some(run)) = (current_dungeon(state), state.character.dungeon_run.as_ref())
-    else {
-        return 0;
-    };
-    let boss_room = !run.room_resolved
+/// 지금 열린(해결 전) 보스 방의 보스 풀 정보 (D-093).
+pub(in crate::world::usecase) struct BossRoom {
+    pub dungeon: DungeonId,
+    /// `reward_table.boss_exp`: 보스 처치 경험치와 합쳐 보스 풀 기본값이 된다.
+    pub exp: u64,
+}
+
+/// 지금 열린(해결 전) 보스 방이면 그 정보. 아니면 `None`. 보스 경험치는 일반 풀과 따로 정산한다.
+pub(in crate::world::usecase) fn boss_room(state: &WorldState) -> Option<BossRoom> {
+    let dungeon = current_dungeon(state)?;
+    let run = state.character.dungeon_run.as_ref()?;
+    let open_boss_room = !run.room_resolved
         && dungeon
             .room(&run.current_room)
             .is_some_and(|room| room.kind == RoomKind::Boss);
-    if boss_room {
-        dungeon.reward_table.boss_exp
-    } else {
-        0
-    }
+    open_boss_room.then(|| BossRoom {
+        dungeon: dungeon.id.clone(),
+        exp: dungeon.reward_table.boss_exp,
+    })
 }
 
 /// 지금 열린(해결 전) 전투·보스 방의 적 구성. 전투 방이 아니면 `None`.

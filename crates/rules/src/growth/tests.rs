@@ -232,3 +232,48 @@ fn a_party_share_is_the_multiplied_total_split_evenly() {
     assert_eq!(party_xp_share(1, 1), 1);
     assert_eq!(party_xp_share(0, 9), 0);
 }
+
+#[test]
+fn the_boss_pool_is_scaled_by_the_kill_count_and_never_recovers() {
+    assert_eq!(boss_kill_percent(0), 150);
+    assert_eq!(boss_kill_percent(1), 50);
+    assert_eq!(boss_kill_percent(2), 25);
+    assert_eq!(boss_kill_percent(40), 25);
+    assert_eq!(boss_share(300, 0, 0).pool, 450);
+    assert_eq!(boss_share(300, 1, 0).pool, 150);
+    assert_eq!(boss_share(300, 2, 0).pool, 75);
+}
+
+#[test]
+fn the_player_takes_the_whole_pool_alone_and_half_with_tamed_monsters() {
+    // 혼자라면 450 전부.
+    assert_eq!(
+        boss_share(300, 0, 0),
+        BossShare {
+            pool: 450,
+            player: 450,
+            each_monster: 0
+        }
+    );
+    // design/05 예: 포획 4마리면 플레이어 225, 각 56.
+    let party = boss_share(300, 0, 4);
+    assert_eq!((party.player, party.each_monster), (225, 56));
+    // 2번째 처치(150): 플레이어 75, 각 19.
+    let second = boss_share(300, 1, 4);
+    assert_eq!((second.player, second.each_monster), (75, 18));
+}
+
+#[test]
+fn the_boss_split_never_exceeds_the_pool() {
+    for base in [0, 1, 7, 300, 1400] {
+        for kills in 0..4 {
+            for monsters in 0..9 {
+                let share = boss_share(base, kills, monsters);
+                assert!(
+                    share.player + share.each_monster * monsters <= share.pool,
+                    "{base} {kills} {monsters}: {share:?}"
+                );
+            }
+        }
+    }
+}

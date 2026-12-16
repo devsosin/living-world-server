@@ -47,6 +47,7 @@ fn battle(state: &mut WorldState, result: BattleResult) {
 fn victory() -> BattleResult {
     BattleResult::Victory {
         experience: 10,
+        boss_experience: 0,
         gold: 5,
         drops: Vec::new(),
     }

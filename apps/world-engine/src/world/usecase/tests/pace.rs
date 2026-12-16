@@ -49,6 +49,7 @@ fn victory() -> BattleEndInfo {
         tick: 10,
         result: BattleResult::Victory {
             experience: 0,
+            boss_experience: 0,
             gold: 0,
             drops: Vec::new(),
         },

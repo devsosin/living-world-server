@@ -10,6 +10,7 @@ impl From<&rules::BattleOutcome> for BattleResult {
         match outcome {
             rules::BattleOutcome::Victory(reward) => BattleResult::Victory {
                 experience: reward.experience,
+                boss_experience: reward.boss_experience,
                 gold: reward.gold,
                 drops: reward.drops.clone(),
             },

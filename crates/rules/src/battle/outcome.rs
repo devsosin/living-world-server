@@ -13,6 +13,8 @@ use super::types::{BattleId, Side};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BattleReward {
     pub experience: u32,
+    /// `experience` 중 보스 처치 경험치 몫 (보스 풀, D-093). 보스가 없으면 0.
+    pub boss_experience: u32,
     pub gold: u32,
     pub drops: Vec<ItemId>,
 }
@@ -114,11 +116,18 @@ fn victory(state: &BattleState) -> BattleOutcome {
     for unit in state.units.iter().filter(|u| u.side == Side::Hostile) {
         if !unit.is_alive() && !unit.is_withdrawn() {
             reward.experience += unit.bounty.experience;
+            if unit.bounty.boss {
+                reward.boss_experience += unit.bounty.experience;
+            }
             reward.gold += unit.bounty.gold;
             reward.drops.extend(unit.bounty.drops.iter().cloned());
         } else if unit.is_withdrawn() {
             let share = unit.damage_share();
-            reward.experience += scaled(unit.bounty.experience, share);
+            let partial = scaled(unit.bounty.experience, share);
+            reward.experience += partial;
+            if unit.bounty.boss {
+                reward.boss_experience += partial;
+            }
             reward.gold += scaled(unit.bounty.gold, share);
         }
     }

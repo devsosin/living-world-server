@@ -7,7 +7,7 @@ use living_world_domain::unit::UnitKind;
 use living_world_protocol::EventBody;
 use living_world_rules::battle::{Combatant, Side};
 use living_world_rules::bond::BondEvent;
-use living_world_rules::growth::{grant_xp, is_xp_eligible, level_cap, monster_xp_share};
+use living_world_rules::growth::{grant_xp, is_xp_eligible, level_cap};
 
 use super::super::bond;
 use super::super::emit::emit;
@@ -15,10 +15,10 @@ use super::super::josa::{attach, i_ga};
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
-/// 아군 포획 몬스터마다 경험치·레벨·유대감을 정산한다. `player_xp` 는 이 전투에서 플레이어가 새로
-/// 받은 경험치(승리 정산을 이번에 처음 냈을 때만 `Some`): 없으면 경험치와 승리 유대감은 없다.
+/// 아군 포획 몬스터마다 경험치·레벨·유대감을 정산한다. `monster_xp` 는 이 전투에서 포획 몬스터 한 마리가 새로
+/// 받을 경험치 몫(승리 정산을 이번에 처음 냈을 때만 `Some`, 일반 풀 몫 + 보스 풀 몫): 없으면 경험치와 승리 유대감은 없다.
 /// 쓰러진(HP 0) 포획 몬스터의 유대감 하락은 결과와 상관없이 정산한다.
-pub(super) fn settle(state: &mut WorldState, report: &BattleReport, player_xp: Option<u64>) {
+pub(super) fn settle(state: &mut WorldState, report: &BattleReport, monster_xp: Option<u64>) {
     let cap = level_cap(state.character.level);
     for fighter in report.state.units.iter().filter(|unit| {
         unit.side == Side::Allied && !unit.is_player_character && !unit.is_withdrawn()
@@ -26,9 +26,9 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport, player_xp: O
         if !is_tamed(state, fighter.id) {
             continue;
         }
-        match player_xp {
+        match monster_xp {
             Some(xp) if is_xp_eligible(true, fighter.hp) => {
-                share(state, fighter, monster_xp_share(xp), cap);
+                share(state, fighter, xp, cap);
                 bond::apply(state, fighter.id, BondEvent::BattleWon);
             }
             _ => {}

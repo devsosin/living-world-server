@@ -52,3 +52,10 @@ pub struct DungeonCooldown {
     pub dungeon: DungeonId,
     pub until: GameTime,
 }
+
+/// 던전별 보스 처치 횟수 (캐릭터별, 서버 내부: 클라이언트에는 보내지 않는다). 보스 방 승리 정산이 +1 한다 (D-093).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BossKills {
+    pub dungeon: DungeonId,
+    pub count: u32,
+}

@@ -12,8 +12,12 @@ use super::start::BattlePlace;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum BattleResult {
+    /// `experience` 는 일반 풀과 보스 처치 경험치의 합이다. 보스 방이 아니면 `boss_experience` 는 0 이고 생략한다.
     Victory {
         experience: u32,
+        /// `experience` 중 던전 보스 처치 경험치 (보스 풀, D-093). 클라이언트는 그대로 그리면 된다.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        boss_experience: u32,
         gold: u32,
         drops: Vec<ItemId>,
     },
@@ -78,4 +82,8 @@ pub struct BattleEndInfo {
     /// 전투가 벌어진 월드 좌표·지역. 월드 엔진이 이벤트를 확정할 때 채운다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<BattlePlace>,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }

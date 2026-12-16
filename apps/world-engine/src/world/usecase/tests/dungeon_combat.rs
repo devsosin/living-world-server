@@ -4,7 +4,7 @@ use living_world_domain::character::SkillProgress;
 use living_world_domain::ids::{ItemId, RoomId, SkillId};
 use living_world_domain::map::BattleTerrain;
 use living_world_domain::time::GameTime;
-use living_world_domain::world::RoomKind;
+use living_world_domain::world::{RoomKind, static_world};
 use living_world_protocol::{
     ActionId, BattleId, BattleResult, DungeonSummary, EncounterSource, ErrorCode, EventBody,
     RoomResult, TrapChoice,
@@ -25,6 +25,7 @@ use crate::world::usecase::resolve_interrupted;
 fn victory(gold: u32, drops: &[&str]) -> BattleResult {
     BattleResult::Victory {
         experience: 0,
+        boss_experience: 0,
         gold,
         drops: drops.iter().map(|id| ItemId::new(*id)).collect(),
     }
@@ -378,8 +379,24 @@ async fn a_restart_during_a_room_battle_finishes_it_into_the_run() {
     assert_eq!(events.1.is_none(), failed);
 }
 
-/// 보스 방 직전까지 간 월드에서 보스 전투를 끝까지 돌려 정산하고 플레이어가 받은 경험치와 늑대의 경험치 이벤트를 돌려준다.
-async fn boss_fight(with_tamed: bool) -> (u64, Vec<u64>, u64) {
+/// 보스 전투 한 판의 정산 결과.
+struct BossFight {
+    /// 플레이어가 받은 경험치.
+    player: u64,
+    /// 포획 몬스터의 경험치 이벤트 양.
+    units: Vec<u64>,
+    /// 쓰러뜨린 적 경험치 합 중 일반 풀 몫(부하)과 보스 처치 몫.
+    normal: u64,
+    boss_kill: u64,
+    /// 정산 뒤 그 던전의 보스 처치 횟수.
+    kills: u32,
+    /// 같은 보고서를 한 번 더 반영한 뒤의 처치 횟수·경험치 (중복 정산 방지).
+    kills_again: u32,
+    player_again: u64,
+}
+
+/// 보스 방 직전까지 간 월드에서 보스 전투를 끝까지 돌려 정산한다. `prior_kills` 는 이미 쓰러뜨린 횟수다.
+async fn boss_fight(with_tamed: bool, prior_kills: u32) -> BossFight {
     let fx = fixture();
     enter_run(&fx).await;
     finish(&fx, victory(0, &[]), 0).await;
@@ -402,19 +419,34 @@ async fn boss_fight(with_tamed: bool) -> (u64, Vec<u64>, u64) {
             state.character.exp = 0;
             state.character.level = 20;
             state.character.hp = 100_000;
+            let dungeon = state
+                .character
+                .dungeon_run
+                .as_ref()
+                .unwrap()
+                .dungeon
+                .clone();
+            for _ in 0..prior_kills {
+                state.character.record_boss_kill(&dungeon);
+            }
             if with_tamed {
                 let mut unit = wolf(state);
                 unit.stats.max_hp = 5000;
                 unit.hp = 5000;
                 state.army.try_add(unit).unwrap();
             }
-            let boss = state.catalog.dungeons[0].reward_table.boss_exp;
             let report = fight(state, &[]);
-            let base = match &report.end.result {
-                BattleResult::Victory { experience, .. } => u64::from(*experience),
+            let (experience, boss_kill) = match &report.end.result {
+                BattleResult::Victory {
+                    experience,
+                    boss_experience,
+                    ..
+                } => (u64::from(*experience), u64::from(*boss_experience)),
                 other => panic!("보스전에서 이겨야 한다: {other:?}"),
             };
             apply(state, &report);
+            let player = state.character.exp;
+            let kills = state.character.boss_kills_of(&dungeon);
             let gained: Vec<u64> = state
                 .events
                 .since(living_world_protocol::EventSeq(0))
@@ -424,28 +456,92 @@ async fn boss_fight(with_tamed: bool) -> (u64, Vec<u64>, u64) {
                     _ => None,
                 })
                 .collect();
-            (state.character.exp, gained, base + boss)
+            apply(state, &report);
+            BossFight {
+                player,
+                units: gained,
+                normal: experience - boss_kill,
+                boss_kill,
+                kills,
+                kills_again: state.character.boss_kills_of(&dungeon),
+                player_again: state.character.exp,
+            }
         })
         .await
         .unwrap()
 }
 
+fn table_boss_exp() -> u64 {
+    static_world().unwrap().dungeons[0].reward_table.boss_exp
+}
+
 #[tokio::test]
-async fn boss_exp_is_split_like_a_normal_battle_with_the_party_multiplier() {
-    use living_world_rules::growth::{monster_xp_share, party_xp_share};
-    let (solo, units, total) = boss_fight(false).await;
-    assert!(units.is_empty());
-    assert_eq!(
-        solo,
-        party_xp_share(total, 1),
-        "혼자는 보스 경험치도 D-055 50% 배수"
+async fn the_boss_pool_is_separate_from_the_party_multiplier_and_the_split_is_half_and_half() {
+    use living_world_rules::growth::{boss_share, monster_xp_share, party_xp_share};
+    let boss_exp = table_boss_exp();
+    let solo = boss_fight(false, 0).await;
+    assert!(solo.units.is_empty());
+    assert!(
+        solo.boss_kill > 0,
+        "보스 처치 경험치가 일반 몫과 따로 잡힌다"
     );
-    let (with_wolf, units, total) = boss_fight(true).await;
-    let expected = party_xp_share(total, 2);
-    assert_eq!(with_wolf, expected, "둘이 나눠 받는다(D-053·D-055)");
+    // 혼자는 보스 풀을 전부 받고(첫 처치 ×1.5), 부하는 일반 풀 D-055 50% 배수를 탄다.
+    let pool = boss_share(boss_exp + solo.boss_kill, 0, 0);
+    assert_eq!(pool.player, (boss_exp + solo.boss_kill) * 3 / 2);
+    assert_eq!(solo.player, party_xp_share(solo.normal, 1) + pool.player);
+    let party = boss_fight(true, 0).await;
+    // 부대를 데려가면 보스 풀의 50% 만 받고, 포획 몬스터가 나머지 50% 를 균등 분할한다.
+    let pool = boss_share(boss_exp + party.boss_kill, 0, 1);
+    let normal = party_xp_share(party.normal, 2);
+    assert_eq!(party.player, normal + pool.player);
     assert_eq!(
-        units,
-        vec![monster_xp_share(expected)],
-        "포획 몬스터는 플레이어 몫의 50%"
+        party.units,
+        vec![monster_xp_share(normal) + pool.each_monster]
     );
+    assert!(party.player + party.units[0] <= normal + normal / 2 + pool.pool);
+}
+
+#[tokio::test]
+async fn repeated_boss_kills_decay_and_the_counter_counts_each_won_boss_room_once() {
+    use living_world_rules::growth::{boss_share, party_xp_share};
+    let boss_exp = table_boss_exp();
+    let mut previous = u64::MAX;
+    for prior in 0..4_u32 {
+        let fight = boss_fight(false, prior).await;
+        assert_eq!(fight.kills, prior + 1, "승리 한 번에 1");
+        assert_eq!(
+            fight.kills_again,
+            prior + 1,
+            "같은 전투를 다시 반영해도 두 번 세지 않는다"
+        );
+        assert_eq!(fight.player_again, fight.player, "중복 지급 없음");
+        let pool = boss_share(boss_exp + fight.boss_kill, prior, 0).pool;
+        assert_eq!(fight.player, party_xp_share(fight.normal, 1) + pool);
+        assert!(fight.player <= previous, "처치할수록 줄거나 같다: {prior}");
+        previous = fight.player;
+    }
+}
+
+#[tokio::test]
+async fn a_boss_room_defeat_or_flee_does_not_count_a_kill() {
+    use living_world_protocol::BattleResult as Result;
+    let fx = fixture();
+    enter_run(&fx).await;
+    let kills = fx
+        .store
+        .run(|state| {
+            // 보스 방이 아닌 곳의 승리·보스 방의 패배·도주는 처치로 세지 않는다 (`claim` 은 승리 정산에서만 부른다).
+            let dungeon = state
+                .character
+                .dungeon_run
+                .as_ref()
+                .unwrap()
+                .dungeon
+                .clone();
+            after_battle(state, GameTime(START), &Result::Fled, None);
+            state.character.boss_kills_of(&dungeon)
+        })
+        .await
+        .unwrap();
+    assert_eq!(kills, 0);
 }

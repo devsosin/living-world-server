@@ -16,6 +16,7 @@ const TEN_MINUTES: u64 = 100;
 fn victory() -> BattleResult {
     BattleResult::Victory {
         experience: 0,
+        boss_experience: 0,
         gold: 0,
         drops: Vec::new(),
     }

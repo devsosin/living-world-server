@@ -69,16 +69,42 @@ fn battle_without_input_ends_within_the_tick_cap() {
 }
 
 #[test]
+fn a_boss_bounty_is_counted_apart_inside_the_total_experience() {
+    let mut p = duel(stats(200, 100, 100), stats(5, 1, 0));
+    p[1].bounty = Bounty {
+        experience: 30,
+        gold: 0,
+        boss: true,
+        drops: vec![],
+    };
+    let mut minion = participant(3, Side::Hostile, false, stats(5, 1, 0));
+    minion.bounty = Bounty {
+        experience: 8,
+        gold: 0,
+        boss: false,
+        drops: vec![],
+    };
+    p.push(minion);
+    let (state, _) = run(BattleSetup::new(BattleId(1), 1, p));
+    let Some(BattleOutcome::Victory(reward)) = state.outcome else {
+        panic!("승리여야 한다: {:?}", state.outcome);
+    };
+    assert_eq!((reward.experience, reward.boss_experience), (38, 30));
+}
+
+#[test]
 fn victory_pays_summed_bounty() {
     let mut p = duel(stats(200, 100, 100), stats(5, 1, 0));
     p[1].bounty = Bounty {
         experience: 30,
         gold: 12,
+        boss: false,
         drops: vec![ItemId::new("fang")],
     };
     let (state, ticks) = run(BattleSetup::new(BattleId(1), 1, p));
     let reward = BattleReward {
         experience: 30,
+        boss_experience: 0,
         gold: 12,
         drops: vec![ItemId::new("fang")],
     };
@@ -169,6 +195,7 @@ fn finished_battle_rejects_step() {
 fn reward_is_paid_once_per_battle_id() {
     let outcome = BattleOutcome::Victory(BattleReward {
         experience: 5,
+        boss_experience: 0,
         ..BattleReward::default()
     });
     let mut ledger = RewardLedger::default();

@@ -109,11 +109,11 @@ where
         .map_or(UNKNOWN_FOE, |encounter| encounter.name.as_str());
     let in_dungeon = dungeon::foes(state).is_some();
     let share = outcome::player_share(state, &end);
-    let text = narration::battle_ended(&end, foe, share);
+    let text = narration::battle_ended(&end, foe, share.as_ref());
     emit(state, text, EventBody::BattleEnded(end));
     apply(state);
     // 던전 전투 방이었다면 결과가 런을 잇는다 (승리는 방 해결·클리어, 패배는 런 실패).
-    dungeon::after_battle(state, now, &result, share);
+    dungeon::after_battle(state, now, &result, share.map(|share| share.player));
     // 전투가 바꾼 HP 가 새 기준이다: 멈춘 시계의 지금부터 회복을 센다.
     recovery::touch(state, now);
     // 끊긴 이동이 있으면 이어 가거나 멈춘다 (HP 는 전투 결과가 반영된 값이다).

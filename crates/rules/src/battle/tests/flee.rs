@@ -121,6 +121,7 @@ fn a_fireball_finishes_a_fleeing_unit_for_the_full_reward() {
     p[1].bounty = Bounty {
         experience: 40,
         gold: 20,
+        boss: false,
         drops: vec![],
     };
     let mut state = start_fleeing(BattleSetup::new(BattleId(1), 1, p), 2);
@@ -143,6 +144,7 @@ fn a_fled_enemy_pays_in_proportion_to_the_damage_dealt() {
     p[1].bounty = Bounty {
         experience: 50,
         gold: 11,
+        boss: false,
         drops: vec![ItemId("wolf_pelt".into())],
     };
     let mut state = start_fleeing(BattleSetup::new(BattleId(1), 1, p), 2);
