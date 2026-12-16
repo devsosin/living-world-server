@@ -5,6 +5,7 @@ mod appearance;
 mod army;
 mod arrival;
 mod bag;
+mod boss_winrate;
 mod checkpoints;
 mod contact;
 mod contribute;
