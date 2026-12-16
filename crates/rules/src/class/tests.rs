@@ -1,5 +1,5 @@
 use living_world_domain::character::{
-    Character, ClassDef, Job, MASTERY_THRESHOLDS, WeaponProficiency,
+    Character, ClassDef, ClassKind, Job, MASTERY_THRESHOLDS, WeaponProficiency,
 };
 use living_world_domain::ids::{ItemId, SkillId};
 use living_world_domain::item::{Item, WeaponType};
@@ -194,4 +194,50 @@ fn a_worn_weapon_goes_back_to_the_bag_and_a_full_bag_blocks_the_choice() {
         choose_starting_weapon(&hero, &items, &ItemId::new("dagger")),
         Err(StartingWeaponError::BagFull)
     );
+}
+
+// --- 직업 제안 (SRV-173) ---
+
+#[test]
+fn offers_are_the_options_in_definition_order_and_carry_their_kind() {
+    let hero = knows(
+        knows(trained(hero(), WeaponType::Sword, 3), "power_strike"),
+        "trade_sense",
+    );
+    let offers = open_offers(&classes(), &hero);
+    // 모험가에게는 기본 직업만 후보이고, 전직은 기본 직업을 고른 뒤에 열린다.
+    assert_eq!(
+        offers,
+        vec![OpenOffer {
+            job: Job::Warrior,
+            kind: ClassKind::Basic
+        }]
+    );
+}
+
+#[test]
+fn an_offer_has_no_time_limit_and_only_goes_away_when_the_requirement_is_lost_by_a_job_change() {
+    let hero = knows(
+        knows(trained(hero(), WeaponType::Sword, 3), "power_strike"),
+        "trade_sense",
+    );
+    let chosen = choose_class(&classes(), &hero, Job::Warrior)
+        .unwrap()
+        .character;
+    // 기본 직업을 고르면 다른 기본 직업 제안은 사라지고 전직 제안이 열린다.
+    let offers = open_offers(&classes(), &chosen);
+    assert_eq!(
+        offers,
+        vec![OpenOffer {
+            job: Job::Merchant,
+            kind: ClassKind::Advanced
+        }]
+    );
+    // 같은 캐릭터를 몇 번 다시 평가해도 같다 (시계를 읽지 않는다).
+    assert_eq!(open_offers(&classes(), &chosen), offers);
+    // 전직하면 그 제안도 사라진다.
+    let merchant = advance_class(&classes(), &chosen, Job::Merchant)
+        .unwrap()
+        .character;
+    assert!(open_offers(&classes(), &merchant).is_empty());
 }

@@ -11,7 +11,7 @@ use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
 use crate::action::ActionId;
-use crate::dialogue::{ClassOffer, NpcHere};
+use crate::dialogue::{ClassOffer, NpcHere, OpenDialogue};
 use crate::discovery::{ExplorationView, SpecialAction};
 use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
 use crate::formation::FormationView;
@@ -95,4 +95,7 @@ pub struct Snapshot {
     /// 받을 수 있는 직업 제안 (만료 없음). 없으면 생략.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub class_offers: Vec<ClassOffer>,
+    /// 열려 있는 NPC 대화 (마지막 줄과 선택지). 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialogue: Option<OpenDialogue>,
 }

@@ -95,3 +95,13 @@ fn dialogue_ended_outcome_is_optional() {
         EventBody::DialogueEnded { outcome: None, .. }
     ));
 }
+
+#[test]
+fn open_dialogue_fixture_roundtrips() {
+    let open: OpenDialogue = roundtrip(include_str!(
+        "../../fixtures/dialogue/snapshot_dialogue.json"
+    ));
+    assert_eq!(open.dialogue_id, "dlg_7");
+    assert_eq!(open.choices.len(), 2);
+    assert_eq!(open.line.source, LineSource::Template);
+}

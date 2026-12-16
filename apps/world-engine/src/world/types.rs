@@ -9,7 +9,7 @@ use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
-use living_world_protocol::{BattleId, Encounter, EventBody, EventSeq, StateVersion};
+use living_world_protocol::{BattleId, ClassOffer, Encounter, EventBody, EventSeq, StateVersion};
 use living_world_rules::battle::RewardLedger;
 use living_world_rules::capture::TameLedger;
 use living_world_rules::movement::{ResumeMove, Travel};
@@ -20,7 +20,7 @@ use tokio::sync::Notify;
 use super::faction::Politics;
 use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, TravelLog};
 use super::scheduler::JobQueue;
-use super::usecase::observe_codex;
+use super::usecase::{observe_codex, reconcile_offers, reevaluates_offers};
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
@@ -104,13 +104,19 @@ pub struct WorldState {
     pub away: Option<AwayMark>,
     /// 열려 있는 NPC 대화와 직전 선택 (규칙 기반 대화, 저장하지 않는다. 다시 접속하면 NPC 에게 다시 말을 건다).
     pub dialogue: DialogueSession,
+    /// 알린 직업 제안 (design/21): 시간 제한이 없고 요건을 잃을 때만 빠진다. 저장본에 함께 저장된다.
+    pub offers: Vec<ClassOffer>,
 }
 
 impl WorldState {
     /// 확정한 이벤트를 로그에 남기고, 그 이벤트가 알리는 도감 발견을 기록한다.
     pub fn append_event(&mut self, text: String, body: EventBody) {
         observe_codex(self, &body);
+        let reevaluate = reevaluates_offers(&body);
         self.events.append(self.state_version, text, body);
+        if reevaluate {
+            reconcile_offers(self);
+        }
     }
 }
 

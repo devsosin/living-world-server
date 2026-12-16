@@ -8,6 +8,9 @@
 //! - `talk_npc`: `target_id` = `npcs_here[].npc_id`. 대화가 열리고 `dialogue_line` 이 온다.
 //! - `dialogue_choose`: `target_id` = 열린 대화의 `dialogue_id`, `choice_id` = 마지막 `dialogue_line.choices[].choice_id`.
 //! - `dialogue_end`: `target_id` = `dialogue_id`. 대화를 닫는다.
+//!
+//! 직업 제안(SRV-173): 제안은 스냅샷 `class_offers` 와 `class_offer_available`·`class_offer_withdrawn` 이벤트로 오고, 고르는 길은
+//! 평소 `choose_class`·`advance_class`(`target_id` = `class_id`)뿐이다. 열린 대화는 스냅샷 `dialogue`(`OpenDialogue`)에도 있다.
 
 use living_world_domain::ids::NpcId;
 use living_world_domain::npc::NpcRole;
@@ -58,6 +61,18 @@ pub enum DialogueOutcome {
     Left,
     /// 서버가 닫았다 (이동 시작·전투 같은 장소 이탈).
     Interrupted,
+}
+
+/// 스냅샷 `dialogue`: 지금 열려 있는 NPC 대화의 마지막 줄. 이벤트 기록을 거슬러 올라가지 않고도 대화 패널을 다시 열 수 있다.
+/// 대화 세션은 저장하지 않으므로 재시작 뒤에는 없다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenDialogue {
+    /// 요청 `dialogue_choose`·`dialogue_end` 의 `target_id`.
+    pub dialogue_id: String,
+    pub npc_id: NpcId,
+    pub line: DialogueText,
+    /// 지금 고를 수 있는 선택지 (`dialogue_line.choices` 와 같다).
+    pub choices: Vec<DialogueChoiceView>,
 }
 
 /// 직업 제안의 출처 (design/21 "직업 획득 경로").

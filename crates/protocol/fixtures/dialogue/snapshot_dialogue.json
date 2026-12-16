@@ -1,0 +1,1 @@
+{ "dialogue_id": "dlg_7", "npc_id": "class_instructor", "line": { "text": "모험가인가. 무엇이 궁금한가?", "source": "template" }, "choices": [ { "choice_id": "ask_offer", "label": "내가 택할 수 있는 직업이 있나?" }, { "choice_id": "bye", "label": "그럼 이만." } ] }

@@ -41,7 +41,7 @@ pub use battle::{
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
 pub use dialogue::{
     ClassOffer, ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText, LineSource,
-    NpcHere,
+    NpcHere, OpenDialogue,
 };
 pub use discovery::{ExplorationHint, ExplorationView, SpecialAction, SpecialActionKind};
 pub use error::{ApiError, ErrorCode};

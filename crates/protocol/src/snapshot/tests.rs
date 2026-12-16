@@ -58,6 +58,7 @@ fn sample() -> Snapshot {
         exploration: None,
         npcs_here: Vec::new(),
         class_offers: Vec::new(),
+        dialogue: None,
     }
 }
 
@@ -217,6 +218,25 @@ fn snapshot_with_npcs_here_and_class_offers_roundtrips() {
     snap.class_offers = serde_json::from_value(json!([
         { "offer_id": "offer_realization_merchant", "class_id": "merchant", "source": "realization" }
     ]))
+    .unwrap();
+    let text = serde_json::to_string(&snap).unwrap();
+    assert_eq!(serde_json::from_str::<Snapshot>(&text).unwrap(), snap);
+}
+
+#[test]
+fn snapshot_with_an_open_dialogue_roundtrips_and_omits_it_when_closed() {
+    let mut snap = sample();
+    assert!(
+        serde_json::to_value(&snap)
+            .unwrap()
+            .get("dialogue")
+            .is_none()
+    );
+    snap.dialogue = serde_json::from_value(json!({
+        "dialogue_id": "dlg_7", "npc_id": "class_instructor",
+        "line": { "text": "무엇이 궁금한가?", "source": "template" },
+        "choices": [{ "choice_id": "bye", "label": "그럼 이만." }]
+    }))
     .unwrap();
     let text = serde_json::to_string(&snap).unwrap();
     assert_eq!(serde_json::from_str::<Snapshot>(&text).unwrap(), snap);
