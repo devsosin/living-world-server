@@ -24,7 +24,8 @@ pub use config::{
     PROVIDER_KEY_NAMES, REPLAY_DIR_KEY,
 };
 pub use dialogue::{
-    DialogueBrief, MAX_MEMORY_CHARS, PROMPT_DIALOGUE, dialogue_request, trim_memory,
+    DialogueBrief, MAX_DIALOGUE_LINES, MAX_MEMORY_CHARS, PROMPT_DIALOGUE, dialogue_request,
+    parse_dialogue_lines, trim_memory,
 };
 pub use gateway::{AiGateway, Fallback};
 pub use llm::{BuildError, MockBehavior, MockLlm, build_client, tier_of};

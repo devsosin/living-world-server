@@ -393,3 +393,70 @@ async fn npcs_without_templates_and_failing_ai_submit_no_quest_hint() {
     }
     assert!(kinds(&storage).await.is_empty());
 }
+
+fn counted_gateway() -> (AiGateway, MockLlm) {
+    let config = AiConfig {
+        mode: AiMode::Mock,
+        ..AiConfig::default()
+    };
+    let llm = MockLlm::new(MockBehavior::Valid);
+    let gateway = AiGateway::new(
+        Some(Arc::new(llm.clone())),
+        config.clone(),
+        AiTelemetry::from_config(&config),
+    );
+    (gateway, llm)
+}
+
+#[tokio::test]
+async fn lines_of_one_dialogue_share_one_call_and_lines_past_the_cap_stay_template() {
+    // 한 대화의 6줄: 한 번의 호출로 앞 4줄만 다시 말하고, 나머지 2줄은 템플릿 대사로 둔다 (SRV-348).
+    let events: Vec<WorldEvent> = (1..=6)
+        .map(|seq| npc_line(seq, "dlg_1", "class_instructor"))
+        .collect();
+    let storage = stored(&events).await;
+    let (gw, llm) = counted_gateway();
+    let mut memory = key_npcs();
+    let pass = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), &mut memory, 0)
+        .await
+        .unwrap();
+    assert_eq!((pass.submitted, pass.cursor), (4, EventSeq(6)));
+    assert_eq!(llm.calls(), 1);
+    let seqs: Vec<u64> = kinds(&storage)
+        .await
+        .iter()
+        .map(|(_, payload)| payload["event_seq"].as_u64().unwrap())
+        .collect();
+    assert_eq!(seqs, vec![1, 2, 3, 4]);
+    // 같은 대화의 나중 줄도 상한이 찼으면 부르지 않는다.
+    let later = stored(&[npc_line(7, "dlg_1", "class_instructor")]).await;
+    let pass = stage_new_events(&gw, &later, &later, "dev", EventSeq(0), &mut memory, 0)
+        .await
+        .unwrap();
+    assert_eq!(pass.submitted, 0);
+    assert_eq!(llm.calls(), 1);
+}
+
+#[tokio::test]
+async fn different_dialogues_are_separate_calls() {
+    let events = [
+        npc_line(1, "dlg_1", "class_instructor"),
+        npc_line(2, "dlg_1", "class_instructor"),
+        npc_line(3, "dlg_2", "class_instructor"),
+    ];
+    let storage = stored(&events).await;
+    let (gw, llm) = counted_gateway();
+    let pass = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut key_npcs(),
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(llm.calls(), 2);
+    assert_eq!(pass.submitted, 3);
+}

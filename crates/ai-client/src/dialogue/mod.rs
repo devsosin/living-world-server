@@ -5,7 +5,8 @@
 mod request;
 
 pub use request::{
-    DialogueBrief, MAX_MEMORY_CHARS, PROMPT_DIALOGUE, dialogue_request, trim_memory,
+    DialogueBrief, MAX_DIALOGUE_LINES, MAX_MEMORY_CHARS, PROMPT_DIALOGUE, dialogue_request,
+    parse_dialogue_lines, trim_memory,
 };
 
 #[cfg(test)]

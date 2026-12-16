@@ -1,6 +1,8 @@
 //! 결정적 모의 LLM (`AI_MODE=mock`, D-102): 같은 요청이면 같은 응답을 주고, 오류·지연·형식 오류·규칙 위반을 주입할 수 있다.
 //! 응답은 제안 스키마에 맞는 JSON 이다 (입력 요약 JSON 에서 세력·지역·템플릿 ID 를 읽어 고른다).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use llmapi::{
@@ -33,17 +35,28 @@ pub enum MockBehavior {
 #[derive(Debug, Clone)]
 pub struct MockLlm {
     behavior: MockBehavior,
+    /// 받은 호출 수 (복제본과 공유한다: 시험이 호출이 몇 번인지 센다).
+    calls: Arc<AtomicUsize>,
 }
 
 impl MockLlm {
     pub fn new(behavior: MockBehavior) -> MockLlm {
-        MockLlm { behavior }
+        MockLlm {
+            behavior,
+            calls: Arc::default(),
+        }
+    }
+
+    /// 지금까지 받은 호출 수.
+    pub fn calls(&self) -> usize {
+        self.calls.load(Ordering::Relaxed)
     }
 }
 
 #[async_trait::async_trait]
 impl LlmClient for MockLlm {
     async fn complete(&self, req: LlmRequest) -> Result<LlmResponse, LlmError> {
+        self.calls.fetch_add(1, Ordering::Relaxed);
         let text = match &self.behavior {
             MockBehavior::Fail(error) => return Err(error.clone()),
             MockBehavior::Malformed => "{ 이건 JSON 이 아니다".to_owned(),
@@ -85,6 +98,9 @@ fn valid(req: &LlmRequest) -> Value {
     if is_quest(req) {
         return quest(req, false);
     }
+    if is_dialogue(req) {
+        return dialogue(req, false);
+    }
     if is_staging(req) {
         return staging(req, false);
     }
@@ -120,6 +136,9 @@ fn valid(req: &LlmRequest) -> Value {
 fn violating(req: &LlmRequest) -> Value {
     if is_quest(req) {
         return quest(req, true);
+    }
+    if is_dialogue(req) {
+        return dialogue(req, true);
     }
     if is_staging(req) {
         return staging(req, true);
@@ -163,12 +182,9 @@ fn ids(input: &Value, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// 연출 서술·NPC 대사 요청인가 (프롬프트 버전으로 안다: 둘 다 `text` 하나를 돌려준다).
+/// 연출 서술 요청인가 (프롬프트 버전으로 안다).
 fn is_staging(req: &LlmRequest) -> bool {
-    matches!(
-        req.prompt_version.as_deref(),
-        Some(PROMPT_STAGING | PROMPT_DIALOGUE)
-    )
+    matches!(req.prompt_version.as_deref(), Some(PROMPT_STAGING))
 }
 
 /// 연출 서술 응답: 템플릿 문장(입력 `text`)에 결정적으로 고른 맺음말을 붙인다. `invent` 면 새 수치를 지어낸다.
@@ -185,6 +201,32 @@ fn staging(req: &LlmRequest, invent: bool) -> Value {
         ENDINGS[pick(req) % ENDINGS.len()]
     };
     json!({ "text": format!("{text} {tail}") })
+}
+
+/// NPC 대사 요청인가 (줄 목록 `lines` 를 받아 같은 길이의 `lines` 를 돌려준다).
+fn is_dialogue(req: &LlmRequest) -> bool {
+    req.prompt_version.as_deref() == Some(PROMPT_DIALOGUE)
+}
+
+/// NPC 대사 응답: 줄마다 템플릿 문장에 결정적으로 고른 맺음말을 붙인다. `invent` 면 새 수치를 지어낸다.
+fn dialogue(req: &LlmRequest, invent: bool) -> Value {
+    const ENDINGS: [&str; 3] = ["그렇지.", "알겠나?", "잊지 말게."];
+    let lines: Vec<String> = input(req)["lines"]
+        .as_array()
+        .map(|lines| lines.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+        .map(|(n, line)| {
+            let tail = if invent {
+                "병사 9999명이 더 나타났다."
+            } else {
+                ENDINGS[(pick(req) + n) % ENDINGS.len()]
+            };
+            format!("{line} {tail}")
+        })
+        .collect();
+    json!({ "lines": lines })
 }
 
 /// 의뢰 제안 요청인가.

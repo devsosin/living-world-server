@@ -31,13 +31,14 @@ fn line(seq: u64, dialogue: &str, npc: &str, source: LineSource) -> WorldEvent {
 fn a_first_meeting_has_no_memory_and_the_brief_carries_persona_and_the_template() {
     let memory = memory();
     let brief = memory
-        .brief(&line(1, "dlg_1", "gate_captain", LineSource::Template))
+        .batch(&[line(1, "dlg_1", "gate_captain", LineSource::Template)])
+        .map(|(b, _)| b)
         .unwrap();
     assert_eq!(brief.speaker, "경비 대장 브란");
     assert_eq!(brief.role, "watch");
     assert!(brief.traits.contains(&"과묵함".to_owned()));
     assert!(brief.memory.is_empty());
-    assert_eq!(brief.text, "성문은 내가 지킨다.");
+    assert_eq!(brief.lines, vec!["성문은 내가 지킨다."]);
 }
 
 #[test]
@@ -61,13 +62,15 @@ fn talks_are_counted_once_per_dialogue_and_finished_jobs_become_notes() {
         },
     });
     let brief = memory
-        .brief(&line(5, "dlg_10", "gate_captain", LineSource::Template))
+        .batch(&[line(5, "dlg_10", "gate_captain", LineSource::Template)])
+        .map(|(b, _)| b)
         .unwrap();
     assert_eq!(brief.memory[0], "플레이어와 2번 이야기를 나눴다.");
     assert!(brief.memory[1].contains("gate_patrol"));
     // 다른 NPC 는 이 일을 모른다.
     let other = memory
-        .brief(&line(6, "dlg_11", "gate_innkeeper", LineSource::Template))
+        .batch(&[line(6, "dlg_11", "gate_innkeeper", LineSource::Template)])
+        .map(|(b, _)| b)
         .unwrap();
     assert!(other.memory.is_empty());
 }
@@ -77,17 +80,20 @@ fn ai_lines_unknown_npcs_and_non_dialogue_events_get_no_brief() {
     let memory = memory();
     assert!(
         memory
-            .brief(&line(1, "dlg_1", "gate_captain", LineSource::Ai))
+            .batch(&[line(1, "dlg_1", "gate_captain", LineSource::Ai)])
+            .map(|(b, _)| b)
             .is_none()
     );
     assert!(
         memory
-            .brief(&line(1, "dlg_1", "nobody", LineSource::Template))
+            .batch(&[line(1, "dlg_1", "nobody", LineSource::Template)])
+            .map(|(b, _)| b)
             .is_none()
     );
     assert!(
         DialogueMemory::default()
-            .brief(&line(1, "dlg_1", "gate_captain", LineSource::Template))
+            .batch(&[line(1, "dlg_1", "gate_captain", LineSource::Template)])
+            .map(|(b, _)| b)
             .is_none()
     );
 }
@@ -125,7 +131,8 @@ async fn memory_survives_a_restart_through_the_store_and_a_known_dialogue_is_not
         None
     );
     let brief = after
-        .brief(&line(4, "dlg_2", "gate_captain", LineSource::Template))
+        .batch(&[line(4, "dlg_2", "gate_captain", LineSource::Template)])
+        .map(|(b, _)| b)
         .unwrap();
     assert_eq!(brief.memory[0], "플레이어와 1번 이야기를 나눴다.");
     assert!(brief.memory[1].contains("gate_patrol"));
