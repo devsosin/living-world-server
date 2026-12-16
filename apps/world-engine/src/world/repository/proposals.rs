@@ -17,13 +17,6 @@ pub struct ProposalLedger {
     log: VecDeque<ProposalDecided>,
 }
 
-/// 저장하는 장부 문서. 옛 저장본에는 없다 (빈 장부).
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ProposalLedgerDoc {
-    pub seen: Vec<String>,
-    pub log: Vec<ProposalDecided>,
-}
-
 impl ProposalLedger {
     pub fn new() -> ProposalLedger {
         ProposalLedger::default()
@@ -58,4 +51,11 @@ impl ProposalLedger {
             log: doc.log.into_iter().skip(skip).collect(),
         }
     }
+}
+
+/// 저장하는 장부 문서. 옛 저장본에는 없다 (빈 장부).
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProposalLedgerDoc {
+    pub seen: Vec<String>,
+    pub log: Vec<ProposalDecided>,
 }
