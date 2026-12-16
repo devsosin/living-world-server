@@ -33,6 +33,7 @@ mod run;
 mod shop;
 mod skill_seen;
 mod skills;
+mod special;
 mod summary;
 mod tavern;
 mod travel;
