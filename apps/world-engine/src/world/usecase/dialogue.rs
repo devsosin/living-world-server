@@ -22,6 +22,8 @@ use crate::world::types::{ActiveDialogue, LastChoice, WorldState};
 struct AllowedActions {
     basic: Vec<Job>,
     advance: Vec<Job>,
+    /// 이미 마친 NPC 이벤트 (끝낸 이벤트의 선택지는 다시 보이지 않는다).
+    done: Vec<String>,
 }
 
 impl AllowedActions {
@@ -29,6 +31,7 @@ impl AllowedActions {
         match action {
             ChoiceAction::ChooseClass { class } => self.basic.contains(class),
             ChoiceAction::AdvanceClass { class } => self.advance.contains(class),
+            ChoiceAction::CompleteEvent { event } => !self.done.contains(event),
         }
     }
 }
@@ -167,8 +170,8 @@ fn choose(
         }
     })?;
     // 행동에 묶인 선택지는 평소 행동과 같은 검증으로 확정한다. 거절되면 대화는 그 자리에 남는다.
-    if let Some(action) = step.choice.action {
-        growth::apply_choice(state, now, action)?;
+    if let Some(action) = step.choice.action.clone() {
+        growth::apply_choice(state, now, action, &def.id)?;
     }
     state.dialogue.last_choice = Some(LastChoice {
         dialogue_id: dialogue_id.to_owned(),
@@ -210,6 +213,7 @@ fn allowed_actions(state: &WorldState) -> AllowedActions {
     AllowedActions {
         basic: basic_options(&state.catalog.classes, &state.character),
         advance: advance_options(&state.catalog.classes, &state.character),
+        done: state.character.completed_events.clone(),
     }
 }
 

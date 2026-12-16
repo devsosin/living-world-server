@@ -59,6 +59,14 @@ fn dialogue_and_offer_events_roundtrip_with_their_kinds() {
             include_str!("../../fixtures/dialogue/event_class_offer_withdrawn.json"),
             EventKind::ClassOfferWithdrawn,
         ),
+        (
+            include_str!("../../fixtures/dialogue/event_npc_event_completed.json"),
+            EventKind::NpcEventCompleted,
+        ),
+        (
+            include_str!("../../fixtures/dialogue/event_class_offer_available_event.json"),
+            EventKind::ClassOfferAvailable,
+        ),
     ] {
         let event: WorldEvent = roundtrip(raw);
         assert_eq!(event.body.kind(), kind);

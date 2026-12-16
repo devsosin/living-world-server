@@ -17,6 +17,8 @@ pub enum ClassRequirement {
     WeaponProficiency { weapon: WeaponType, level: u32 },
     /// 그 스킬을 발견했다.
     SkillDiscovered { skill: SkillId },
+    /// NPC 이벤트 `event` 를 완료했다 (이벤트 직업·숨은 전직 조건, design/21). 이벤트는 NPC 선택지(`complete_event`)가 끝낸다.
+    EventCompleted { event: String },
 }
 
 /// 직업 하나의 정의.

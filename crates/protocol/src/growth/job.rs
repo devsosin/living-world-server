@@ -17,6 +17,8 @@ pub enum CharacterJob {
     Scout,
     Ranger,
     Merchant,
+    /// 이벤트 직업: 경비 대장의 이벤트를 마친 뒤 `advance_class` 로 전직한다.
+    Sentinel,
 }
 
 impl From<Job> for CharacterJob {
@@ -28,6 +30,7 @@ impl From<Job> for CharacterJob {
             Job::Scout => CharacterJob::Scout,
             Job::Ranger => CharacterJob::Ranger,
             Job::Merchant => CharacterJob::Merchant,
+            Job::Sentinel => CharacterJob::Sentinel,
         }
     }
 }
@@ -56,6 +59,7 @@ impl From<CharacterJob> for Job {
             CharacterJob::Scout => Job::Scout,
             CharacterJob::Ranger => Job::Ranger,
             CharacterJob::Merchant => Job::Merchant,
+            CharacterJob::Sentinel => Job::Sentinel,
         }
     }
 }

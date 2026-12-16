@@ -4,7 +4,7 @@
 //! `class_offer_withdrawn` 으로 알린다. 제안을 고르는 길은 평소 `choose_class`·`advance_class`(같은 요건 검증)뿐이다.
 //! 목록은 저장되고, 옛 저장본은 복원 때 한 번 다시 평가한다. 문구는 템플릿이고 특정 작품의 이름·내용은 쓰지 않는다.
 
-use living_world_domain::character::{ClassKind, Job};
+use living_world_domain::character::{ClassKind, ClassRequirement, Job, class_def};
 use living_world_domain::ids::NpcId;
 use living_world_domain::npc::ChoiceAction;
 use living_world_protocol::{CharacterJob, ClassOffer, ClassOfferSource, EventBody, LineSource};
@@ -69,14 +69,18 @@ pub(in crate::world) fn reconcile(state: &mut WorldState) {
     }
 }
 
-/// 열린 제안 하나를 와이어 모양으로: 기본 직업은 그 직업을 제안하는 NPC(없으면 자각), 전직은 자각, 이벤트 직업은 이벤트.
+/// 열린 제안 하나를 와이어 모양으로: 이벤트 요건이 있는 직업은 이벤트(부여한 NPC 를 함께), 기본 직업은 그 직업을
+/// 제안하는 NPC(없으면 자각), 그 밖의 전직은 자각.
 fn build(state: &WorldState, offer: OpenOffer) -> ClassOffer {
-    let from_npc_id = (offer.kind == ClassKind::Basic)
-        .then(|| offering_npc(state, offer.job))
-        .flatten();
-    let source = match &from_npc_id {
-        Some(_) => ClassOfferSource::Npc,
-        None => ClassOfferSource::Realization,
+    let (source, from_npc_id) = match event_giver(state, offer.job) {
+        Some(npc) => (ClassOfferSource::Event, Some(npc)),
+        None => match (offer.kind == ClassKind::Basic)
+            .then(|| offering_npc(state, offer.job))
+            .flatten()
+        {
+            Some(npc) => (ClassOfferSource::Npc, Some(npc)),
+            None => (ClassOfferSource::Realization, None),
+        },
     };
     let class_id = CharacterJob::from(offer.job);
     ClassOffer {
@@ -87,8 +91,29 @@ fn build(state: &WorldState, offer: OpenOffer) -> ClassOffer {
     }
 }
 
+/// 이벤트 요건을 가진 직업이면 그 이벤트를 끝내 주는 NPC (ID 순 첫 번째).
+fn event_giver(state: &WorldState, job: Job) -> Option<NpcId> {
+    let def = class_def(&state.catalog.classes, job)?;
+    def.requirements
+        .iter()
+        .find_map(|requirement| match requirement {
+            ClassRequirement::EventCompleted { event } => find_npc(
+                state,
+                |action| matches!(action, ChoiceAction::CompleteEvent { event: id } if id == event),
+            ),
+            _ => None,
+        })
+}
+
 /// 그 직업을 대화 선택지로 제안하는 NPC (ID 순 첫 번째).
 fn offering_npc(state: &WorldState, job: Job) -> Option<NpcId> {
+    find_npc(
+        state,
+        |action| matches!(action, ChoiceAction::ChooseClass { class } if *class == job),
+    )
+}
+
+fn find_npc(state: &WorldState, wanted: impl Fn(&ChoiceAction) -> bool) -> Option<NpcId> {
     state
         .catalog
         .npcs
@@ -97,10 +122,7 @@ fn offering_npc(state: &WorldState, job: Job) -> Option<NpcId> {
             npc.dialogue
                 .iter()
                 .flat_map(|node| &node.choices)
-                .any(|choice| match choice.action {
-                    Some(ChoiceAction::ChooseClass { class }) => class == job,
-                    _ => false,
-                })
+                .any(|choice| choice.action.as_ref().is_some_and(&wanted))
         })
         .map(|npc| npc.id.clone())
 }
@@ -153,5 +175,6 @@ fn job_key(job: CharacterJob) -> &'static str {
         CharacterJob::Scout => "scout",
         CharacterJob::Ranger => "ranger",
         CharacterJob::Merchant => "merchant",
+        CharacterJob::Sentinel => "sentinel",
     }
 }

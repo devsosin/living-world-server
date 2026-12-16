@@ -88,6 +88,9 @@ pub struct Character {
     /// 스태미나 (달리기, D-005 A). 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Stamina>,
+    /// 완료한 NPC 이벤트 ID (서버 내부, 직업 요건이 읽는다). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub completed_events: Vec<String>,
 }
 
 fn is_default(counters: &DiscoveryCounters) -> bool {

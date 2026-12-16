@@ -9,6 +9,8 @@
 //! - `dialogue_choose`: `target_id` = 열린 대화의 `dialogue_id`, `choice_id` = 마지막 `dialogue_line.choices[].choice_id`.
 //! - `dialogue_end`: `target_id` = `dialogue_id`. 대화를 닫는다.
 //!
+//! 이벤트 직업(SRV-174): `complete_event` 선택지가 NPC 이벤트를 끝내면 `npc_event_completed` 가 오고, 그 이벤트를 요건으로 가진 직업은 `source: event` 제안이 된다.
+//!
 //! 직업 제안(SRV-173): 제안은 스냅샷 `class_offers` 와 `class_offer_available`·`class_offer_withdrawn` 이벤트로 오고, 고르는 길은
 //! 평소 `choose_class`·`advance_class`(`target_id` = `class_id`)뿐이다. 열린 대화는 스냅샷 `dialogue`(`OpenDialogue`)에도 있다.
 

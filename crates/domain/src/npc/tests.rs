@@ -56,8 +56,17 @@ fn only_the_instructor_binds_choices_to_class_actions() {
             .iter()
             .flat_map(|node| &node.choices)
             .any(|choice| choice.action.is_some());
-        assert_eq!(has_action, npc.id.0 == "class_instructor", "{}", npc.id.0);
+        let expected = matches!(npc.id.0.as_str(), "class_instructor" | "gate_captain");
+        assert_eq!(has_action, expected, "{}", npc.id.0);
     }
+    // 경비 대장의 선택지는 직업이 아니라 이벤트(`gate_patrol`)만 완료한다.
+    let patrol = npc(&world, "gate_captain").node("patrol").unwrap();
+    assert_eq!(
+        patrol.choice("accept_patrol").unwrap().action,
+        Some(ChoiceAction::CompleteEvent {
+            event: "gate_patrol".to_owned()
+        })
+    );
     let offers = npc(&world, "class_instructor").node("offers").unwrap();
     assert_eq!(
         offers.choice("pick_warrior").unwrap().action,

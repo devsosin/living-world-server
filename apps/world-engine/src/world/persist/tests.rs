@@ -1014,3 +1014,21 @@ fn an_old_save_without_offers_is_evaluated_once_on_restore() {
     assert_eq!(restored.offers.len(), 1);
     assert_eq!(offer_notices(&restored), 1);
 }
+
+#[test]
+fn completed_npc_events_survive_a_restart() {
+    let mut state = base();
+    assert!(state.character.complete_event("gate_patrol"));
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert!(restored.character.has_completed_event("gate_patrol"));
+    // 옛 저장본(필드 없음)은 완료한 이벤트가 없다.
+    let fresh = capture(&base(), NOW).unwrap();
+    assert!(fresh.state["character"].get("completed_events").is_none());
+    assert!(
+        !restore(base(), &fresh, Vec::new())
+            .unwrap()
+            .character
+            .has_completed_event("gate_patrol")
+    );
+}

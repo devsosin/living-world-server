@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::character::{Job, class_def};
+use crate::character::{ClassKind, ClassRequirement, Job, class_def};
 use crate::world::{
     CatalogRow, canonical_seed, catalog_tables, parse_seed, seed_rows, static_world,
     static_world_from_rows,
@@ -27,7 +27,7 @@ fn seed_rows_are_sorted_and_cover_the_split_tables() {
     assert_eq!(
         counts,
         [
-            ("classes", 5),
+            ("classes", 6),
             ("drop_tables", 8),
             ("dungeons", 5),
             ("items", 30),
@@ -78,7 +78,7 @@ fn duplicate_or_missing_ids_are_rejected() {
 #[test]
 fn class_rows_carry_typed_requirements_and_unknown_types_are_rejected() {
     let world = static_world().unwrap();
-    assert_eq!(world.classes.len(), 5);
+    assert_eq!(world.classes.len(), 6);
     let warrior = class_def(&world.classes, Job::Warrior);
     assert_eq!(warrior.unwrap().requirements.len(), 2);
 
@@ -129,5 +129,30 @@ fn variant_rows_reject_unknown_effect_types_species_and_skills() {
     assert!(matches!(
         bad("wolf", "fireball"),
         Err(WorldError::UnknownReference { .. })
+    ));
+}
+
+#[test]
+fn the_sample_event_job_requires_an_event_that_an_npc_choice_completes() {
+    let world = static_world().unwrap();
+    let sentinel = class_def(&world.classes, Job::Sentinel).unwrap();
+    assert_eq!(
+        sentinel.requirements,
+        [ClassRequirement::EventCompleted {
+            event: "gate_patrol".to_owned()
+        }]
+    );
+    assert!(sentinel.kind == ClassKind::Advanced);
+    // 이벤트를 끝내 주는 NPC 선택지가 없으면 시작 실패로 알린다.
+    let mut rows = seed_rows().unwrap();
+    rows.get_mut("classes")
+        .unwrap()
+        .iter_mut()
+        .find(|row| row.id == "sentinel")
+        .unwrap()
+        .data["requirements"] = json!([{"type": "event_completed", "event": "no_such_event"}]);
+    assert!(matches!(
+        static_world_from_rows(&rows),
+        Err(WorldError::InvalidClass(_))
     ));
 }

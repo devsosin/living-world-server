@@ -33,6 +33,20 @@ impl Character {
             .max(exp_for_level(self.level));
     }
 
+    /// 그 NPC 이벤트를 이미 완료했는가.
+    pub fn has_completed_event(&self, event: &str) -> bool {
+        self.completed_events.iter().any(|done| done == event)
+    }
+
+    /// NPC 이벤트를 완료로 기록한다. 이미 완료했으면 `false`(바뀐 것 없음).
+    pub fn complete_event(&mut self, event: &str) -> bool {
+        if self.has_completed_event(event) {
+            return false;
+        }
+        self.completed_events.push(event.to_owned());
+        true
+    }
+
     /// 이 스킬을 이미 발견했는가.
     pub fn has_skill(&self, skill: &SkillId) -> bool {
         self.skill_progress.iter().any(|p| &p.skill == skill)

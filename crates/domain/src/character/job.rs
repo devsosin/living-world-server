@@ -21,6 +21,8 @@ pub enum Job {
     Ranger,
     /// 전직 직업: 부모(고른 기본 직업)의 성장 곡선을 이어받는다 (`Character::base_stats`).
     Merchant,
+    /// 이벤트 직업 (design/21): 경비 대장 브란의 이벤트를 마친 뒤 전직한다. 부모(고른 기본 직업)의 곡선을 이어받는다.
+    Sentinel,
 }
 
 impl Job {
@@ -28,7 +30,9 @@ impl Job {
     /// 실제 곡선은 `Character::base_stats` 가 부모 직업으로 고른다.
     pub fn stats_at(self, level: u32) -> Stats {
         let (base, growth) = match self {
-            Job::Adventurer | Job::Merchant => (ADVENTURER_BASE_STATS, ADVENTURER_GROWTH_PER_LEVEL),
+            Job::Adventurer | Job::Merchant | Job::Sentinel => {
+                (ADVENTURER_BASE_STATS, ADVENTURER_GROWTH_PER_LEVEL)
+            }
             Job::Warrior => (WARRIOR_BASE_STATS, WARRIOR_GROWTH_PER_LEVEL),
             Job::Mage => (MAGE_BASE_STATS, MAGE_GROWTH_PER_LEVEL),
             Job::Scout => (SCOUT_BASE_STATS, SCOUT_GROWTH_PER_LEVEL),
@@ -40,5 +44,10 @@ impl Job {
     /// 기본 직업(`choose_class` 의 후보)인가.
     pub fn is_basic(self) -> bool {
         matches!(self, Job::Warrior | Job::Mage | Job::Scout | Job::Ranger)
+    }
+
+    /// 전직 직업(고른 기본 직업의 곡선을 이어받는다)인가.
+    pub fn is_advanced(self) -> bool {
+        matches!(self, Job::Merchant | Job::Sentinel)
     }
 }

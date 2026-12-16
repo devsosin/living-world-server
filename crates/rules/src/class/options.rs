@@ -42,5 +42,6 @@ fn requirement_met(character: &Character, requirement: &ClassRequirement) -> boo
             .iter()
             .any(|entry| entry.weapon_type == *weapon && entry.level() >= *level),
         ClassRequirement::SkillDiscovered { skill } => character.has_skill(skill),
+        ClassRequirement::EventCompleted { event } => character.has_completed_event(event),
     }
 }
