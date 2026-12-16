@@ -1,8 +1,10 @@
 //! 계층별 요청 만들기(입력 요약 + 출력 JSON 스키마)와 응답 파싱.
 
+use living_world_domain::event::{SPAWNABLE_TEMPLATES, template};
 use living_world_domain::faction::{Diplomacy, Faction};
 use living_world_protocol::{AiLayer, ProposalBody, RejectReason};
 use living_world_rules::chief::temperament_of;
+use living_world_rules::events::{SpawnContext, can_start};
 use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -13,7 +15,7 @@ use crate::llm::tier_of;
 pub const PROMPT_CHIEF: &str = "chief-v2";
 
 /// World 프롬프트 버전.
-pub const PROMPT_WORLD: &str = "world-v1";
+pub const PROMPT_WORLD: &str = "world-v2";
 
 /// 출력 토큰 상한 (제안은 짧다).
 const MAX_OUTPUT_TOKENS: u32 = 400;
@@ -21,6 +23,9 @@ const MAX_OUTPUT_TOKENS: u32 = 400;
 /// 병력이 이 비율(%) 이하면 `weaker`, 이상이면 `stronger` (내 병력 대비).
 const WEAKER_PERCENT: u64 = 67;
 const STRONGER_PERCENT: u64 = 150;
+
+/// 최근 사건으로 보여 주는 개수.
+const RECENT_EVENTS: usize = 5;
 
 /// 자기 세력 요약: Chief 는 자기 자원·기질은 안다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -55,12 +60,18 @@ pub struct ChiefBrief {
     pub trade_blocked: bool,
 }
 
+/// 지금 시작할 수 있는 사건 하나: 템플릿과 그 템플릿이 시작할 수 있는 지역들 (서버가 규칙으로 미리 거른다).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WorldOption {
+    pub template: String,
+    pub regions: Vec<String>,
+}
+
 /// World 에게 주는 입력 요약.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WorldBrief {
-    /// 시작할 수 있는 사건 템플릿 ID (서버가 정한 허용 목록).
-    pub templates: Vec<String>,
-    pub regions: Vec<String>,
+    /// 지금 시작할 수 있는 (템플릿, 지역들). 이 안에서만 고를 수 있고 새 유형은 없다 (D-107).
+    pub options: Vec<WorldOption>,
     pub factions: Vec<String>,
     /// 최근 사건 템플릿 ID (재발 억제 참고).
     pub recent_events: Vec<String>,
@@ -105,6 +116,38 @@ pub fn chief_brief(own: &Faction, all: &[Faction], risk: u8, trade_blocked: bool
         factions,
         risk,
         trade_blocked,
+    }
+}
+
+/// 지금 월드에서 World 입력 요약을 만든다: `can_start` 를 통과하는 (템플릿, 지역)만 선택지로 준다 (밀도·점유·보호·쿨다운은
+/// 서버가 미리 거른다). 고를 것이 없으면 `options` 가 비어 호출하지 않아도 된다.
+pub fn world_brief(ctx: &SpawnContext<'_>) -> WorldBrief {
+    let options = SPAWNABLE_TEMPLATES
+        .iter()
+        .filter_map(|id| {
+            let template = template(id)?;
+            let regions: Vec<String> = ctx
+                .regions
+                .iter()
+                .filter(|region| can_start(ctx, &[], template, &region.id).is_ok())
+                .map(|region| region.id.0.clone())
+                .collect();
+            (!regions.is_empty()).then(|| WorldOption {
+                template: (*id).to_owned(),
+                regions,
+            })
+        })
+        .collect();
+    WorldBrief {
+        options,
+        factions: ctx.factions.iter().map(|f| f.id.0.clone()).collect(),
+        recent_events: ctx
+            .events
+            .iter()
+            .rev()
+            .take(RECENT_EVENTS)
+            .map(|event| event.template.0.clone())
+            .collect(),
     }
 }
 

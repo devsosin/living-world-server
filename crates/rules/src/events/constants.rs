@@ -20,3 +20,7 @@ pub const ORC_TARGET_TEMPLATES: [&str; 3] = [
     "orc_border_pressure",
     "orc_border_conflict",
 ];
+
+/// World AI 가 연 사건의 콘텐츠 예산: 이 게임 시간 창 안에 최대 몇 건까지 (가설, SRV-69).
+pub const AI_EVENT_WINDOW_HOURS: u64 = 24;
+pub const MAX_AI_EVENTS_PER_WINDOW: usize = 2;
