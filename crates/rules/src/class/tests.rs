@@ -282,3 +282,34 @@ fn an_event_requirement_is_met_only_after_that_event_is_completed() {
             .all(|offer| offer.job != Job::Sentinel)
     );
 }
+
+#[test]
+fn an_adventurer_receives_an_event_job_directly_once_the_event_is_done() {
+    let classes = classes();
+    let mut hero = hero();
+    // 이벤트 전에는 후보도 거절 사유도 요건 미충족이다 (이벤트 직업은 기본 직업 없이도 요건만 본다).
+    assert!(advance_options(&classes, &hero).is_empty());
+    assert_eq!(
+        advance_class(&classes, &hero, Job::Sentinel),
+        Err(ClassError::RequirementNotMet)
+    );
+    assert!(hero.complete_event("gate_patrol"));
+    assert_eq!(advance_options(&classes, &hero), vec![Job::Sentinel]);
+    assert_eq!(
+        open_offers(&classes, &hero),
+        vec![OpenOffer {
+            job: Job::Sentinel,
+            kind: ClassKind::Advanced
+        }]
+    );
+    // 이벤트 직업이 아닌 전직은 여전히 기본 직업이 먼저다.
+    let trader = knows(hero.clone(), "trade_sense");
+    assert_eq!(
+        advance_class(&classes, &trader, Job::Merchant),
+        Err(ClassError::NoBaseClass)
+    );
+    let change = advance_class(&classes, &hero, Job::Sentinel).unwrap();
+    assert_eq!((change.from, change.to), (Job::Adventurer, Job::Sentinel));
+    assert_eq!(change.character.job, Job::Sentinel);
+    assert!(open_offers(&classes, &change.character).is_empty());
+}

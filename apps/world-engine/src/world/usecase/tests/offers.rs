@@ -346,17 +346,18 @@ async fn an_event_can_be_completed_only_once() {
 }
 
 #[tokio::test]
-async fn a_completed_event_is_kept_and_the_offer_comes_when_the_class_is_chosen() {
-    // 모험가 때 이벤트를 끝내도 기록은 남고, 기본 직업을 고르면 제안이 열린다.
+async fn an_adventurer_receives_the_event_job_directly() {
+    // 이벤트 직업은 자기 요건만 본다: 기본 직업 없이 순찰만 끝내면 바로 제안이 열리고 전직할 수 있다.
     let fx = fixture();
-    finish_patrol(&fx, "p").await;
     assert!(offers(&fx).await.is_empty());
-    let done = fx
-        .store
-        .run(|state| state.character.has_completed_event("gate_patrol"))
+    finish_patrol(&fx, "p").await;
+    let ids: Vec<_> = offers(&fx)
         .await
-        .unwrap();
-    assert!(done);
+        .into_iter()
+        .map(|offer| offer.offer_id)
+        .collect();
+    assert_eq!(ids, ["offer_event_sentinel"]);
+    // 기본 직업을 고르면 같은 제안이 유지되고 (철회·재알림 없음) 철회 이벤트도 없다.
     unlock_warrior(&fx).await;
     let version = fx.version().await.0;
     fx.act(request(
@@ -373,4 +374,22 @@ async fn a_completed_event_is_kept_and_the_offer_comes_when_the_class_is_chosen(
         .map(|offer| offer.offer_id)
         .collect();
     assert_eq!(ids, ["offer_event_sentinel"]);
+}
+
+#[tokio::test]
+async fn the_event_job_can_be_taken_straight_from_adventurer() {
+    let fx = fixture();
+    finish_patrol(&fx, "p").await;
+    let version = fx.version().await.0;
+    fx.act(request(
+        ActionId::AdvanceClass,
+        Some("sentinel"),
+        version,
+        "adv",
+    ))
+    .await
+    .unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    assert_eq!(snap.character.job, CharacterJob::Sentinel);
+    assert!(snap.class_offers.is_empty());
 }
