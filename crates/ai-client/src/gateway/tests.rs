@@ -5,6 +5,7 @@ use std::time::Duration;
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiLayer, AiMode, Breaker, ProposalBody, RejectReason};
 use llmapi::LlmError;
+use tokio::task::yield_now;
 
 use super::*;
 use crate::config::{AiConfig, BudgetConfig};
@@ -138,7 +139,10 @@ async fn five_failures_open_the_breaker_and_it_closes_after_the_window() {
 async fn an_exhausted_layer_budget_falls_back_without_calling() {
     let config = AiConfig {
         mode: AiMode::Mock,
-        budget: BudgetConfig { total: 1 },
+        budget: BudgetConfig {
+            total: 1,
+            ..AiConfig::default().budget
+        },
         ..AiConfig::default()
     };
     let gw = gateway(MockBehavior::Valid, config);
@@ -211,7 +215,10 @@ async fn staging_timeouts_errors_and_budget_exhaustion_all_end_in_the_template()
     );
     let config = AiConfig {
         mode: AiMode::Mock,
-        budget: BudgetConfig { total: 1 },
+        budget: BudgetConfig {
+            total: 1,
+            ..AiConfig::default().budget
+        },
         ..AiConfig::default()
     };
     let spent = gateway(MockBehavior::Valid, config);
@@ -236,5 +243,26 @@ async fn staging_with_ai_off_never_calls() {
     assert_eq!(
         gw.stage(staging(), TEMPLATE, 0).await,
         Err(Fallback::Disabled)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn calls_over_the_concurrency_cap_fall_back_as_busy_without_using_the_interval() {
+    let mut config = mock_config();
+    config.limits.max_concurrent = 1;
+    let gw = gateway(MockBehavior::Slow(Duration::from_secs(5)), config);
+    let first = {
+        let gw = gw.clone();
+        tokio::spawn(async move { gw.propose(AiLayer::Chief, chief_request(&brief()), 0).await })
+    };
+    yield_now().await;
+    let second = gw.propose(AiLayer::Chief, chief_request(&brief()), 0).await;
+    assert_eq!(second, Err(Fallback::Busy));
+    assert!(first.await.unwrap().is_ok());
+    // 상한이 풀리고 주기 하한이 지나면 다시 호출된다.
+    assert!(
+        gw.propose(AiLayer::Chief, chief_request(&brief()), 100_000)
+            .await
+            .is_ok()
     );
 }

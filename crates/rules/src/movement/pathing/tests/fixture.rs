@@ -19,6 +19,7 @@ impl MapBuilder {
                     name: "r".to_string(),
                     danger: 1,
                     contested: false,
+                    kingdom: false,
                     area: vec![],
                 }],
                 locations: vec![],
