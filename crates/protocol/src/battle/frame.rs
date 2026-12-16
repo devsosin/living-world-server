@@ -117,11 +117,6 @@ pub enum FrameEvent {
     },
 }
 
-/// serde `skip_serializing_if` 용.
-fn is_zero(value: &u32) -> bool {
-    *value == 0
-}
-
 /// `{"kind": "battle_frame", ...}` 의 본문 (`kind` 는 [`BattleMessage`](super::BattleMessage) 가 붙인다).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BattleFrame {
@@ -135,4 +130,9 @@ pub struct BattleFrame {
     /// 전투가 끝났거나 플레이어가 쓰러졌으면 비어 생략한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub available_actions: Vec<BattleActionCandidate>,
+}
+
+/// serde `skip_serializing_if` 용.
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }

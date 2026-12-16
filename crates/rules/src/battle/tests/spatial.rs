@@ -87,13 +87,13 @@ fn same_seed_gives_same_battle() {
     assert_eq!(a, b);
 }
 
-/// 색인을 넣기 전 코드(RULE_VERSION 14)로 구한 지문. 결과가 바뀌면 규칙 버전을 올려야 한다.
+/// 색인을 넣기 전 코드(RULE_VERSION 14)로 구한 지문. 12v20 은 그대로이고, 60v80·200v200 은 RULE_VERSION 16(도주 구역 폭 1.5)에서 다시 구했다. 결과가 바뀌면 규칙 버전을 올려야 한다.
 #[test]
 fn battles_match_the_pre_index_fingerprints() {
     let golden = [
         (12, 20, 1, 16_347_608_648_412_608_401_u64),
-        (60, 80, 3, 4_960_514_233_851_859_670),
-        (200, 200, 5, 10_099_198_294_229_573_925),
+        (60, 80, 3, 12_692_112_902_887_671_112),
+        (200, 200, 5, 8_028_642_478_110_380_661),
     ];
     for (allied, hostile, seed, expected) in golden {
         let ticks = run(setup(allied, hostile, seed)).1;
