@@ -71,8 +71,18 @@ cargo build "${flag[@]}" -p world-engine -p ai-worker -p scheduler-worker >&2
 BIN=target/$PROFILE
 
 docker run -d --name "$DB_NAME" -e POSTGRES_USER=lw -e POSTGRES_PASSWORD=lw_e2e -e POSTGRES_DB=lw -p 127.0.0.1::5432 "$PG_IMAGE" >/dev/null
-for _ in $(seq 1 60); do docker exec "$DB_NAME" pg_isready -U lw -d lw >/dev/null 2>&1 && break; sleep 1; done
-docker exec "$DB_NAME" pg_isready -U lw -d lw >/dev/null 2>&1 || die "PostgreSQL 이 뜨지 않았다"
+# 이미지 초기화용 임시 서버는 소켓으로만 받고 곧 재시작한다: TCP 로 낸 쿼리가 연속 두 번 성공해야 준비된 것으로 본다.
+ready=0
+for _ in $(seq 1 90); do
+  if docker exec "$DB_NAME" psql -h 127.0.0.1 -U lw -d lw -tAc 'SELECT 1' >/dev/null 2>&1; then
+    ready=$((ready + 1))
+    [ "$ready" -ge 2 ] && break
+  else
+    ready=0
+  fi
+  sleep 1
+done
+[ "$ready" -ge 2 ] || die "PostgreSQL 이 뜨지 않았다"
 # 에이전트 컨테이너 안에서는 게시된 포트에 닿지 않는다: 컨테이너 IP 를 먼저 보고, 안 되면 게시 포트로 간다.
 HOST=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$DB_NAME")
 DB_PORT=5432
