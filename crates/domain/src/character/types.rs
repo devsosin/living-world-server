@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::dungeon_run::{DungeonCooldown, DungeonRun};
+use super::exploration::Exploration;
 use super::job::Job;
 use super::learn::LearnCounter;
 use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
@@ -57,6 +58,9 @@ pub struct Character {
     /// 흔적 체인 진행 (캐릭터별, design/22). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trail_progress: Vec<TrailProgress>,
+    /// 자동 발견 탐색 게이지와 흔적 노출 (design/29 6.6, 서버 내부). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "Exploration::is_empty")]
+    pub exploration: Exploration,
     /// 진행 중이거나 막 끝난 던전 런 (design/22). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dungeon_run: Option<DungeonRun>,

@@ -57,6 +57,7 @@ pub(super) fn perceive_at(state: &WorldState, now: GameTime) -> Option<Perceptio
     let signs = trail_signs(
         &state.catalog.trails,
         &state.character.trail_progress,
+        &state.character.exploration,
         viewpoint,
         perception.radius_km,
         OUTER_FACTOR,

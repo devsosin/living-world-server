@@ -133,6 +133,10 @@ pub(super) fn fixture() -> Fixture {
     // 실제 지도의 성문-숲은 10 km(2.5 시간)다. 시험은 30 분(2 km)으로 줄여 쓴다.
     let mut state = builtin_state().unwrap();
     state.map.locations[1].point.y = 68.0;
+    // 기존 시험은 체인 첫 지점이 처음부터 보이는 것을 전제한다: 자동 발견(D-098)으로 이미 드러난 상태로 시작한다.
+    for trail in state.catalog.trails.clone() {
+        state.character.exploration.entry_mut(&trail.id).exposed = true;
+    }
     Fixture {
         store: WorldStore::spawn(state),
         clock,

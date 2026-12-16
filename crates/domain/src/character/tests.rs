@@ -29,6 +29,7 @@ fn hero(level: u32) -> Character {
         weapon_proficiency: Vec::new(),
         discovery_counters: DiscoveryCounters::default(),
         trail_progress: Vec::new(),
+        exploration: Default::default(),
         dungeon_run: None,
         dungeon_cooldowns: Vec::new(),
         discovered_places: Vec::new(),
