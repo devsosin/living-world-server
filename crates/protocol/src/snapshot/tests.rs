@@ -59,6 +59,7 @@ fn sample() -> Snapshot {
         npcs_here: Vec::new(),
         class_offers: Vec::new(),
         dialogue: None,
+        ai: None,
     }
 }
 
@@ -240,4 +241,19 @@ fn snapshot_with_an_open_dialogue_roundtrips_and_omits_it_when_closed() {
     .unwrap();
     let text = serde_json::to_string(&snap).unwrap();
     assert_eq!(serde_json::from_str::<Snapshot>(&text).unwrap(), snap);
+}
+
+#[test]
+fn snapshot_ai_is_optional_and_roundtrips() {
+    let mut snap = sample();
+    let value = serde_json::to_value(&snap).unwrap();
+    assert!(value.get("ai").is_none(), "없으면 생략한다");
+    assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap().ai, None);
+    snap.ai = Some(crate::AiView {
+        mode: crate::AiMode::Replay,
+        degraded: true,
+    });
+    let value = serde_json::to_value(&snap).unwrap();
+    assert_eq!(value["ai"], json!({ "mode": "replay", "degraded": true }));
+    assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
 }

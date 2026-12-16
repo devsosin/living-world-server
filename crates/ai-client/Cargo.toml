@@ -1,6 +1,6 @@
 [package]
 name = "living-world-ai-client"
-description = "LLM API 어댑터, 응답 스키마"
+description = "LLM API 어댑터, 응답 스키마, AI 모드 설정과 계측"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 living-world-domain.workspace = true
+living-world-protocol.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 

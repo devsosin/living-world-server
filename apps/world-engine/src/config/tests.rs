@@ -112,3 +112,16 @@ fn source_commit_is_optional_and_blank_means_none() {
         None
     );
 }
+
+#[test]
+fn ai_mode_defaults_to_off_and_bad_value_fails_fast() {
+    let config = Config::from_lookup(lookup_with(None)).unwrap();
+    assert_eq!(config.ai.mode, living_world_protocol::AiMode::Off);
+    let error = Config::from_lookup(|key| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+        "AI_MODE" => Some("turbo".into()),
+        _ => None,
+    })
+    .unwrap_err();
+    assert!(matches!(error, ConfigError::Ai(_)));
+}
