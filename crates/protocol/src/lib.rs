@@ -34,8 +34,9 @@ pub use action::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse, TrapChoice,
 };
 pub use ai::{
-    AiBudget, AiLayer, AiMode, AiStatus, AiView, Breaker, DecisionSource, EventStaging, LayerStats,
-    ProposalBody, ProposalDecided, ProposalEnvelope, RejectReason, StagingProposal,
+    AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiUsageSummary, AiView, Breaker,
+    DecisionSource, EventStaging, LayerStats, ProposalBody, ProposalDecided, ProposalEnvelope,
+    RejectReason, StagingProposal, UsageTotals,
 };
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,

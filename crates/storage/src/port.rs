@@ -4,7 +4,7 @@ use std::fmt::Debug;
 
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
-use living_world_protocol::{EventSeq, WorldEvent};
+use living_world_protocol::{AiUsageRow, EventSeq, WorldEvent};
 use serde_json::Value;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
@@ -200,4 +200,26 @@ pub trait BattleRecordStore: Send + Sync + Debug {
         world_id: &str,
         character_id: u64,
     ) -> Result<u64, StorageError>;
+}
+
+/// AI 사용량 저장소 (SRV-177, D-118): 일별 집계를 더하고(`add`) 기간으로 읽는다. 날짜는 `YYYY-MM-DD`(UTC).
+/// 비용은 쌓을 때 값이 정해져 나중에 단가가 바뀌어도 과거는 그대로다.
+#[async_trait]
+pub trait AiUsageStore: Send + Sync + Debug {
+    /// 행을 키(월드·날짜·계층·공급자·모델·모드)별로 더한다. 한 트랜잭션이다.
+    ///
+    /// # Errors
+    /// DB 오류. 실패하면 아무것도 쓰이지 않는다.
+    async fn add_ai_usage(&self, world_id: &str, rows: &[AiUsageRow]) -> Result<(), StorageError>;
+
+    /// `from_day..=to_day` 의 행을 날짜 순으로.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn ai_usage(
+        &self,
+        world_id: &str,
+        from_day: &str,
+        to_day: &str,
+    ) -> Result<Vec<AiUsageRow>, StorageError>;
 }

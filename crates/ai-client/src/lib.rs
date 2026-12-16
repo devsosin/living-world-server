@@ -9,13 +9,14 @@ mod llm;
 mod proposal;
 mod staging;
 mod telemetry;
+mod usage;
 
 use living_world_domain::EntityId;
 use serde::{Deserialize, Serialize};
 
 pub use config::{
     AI_MODE_KEY, AI_TOKEN_BUDGET_KEY, AiConfig, AiConfigError, BreakerConfig, BudgetConfig,
-    LLM_CONFIG_KEY, PROVIDER_KEY_NAMES, REPLAY_DIR_KEY,
+    LLM_CONFIG_KEY, PRICE_TABLE_KEY, PROVIDER_KEY_NAMES, REPLAY_DIR_KEY,
 };
 pub use gateway::{AiGateway, Fallback};
 pub use llm::{BuildError, MockBehavior, MockLlm, build_client, tier_of};
@@ -29,6 +30,7 @@ pub use staging::{
     MAX_STAGING_CHARS, PROMPT_STAGING, StagingBrief, check_staging, parse_staging, staging_request,
 };
 pub use telemetry::{AiTelemetry, CallRecord};
+pub use usage::{day_of, month_of, month_range, now_unix_secs};
 
 /// AI 호출 오류.
 #[derive(Debug, thiserror::Error)]
