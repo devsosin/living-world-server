@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use living_world_domain::EntityId;
+use living_world_protocol::Recorder;
 use living_world_protocol::{
     BattleActionAccepted, BattleActionRequest, BattleEndInfo, BattleFrame, BattleInput,
     BattleMessage, BattleReplay, BattleSnapshot, ErrorCode, IdempotencyKey,
@@ -13,7 +14,6 @@ use living_world_rules::battle::{
 };
 
 use crate::battle::constants::MAX_INPUTS;
-use living_world_protocol::Recorder;
 
 /// 한 틱을 진행한 결과: 낼 프레임과, 이 틱에 끝났다면 종료 정보.
 pub(super) struct Advance {

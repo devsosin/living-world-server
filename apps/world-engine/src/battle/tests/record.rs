@@ -19,7 +19,7 @@ use tower::ServiceExt;
 
 use super::fixture::{Captured, Rig, rig, setup_for};
 use crate::app::router;
-use crate::battle::record::{
+use crate::battle::record::codec::{
     SeedLog, decode_replay, decode_seed_log, encode_replay, encode_seed_log,
 };
 use crate::battle::{BattleReport, StartBattle, Verdict, verify};
@@ -27,6 +27,47 @@ use crate::world::DEV_WORLD_ID;
 
 /// 틱별 유닛 상태 `(x, y, hp, mp, state)`: 슬롯 → 값.
 type UnitSnapshot = HashMap<u32, (i32, i32, u32, u32, u8)>;
+
+/// 저장이 늘 실패하는 저장소.
+#[derive(Debug)]
+struct Failing;
+
+#[async_trait]
+impl BattleRecordStore for Failing {
+    async fn save_battle_record(
+        &self,
+        _: &str,
+        _: &BattleRecord,
+        _: RetentionLimits,
+    ) -> Result<u32, StorageError> {
+        Err(StorageError::Database("꺼짐".into()))
+    }
+    async fn list_battle_records(
+        &self,
+        _: &str,
+        _: u64,
+        _: Option<u64>,
+        _: u32,
+    ) -> Result<Vec<BattleRecordMeta>, StorageError> {
+        Ok(Vec::new())
+    }
+    async fn battle_record(
+        &self,
+        _: &str,
+        _: u64,
+    ) -> Result<Option<(BattleRecordMeta, Vec<u8>)>, StorageError> {
+        Ok(None)
+    }
+    async fn battle_seed_log(&self, _: &str, _: u64) -> Result<Option<Vec<u8>>, StorageError> {
+        Ok(None)
+    }
+    async fn prune_battle_records(&self, _: i64) -> Result<u64, StorageError> {
+        Ok(0)
+    }
+    async fn delete_character_battle_records(&self, _: &str, _: u64) -> Result<u64, StorageError> {
+        Ok(0)
+    }
+}
 
 /// 월드 캐릭터가 플레이어인 전투 하나를 끝까지 돌린다.
 async fn play(rig: &mut Rig, seed: u64) -> (EntityId, BattleReport, Vec<BattleFrame>) {
@@ -264,47 +305,6 @@ async fn only_the_own_character_can_read_records_and_the_seed_never_leaves() {
     let mut keys: Vec<&String> = json.as_object().unwrap().keys().collect();
     keys.sort();
     assert_eq!(keys, ["deltas", "keyframes", "start"]);
-}
-
-/// 저장이 늘 실패하는 저장소.
-#[derive(Debug)]
-struct Failing;
-
-#[async_trait]
-impl BattleRecordStore for Failing {
-    async fn save_battle_record(
-        &self,
-        _: &str,
-        _: &BattleRecord,
-        _: RetentionLimits,
-    ) -> Result<u32, StorageError> {
-        Err(StorageError::Database("꺼짐".into()))
-    }
-    async fn list_battle_records(
-        &self,
-        _: &str,
-        _: u64,
-        _: Option<u64>,
-        _: u32,
-    ) -> Result<Vec<BattleRecordMeta>, StorageError> {
-        Ok(Vec::new())
-    }
-    async fn battle_record(
-        &self,
-        _: &str,
-        _: u64,
-    ) -> Result<Option<(BattleRecordMeta, Vec<u8>)>, StorageError> {
-        Ok(None)
-    }
-    async fn battle_seed_log(&self, _: &str, _: u64) -> Result<Option<Vec<u8>>, StorageError> {
-        Ok(None)
-    }
-    async fn prune_battle_records(&self, _: i64) -> Result<u64, StorageError> {
-        Ok(0)
-    }
-    async fn delete_character_battle_records(&self, _: &str, _: u64) -> Result<u64, StorageError> {
-        Ok(0)
-    }
 }
 
 #[tokio::test(start_paused = true)]

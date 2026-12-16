@@ -3,11 +3,11 @@
 
 use std::io;
 
+use living_world_protocol::Recorder;
 use living_world_protocol::{BattleFrame, BattleReplay, BattleSnapshot};
 use living_world_rules::battle::{BattleError, constants::RULE_VERSION, replay, start_battle};
 
 use super::codec::{SeedLog, decode_replay, decode_seed_log};
-use living_world_protocol::Recorder;
 
 /// 다시 돌려 본 결과.
 #[derive(Debug, Clone, PartialEq, Eq)]

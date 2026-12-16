@@ -3,8 +3,6 @@
 mod battle;
 mod catalog;
 
-pub use battle::MemoryBattleRecords;
-
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard};
 
@@ -14,6 +12,8 @@ use living_world_protocol::{EventSeq, WorldEvent};
 use crate::error::StorageError;
 use crate::model::PersistedWorld;
 use crate::port::WorldStorage;
+
+pub use battle::MemoryBattleRecords;
 
 /// 월드별 메모리 기록.
 #[derive(Debug, Default)]
