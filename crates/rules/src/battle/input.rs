@@ -9,7 +9,7 @@ use super::skills::Ability;
 use super::state::{BattleState, Combatant};
 
 /// 플레이어 입력. `(틱, 명령)` 로그에 그대로 기록되어 재생된다.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum BattleCommand {
     /// 목표 지점으로 이동. 도착 또는 `ResumeAuto` 전까지 자동 이동을 대체한다.
     MoveUnit { to: Vec2 },

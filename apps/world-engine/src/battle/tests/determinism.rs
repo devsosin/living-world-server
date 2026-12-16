@@ -54,5 +54,10 @@ async fn the_recorded_log_replays_to_the_same_end_and_the_rule_version_is_kept()
     let (state, ticks) = replay(setup(9), report.state.command_log()).unwrap();
     let last = ticks.last().unwrap();
     let replayed = BattleEndInfo::from_tick(state.battle_id, last, state.tamed()).unwrap();
-    assert_eq!(replayed, report.end);
+    // 다시 돌린 결과에는 저장 여부(`replay_available`)가 없다: 나머지가 같으면 된다.
+    let live = BattleEndInfo {
+        replay_available: false,
+        ..report.end.clone()
+    };
+    assert_eq!(replayed, live);
 }

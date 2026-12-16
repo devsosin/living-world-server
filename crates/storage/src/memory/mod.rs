@@ -1,5 +1,6 @@
 //! 메모리 저장소: DB 없이 포트를 쓰는 시험·개발용 구현.
 
+mod battle;
 mod catalog;
 mod commands;
 
@@ -12,6 +13,8 @@ use living_world_protocol::{EventSeq, WorldEvent};
 use crate::error::StorageError;
 use crate::model::PersistedWorld;
 use crate::port::WorldStorage;
+
+pub use battle::MemoryBattleRecords;
 
 /// 월드별 메모리 기록.
 #[derive(Debug, Default)]

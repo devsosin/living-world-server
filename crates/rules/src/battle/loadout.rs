@@ -5,7 +5,7 @@ use super::skills::Ability;
 use crate::skill::RequirementUnmet;
 
 /// 발견한 전투 스킬 하나. `unmet` 이 있으면 스탯 요건 미달이라 쓸 수 없다 (D-039).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AbilityGrant {
     pub ability: Ability,
     /// 숙련 단계 1~5.
@@ -14,7 +14,7 @@ pub struct AbilityGrant {
 }
 
 /// 발견한 전투 스킬 목록. 미발견 스킬은 없다.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SkillLoadout {
     pub grants: Vec<AbilityGrant>,
 }
