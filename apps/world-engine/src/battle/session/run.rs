@@ -9,7 +9,7 @@ use living_world_storage::BattleRecordStore;
 use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc;
 use tokio::task::block_in_place;
-use tokio::time::{Instant, Interval, MissedTickBehavior, advance, interval_at};
+use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at};
 
 use super::state::{Advance, Session};
 use crate::battle::constants::{LARGE_BATTLE_UNITS, SLOW_TICK_RATIO};
@@ -180,6 +180,7 @@ fn should_offload(units: usize, flavor: RuntimeFlavor) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::time::advance as pause_advance;
 
     #[tokio::test(start_paused = true)]
     async fn tick_timer_keeps_its_grid_when_a_wakeup_is_late() {
@@ -188,7 +189,7 @@ mod tests {
         assert_eq!(ticker.missed_tick_behavior(), MissedTickBehavior::Skip);
         let start = Instant::now();
         // 첫 틱에 5ms 늦게 깬 뒤에도 다음 틱은 격자(400ms)에 맞는다 (`Delay` 라면 405ms).
-        advance(Duration::from_millis(205)).await;
+        pause_advance(Duration::from_millis(205)).await;
         ticker.tick().await;
         ticker.tick().await;
         assert_eq!(start.elapsed(), Duration::from_millis(400));
