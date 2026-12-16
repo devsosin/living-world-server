@@ -27,6 +27,7 @@ mod low_hp;
 mod monsters;
 mod nearby;
 mod npc;
+mod offers;
 mod outcome;
 mod pace;
 mod rest;

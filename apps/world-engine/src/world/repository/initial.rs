@@ -61,6 +61,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         battle_seed: None,
         away: None,
         dialogue: DialogueSession::default(),
+        offers: Vec::new(),
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,

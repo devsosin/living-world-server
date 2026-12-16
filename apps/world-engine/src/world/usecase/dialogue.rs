@@ -8,7 +8,7 @@ use living_world_domain::ids::NpcId;
 use living_world_domain::npc::{ChoiceAction, DialogueNode, NpcDef};
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, DialogueChoiceView, DialogueOutcome,
-    DialogueText, ErrorCode, EventBody, LineSource,
+    DialogueText, ErrorCode, EventBody, LineSource, OpenDialogue,
 };
 use living_world_rules::class::{advance_options, basic_options};
 use living_world_rules::dialogue::{self, DialogueError};
@@ -213,17 +213,36 @@ fn allowed_actions(state: &WorldState) -> AllowedActions {
     }
 }
 
+/// 스냅샷 `dialogue`: 열려 있는 대화의 지금 노드 대사와 선택지 (대화가 없으면 `None`).
+pub(super) fn open_view(state: &WorldState) -> Option<OpenDialogue> {
+    let active = state.dialogue.active.as_ref()?;
+    let def = state.catalog.npc(&active.npc)?;
+    let node = def.node(&active.node)?;
+    Some(OpenDialogue {
+        dialogue_id: active.id.clone(),
+        npc_id: def.id.clone(),
+        line: DialogueText {
+            text: node.text.clone(),
+            source: LineSource::Template,
+        },
+        choices: choice_views(node, &allowed_actions(state)),
+    })
+}
+
+fn choice_views(node: &DialogueNode, allowed: &AllowedActions) -> Vec<DialogueChoiceView> {
+    dialogue::offered(node, |action| allowed.permits(action))
+        .into_iter()
+        .map(|choice| DialogueChoiceView {
+            choice_id: choice.id.clone(),
+            label: choice.label.clone(),
+        })
+        .collect()
+}
+
 /// 노드의 대사와 보이는 선택지를 `dialogue_line` 으로 남긴다. 선택지가 없으면 이어서 대화를 끝낸다.
 fn say(state: &mut WorldState, dialogue_id: &str, def: &NpcDef, node: &DialogueNode) {
     let allowed = allowed_actions(state);
-    let choices: Vec<DialogueChoiceView> =
-        dialogue::offered(node, |action| allowed.permits(action))
-            .into_iter()
-            .map(|choice| DialogueChoiceView {
-                choice_id: choice.id.clone(),
-                label: choice.label.clone(),
-            })
-            .collect();
+    let choices = choice_views(node, &allowed);
     let ends = choices.is_empty();
     state.append_event(
         format!("{}: {}", def.name, node.text),

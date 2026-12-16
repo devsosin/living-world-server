@@ -361,3 +361,29 @@ async fn the_same_inputs_give_the_same_dialogue_events() {
     }
     assert_eq!(run().await, run().await);
 }
+
+#[tokio::test]
+async fn the_snapshot_carries_the_open_dialogue_and_drops_it_when_closed() {
+    let fx = fixture();
+    let open = |fx: &Fixture| {
+        let (store, clock) = (fx.store.clone(), fx.clock.clone());
+        async move { snapshot(&store, clock).await.unwrap().dialogue }
+    };
+    assert!(open(&fx).await.is_none());
+    act(&fx, talk("gate_captain", "t1")).await.unwrap();
+    let (id, choices, _) = last_line(&fx).await;
+    let view = open(&fx).await.expect("열린 대화");
+    assert_eq!(view.dialogue_id, id);
+    assert_eq!(view.npc_id.0, "gate_captain");
+    assert_eq!(
+        view.choices
+            .iter()
+            .map(|c| c.choice_id.clone())
+            .collect::<Vec<_>>(),
+        choices
+    );
+    act(&fx, choose(&id, "about_road", "c1")).await.unwrap();
+    assert!(open(&fx).await.unwrap().line.text.contains("순찰"));
+    act(&fx, end(&id, "e1")).await.unwrap();
+    assert!(open(&fx).await.is_none());
+}

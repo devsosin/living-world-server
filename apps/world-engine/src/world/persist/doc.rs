@@ -11,7 +11,7 @@ use living_world_domain::territory::Territory;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{
-    BattleId as ProtocolBattleId, Encounter, EventSeq, StateVersion, WorldEvent,
+    BattleId as ProtocolBattleId, ClassOffer, Encounter, EventSeq, StateVersion, WorldEvent,
 };
 use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
@@ -29,7 +29,7 @@ use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::EventLog;
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
-use crate::world::usecase::{backfill_codex, next_midnight};
+use crate::world::usecase::{backfill_codex, next_midnight, reconcile_offers};
 use crate::world::war::ActiveWar;
 
 /// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
@@ -94,6 +94,9 @@ struct StateDoc {
     /// 도감 발견 기록 (SRV-129). 옛 저장본에는 없다 (가진 것에서 파생해 채운다).
     #[serde(default)]
     codex: Codex,
+    /// 알린 직업 제안 (SRV-173). 옛 저장본에는 없다 (복원 때 한 번 다시 평가한다).
+    #[serde(default)]
+    offers: Vec<ClassOffer>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -141,6 +144,7 @@ pub(super) fn capture(
         last_trade: state.last_trade.clone(),
         last_run: state.last_run,
         codex: state.codex.clone(),
+        offers: state.offers.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -293,6 +297,7 @@ pub(super) fn restore(
     base.last_trade = doc.last_trade;
     base.last_run = doc.last_run;
     base.codex = doc.codex;
+    base.offers = doc.offers;
     backfill_codex(&mut base);
     base.vitals_mark = doc.vitals_mark.unwrap_or(GameTime(saved.game_time));
     base.encounter = doc.encounter;
@@ -323,6 +328,7 @@ pub(super) fn restore(
         base.politics.rng = SeededRandom::from_state(rng);
     }
     base.events = EventLog::restore(events, EventSeq(saved.last_seq));
+    reconcile_offers(&mut base);
     Ok(base)
 }
 

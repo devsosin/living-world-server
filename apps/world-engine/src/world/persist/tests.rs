@@ -14,6 +14,7 @@ use crate::clock::ClockReading;
 use crate::world::repository::builtin_state;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
+use crate::world::usecase::reconcile_offers;
 
 const NOW: ClockReading = ClockReading {
     game_time: GameTime(5_000),
@@ -966,4 +967,50 @@ mod codex {
                 .all(|stack| restored.codex.contains(codex_table::ITEMS, &stack.item.0))
         );
     }
+}
+
+// --- 직업 제안 (SRV-173) ---
+
+fn warrior_ready(state: &mut WorldState) {
+    use living_world_domain::character::WeaponProficiency;
+    use living_world_domain::ids::SkillId;
+    use living_world_domain::item::WeaponType;
+    state.character.weapon_proficiency.push(WeaponProficiency {
+        weapon_type: WeaponType::Sword,
+        counter: 30,
+    });
+    state.character.discover_skill(SkillId::new("power_strike"));
+}
+
+fn offer_notices(state: &WorldState) -> usize {
+    state
+        .events
+        .since(EventSeq(0))
+        .iter()
+        .filter(|event| matches!(event.body, EventBody::ClassOfferAvailable { .. }))
+        .count()
+}
+
+#[test]
+fn class_offers_survive_a_restart_without_being_announced_again() {
+    let mut state = base();
+    warrior_ready(&mut state);
+    reconcile_offers(&mut state);
+    assert_eq!(state.offers.len(), 1);
+    assert_eq!(offer_notices(&state), 1);
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, state.events.since(EventSeq(0))).unwrap();
+    assert_eq!(restored.offers, state.offers);
+    assert_eq!(offer_notices(&restored), 1);
+}
+
+#[test]
+fn an_old_save_without_offers_is_evaluated_once_on_restore() {
+    let mut state = base();
+    warrior_ready(&mut state);
+    let saved = capture(&state, NOW).unwrap();
+    assert!(saved.state["offers"].as_array().unwrap().is_empty());
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.offers.len(), 1);
+    assert_eq!(offer_notices(&restored), 1);
 }

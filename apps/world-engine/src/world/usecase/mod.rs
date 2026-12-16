@@ -31,6 +31,7 @@ mod moves;
 mod narration;
 mod nearby;
 mod npc;
+mod offers;
 mod outcome;
 mod place;
 mod preview;
@@ -65,6 +66,9 @@ pub(super) use codex_view::{index as codex_index, table as codex_table};
 pub(crate) use engage::spawn_launcher;
 pub use interrupted::{InterruptedReport, resolve_interrupted};
 pub(in crate::world) use nearby::character_point;
+pub(in crate::world) use offers::{
+    reconcile as reconcile_offers, reevaluates as reevaluates_offers,
+};
 pub(super) use preview::path_preview;
 pub(super) use recent::recent_events;
 pub(super) use settle::settle;
