@@ -33,6 +33,7 @@ mod shop;
 mod skill_seen;
 mod skills;
 mod summary;
+mod tavern;
 mod travel;
 mod upkeep;
 mod variant_scenario;

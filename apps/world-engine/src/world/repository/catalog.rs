@@ -6,6 +6,7 @@ use living_world_domain::item::{DropTable, Item, Shop};
 use living_world_domain::monster::{
     EncounterTable, MonsterSpecies, VariantTitleDef, VariantTraitDef,
 };
+use living_world_domain::unit::Tavern;
 use living_world_domain::world::{Dungeon, HiddenLocation, Trail};
 
 /// 시작 때 정해지고 바뀌지 않는 목록.
@@ -21,6 +22,8 @@ pub struct Catalog {
     pub drop_tables: Vec<DropTable>,
     /// 정착지 상점 (design/23).
     pub shops: Vec<Shop>,
+    /// 정착지 주점 (design/24).
+    pub taverns: Vec<Tavern>,
     /// 흔적 체인 (design/22).
     pub trails: Vec<Trail>,
     /// 숨은 장소와 던전 (design/22).

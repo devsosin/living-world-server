@@ -187,6 +187,7 @@ async fn catalog_schema_exists_with_empty_tables_and_meta_row(pool: PgPool) {
         "dungeons",
         "drop_tables",
         "shops",
+        "taverns",
         "changes",
     ] {
         let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(

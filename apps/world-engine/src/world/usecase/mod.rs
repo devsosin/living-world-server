@@ -42,6 +42,7 @@ mod snapshot;
 mod stamina;
 mod subscribe;
 mod summary;
+mod tavern;
 mod text;
 mod trail_text;
 mod travel_log;

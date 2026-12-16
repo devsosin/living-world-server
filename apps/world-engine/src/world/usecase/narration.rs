@@ -108,6 +108,14 @@ pub(super) fn unit_released(name: &str) -> String {
     format!("{} 방생했다.", attach(name, eul_reul))
 }
 
+pub(super) fn unit_recruited(name: &str, fee: u32) -> String {
+    format!("{} 고용했다. 계약금 {fee} 금화.", attach(name, eul_reul))
+}
+
+pub(super) fn unit_dismissed(name: &str) -> String {
+    format!("{} 내보냈다.", attach(name, eul_reul))
+}
+
 pub(super) fn tactic_set(label: &str) -> String {
     format!("부대 전술을 {} 정했다.", attach(label, euro))
 }

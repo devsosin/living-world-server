@@ -14,7 +14,7 @@ use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
     army, bag, contribute, dungeon, encounter, feed, formation, growth, investigate, mode, moves,
-    nearby, recovery, rest, resume, shop, stamina, travel_log, view,
+    nearby, recovery, rest, resume, shop, stamina, tavern, travel_log, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -117,6 +117,7 @@ pub(super) fn apply(
         action if bag::handles(action) => Some(bag::apply(state, now, request)),
         action if dungeon::handles(action) => Some(dungeon::apply(state, now, request)),
         action if shop::handles(action) => Some(shop::apply(state, now, request)),
+        action if tavern::handles(action) => Some(tavern::apply(state, now, request)),
         action if growth::handles(action) => Some(growth::apply(state, now, request)),
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
         _ => None,
