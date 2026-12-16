@@ -34,6 +34,14 @@ pub(super) fn move_to(
     if let Some(point) = discover::discovered_point(state, &target) {
         return free_move(state, now, request, point);
     }
+    // 이동 중이면 지금 보간 지점에서 그 장소 지점으로 길찾기해 간다 (노선 계획은 노드에서만 선다).
+    if state.travel.is_some() {
+        let place = state
+            .map
+            .location(&target)
+            .ok_or_else(|| Rejection::from(&MoveError::UnknownLocation(target.clone())))?;
+        return free_move(state, now, request, place.point);
+    }
     let character = stamina::character_at(state, now);
     let travel = movement::plan_move(&state.map, &character, Engagement::Free, &target, now)
         .map_err(|error| Rejection::from(&error))?;
@@ -101,14 +109,22 @@ fn plan_free(
     request: &ActionRequest,
     target: MapPoint,
 ) -> Result<Travel, Rejection> {
-    movement::plan_free_move(
-        &state.map,
-        &stamina::character_at(state, now),
-        Engagement::Free,
-        target,
-        mode_of(request),
-        now,
-    )
+    let character = stamina::character_at(state, now);
+    let mode = mode_of(request);
+    match &state.travel {
+        Some(current) => movement::plan_redirect(
+            &state.map,
+            &character,
+            current,
+            Engagement::Free,
+            target,
+            mode,
+            now,
+        ),
+        None => {
+            movement::plan_free_move(&state.map, &character, Engagement::Free, target, mode, now)
+        }
+    }
     .map_err(|error| Rejection::from(&error))
 }
 
@@ -129,6 +145,8 @@ fn mode_of(request: &ActionRequest) -> MovementMode {
 /// 출발 변경: 새 위치, `move_started`, 이동 시간, 이동 시작 작업.
 pub(super) fn started(state: &WorldState, travel: Travel) -> Change {
     let path = Some(PathView::from(&travel.path));
+    // 이동 중에 받은 새 목적지: 같은 행동이 이전 이동을 교체한다 (취소 이벤트 없음).
+    let redirected = state.travel.is_some();
     let (text, route, from, to) = match &travel.kind {
         TravelKind::Route { route, from, to } => (
             text::move_started(&view::place_name(state, from), &view::place_name(state, to)),
@@ -139,7 +157,11 @@ pub(super) fn started(state: &WorldState, travel: Travel) -> Change {
         TravelKind::Free => {
             let target = travel.destination();
             (
-                text::point_move_started(&view::point_phrase(state, target)),
+                if redirected {
+                    text::move_redirected(&view::point_phrase(state, target))
+                } else {
+                    text::point_move_started(&view::point_phrase(state, target))
+                },
                 None,
                 None,
                 None,
@@ -156,6 +178,7 @@ pub(super) fn started(state: &WorldState, travel: Travel) -> Change {
             started_at_seconds: travel.departed_at,
             arrives_at_seconds: travel.arrives_at(),
             resumed: false,
+            redirected,
         },
         text,
         timing: Some((travel.departed_at, travel.arrives_at())),

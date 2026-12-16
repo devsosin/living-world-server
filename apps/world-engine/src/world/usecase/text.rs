@@ -19,6 +19,11 @@ pub(super) fn point_move_started(place: &str) -> String {
     format!("{} 향한다.", attach(place, euro))
 }
 
+/// 이동 중 목적지를 바꿨다 (`place` 는 지점 표현).
+pub(super) fn move_redirected(place: &str) -> String {
+    format!("목적지를 바꿔 {} 향한다.", attach(place, euro))
+}
+
 pub(super) fn point_move_stopped(place: &str) -> String {
     format!("{place}에서 걸음을 멈췄다.")
 }

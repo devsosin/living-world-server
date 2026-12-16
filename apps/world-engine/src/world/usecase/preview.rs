@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use living_world_protocol::{ErrorCode, PathPreview, PathPreviewQuery, PathView};
-use living_world_rules::movement::{MovementMode, plan_free_move};
+use living_world_rules::movement::{MovementMode, plan_free_move, plan_redirect};
 use living_world_rules::state::Engagement;
 
 use super::settle::settle_due;
@@ -24,14 +24,27 @@ pub(in crate::world) async fn path_preview(
             let now = clock.now().game_time;
             settle_due(state, now);
             let mode = MovementMode::from(query.mode);
-            plan_free_move(
-                &state.map,
-                &stamina::character_at(state, now),
-                Engagement::Free,
-                query.target(),
-                mode,
-                now,
-            )
+            let character = stamina::character_at(state, now);
+            // 이동 중이면 지금 보간 지점에서 계획한다 (`move_to_point` 와 같은 규칙).
+            match &state.travel {
+                Some(current) => plan_redirect(
+                    &state.map,
+                    &character,
+                    current,
+                    Engagement::Free,
+                    query.target(),
+                    mode,
+                    now,
+                ),
+                None => plan_free_move(
+                    &state.map,
+                    &character,
+                    Engagement::Free,
+                    query.target(),
+                    mode,
+                    now,
+                ),
+            }
             .map(|travel| PathPreview {
                 path: PathView::from(&travel.path),
                 state_version: state.state_version,

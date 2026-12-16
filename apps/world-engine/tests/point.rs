@@ -281,10 +281,38 @@ async fn rejections_keep_state_and_replays_return_the_first_response() {
     let first = act(&w.app, to_point(36.0, 70.0, 1, "k4")).await;
     let again = act(&w.app, to_point(36.0, 70.0, 1, "k4")).await;
     assert_eq!(first, again);
-    let (status, body) = act(&w.app, to_point(36.0, 71.0, 2, "k5")).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(body["code"], "ALREADY_MOVING");
-    assert_eq!(snapshot(&w.app).await["state_version"], 2);
+}
+
+#[tokio::test]
+async fn a_new_point_move_while_moving_replaces_the_move_in_one_action() {
+    let w = world(6.0, |state| {
+        state.map.regions.iter_mut().for_each(|r| r.danger = 0);
+        state.map.routes.iter_mut().for_each(|r| r.danger = 0);
+    });
+    act(&w.app, to_point(36.0, 70.0, 1, "k1")).await;
+    w.time.advance_seconds(100);
+    let here = snapshot(&w.app).await["movement"]["point"].clone();
+    // 이동 중 미리보기도 된다 (지금 보간 지점에서 출발).
+    let (status, preview) = get(&w.app, "/worlds/dev/path_preview?x=30&y=64").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(preview["path"]["points"][0], here);
+    let (status, body) = act(&w.app, to_point(30.0, 64.0, 2, "k2")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let snap = snapshot(&w.app).await;
+    assert_eq!(snap["state_version"], 3);
+    assert_eq!(snap["seq"], 2);
+    assert_eq!(snap["movement"]["path"]["points"][0], here);
+    assert_eq!(snap["character"]["position"]["type"], "on_path");
+    let (_, events) = get(&w.app, "/worlds/dev/events").await;
+    let list = events["events"].as_array().unwrap();
+    // 취소 이벤트 없이 `move_started` 둘뿐이고 뒤의 것이 재지정이다.
+    let kinds: Vec<_> = list.iter().map(|e| e["kind"].clone()).collect();
+    assert_eq!(kinds, vec![json!("move_started"), json!("move_started")]);
+    let redirected = list
+        .iter()
+        .filter(|e| e["payload"]["redirected"] == true)
+        .count();
+    assert_eq!(redirected, 1);
 }
 
 #[tokio::test]
