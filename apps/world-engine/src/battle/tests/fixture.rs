@@ -142,3 +142,14 @@ fn rig_with(time: Arc<ManualTime>, clock: Arc<ScaledClock>, app: AppState) -> Ri
         frames,
     }
 }
+
+/// `setup` 과 같되 플레이어 캐릭터 ID 를 월드의 캐릭터로 바꾼다 (다시 보기 기록의 소유 확인에 쓰인다).
+pub(super) fn setup_for(player: EntityId, seed: u64) -> BattleSetup {
+    let mut setup = setup(seed);
+    for participant in &mut setup.participants {
+        if participant.id == PLAYER {
+            participant.id = player;
+        }
+    }
+    setup
+}

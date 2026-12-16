@@ -18,7 +18,9 @@ use crate::variant::TraitEffects;
 pub type Tick = u32;
 
 /// 전투 ID. 승리 보상은 전투 ID 당 한 번만 지급한다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct BattleId(pub u64);
 
 /// 진영.

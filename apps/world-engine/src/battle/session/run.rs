@@ -3,8 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use living_world_protocol::{BattleEndInfo, BattleMessage, BattleResult, BattleStartInfo};
-use living_world_rules::battle::{BattleError, BattleState};
+use living_world_protocol::{
+    BattleEndInfo, BattleMessage, BattleReplay, BattleResult, BattleStartInfo,
+};
+use living_world_rules::battle::{BattleError, BattleSetup, BattleState};
+use living_world_storage::BattleRecordStore;
 use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc;
 use tokio::task::block_in_place;
@@ -12,13 +15,17 @@ use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
 use super::state::{Advance, Session};
 use crate::battle::constants::{LARGE_BATTLE_UNITS, SLOW_TICK_RATIO};
+use crate::battle::record::{Finished, save};
 use crate::battle::repository::{BattleRegistry, Message};
 use crate::battle::types::{BattleReport, EndHook};
 use crate::clock::Clock;
-use crate::world::{WorldState, WorldStore, finish_battle};
+use crate::world::{WorldState, WorldStore, current_battle_place, finish_battle};
 
 /// 태스크가 끝날 때 월드에 확정하는 데 필요한 것들.
 pub(in crate::battle) struct Context {
+    /// 다시 보기 기록 저장소와 시드 로그용 시작 설정 (SRV-151).
+    pub records: Arc<dyn BattleRecordStore>,
+    pub setup: BattleSetup,
     pub world_id: String,
     pub store: WorldStore,
     pub clock: Arc<dyn Clock>,
@@ -98,12 +105,15 @@ fn aborted(session: &Session) -> BattleEndInfo {
         tamed: Vec::new(),
         unit_records: Vec::new(),
         place: None,
+        replay_available: false,
     }
 }
 
 /// 레지스트리에서 빼고, `battle_ended` 이벤트·종료 훅·시계 재개를 한 액터 작업으로 확정한다.
-async fn conclude(session: Session, end: BattleEndInfo, context: Context) {
+async fn conclude(session: Session, mut end: BattleEndInfo, context: Context) {
     let Context {
+        records,
+        setup,
         world_id,
         store,
         clock,
@@ -111,9 +121,14 @@ async fn conclude(session: Session, end: BattleEndInfo, context: Context) {
         on_end,
     } = context;
     registry.remove(&world_id, end.battle_id);
+    let (state, replay) = session.into_parts();
+    end.replay_available = save_record(
+        &records, &world_id, &store, &clock, setup, &state, replay, &end,
+    )
+    .await;
     let report = BattleReport {
         end: end.clone(),
-        state: session.into_state(),
+        state,
     };
     let apply = move |world: &mut WorldState| {
         if let Some(hook) = on_end {
@@ -123,6 +138,31 @@ async fn conclude(session: Session, end: BattleEndInfo, context: Context) {
     if finish_battle(&store, clock, end, apply).await.is_err() {
         tracing::error!(world = %world_id, "전투 종료를 월드에 확정하지 못했다");
     }
+}
+
+/// 다시 보기 기록을 저장한다. 실패하거나 상한을 넘으면 `false` 이고 전투 결과에는 영향이 없다.
+async fn save_record(
+    records: &Arc<dyn BattleRecordStore>,
+    world_id: &str,
+    store: &WorldStore,
+    clock: &Arc<dyn Clock>,
+    setup: BattleSetup,
+    state: &BattleState,
+    replay: BattleReplay,
+    end: &BattleEndInfo,
+) -> bool {
+    let place = current_battle_place(store).await.unwrap_or_default();
+    let finished = Finished {
+        world_id: world_id.to_owned(),
+        ended_at_ms: i64::try_from(clock.now().server_time_ms).unwrap_or(i64::MAX),
+        rule_version: state.rule_version(),
+        setup,
+        commands: state.command_log().to_vec(),
+        replay,
+        end: end.clone(),
+        place,
+    };
+    save(records.as_ref(), finished).await
 }
 
 /// 틱 하나를 진행한다. 큰 전투는 워커를 막지 않게 `block_in_place` 안에서 돌리고, 느리면 경고한다.
