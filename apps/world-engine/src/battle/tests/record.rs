@@ -13,7 +13,8 @@ use living_world_protocol::{
 };
 use living_world_rules::battle::constants::RULE_VERSION;
 use living_world_storage::{
-    BattleRecord, BattleRecordMeta, BattleRecordStore, RetentionLimits, StorageError,
+    BattleRecord, BattleRecordMeta, BattleRecordStore, MemoryBattleRecords, RetentionLimits,
+    StorageError,
 };
 use tower::ServiceExt;
 
@@ -22,6 +23,7 @@ use crate::app::router;
 use crate::battle::record::codec::{
     SeedLog, decode_replay, decode_seed_log, encode_replay, encode_seed_log,
 };
+use crate::battle::record::{Finished, save_within};
 use crate::battle::{BattleReport, StartBattle, Verdict, verify, verify_stored};
 use crate::world::DEV_WORLD_ID;
 
@@ -337,5 +339,91 @@ async fn verify_stored_reads_the_record_by_id_and_reports_missing_ones() {
             .await
             .unwrap(),
         None
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_record_over_the_limit_is_thinned_stored_and_still_verifies() {
+    let mut rig = rig();
+    let (player, report, _) = play(&mut rig, 9).await;
+    let id = report.end.battle_id.0;
+    let records = rig.app.records();
+    let (_, full_payload) = records
+        .battle_record(DEV_WORLD_ID, id)
+        .await
+        .unwrap()
+        .unwrap();
+    let seed_log = records
+        .battle_seed_log(DEV_WORLD_ID, id)
+        .await
+        .unwrap()
+        .unwrap();
+    let full = decode_replay(&full_payload).unwrap();
+    let log = decode_seed_log(&seed_log).unwrap();
+
+    // 같은 전투를 상한을 조금 낮춰 다른 저장소에 다시 저장한다.
+    let store = MemoryBattleRecords::new();
+    let finished = Finished {
+        world_id: DEV_WORLD_ID.to_owned(),
+        ended_at_ms: 1,
+        rule_version: log.rule_version,
+        setup: setup_for(player, 9),
+        commands: log.commands,
+        replay: full.clone(),
+        end: report.end.clone(),
+        place: None,
+    };
+    let limit = full_payload.len() - 1;
+    assert!(save_within(&store, finished, limit).await);
+    let (meta, payload) = store
+        .battle_record(DEV_WORLD_ID, id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(payload.len() <= limit, "상한 안으로 줄었다");
+    assert_eq!(meta.size_bytes as usize, payload.len());
+    assert_eq!(meta.format_version, REPLAY_FORMAT_VERSION);
+
+    // 읽으면 같은 형식이고, 위치 말고는 틱마다 같고, 마지막 틱은 완전히 같다.
+    let thinned = decode_replay(&payload).unwrap();
+    assert_eq!(thinned.keyframes, full.keyframes);
+    assert_eq!(thinned.deltas.len(), full.deltas.len());
+    let (a, b) = (restore(&full), restore(&thinned));
+    assert_eq!(a.last(), b.last());
+    for (tick, (sharp, rough)) in a.iter().zip(&b).enumerate() {
+        for (slot, (_, _, hp, mp, state)) in sharp {
+            let (_, _, rough_hp, rough_mp, rough_state) = rough[slot];
+            assert_eq!(
+                (*hp, *mp, *state),
+                (rough_hp, rough_mp, rough_state),
+                "틱 {tick}"
+            );
+        }
+    }
+    let seed = store
+        .battle_seed_log(DEV_WORLD_ID, id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(verify(&seed, &payload).unwrap(), Verdict::Identical);
+
+    // 솎아도 상한을 못 맞추면 지금처럼 저장하지 않는다.
+    let none = MemoryBattleRecords::new();
+    let again = Finished {
+        world_id: DEV_WORLD_ID.to_owned(),
+        ended_at_ms: 1,
+        rule_version: 1,
+        setup: setup_for(player, 9),
+        commands: Vec::new(),
+        replay: full,
+        end: report.end,
+        place: None,
+    };
+    assert!(!save_within(&none, again, 10).await);
+    assert!(
+        none.battle_record(DEV_WORLD_ID, id)
+            .await
+            .unwrap()
+            .is_none()
     );
 }
