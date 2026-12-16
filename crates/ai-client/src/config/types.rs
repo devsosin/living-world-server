@@ -257,6 +257,17 @@ fn read_limits(
     Ok(())
 }
 
+fn parse_mode(value: &str) -> Result<AiMode, AiConfigError> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "off" => Ok(AiMode::Off),
+        "mock" => Ok(AiMode::Mock),
+        "record" => Ok(AiMode::Record),
+        "replay" => Ok(AiMode::Replay),
+        "live" => Ok(AiMode::Live),
+        _ => Err(AiConfigError::InvalidMode(value.to_owned())),
+    }
+}
+
 fn number<T: FromStr>(
     lookup: &impl Fn(&str) -> Option<String>,
     key: &'static str,
@@ -279,17 +290,6 @@ fn parse_shares(value: &str) -> Option<[u64; 3]> {
         .collect::<Option<_>>()?;
     let shares: [u64; 3] = parts.try_into().ok()?;
     shares.iter().all(|share| *share <= 100).then_some(shares)
-}
-
-fn parse_mode(value: &str) -> Result<AiMode, AiConfigError> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "off" => Ok(AiMode::Off),
-        "mock" => Ok(AiMode::Mock),
-        "record" => Ok(AiMode::Record),
-        "replay" => Ok(AiMode::Replay),
-        "live" => Ok(AiMode::Live),
-        _ => Err(AiConfigError::InvalidMode(value.to_owned())),
-    }
 }
 
 /// AI 설정 오류.
