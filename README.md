@@ -60,6 +60,23 @@ WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
 - 시간 배율은 `WORLD_ENGINE_TIME_SCALE`: 기본 6(6배속). 분쟁 전체를 짧게 보려면 600 정도(게임 4.75일 ≈ 실제 11분), 세력 틱 한 번(게임 6시간)은 배율 600 에서 실제 36초입니다.
 - 재시작 시험은 `DATABASE_URL` 을 주고 서버를 껐다 켜세요. 꺼진 시간은 게임 시간으로 따라잡습니다(상한 게임 7일).
 
+### e2e 서버 (엔진 + ai-worker + scheduler-worker, 고배속)
+
+클라이언트 실서버 e2e(client#78)용 서버 한 벌을 한 명령으로 띄웁니다. 일회용 PostgreSQL 컨테이너, `world-engine`(`SCHEDULER_MODE=external`), `scheduler-worker`, `ai-worker` 를 함께 올리고 Ctrl-C 로 모두 내립니다(컨테이너도 삭제). docker 와 `cargo` 가 필요합니다.
+
+```sh
+scripts/e2e-server.sh            # AI_MODE=replay (스냅샷이 없으면 mock 으로 내려 띄움)
+scripts/e2e-server.sh mock       # 결정적 모의 AI
+E2E_PORT=8710 E2E_TIME_SCALE=2000 scripts/e2e-server.sh   # 기본값
+```
+
+- 포트 기본 `8710`. **8701(소유자 서버)은 거부**하고, 8702(play-test)는 비어 있을 때만 허용합니다.
+- 시간 배율 `E2E_TIME_SCALE` 은 1000~3000(기본 2000). 시드 `E2E_SEED`(기본 7), 재생 폴더 `E2E_SNAPSHOT_DIR`(기본 `ai-snapshots/e2e`), AI Chief 를 켤 세력 `E2E_CHIEFS`, 자동 종료 `E2E_RUN_SECS`.
+- 준비되면 `/health` 가 응답하고 `GET /api/ai/status` 에서 모드·폴백·예산을 봅니다. 클라이언트는 `http://127.0.0.1:<포트>` 를 가리킵니다.
+- `play-test`(8702)와 같은 환경변수(`AI_MODE`, `LLM_REPLAY_DIR`, `WORLD_ENGINE_TIME_SCALE`, `AI_CHIEF_FACTIONS`)를 받습니다. 스냅샷에 없는 요청은 AI 장애와 같아서 템플릿으로 진행하며 서버는 멈추지 않습니다.
+- 녹화(`record`)는 사람이 키를 붙여 한 번 하며 `scripts/ai-record.sh` 가 맡습니다: [docs/ai-record-replay.md](docs/ai-record-replay.md). 스냅샷 폴더 구성은 [ai-snapshots/README.md](ai-snapshots/README.md).
+- 시나리오 시험(AI off·mock·replay·장애·예산 초과·고배속·같은 시드)은 `cargo test -p ai-scenario` 입니다(가짜 시계, 몇 초).
+
 ## 영속 (PostgreSQL)
 
 로컬 DB 는 `compose.dev.yml` 로 띄웁니다 (비밀번호는 로컬 전용 고정값).

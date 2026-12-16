@@ -27,3 +27,16 @@
    ```
 
 요청 해시에 prompt_version·system·messages·스키마·thinking·max_output_tokens·공급자·모델이 들어간다. 프롬프트·모델을 바꾸면 해시가 달라지므로 3번을 다시 한다. 스냅샷에는 키·헤더 값이 없다(`snapshots_hold_no_key_values` 시험).
+
+## 녹화 스크립트와 폴더 구성 (SRV-169)
+
+폴더는 `ai-snapshots/e2e/` 한 벌이다 ([ai-snapshots/README.md](../ai-snapshots/README.md)). 소유자가 키를 붙여 한 번 실행한다:
+
+```sh
+cp config/llm.example.toml config/llm.toml   # 모델 이름을 채운다 (키 값은 쓰지 않는다)
+OPENAI_API_KEY=... ANTHROPIC_API_KEY=... GOOGLE_API_KEY=... \
+AI_LLM_CONFIG=config/llm.toml scripts/ai-record.sh 15
+```
+
+`scripts/ai-record.sh` 는 e2e 서버(`scripts/e2e-server.sh record`)를 시드 7·2000배로 15분 돌려 응답을 `ai-snapshots/e2e/` 에 쌓고 끝낸다. 환경변수 이름은 `AI_MODE=record` + `LLM_REPLAY_DIR` 이다(`LLM_REPLAY_MODE` 가 아니다).
+재생 e2e 는 시드·배율이 같으면 같은 요청을 만들어 스냅샷이 맞는다. 실제 시간으로 도는 서버는 호출 시각이 조금씩 달라 어긋난 요청은 `NoRecording` 으로 템플릿 폴백이 된다(멈추지 않는다). 요청까지 완전히 같은 재생은 가짜 시계 시나리오(`cargo test -p ai-scenario`, `a_recorded_run_replays_identically_without_any_live_call`)가 확인한다.
