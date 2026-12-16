@@ -4,11 +4,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use living_world_protocol::{BattleEndInfo, BattleMessage, BattleResult, BattleStartInfo};
-use living_world_rules::battle::BattleState;
+use living_world_rules::battle::{BattleError, BattleState};
+use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc;
+use tokio::task::block_in_place;
 use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
 use super::state::{Advance, Session};
+use crate::battle::constants::{LARGE_BATTLE_UNITS, SLOW_TICK_RATIO};
 use crate::battle::repository::{BattleRegistry, Message};
 use crate::battle::types::{BattleReport, EndHook};
 use crate::clock::Clock;
@@ -51,7 +54,7 @@ async fn run(
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let end = loop {
         tokio::select! {
-            _ = ticker.tick() => match session.advance() {
+            _ = ticker.tick() => match advance(&mut session, period) {
                 Ok(Advance { frame, end }) => {
                     context.store.publish_battle(BattleMessage::BattleFrame(frame));
                     if let Some(end) = end {
@@ -118,5 +121,48 @@ async fn conclude(session: Session, end: BattleEndInfo, context: Context) {
     };
     if finish_battle(&store, clock, end, apply).await.is_err() {
         tracing::error!(world = %world_id, "전투 종료를 월드에 확정하지 못했다");
+    }
+}
+
+/// 틱 하나를 진행한다. 큰 전투는 워커를 막지 않게 `block_in_place` 안에서 돌리고, 느리면 경고한다.
+fn advance(session: &mut Session, period: Duration) -> Result<Advance, BattleError> {
+    let units = session.state().units.len();
+    let started = Instant::now();
+    let advanced = if should_offload(units, Handle::current().runtime_flavor()) {
+        block_in_place(|| session.advance())
+    } else {
+        session.advance()
+    };
+    let spent = started.elapsed();
+    if spent.as_secs_f64() > period.as_secs_f64() * SLOW_TICK_RATIO {
+        tracing::warn!(
+            units,
+            spent_ms = spent.as_millis() as u64,
+            "전투 틱이 느리다"
+        );
+    }
+    advanced
+}
+
+/// 큰 전투이고 다중 스레드 런타임일 때만 `block_in_place` 를 쓴다 (단일 스레드 런타임에서는 패닉한다).
+fn should_offload(units: usize, flavor: RuntimeFlavor) -> bool {
+    units >= LARGE_BATTLE_UNITS && flavor == RuntimeFlavor::MultiThread
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_large_battles_on_a_multi_thread_runtime_are_offloaded() {
+        assert!(should_offload(
+            LARGE_BATTLE_UNITS,
+            RuntimeFlavor::MultiThread
+        ));
+        assert!(!should_offload(
+            LARGE_BATTLE_UNITS - 1,
+            RuntimeFlavor::MultiThread
+        ));
+        assert!(!should_offload(2_000, RuntimeFlavor::CurrentThread));
     }
 }
