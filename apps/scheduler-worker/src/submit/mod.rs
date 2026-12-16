@@ -8,6 +8,7 @@ use tokio::signal;
 use tokio::time::{MissedTickBehavior, interval};
 
 use crate::config::Config;
+use crate::prune::prune_if_due;
 
 /// 끝난 행을 지우는 주기 (제출 횟수).
 const PURGE_EVERY_TICKS: u64 = 60;
@@ -27,6 +28,7 @@ pub async fn run(config: Config) -> Result<(), StorageError> {
     let mut ticker = interval(config.tick);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut count: u64 = 0;
+    let mut pruned_day = None;
     let stop = shutdown();
     tokio::pin!(stop);
     loop {
@@ -45,6 +47,13 @@ pub async fn run(config: Config) -> Result<(), StorageError> {
                 .await
         {
             tracing::warn!(%error, "끝난 명령을 지우지 못했다");
+        }
+        match prune_if_due(&storage, &mut pruned_day, now_ms).await {
+            Ok(Some(removed)) => tracing::info!(removed, "만료된 전투 기록을 지웠다"),
+            Ok(None) => {}
+            Err(error) => {
+                tracing::warn!(%error, "전투 기록 정리에 실패했다: 다음 간격에 다시 한다")
+            }
         }
     }
 }
