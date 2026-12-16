@@ -1,8 +1,8 @@
 use living_world_domain::world::static_world;
+use living_world_protocol::EventSeq;
 use living_world_protocol::{DialogueText, StateVersion};
 
 use super::*;
-use living_world_protocol::EventSeq;
 
 fn memory() -> DialogueMemory {
     DialogueMemory::new(static_world().unwrap().npcs)

@@ -18,32 +18,6 @@ pub const COOLDOWN_SECONDS: u64 = 6 * 3600;
 /// 의뢰 문구(AI 가 다시 쓴 것 포함)의 글자 수 상한.
 pub const MAX_OFFER_CHARS: usize = 240;
 
-/// 의뢰의 진행 조건 종류.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QuestKind {
-    /// 전투에서 이긴다.
-    WinBattles,
-    /// 그 장소에 도착한다.
-    ReachPlace(&'static str),
-    /// 던전을 정복한다.
-    ClearDungeon,
-}
-
-/// 의뢰 템플릿: 서버가 정한 목표와 보상.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct QuestTemplate {
-    pub id: &'static str,
-    pub title: &'static str,
-    pub kind: QuestKind,
-    pub goal: u32,
-    pub reward_gold: u32,
-    pub min_level: u32,
-    /// 이 의뢰를 맡길 수 있는 NPC 역할.
-    pub givers: &'static [NpcRole],
-    /// 템플릿 제안 문구 (AI 가 꺼졌거나 실패했을 때의 대사). 이 안의 숫자만 AI 문구에도 쓸 수 있다.
-    pub offer: &'static str,
-}
-
 /// 템플릿 3종 (첫 버전의 전부).
 pub const TEMPLATES: [QuestTemplate; 3] = [
     QuestTemplate {
@@ -77,6 +51,40 @@ pub const TEMPLATES: [QuestTemplate; 3] = [
         offer: "던전의 보스를 쓰러뜨려 정복하고 오면 80골드를 내겠다.",
     },
 ];
+
+/// 의뢰의 진행 조건 종류.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuestKind {
+    /// 전투에서 이긴다.
+    WinBattles,
+    /// 그 장소에 도착한다.
+    ReachPlace(&'static str),
+    /// 던전을 정복한다.
+    ClearDungeon,
+}
+
+/// 의뢰 템플릿: 서버가 정한 목표와 보상.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuestTemplate {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub kind: QuestKind,
+    pub goal: u32,
+    pub reward_gold: u32,
+    pub min_level: u32,
+    /// 이 의뢰를 맡길 수 있는 NPC 역할.
+    pub givers: &'static [NpcRole],
+    /// 템플릿 제안 문구 (AI 가 꺼졌거나 실패했을 때의 대사). 이 안의 숫자만 AI 문구에도 쓸 수 있다.
+    pub offer: &'static str,
+}
+
+/// 의뢰 진행을 올리는 사건.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuestEvent<'a> {
+    BattleWon,
+    Arrived(&'a str),
+    DungeonCleared,
+}
 
 /// 템플릿 ID 로 찾는다.
 pub fn template(id: &str) -> Option<&'static QuestTemplate> {
@@ -113,14 +121,6 @@ pub fn counts(kind: QuestKind, event: QuestEvent<'_>) -> bool {
         (QuestKind::ReachPlace(place), QuestEvent::Arrived(arrived)) => place == arrived,
         _ => false,
     }
-}
-
-/// 의뢰 진행을 올리는 사건.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QuestEvent<'a> {
-    BattleWon,
-    Arrived(&'a str),
-    DungeonCleared,
 }
 
 /// AI 가 쓴 제안 문구가 템플릿의 사실을 바꾸지 않는가: 비어 있지 않고, 길이 상한 안이고, **템플릿에 없는 숫자가 없어야 한다**

@@ -66,7 +66,7 @@ async fn hint(fx: &Fixture, npc: &str, template: &str, text: &str) -> Result<(),
         text: text.into(),
     };
     fx.store
-        .run(move |state| quest::apply_hint_for_test(state, &proposal))
+        .run(move |state| quest::apply_hint(state, &proposal))
         .await
         .unwrap()
 }

@@ -53,6 +53,14 @@ pub(super) struct Offer {
     pub source: LineSource,
 }
 
+/// 의뢰 진행을 올리는 사건 (이벤트가 기록되기 전에 본문에서 뽑는다: 본문을 복제하지 않으려고 필요한 값만 담는다).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::world) enum Trigger {
+    BattleWon,
+    Arrived(String),
+    DungeonCleared,
+}
+
 /// 그 NPC 가 지금 제안할 수 있는 템플릿 (조건 통과분, 표 순서).
 fn candidates(state: &WorldState, npc: &NpcDef, now: GameTime) -> Vec<&'static QuestTemplate> {
     eligible(
@@ -158,14 +166,6 @@ pub(super) fn views(state: &WorldState) -> Vec<QuestView> {
         .collect()
 }
 
-/// 의뢰 진행을 올리는 사건 (이벤트가 기록되기 전에 본문에서 뽑는다: 본문을 복제하지 않으려고 필요한 값만 담는다).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::world) enum Trigger {
-    BattleWon,
-    Arrived(String),
-    DungeonCleared,
-}
-
 /// 이 이벤트가 의뢰 진행을 올릴 수 있는 사건인가. 의뢰 이벤트 자신은 아니다 (재귀 방지).
 pub(in crate::world) fn trigger(body: &EventBody) -> Option<Trigger> {
     match body {
@@ -241,7 +241,10 @@ pub(in crate::world) async fn apply(
 }
 
 /// ai-worker 가 보낸 의뢰 힌트를 검증해 받아들인다 (조건은 제안이 열릴 때 다시 본다). 거절은 Individual 폴백으로 센다.
-fn apply_hint(state: &mut WorldState, proposal: &QuestOfferProposal) -> Result<(), QuestReject> {
+pub(in crate::world) fn apply_hint(
+    state: &mut WorldState,
+    proposal: &QuestOfferProposal,
+) -> Result<(), QuestReject> {
     let result = check(state, proposal);
     match &result {
         Ok(()) => {
@@ -276,13 +279,4 @@ fn check(state: &WorldState, proposal: &QuestOfferProposal) -> Result<(), QuestR
     }
     // 연출 서술과 같은 사실 검사로 한 번 더 (템플릿에 없는 숫자 금지).
     check_staging(template.offer, &proposal.text).map_err(|_| QuestReject::InvalidText)
-}
-
-/// 시험용: 힌트를 적용한다 (명령 처리와 같은 길).
-#[cfg(test)]
-pub(super) fn apply_hint_for_test(
-    state: &mut WorldState,
-    proposal: &QuestOfferProposal,
-) -> Result<(), QuestReject> {
-    apply_hint(state, proposal)
 }
