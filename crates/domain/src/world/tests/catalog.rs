@@ -27,7 +27,7 @@ fn seed_rows_are_sorted_and_cover_the_split_tables() {
     assert_eq!(
         counts,
         [
-            ("classes", 6),
+            ("classes", 7),
             ("drop_tables", 8),
             ("dungeons", 5),
             ("items", 30),
@@ -78,7 +78,7 @@ fn duplicate_or_missing_ids_are_rejected() {
 #[test]
 fn class_rows_carry_typed_requirements_and_unknown_types_are_rejected() {
     let world = static_world().unwrap();
-    assert_eq!(world.classes.len(), 6);
+    assert_eq!(world.classes.len(), 7);
     let warrior = class_def(&world.classes, Job::Warrior);
     assert_eq!(warrior.unwrap().requirements.len(), 2);
 

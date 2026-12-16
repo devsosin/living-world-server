@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::learn::SkillLearn;
 use crate::ids::SkillId;
+use crate::item::WeaponType;
 
 /// 스킬 종류.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,4 +66,8 @@ pub struct Skill {
     /// 발견만 한 상태에서 익히는 조건과 힌트 (D-074·D-080). 서버 전용: 조건은 나가지 않는다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub learn: Option<SkillLearn>,
+    /// 공격력 식에 쓸 무기 계열 (design/33). 있으면 장착 무기와 상관없이 그 계열의 주 스탯 식을 쓴다
+    /// (`stats::main_stat`). 전투 반영은 후속 이슈다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scales_as: Option<WeaponType>,
 }

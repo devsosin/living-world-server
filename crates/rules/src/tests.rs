@@ -96,6 +96,8 @@ pub fn character_at(location: &str) -> Character {
         discovered_places: Vec::new(),
         equipment: Equipment::default(),
         starting_weapon_chosen: false,
+        allocated: Default::default(),
+        trained: Default::default(),
         class_base: None,
         completed_events: Vec::new(),
         quests: QuestLog::default(),

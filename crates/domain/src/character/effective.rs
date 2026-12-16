@@ -2,7 +2,8 @@
 
 use super::types::Character;
 use crate::attributes::Attributes;
-use crate::item::Item;
+use crate::item::{Item, WeaponType};
+use crate::stats::{BaseStats, derive};
 
 /// 무기 숙련 보정 자리 (D-038: 단계당 공격·명중 +3%, 버림). 숙련 규칙(SRV-89)이 값을 채운다.
 /// 기본값은 보정 없음이다.
@@ -26,10 +27,11 @@ impl ProficiencyBonus {
 }
 
 impl Character {
-    /// `job.stats_at(level) + Σ 착용 장비 bonus` 에 숙련 보정을 얹은 능력치. 같은 입력이면 같은 값이다.
+    /// `식(스탯 합계, 무기 계열) + Σ 착용 장비 bonus` 에 숙련 보정을 얹은 능력치. 같은 입력이면 같은 값이다.
     /// 카탈로그에 없는 아이템 ID 는 무시한다 (데이터 검증이 막는다).
     pub fn effective_stats(&self, catalog: &[Item], proficiency: ProficiencyBonus) -> Attributes {
-        let base = self.base_stats(self.level);
+        let weapon = self.weapon_type(catalog);
+        let base = derive(self.stat_totals(self.level), weapon);
         let with_gear = self
             .equipment
             .worn()
@@ -46,11 +48,30 @@ impl Character {
 }
 
 impl Character {
-    /// 그 레벨의 직업 능력치 (장비 전). 전직 직업은 고른 기본 직업의 곡선을 쓴다.
+    /// 그 레벨의 스탯 합계 = 직업 기본 + 자동 성장 + 배분 + 수련 (design/33 "계산 순서" 1). 전직 직업은
+    /// 고른 기본 직업의 표를 쓰고, 직업이 바뀌어도 배분·수련 포인트는 그대로 남는다.
+    pub fn stat_totals(&self, level: u32) -> BaseStats {
+        let table = match (self.job, self.class_base) {
+            (job, Some(base)) if job.is_advanced() => base.growth(),
+            (job, _) => job.growth(),
+        };
+        table
+            .at_level(level)
+            .plus(self.allocated)
+            .plus(self.trained)
+    }
+
+    /// 그 레벨의 능력치 (장비·무기 전, 맨손 식). `stats` 캐시를 채우는 값이다.
     pub fn base_stats(&self, level: u32) -> Attributes {
-        match (self.job, self.class_base) {
-            (job, Some(base)) if job.is_advanced() => base.stats_at(level),
-            (job, _) => job.stats_at(level),
-        }
+        derive(self.stat_totals(level), None)
+    }
+
+    /// 장착한 무기의 계열 (없으면 `None`).
+    pub fn weapon_type(&self, catalog: &[Item]) -> Option<WeaponType> {
+        self.equipment
+            .weapon
+            .as_ref()
+            .and_then(|id| catalog.iter().find(|item| &item.id == id))
+            .and_then(|item| item.weapon_type)
     }
 }

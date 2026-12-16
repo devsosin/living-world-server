@@ -1,5 +1,6 @@
 //! 스킬 발견·숙련·무기 숙련, 스탯 요건, 시작 무기·직업 선택·전직 (design/21).
 
+use living_world_domain::stats::{StatId, derive};
 use std::future::Future;
 
 use living_world_domain::EntityId;
@@ -361,7 +362,14 @@ async fn a_class_is_only_selectable_after_proficiency_and_skill_and_only_once() 
     let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
     assert_eq!(snap.character.job, CharacterJob::Warrior);
     assert_eq!(snap.character.level, level);
-    assert_eq!(snap.character.stats, Job::Warrior.stats_at(level));
+    let table = Job::Warrior.growth();
+    assert_eq!(
+        snap.character.stats,
+        derive(
+            table.at_level(level).with_added(StatId::Vit, 3), // 시작 캐릭터의 배분 체력 +3
+            None
+        )
+    );
     assert_eq!(
         code(act_result(&fx, ActionId::ChooseClass, "warrior", "c3")),
         ErrorCode::InvalidAction

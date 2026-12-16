@@ -133,7 +133,7 @@ fn defeat_evacuates_recovers_some_hp_and_loses_exp_without_losing_a_level() {
             location: state.home.clone()
         }
     );
-    assert_eq!(state.character.hp, 30, "최대 HP 100 의 30%");
+    assert_eq!(state.character.hp, 29, "최대 HP 98 의 30% (버림)");
     assert_eq!(
         state.character.exp, 450,
         "감소는 현재 레벨 시작 경험치에서 멈춘다"

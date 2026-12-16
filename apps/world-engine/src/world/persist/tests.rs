@@ -4,6 +4,7 @@ mod war;
 use living_world_domain::EntityId;
 use living_world_domain::ids::NpcId;
 use living_world_domain::ids::TrailId;
+use living_world_domain::stats::derive;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{CatchUpReason, EventBody, EventSeq, StateVersion};
 use living_world_rules::battle::{BattleId, RewardLedger};
@@ -153,7 +154,11 @@ fn class_weapon_choice_and_skill_progress_survive_a_restart() {
     let saved = capture(&state, NOW).unwrap();
     let restored = restore(base(), &saved, Vec::new()).unwrap();
     assert_eq!(restored.character, state.character);
-    assert_eq!(restored.character.base_stats(3), Job::Mage.stats_at(3));
+    let table = Job::Mage.growth();
+    assert_eq!(
+        restored.character.base_stats(3),
+        derive(table.at_level(3).plus(state.character.allocated), None)
+    );
 }
 
 #[test]

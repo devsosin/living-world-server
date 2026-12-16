@@ -11,6 +11,7 @@ pub mod monster;
 pub mod npc;
 pub mod quest;
 pub mod roamer;
+pub mod stats;
 pub mod territory;
 pub mod time;
 pub mod unit;

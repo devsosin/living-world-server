@@ -302,6 +302,7 @@ mod learn {
             mastery_effects: Vec::new(),
             icon: None,
             tier: SkillTier::Basic,
+            scales_as: None,
             learn: Some(SkillLearn {
                 hint: "…".into(),
                 conditions,

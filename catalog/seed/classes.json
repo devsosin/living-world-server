@@ -1,8 +1,9 @@
 [
-{"id":"mage","kind":"basic","name":"마법사","order":2,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"staff"},{"skill":"fireball","type":"skill_discovered"}]},
+{"id":"adventurer","base":{"agi":3,"int":5,"str":6,"vit":8},"growth":{"agi":1000,"int":2000,"str":2000,"vit":750},"kind":"starting","name":"모험가","order":0,"recommended_stat":"vit"},
+{"id":"mage","base":{"agi":3,"int":10,"str":1,"vit":6},"growth":{"agi":1000,"int":2000,"str":0,"vit":1250},"kind":"basic","name":"마법사","order":2,"recommended_stat":"int","requirements":[{"level":3,"type":"weapon_proficiency","weapon":"staff"},{"skill":"fireball","type":"skill_discovered"}]},
 {"id":"merchant","grants_skill":"haggling","kind":"advanced","name":"상인","order":5,"requirements":[{"skill":"trade_sense","type":"skill_discovered"}]},
-{"id":"ranger","kind":"basic","name":"사수","order":4,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"bow"},{"skill":"aimed_shot","type":"skill_discovered"}]},
-{"id":"scout","kind":"basic","name":"정찰자","order":3,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"dagger"},{"skill":"scouting","type":"skill_discovered"}]},
+{"id":"ranger","base":{"agi":6,"int":5,"str":6,"vit":8},"growth":{"agi":500,"int":1250,"str":1500,"vit":1500},"kind":"basic","name":"사수","order":4,"recommended_stat":"agi","requirements":[{"level":3,"type":"weapon_proficiency","weapon":"bow"},{"skill":"aimed_shot","type":"skill_discovered"}]},
+{"id":"scout","base":{"agi":6,"int":6,"str":4,"vit":8},"growth":{"agi":1000,"int":1750,"str":2000,"vit":1500},"kind":"basic","name":"정찰자","order":3,"recommended_stat":"agi","requirements":[{"level":3,"type":"weapon_proficiency","weapon":"dagger"},{"skill":"scouting","type":"skill_discovered"}]},
 {"id":"sentinel","kind":"advanced","name":"파수꾼","order":6,"requirements":[{"event":"gate_patrol","type":"event_completed"}]},
-{"id":"warrior","kind":"basic","name":"전사","order":1,"requirements":[{"level":3,"type":"weapon_proficiency","weapon":"sword"},{"skill":"power_strike","type":"skill_discovered"}]}
+{"id":"warrior","base":{"agi":2,"int":3,"str":7,"vit":11},"growth":{"agi":500,"int":1000,"str":1000,"vit":2000},"kind":"basic","name":"전사","order":1,"recommended_stat":"str","requirements":[{"level":3,"type":"weapon_proficiency","weapon":"sword"},{"skill":"power_strike","type":"skill_discovered"}]}
 ]
