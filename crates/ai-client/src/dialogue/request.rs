@@ -34,6 +34,11 @@ pub struct DialogueBrief {
     pub lines: Vec<String>,
 }
 
+#[derive(Deserialize)]
+struct LinesBody {
+    lines: Vec<String>,
+}
+
 /// 기억 요약을 글자 수 상한 안으로 줄인다: 앞(관계 한 줄)부터 채우고, 넘는 메모는 버린다.
 pub fn trim_memory(lines: Vec<String>) -> Vec<String> {
     let mut used = 0;
@@ -66,11 +71,6 @@ fn schema() -> Value {
         "required": ["lines"],
         "additionalProperties": false
     })
-}
-
-#[derive(Deserialize)]
-struct LinesBody {
-    lines: Vec<String>,
 }
 
 /// 응답의 줄들을 템플릿 줄과 맞춰 받는다: 줄 수가 같아야 하고, 줄마다 연출 서술과 같은 검사(길이·새 숫자)를 한다.
