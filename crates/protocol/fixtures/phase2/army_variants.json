@@ -3,14 +3,14 @@
     {
       "id": 21, "name": "늑대", "kind": { "type": "captured_monster", "species": "wolf" },
       "stats": { "max_hp": 42, "max_mp": 0, "attack": 9, "defense": 3, "accuracy": 6, "evasion": 6 },
-      "hp": 42, "status": "ready", "morale": 70,
+      "hp": 42, "status": "ready", "battle_ready": true, "morale": 70,
       "species": "wolf", "level": 1, "xp": 0, "xp_to_next": 50, "level_cap": 4, "bond": 20,
       "variant": { "stat_rolls": { "max_hp": 5, "attack": -3, "defense": 0, "accuracy": 1, "evasion": -2 } }
     },
     {
       "id": 22, "name": "늑대", "kind": { "type": "captured_monster", "species": "wolf" },
       "stats": { "max_hp": 41, "max_mp": 0, "attack": 10, "defense": 3, "accuracy": 6, "evasion": 6 },
-      "hp": 41, "status": "ready", "morale": 70,
+      "hp": 41, "status": "ready", "battle_ready": true, "morale": 70,
       "species": "wolf", "level": 1, "xp": 0, "xp_to_next": 50, "level_cap": 4, "bond": 20,
       "variant": {
         "rarity": "uncommon", "title": "외눈 늑대",
@@ -21,7 +21,7 @@
     {
       "id": 23, "name": "숲멧돼지", "kind": { "type": "captured_monster", "species": "forest_boar" },
       "stats": { "max_hp": 57, "max_mp": 0, "attack": 10, "defense": 6, "accuracy": 4, "evasion": 2 },
-      "hp": 57, "status": "ready", "morale": 70,
+      "hp": 57, "status": "ready", "battle_ready": true, "morale": 70,
       "species": "forest_boar", "level": 1, "xp": 0, "xp_to_next": 50, "level_cap": 4, "bond": 20,
       "variant": {
         "rarity": "rare", "title": "철갑 멧돼지",
@@ -35,7 +35,7 @@
     {
       "id": 24, "name": "늑대", "kind": { "type": "captured_monster", "species": "wolf" },
       "stats": { "max_hp": 43, "max_mp": 0, "attack": 9, "defense": 3, "accuracy": 6, "evasion": 7 },
-      "hp": 43, "status": "ready", "morale": 70,
+      "hp": 43, "status": "ready", "battle_ready": true, "morale": 70,
       "species": "wolf", "level": 1, "xp": 0, "xp_to_next": 50, "level_cap": 4, "bond": 20,
       "variant": {
         "rarity": "legendary", "title": "날쌘 늑대",

@@ -217,3 +217,39 @@ async fn the_daily_settlement_feeds_or_starves_bonds_in_order() {
         ]
     );
 }
+
+#[tokio::test]
+async fn the_snapshot_marks_which_units_can_go_to_battle() {
+    let world = world(5).await;
+    // 시험용 유닛은 최대 HP 가 0 이라 회복 계산이 HP 를 0 으로 깎는다. HP 가 있는 유닛으로 바꾼다.
+    world
+        .store
+        .run(|s| {
+            for id in 1..=3 {
+                s.army.get_mut(EntityId(id)).unwrap().stats.max_hp = 10;
+            }
+        })
+        .await
+        .unwrap();
+    let ready = |world: &Fixture| {
+        let (store, clock) = (world.store.clone(), world.clock.clone());
+        async move {
+            let army = snapshot(&store, clock).await.unwrap().army;
+            army.units
+                .iter()
+                .map(|u| u.battle_ready)
+                .collect::<Vec<_>>()
+        }
+    };
+    // 늑대(준비), 늑대(부상), 용병.
+    assert_eq!(ready(&world).await, [true, false, true]);
+    world
+        .store
+        .run(|s| {
+            let mercenary = s.army.units()[2].id;
+            s.army.get_mut(mercenary).unwrap().upkeep.morale = Some(10);
+        })
+        .await
+        .unwrap();
+    assert_eq!(ready(&world).await, [true, false, false], "사기 20 미만");
+}

@@ -3,6 +3,7 @@
 use living_world_domain::character::{MAX_LEVEL, exp_for_level};
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::unit::{Army, Unit, UnitKind};
+use living_world_rules::army::battle_ready;
 use serde::{Deserialize, Serialize};
 
 use super::upkeep::UpkeepPreview;
@@ -18,6 +19,10 @@ pub struct UnitView {
     /// `level`·`xp`·`bond`·`skills` 는 `Unit`(평평하게 놓임)이 싣는다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub species: Option<MonsterSpeciesId>,
+    /// 지금 전투에 나갈 수 있는가: 준비 상태(부상 아님)·HP 1 이상·사기 20 이상 (design/24). 서버가 전투 로스터를
+    /// 짜는 규칙(`rules::army::battle_ready`)과 같은 값이다. 클라이언트는 상태·사기로 추측하지 않는다.
+    #[serde(default)]
+    pub battle_ready: bool,
     /// 지금 `feed_unit` 을 보낼 수 있는가 (포획 몬스터만: 식량 1 이상·준비 상태·오늘 급식 전). 스냅샷이 채운다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub can_feed: Option<bool>,
@@ -43,6 +48,7 @@ impl From<&Unit> for UnitView {
         UnitView {
             unit: unit.clone(),
             species,
+            battle_ready: battle_ready(unit),
             can_feed: None,
             xp_to_next,
             level_cap: None,
