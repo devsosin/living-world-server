@@ -87,6 +87,9 @@ pub enum FrameEvent {
         skill: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target: Option<EntityId>,
+        /// 이 스킬이 준 피해 (떠오르는 숫자용). 피해가 없는 스킬이면 생략한다.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        damage: u32,
     },
     /// 포획 몬스터의 고유 스킬이 자동 발동했다 (D-044 B). 플레이어 지시가 아니다.
     UnitSkillUsed {
@@ -95,6 +98,16 @@ pub enum FrameEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target: Option<EntityId>,
         tick: u32,
+        /// 이 스킬이 준 피해. 피해가 없으면 생략한다.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        damage: u32,
+    },
+    /// 회복. `amount` 는 실제로 오른 HP, `target_hp` 는 회복 뒤 HP (떠오르는 숫자용).
+    Healed {
+        unit: EntityId,
+        target: EntityId,
+        amount: u32,
+        target_hp: u32,
     },
     /// 테이밍 시도 결과.
     TameAttempted {
@@ -102,6 +115,11 @@ pub enum FrameEvent {
         target: EntityId,
         success: bool,
     },
+}
+
+/// serde `skip_serializing_if` 용.
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 /// `{"kind": "battle_frame", ...}` 의 본문 (`kind` 는 [`BattleMessage`](super::BattleMessage) 가 붙인다).
