@@ -81,6 +81,7 @@ pub fn enter(
         gold_gained: 0,
         items_gained: Vec::new(),
         mastery_at_entry: Vec::new(),
+        retry_after: None,
         status: RunStatus::Active,
     });
     Ok(())

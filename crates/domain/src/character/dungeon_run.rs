@@ -40,6 +40,9 @@ pub struct DungeonRun {
     pub items_gained: Vec<ItemStack>,
     #[serde(default)]
     pub mastery_at_entry: Vec<(SkillId, u32)>,
+    /// 도주·무승부로 전투가 닫힌 뒤 같은 방에 다시 맞설 수 있게 되는 게임 시각 (안전 시간, D-101). 옛 저장본은 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_after: Option<GameTime>,
     pub status: RunStatus,
 }
 

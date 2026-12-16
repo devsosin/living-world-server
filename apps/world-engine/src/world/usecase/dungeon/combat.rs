@@ -4,12 +4,12 @@
 use living_world_domain::EntityId;
 use living_world_domain::ids::ItemId;
 use living_world_domain::monster::MonsterSpecies;
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::world::{Dungeon, Room, RoomKind};
 use living_world_protocol::{
     BattleResult, Encounter, EncounterSource, EventBody, RoomId as WireRoomId, RoomResult,
 };
-use living_world_rules::dungeon::resolve_room;
+use living_world_rules::dungeon::{FLEE_SAFE_MINUTES, resolve_room};
 use living_world_rules::encounter::{DepthTier, depth_at};
 
 use super::super::emit::emit;
@@ -130,7 +130,12 @@ pub(in crate::world::usecase) fn after_battle(
             win(state, &dungeon, now);
         }
         BattleResult::Defeat { .. } => fail(state, &dungeon, now),
-        BattleResult::Fled | BattleResult::Draw => {}
+        // 도주·무승부: 방은 해결 전 그대로이고, 안전 시간 동안은 다시 맞설 수 없다 (D-101).
+        BattleResult::Fled | BattleResult::Draw => {
+            if let Some(run) = state.character.dungeon_run.as_mut() {
+                run.retry_after = Some(GameTime(now.0 + FLEE_SAFE_MINUTES * SECONDS_PER_MINUTE));
+            }
+        }
     }
 }
 

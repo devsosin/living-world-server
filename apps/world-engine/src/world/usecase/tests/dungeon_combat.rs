@@ -143,9 +143,27 @@ async fn fleeing_leaves_the_room_unresolved_and_the_same_room_can_be_fought_agai
     };
     assert_eq!(started(&bodies(&fx).await), 1);
     finish(&fx, BattleResult::Fled, 0).await;
+    // 도주 직후는 안전 시간이다 (D-101): 재도전은 없고 포기·가방은 된다.
     let view = snap(&fx).await.dungeon.unwrap();
     assert!(view.cleared_rooms.is_empty());
+    assert!(
+        view.next_choices.is_empty(),
+        "안전 시간에는 다시 맞서지 못한다"
+    );
+    assert!(view.retry_after_seconds.is_some());
+    let during = snap(&fx).await.available_actions;
+    assert!(!during.contains(&ActionId::ChooseRoom));
+    assert!(during.contains(&ActionId::LeaveDungeon));
+    assert_eq!(
+        code(choose(&fx, "room_1", "too-soon").await),
+        ErrorCode::InvalidAction
+    );
+    assert_eq!(started(&bodies(&fx).await), 1, "전투가 다시 열리지 않았다");
+    // 게임 30분(6배속 실제 5분) 뒤에는 다시 맞설 수 있다.
+    fx.time.advance_seconds(5 * 60 + 1);
+    let view = snap(&fx).await.dungeon.unwrap();
     assert_eq!(view.next_choices.len(), 1, "다시 맞선다 선택지");
+    assert!(view.retry_after_seconds.is_none());
     assert!(
         snap(&fx)
             .await
