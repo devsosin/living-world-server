@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn a_boss_room_victory_shows_the_boss_part_apart_and_counts_it_in_the_total() {
-        use crate::world::usecase::outcome::BossShareLine;
+        use crate::world::usecase::outcome::reward::BossShareLine;
         let victory = BattleResult::Victory {
             experience: 120,
             boss_experience: 90,

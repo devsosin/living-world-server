@@ -4,7 +4,7 @@
 mod defeat;
 mod monsters;
 mod morale;
-mod reward;
+pub(super) mod reward;
 mod roster;
 mod tamed;
 
@@ -14,8 +14,6 @@ use super::skills;
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
-#[cfg(test)]
-pub(super) use reward::BossShareLine;
 pub(super) use reward::{Share, player_share};
 
 /// 종료 훅: 조우를 비우고, 전투 중 입은 피해를 반영한 뒤 결과별로 처리한다.
