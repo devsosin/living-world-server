@@ -1,8 +1,8 @@
 //! 경험치 분배·레벨 상한·레벨 업.
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::{MAX_LEVEL, exp_for_level, level_for_exp};
 use living_world_domain::monster::{MonsterSpecies, VariantTraitDef};
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Unit, UnitKind, unlocked_skill_ids};
 
 use super::constants::{
@@ -22,7 +22,7 @@ pub struct XpGain {
     /// 지급 뒤 누적 경험치.
     pub xp: u64,
     /// 레벨이 올랐을 때만 변경 후 능력치.
-    pub new_stats: Option<Stats>,
+    pub new_stats: Option<Attributes>,
     /// 이번 지급으로 새로 해금된 고유 스킬 ID.
     pub new_skills: Vec<String>,
 }

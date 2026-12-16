@@ -1,11 +1,11 @@
 //! 전투 설정: 플레이어 캐릭터·준비된 부대 유닛·조우 상대를 참가자로 만들고 종료 훅을 붙인다.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::Character;
 use living_world_domain::item::WeaponType;
 use living_world_domain::map::{BattleTerrain, MapPoint};
 use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE, Variant};
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Tactic, Unit, UnitKind};
 use living_world_protocol::Encounter;
 use living_world_rules::army::{battle_ready, morale_stats};
@@ -69,7 +69,7 @@ pub(in crate::world::usecase) fn rebuild(state: &WorldState) -> Option<BattleSet
 }
 
 /// 플레이어 쪽 출전자(플레이어 + 출전 가능하고 HP 가 남은 부대 유닛)의 능력치. 조우 마릿수 계산이 쓴다.
-pub(in crate::world::usecase) fn side_stats(state: &WorldState) -> Vec<Stats> {
+pub(in crate::world::usecase) fn side_stats(state: &WorldState) -> Vec<Attributes> {
     let mut stats = vec![effective::stats(state)];
     stats.extend(ready_units(state).map(fighter_stats));
     stats
@@ -81,7 +81,7 @@ fn ready_units(state: &WorldState) -> impl Iterator<Item = &Unit> {
 }
 
 /// 사기 효과를 반영한 전투 능력치 (70 미만이면 공격·방어·명중이 줄어든다).
-fn fighter_stats(unit: &Unit) -> Stats {
+fn fighter_stats(unit: &Unit) -> Attributes {
     morale_stats(unit.stats, unit.upkeep.morale_or_default())
 }
 

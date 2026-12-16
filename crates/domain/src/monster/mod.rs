@@ -5,8 +5,8 @@ mod variant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::attributes::Attributes;
 use crate::ids::{EncounterTableId, MonsterSpeciesId};
-use crate::stats::Stats;
 
 pub use growth::SpeciesGrowth;
 pub use variant::{
@@ -28,7 +28,7 @@ pub struct MonsterSpecies {
     pub base_capture_rate: f64,
     /// 포획 성공률 식의 대상 저항.
     pub capture_resistance: f64,
-    pub stats: Stats,
+    pub stats: Attributes,
     /// 처치 시 경험치.
     pub exp_reward: u64,
     /// 처치 시 골드.
@@ -57,7 +57,7 @@ impl MonsterSpecies {
     }
 
     /// 포획 몬스터의 레벨 `level` 능력치: 종 `stats`(야생과 같은 1레벨 값) + 성장표. 성장표가 없으면 종 `stats` 그대로다.
-    pub fn stats_at(&self, level: u32) -> Stats {
+    pub fn stats_at(&self, level: u32) -> Attributes {
         self.growth
             .map_or(self.stats, |growth| growth.stats_at(self.stats, level))
     }

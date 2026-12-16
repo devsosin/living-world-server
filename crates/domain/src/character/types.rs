@@ -10,10 +10,10 @@ use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::stamina::Stamina;
 use super::trail::TrailProgress;
 use crate::EntityId;
+use crate::attributes::Attributes;
 use crate::ids::{LocationId, SkillId};
 use crate::item::{Equipment, Inventory};
 use crate::quest::QuestLog;
-use crate::stats::Stats;
 use crate::time::Position;
 
 /// 경험치를 얻은 결과. 스킬은 레벨로 풀리지 않는다(발견형, D-035).
@@ -36,7 +36,7 @@ pub struct Character {
     pub exp: u64,
     pub hp: u32,
     pub mp: u32,
-    pub stats: Stats,
+    pub stats: Attributes,
     pub gold: u32,
     pub food: u32,
     /// 조련(테이밍) 스킬 수치. 포획 성공률 식의 `조련 스킬` 항이다.

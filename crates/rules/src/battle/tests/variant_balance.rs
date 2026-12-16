@@ -2,8 +2,8 @@
 //! 표 출력: `cargo test -p living-world-rules variant_balance -- --ignored --nocapture`.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::monster::{Rarity, Variant};
-use living_world_domain::stats::Stats;
 use living_world_domain::world::static_world;
 
 use super::fixtures::*;
@@ -15,8 +15,8 @@ const SEED: u64 = 7;
 const INDIVIDUALS: usize = 30;
 const BATTLES_EACH: u64 = 5;
 
-const fn adventurer(grown: u32) -> Stats {
-    Stats {
+const fn adventurer(grown: u32) -> Attributes {
+    Attributes {
         max_hp: 70 + 10 * grown,
         max_mp: 22 + 6 * grown,
         attack: 8 + 2 * grown,

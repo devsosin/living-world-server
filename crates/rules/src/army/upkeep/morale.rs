@@ -1,6 +1,6 @@
 //! 사기 효과와 전투 로스터, 전투 결과의 사기 증감.
 
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::{MORALE_MAX, Unit, UnitKind, UnitStatus};
 
 use super::constants::{
@@ -35,7 +35,7 @@ pub fn morale_percent(morale: u32) -> u32 {
 }
 
 /// 사기를 반영한 전투 능력치: `attack`·`defense`·`accuracy` 에만 배율을 곱한다 (내림, 0 으로 떨어지지 않게 원래 값이 있으면 최소 1).
-pub fn morale_stats(stats: Stats, morale: u32) -> Stats {
+pub fn morale_stats(stats: Attributes, morale: u32) -> Attributes {
     let percent = morale_percent(morale);
     if percent == PERCENT_NORMAL {
         return stats;
@@ -44,7 +44,7 @@ pub fn morale_stats(stats: Stats, morale: u32) -> Stats {
         0 => 0,
         v => (v * percent / 100).max(1),
     };
-    Stats {
+    Attributes {
         attack: scale(stats.attack),
         defense: scale(stats.defense),
         accuracy: scale(stats.accuracy),

@@ -1,6 +1,6 @@
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Army, Unit, UnitGrowth, UnitKind, UnitStatus};
 use serde_json::json;
 
@@ -11,7 +11,7 @@ fn unit() -> Unit {
         id: EntityId(7),
         name: "방패병".into(),
         kind: UnitKind::Mercenary,
-        stats: Stats {
+        stats: Attributes {
             max_hp: 80,
             max_mp: 0,
             attack: 6,

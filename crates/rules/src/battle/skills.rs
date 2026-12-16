@@ -1,7 +1,7 @@
 //! 전투 능력(스킬·테이밍) 표와 재사용 대기. 수치는 `constants.rs` 의 가설 값이다.
 //! 숙련 단계(1~5)는 위력·사거리를 키운다 (design/21 "숙련으로 배율·사거리 증가").
 
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 
 use super::config::BattleConfig;
 use super::constants::{
@@ -201,13 +201,13 @@ impl Cooldowns {
 }
 
 /// 피해 스킬 공통 식: `max(최소 피해, 공격 × 위력% − 방어)`. 반드시 맞고 난수를 쓰지 않는다.
-pub fn strike_damage(attacker: &Stats, defender: &Stats, power_percent: u64) -> u32 {
+pub fn strike_damage(attacker: &Attributes, defender: &Attributes, power_percent: u64) -> u32 {
     let power = u64::from(attacker.attack) * power_percent / 100;
     let raw = power.saturating_sub(u64::from(defender.defense));
     u32::try_from(raw).unwrap_or(u32::MAX).max(MIN_DAMAGE)
 }
 
 /// 화염구 피해 (숙련 1).
-pub fn fireball_damage(attacker: &Stats, defender: &Stats) -> u32 {
+pub fn fireball_damage(attacker: &Attributes, defender: &Attributes) -> u32 {
     strike_damage(attacker, defender, FIREBALL_POWER_PERCENT)
 }

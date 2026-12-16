@@ -2,7 +2,7 @@
 //! 유닛은 최대 HP 30: 거점 휴식 분당 1.5(50‰), 야외 0.75(25‰). 캐릭터는 시험이 정한 값으로 둔다.
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::{Unit, UnitKind, UnitStatus};
 use living_world_protocol::{ActionId, ErrorCode, EventBody, EventSeq, RestEndReason, Snapshot};
 
@@ -10,7 +10,7 @@ use super::fixture::{Fixture, START, fixture, request};
 use crate::world::errors::WorldError;
 use crate::world::usecase::snapshot;
 
-const STATS: Stats = Stats {
+const STATS: Attributes = Attributes {
     max_hp: 30,
     max_mp: 0,
     attack: 5,

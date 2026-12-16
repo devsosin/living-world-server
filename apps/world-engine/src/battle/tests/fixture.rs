@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::Tactic;
 use living_world_protocol::{BattleFrame, BattleMessage, BattleStartInfo};
@@ -91,8 +91,8 @@ pub(super) fn setup(seed: u64) -> BattleSetup {
     )
 }
 
-fn stats(max_hp: u32, attack: u32) -> Stats {
-    Stats {
+fn stats(max_hp: u32, attack: u32) -> Attributes {
+    Attributes {
         max_hp,
         max_mp: 30,
         attack,
@@ -102,7 +102,7 @@ fn stats(max_hp: u32, attack: u32) -> Stats {
     }
 }
 
-fn unit(id: EntityId, side: Side, player: bool, s: Stats) -> BattleParticipant {
+fn unit(id: EntityId, side: Side, player: bool, s: Attributes) -> BattleParticipant {
     BattleParticipant {
         id,
         side,

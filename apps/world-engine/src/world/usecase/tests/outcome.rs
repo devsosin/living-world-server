@@ -1,8 +1,8 @@
 //! 전투 결과의 월드 반영: 보상은 전투 ID 당 한 번, 패배 처리, 도주, 포획 편입·보류·자동 방생.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::{LocationId, MonsterSpeciesId};
-use living_world_domain::stats::Stats;
 use living_world_domain::time::Position;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
 use living_world_protocol::StateChangeCause;
@@ -78,7 +78,7 @@ pub(super) fn soldier(id: u64) -> Unit {
         id: EntityId(id),
         name: format!("병사{id}"),
         kind: UnitKind::Soldier,
-        stats: Stats {
+        stats: Attributes {
             max_hp: 30,
             max_mp: 0,
             attack: 4,

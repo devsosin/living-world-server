@@ -1,10 +1,10 @@
 //! 전투 입력 타입: 참가자, 보상, 명령 자리.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::ItemId;
 use living_world_domain::map::BattleTerrain;
 use living_world_domain::monster::Variant;
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
@@ -48,7 +48,7 @@ pub struct BattleParticipant {
     pub id: EntityId,
     pub side: Side,
     pub is_player_character: bool,
-    pub stats: Stats,
+    pub stats: Attributes,
     pub hp: u32,
     pub mp: u32,
     pub tactic: Tactic,

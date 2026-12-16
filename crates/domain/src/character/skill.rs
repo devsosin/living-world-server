@@ -15,7 +15,7 @@ pub enum SkillKind {
     Passive,
 }
 
-/// 스킬 요건이 가리키는 능력치 (D-039).
+/// 스킬 요건이 가리키는 능력치(`Attributes` 의 파생값 항목) 종류 (D-039). 이름은 유지한다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StatKind {

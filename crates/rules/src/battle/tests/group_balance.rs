@@ -4,9 +4,9 @@
 use std::env::var_os;
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::exp_for_level;
 use living_world_domain::monster::PackRange;
-use living_world_domain::stats::Stats;
 
 use super::fixtures::*;
 use crate::battle::*;
@@ -27,7 +27,7 @@ struct Row {
 }
 
 struct Species {
-    stats: fn(u32) -> Stats,
+    stats: fn(u32) -> Attributes,
     xp: u32,
     growth: bool,
     pack: PackRange,
@@ -48,8 +48,8 @@ fn seeded_speed(percent: u32) -> u32 {
 }
 
 /// 레벨 `grown + 1` 모험가 (`domain` 의 성장 값과 같다).
-const fn adventurer(grown: u32) -> Stats {
-    Stats {
+const fn adventurer(grown: u32) -> Attributes {
+    Attributes {
         max_hp: 70 + 10 * grown,
         max_mp: 22 + 6 * grown,
         attack: 8 + 2 * grown,
@@ -60,9 +60,9 @@ const fn adventurer(grown: u32) -> Stats {
 }
 
 /// 늑대 (성장표 포함, 레벨 `level`): 야생 1레벨 값 + 레벨당 증가 (x10 단위 표, 내림).
-fn wolf(level: u32) -> Stats {
+fn wolf(level: u32) -> Attributes {
     let up = level.saturating_sub(1);
-    Stats {
+    Attributes {
         max_hp: 40 + 38 * up / 10,
         max_mp: 0,
         attack: 9 + 8 * up / 10,
@@ -72,8 +72,8 @@ fn wolf(level: u32) -> Stats {
     }
 }
 
-fn boar() -> Stats {
-    Stats {
+fn boar() -> Attributes {
+    Attributes {
         max_hp: 55,
         max_mp: 0,
         attack: 10,
@@ -84,7 +84,7 @@ fn boar() -> Stats {
 }
 
 /// 속도를 모두 기준(100)으로 두고 싸운다 (속도 도입 전과 같은 조건의 표용).
-fn fight(player_level: u32, tamed: u64, foes: &[Stats]) -> Row {
+fn fight(player_level: u32, tamed: u64, foes: &[Attributes]) -> Row {
     fight_at(player_level, tamed, foes, [100, 100], &[])
 }
 
@@ -93,7 +93,7 @@ fn fight(player_level: u32, tamed: u64, foes: &[Stats]) -> Row {
 fn fight_at(
     player_level: u32,
     tamed: u64,
-    foes: &[Stats],
+    foes: &[Attributes],
     speeds: [u32; 2],
     foe_skills: &[Vec<Ability>],
 ) -> Row {
@@ -181,7 +181,13 @@ fn print_group_balance_table() {
 }
 
 /// 위험도 `danger` 에서 `species` 무리가 정해진 수만큼 나올 때의 집계 (기습 난수 0.25·0.75 두 가지의 평균).
-fn scaled(player_level: u32, tamed: u64, danger: u8, foe: Stats, pack: PackRange) -> (u32, Row) {
+fn scaled(
+    player_level: u32,
+    tamed: u64,
+    danger: u8,
+    foe: Attributes,
+    pack: PackRange,
+) -> (u32, Row) {
     let mut allies = vec![adventurer(player_level - 1)];
     allies.extend((0..tamed).map(|_| wolf(player_level)));
     let mut row = Row::default();
@@ -357,8 +363,8 @@ fn tier_row(
     );
 }
 
-fn orc(_level: u32) -> Stats {
-    Stats {
+fn orc(_level: u32) -> Attributes {
+    Attributes {
         max_hp: 70,
         max_mp: 0,
         attack: 12,

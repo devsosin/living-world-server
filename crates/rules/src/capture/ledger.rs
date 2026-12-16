@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::Variant;
-use living_world_domain::stats::Stats;
 
 /// 포획에 성공한 개체. 전투 참가자의 `EntityId` 가 그대로 고유 ID 다.
 /// 편입(부대 슬롯·방생·교체)은 server#9 가 이 값을 `Unit` 으로 바꿔 처리한다.
@@ -13,7 +13,7 @@ use living_world_domain::stats::Stats;
 pub struct TamedMonster {
     pub id: EntityId,
     pub species: Option<MonsterSpeciesId>,
-    pub stats: Stats,
+    pub stats: Attributes,
     /// 포획 시점의 HP.
     pub hp: u32,
     /// 포획이 일어난 전투 틱.

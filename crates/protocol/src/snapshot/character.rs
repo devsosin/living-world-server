@@ -1,9 +1,9 @@
 //! 스냅샷 `character`: 도메인 `Character` 에 PHASE 2 값이 붙는다 (모두 선택).
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::{Character, Stamina};
 use living_world_domain::ids::SkillId;
-use living_world_domain::stats::Stats;
 use living_world_domain::time::Position;
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +22,7 @@ pub struct CharacterView {
     pub exp: u64,
     pub hp: u32,
     pub mp: u32,
-    pub stats: Stats,
+    pub stats: Attributes,
     pub gold: u32,
     pub food: u32,
     pub taming: u32,
@@ -47,7 +47,7 @@ pub struct CharacterView {
     pub equipment: Option<EquipmentView>,
     /// 장비·무기 숙련을 반영한 능력치 (서버 계산값).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub effective_stats: Option<Stats>,
+    pub effective_stats: Option<Attributes>,
     /// 발견한 스킬의 숙련 진행.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skill_progress: Vec<SkillProgress>,

@@ -1,9 +1,9 @@
 //! 소모품 사용 (전투 밖에서만, design/20).
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::Character;
 use living_world_domain::ids::ItemId;
 use living_world_domain::item::Item;
-use living_world_domain::stats::Stats;
 
 use super::errors::{ItemCommandError, Situation};
 
@@ -26,7 +26,7 @@ pub fn use_item(
     catalog: &[Item],
     item: &ItemId,
     situation: Situation,
-    effective: Stats,
+    effective: Attributes,
 ) -> Result<UseOutcome, ItemCommandError> {
     situation.ensure_free()?;
     let def = catalog

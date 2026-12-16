@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::constants::{CONSUMABLE_STACK_CAP, EQUIPMENT_STACK_CAP, MATERIAL_STACK_CAP};
+use crate::attributes::Attributes;
 use crate::ids::ItemId;
-use crate::stats::Stats;
 
 /// 아이템의 성격.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,7 +80,7 @@ pub enum ItemRarity {
     Rare,
 }
 
-/// 장비 능력치 가산. `Stats` 와 같은 항목이고 JSON 에서 생략한 항목은 0 이다.
+/// 장비 능력치 가산. `Attributes` 와 같은 항목이고 JSON 에서 생략한 항목은 0 이다.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatBonus {
     #[serde(default)]
@@ -99,8 +99,8 @@ pub struct StatBonus {
 
 impl StatBonus {
     /// 능력치 묶음으로.
-    pub fn stats(self) -> Stats {
-        Stats {
+    pub fn stats(self) -> Attributes {
+        Attributes {
             max_hp: self.max_hp,
             max_mp: self.max_mp,
             attack: self.attack,

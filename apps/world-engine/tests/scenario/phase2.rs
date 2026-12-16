@@ -11,7 +11,7 @@ use std::thread;
 
 use axum::http::StatusCode;
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::{Unit, UnitGrowth, UnitKind, UnitStatus, UnitUpkeep};
 use living_world_storage::{MemoryStorage, WorldStorage};
 use serde_json::{Value, json};
@@ -48,7 +48,7 @@ fn prepare(state: &mut WorldState) {
     for place in &mut state.map.locations {
         place.encounter_table = None;
     }
-    state.character.stats = Stats {
+    state.character.stats = Attributes {
         max_hp: 600,
         attack: 60,
         defense: 40,
@@ -71,7 +71,7 @@ fn prepare(state: &mut WorldState) {
             id: EntityId(MERCENARY),
             name: "방패병".into(),
             kind: UnitKind::Mercenary,
-            stats: Stats {
+            stats: Attributes {
                 max_hp: 80,
                 max_mp: 0,
                 attack: 6,

@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::exp_for_level;
 use living_world_domain::ids::MonsterSpeciesId;
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Unit, UnitGrowth, UnitKind, UnitStatus};
 use living_world_storage::{MemoryStorage, WorldStorage};
 use serde_json::{Value, json};
@@ -42,7 +42,7 @@ fn prepare(state: &mut WorldState) {
                 species: species.id.clone(),
             },
             // 방어를 높여 전투에서 쓰러지지 않게 한다 (쓰러지면 경험치가 없다, 레벨 업 때 종 성장표로 다시 계산된다).
-            stats: Stats {
+            stats: Attributes {
                 defense: 60,
                 ..species.stats
             },

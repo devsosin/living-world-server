@@ -146,9 +146,9 @@ fn every_kind_roundtrips_and_matches_body() {
 
 #[test]
 fn unit_enlisted_carries_the_unit() {
-    use living_world_domain::stats::Stats;
+    use living_world_domain::attributes::Attributes;
     use living_world_domain::unit::{Unit, UnitKind, UnitStatus};
-    let stats = Stats {
+    let stats = Attributes {
         max_hp: 20,
         max_mp: 0,
         attack: 5,

@@ -1,6 +1,6 @@
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
-use living_world_domain::stats::Stats;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Unit, UnitKind, UnitStatus};
 
@@ -15,7 +15,7 @@ fn unit(id: u64) -> Unit {
         kind: UnitKind::CapturedMonster {
             species: MonsterSpeciesId::new("wolf"),
         },
-        stats: Stats {
+        stats: Attributes {
             max_hp: 10,
             max_mp: 0,
             attack: 1,

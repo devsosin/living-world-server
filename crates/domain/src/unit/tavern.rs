@@ -2,15 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::attributes::Attributes;
 use crate::ids::LocationId;
-use crate::stats::Stats;
 
 /// 용병 프리셋 하나: 계약금(1회)·일급·모집 가능 레벨.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MercenaryPreset {
     pub id: String,
     pub name: String,
-    pub stats: Stats,
+    pub stats: Attributes,
     /// 일일 정산 급여.
     pub wage: u32,
     /// 모집 때 한 번 내는 금화. 해고해도 돌려주지 않는다.

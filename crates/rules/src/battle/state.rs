@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::map::BattleTerrain;
 use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
@@ -39,7 +39,7 @@ pub struct Combatant {
     pub id: EntityId,
     pub side: Side,
     pub is_player_character: bool,
-    pub stats: Stats,
+    pub stats: Attributes,
     pub hp: u32,
     pub mp: u32,
     pub tactic: Tactic,
@@ -93,7 +93,7 @@ pub struct Combatant {
 
 impl Combatant {
     /// 방패 방어 같은 지속 효과를 반영한 능력치.
-    pub fn effective_stats(&self) -> Stats {
+    pub fn effective_stats(&self) -> Attributes {
         let mut stats = self.stats;
         if self.guard_ticks > 0 {
             stats.defense = stats.defense.saturating_add(self.guard_defense);

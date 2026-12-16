@@ -1,7 +1,7 @@
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::MonsterSpecies;
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Unit, UnitGrowth, UnitKind, UnitStatus};
 use living_world_domain::world::static_world;
 
@@ -27,8 +27,8 @@ fn tamed(species: &MonsterSpecies) -> Unit {
     }
 }
 
-fn stats(max_hp: u32, attack: u32, defense: u32, accuracy: u32, evasion: u32) -> Stats {
-    Stats {
+fn stats(max_hp: u32, attack: u32, defense: u32, accuracy: u32, evasion: u32) -> Attributes {
+    Attributes {
         max_hp,
         max_mp: 0,
         attack,

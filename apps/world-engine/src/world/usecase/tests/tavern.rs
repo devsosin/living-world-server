@@ -1,8 +1,8 @@
 //! 정착지 주점 (SRV-99, design/24): 후보 목록과 `blocked`, 모집(계약금·슬롯·레벨), 해고, 멱등, 다음 정산의 급여.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::{LocationId, MonsterSpeciesId};
-use living_world_domain::stats::Stats;
 use living_world_domain::time::Position;
 use living_world_domain::unit::{
     MercenaryPreset, Tavern, Unit, UnitGrowth, UnitKind, UnitStatus, UnitUpkeep,
@@ -22,7 +22,7 @@ fn preset(id: &str, name: &str, fee: u32, wage: u32, level: u32) -> MercenaryPre
     MercenaryPreset {
         id: id.into(),
         name: name.into(),
-        stats: Stats {
+        stats: Attributes {
             max_hp: 80,
             max_mp: 0,
             attack: 6,
@@ -223,7 +223,7 @@ async fn rejections_leave_the_state_alone_and_follow_level_slots_gold_order() {
                         kind: UnitKind::CapturedMonster {
                             species: MonsterSpeciesId::new("wolf"),
                         },
-                        stats: Stats::ZERO,
+                        stats: Attributes::ZERO,
                         hp: 1,
                         status: UnitStatus::Ready,
                         growth: UnitGrowth::fresh(),
@@ -286,7 +286,7 @@ async fn dismissing_frees_the_slot_without_a_refund_and_only_for_mercenaries() {
                     kind: UnitKind::CapturedMonster {
                         species: MonsterSpeciesId::new("wolf"),
                     },
-                    stats: Stats::ZERO,
+                    stats: Attributes::ZERO,
                     hp: 1,
                     status: UnitStatus::Ready,
                     growth: UnitGrowth::fresh(),

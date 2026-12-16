@@ -1,15 +1,15 @@
 //! 전투 테스트 공용 조립 함수.
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::Tactic;
 
 use crate::battle::*;
 use crate::capture::TameProfile;
 use crate::random::{RandomSource, SeededRandom};
 
-pub(super) fn stats(max_hp: u32, attack: u32, accuracy: u32) -> Stats {
-    Stats {
+pub(super) fn stats(max_hp: u32, attack: u32, accuracy: u32) -> Attributes {
+    Attributes {
         max_hp,
         max_mp: 30,
         attack,
@@ -19,7 +19,7 @@ pub(super) fn stats(max_hp: u32, attack: u32, accuracy: u32) -> Stats {
     }
 }
 
-pub(super) fn participant(id: u64, side: Side, player: bool, s: Stats) -> BattleParticipant {
+pub(super) fn participant(id: u64, side: Side, player: bool, s: Attributes) -> BattleParticipant {
     BattleParticipant {
         id: EntityId(id),
         side,
@@ -34,7 +34,7 @@ pub(super) fn participant(id: u64, side: Side, player: bool, s: Stats) -> Battle
     }
 }
 
-pub(super) fn duel(player: Stats, enemy: Stats) -> Vec<BattleParticipant> {
+pub(super) fn duel(player: Attributes, enemy: Attributes) -> Vec<BattleParticipant> {
     vec![
         participant(1, Side::Allied, true, player),
         participant(2, Side::Hostile, false, enemy),

@@ -1,9 +1,9 @@
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::Job;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::item as domain;
 use living_world_domain::map::BattleTerrain;
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::Tactic;
 use living_world_rules::battle as rules;
 use living_world_rules::capture::TameProfile;
@@ -12,7 +12,7 @@ use crate::battle::*;
 use crate::item::WeaponType;
 
 fn participant(id: u64, side: rules::Side, player: bool) -> rules::BattleParticipant {
-    let stats = Stats {
+    let stats = Attributes {
         max_hp: 30,
         max_mp: 10,
         attack: 9,

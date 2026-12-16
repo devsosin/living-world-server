@@ -1,6 +1,6 @@
 //! 주점 용병 후보 (design/24, D-089).
 
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{CandidateId, TavernId};
@@ -23,7 +23,7 @@ pub struct MercenaryCandidate {
     /// `recruit_mercenary` 의 `target_id`.
     pub id: CandidateId,
     pub name: String,
-    pub stats: Stats,
+    pub stats: Attributes,
     /// 일급.
     pub wage: u32,
     /// 계약금 (1회).

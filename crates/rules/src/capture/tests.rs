@@ -1,7 +1,7 @@
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::MonsterSpecies;
-use living_world_domain::stats::Stats;
 
 use super::*;
 
@@ -20,7 +20,7 @@ fn species(capturable: bool) -> MonsterSpecies {
         capturable,
         base_capture_rate: 0.2,
         capture_resistance: 0.05,
-        stats: Stats {
+        stats: Attributes {
             max_hp: 30,
             max_mp: 0,
             attack: 5,
