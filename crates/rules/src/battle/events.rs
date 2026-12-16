@@ -31,6 +31,14 @@ pub enum BattleEvent {
         target: Option<EntityId>,
         damage: u32,
     },
+    /// 회복. `amount` 는 실제로 오른 HP (최대 HP 로 잘린 값), `target_hp` 는 회복 뒤 HP.
+    /// 지금 이 이벤트를 내는 규칙은 없다 (회복 스킬·효과가 생기면 쓴다, 계약만 먼저 고정).
+    Healed {
+        unit: EntityId,
+        target: EntityId,
+        amount: u32,
+        target_hp: u32,
+    },
     /// 비플레이어 유닛이 가장자리 구역에 닿아 전투를 떠났다. HP 는 그대로다.
     Withdrew { unit: EntityId },
     /// 테이밍 시도와 판정 결과. 성공하면 대상은 전투에서 빠지고 `BattleState::tamed()` 에 남는다.
