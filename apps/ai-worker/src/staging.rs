@@ -3,7 +3,7 @@
 //! 한 번에 부르는 횟수는 상한이 있고(`MAX_PER_PASS`), 게이트웨이의 예산·차단기·타임아웃이 한 번 더 막는다.
 
 use living_world_ai_client::{
-    AiGateway, Fallback, LlmRequest, StagingBrief, dialogue_request, staging_request,
+    AiGateway, DialogueBrief, Fallback, LlmRequest, StagingBrief, dialogue_request, staging_request,
 };
 use living_world_protocol::{Command, EventSeq, StagingProposal, WorldEvent};
 use living_world_storage::{CommandQueue, NewCommand, Submitted, WorldStorage};
@@ -62,7 +62,7 @@ pub async fn stage_and_submit(
     submit_staging(gateway, queue, world_id, event, request, now_ms).await
 }
 
-/// 요청 하나를 보내 받은 문장을 `Command::Staging` 으로 제출한다 (사건 서술·NPC 대사 공통).
+/// 요청 하나를 보내 받은 문장을 `Command::Staging` 으로 제출한다 (사건 서술).
 async fn submit_staging(
     gateway: &AiGateway,
     queue: &dyn CommandQueue,
@@ -72,6 +72,17 @@ async fn submit_staging(
     now_ms: u64,
 ) -> Result<Submitted, SubmitError> {
     let text = gateway.stage(request, &event.text, now_ms).await?;
+    submit_text(queue, world_id, event, text, now_ms).await
+}
+
+/// 받은 문장 하나를 그 이벤트의 `Command::Staging` 으로 제출한다.
+async fn submit_text(
+    queue: &dyn CommandQueue,
+    world_id: &str,
+    event: &WorldEvent,
+    text: String,
+    now_ms: u64,
+) -> Result<Submitted, SubmitError> {
     let command = Command::Staging(StagingProposal {
         event_seq: event.seq,
         text,
@@ -93,16 +104,39 @@ async fn submit_staging(
     Ok(submitted)
 }
 
-/// 호출 한 번의 결과를 센다: 제출은 `submitted`, 폴백은 `fell_back`, AI 가 꺼져 있으면 세지 않는다.
+/// 이어지는 NPC 대사 줄들을 한 번의 호출로 받아 줄마다 제출한다. 검사에 걸린 줄은 제출하지 않아 템플릿 대사가 남는다.
+/// 돌려주는 값은 제출한 줄 수.
+async fn submit_dialogue(
+    gateway: &AiGateway,
+    queue: &dyn CommandQueue,
+    world_id: &str,
+    events: &[WorldEvent],
+    brief: &DialogueBrief,
+    now_ms: u64,
+) -> Result<usize, SubmitError> {
+    let texts = gateway
+        .stage_lines(dialogue_request(brief), &brief.lines, now_ms)
+        .await?;
+    let mut submitted = 0;
+    for (event, text) in events.iter().zip(texts) {
+        if let Some(text) = text {
+            submit_text(queue, world_id, event, text, now_ms).await?;
+            submitted += 1;
+        }
+    }
+    Ok(submitted)
+}
+
+/// 호출 한 번의 결과를 센다 (`Ok` 는 제출한 줄 수): 제출은 `submitted`, 폴백은 `fell_back`, AI 가 꺼져 있으면 세지 않는다.
 fn count(
     pass: &mut StagingPass,
     calls: &mut usize,
-    outcome: Result<Submitted, SubmitError>,
+    outcome: Result<usize, SubmitError>,
 ) -> Result<(), SubmitError> {
     match outcome {
-        Ok(_) => {
+        Ok(submitted) => {
             *calls += 1;
-            pass.submitted += 1;
+            pass.submitted += submitted;
         }
         Err(SubmitError::Fallback(Fallback::Disabled)) => {}
         Err(SubmitError::Fallback(_)) => {
@@ -135,29 +169,57 @@ pub async fn stage_new_events(
         fell_back: 0,
     };
     let mut calls = 0;
-    for event in &events {
-        let request = match (staged_kind(event), memory.brief(event)) {
-            (Some(kind), _) => Some(staging_request(&StagingBrief {
+    // 한 번의 호출로 묶인 뒤 줄들: 이미 보냈으므로 부르지 않고 기억과 커서만 반영한다.
+    let mut batched = 0;
+    for (index, event) in events.iter().enumerate() {
+        if batched > 0 {
+            batched -= 1;
+            memory.absorb(event);
+            pass.cursor = event.seq;
+            continue;
+        }
+        let staged = staged_kind(event).map(|kind| {
+            staging_request(&StagingBrief {
                 kind,
                 text: event.text.clone(),
-            })),
-            (None, Some(brief)) => Some(dialogue_request(&brief)),
-            (None, None) => None,
+            })
+        });
+        let dialogue = if staged.is_none() {
+            memory.batch(&events[index..])
+        } else {
+            None
         };
-        if request.is_some() && calls == MAX_PER_PASS {
+        if (staged.is_some() || dialogue.is_some()) && calls == MAX_PER_PASS {
             break;
         }
         let started = memory.absorb(event);
         pass.cursor = event.seq;
-        if let Some(request) = request {
-            let outcome = submit_staging(gateway, queue, world_id, event, request, now_ms).await;
+        if let Some(request) = staged {
+            let outcome = submit_staging(gateway, queue, world_id, event, request, now_ms)
+                .await
+                .map(|_| 1);
+            count(&mut pass, &mut calls, outcome)?;
+        } else if let Some((brief, lines)) = dialogue {
+            memory.count_staged(event, lines);
+            batched = lines - 1;
+            let outcome = submit_dialogue(
+                gateway,
+                queue,
+                world_id,
+                &events[index..index + lines],
+                &brief,
+                now_ms,
+            )
+            .await;
             count(&mut pass, &mut calls, outcome)?;
         }
         // 주요 NPC 와 새 대화가 시작됐으면 그 NPC 가 다음에 낼 의뢰 힌트를 AI 에게 묻는다 (SRV-178).
         if let (Some(npc), true) = (started, calls < MAX_PER_PASS)
             && let Some(ask) = memory.quest_ask(&npc)
         {
-            let outcome = offer_quest(gateway, queue, world_id, event, &ask, now_ms).await;
+            let outcome = offer_quest(gateway, queue, world_id, event, &ask, now_ms)
+                .await
+                .map(|_| 1);
             count(&mut pass, &mut calls, outcome)?;
         }
     }

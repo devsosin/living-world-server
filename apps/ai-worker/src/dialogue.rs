@@ -5,7 +5,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use living_world_ai_client::{DialogueBrief, QuestBrief, QuestOptionBrief, trim_memory};
+use living_world_ai_client::{
+    DialogueBrief, MAX_DIALOGUE_LINES, QuestBrief, QuestOptionBrief, trim_memory,
+};
 use living_world_domain::ids::NpcId;
 use living_world_domain::npc::{NpcDef, NpcMemory};
 use living_world_protocol::{EventBody, LineSource, WorldEvent};
@@ -23,6 +25,8 @@ pub struct DialogueMemory {
     counted: BTreeMap<NpcId, String>,
     /// 마지막 저장 뒤에 바뀐 NPC (저장이 성공하면 비운다).
     dirty: BTreeSet<NpcId>,
+    /// NPC 별로 AI 가 다시 말하기로 한 줄 수 `(대화 ID, 줄 수)` (한 대화의 상한을 지키려고, 메모리에만 둔다).
+    staged: BTreeMap<NpcId, (String, usize)>,
 }
 
 impl DialogueMemory {
@@ -37,24 +41,78 @@ impl DialogueMemory {
         }
     }
 
-    /// 이 이벤트가 AI 대사를 받을 템플릿 대사이면 그 입력. 주요 NPC 가 아니거나 이미 AI 대사면 `None`.
-    /// 기억은 이 대화를 세기 **전** 것이다 (첫 만남이면 비어 있다).
-    pub fn brief(&self, event: &WorldEvent) -> Option<DialogueBrief> {
-        let EventBody::DialogueLine { npc_id, line, .. } = &event.body else {
+    /// `events[0]` 가 AI 대사를 받을 템플릿 대사이면 그 입력과, 한 번에 묶은 줄 수(바로 이어지는 같은 NPC·같은 대화의 템플릿 줄 포함).
+    /// 한 대화에서 AI 가 다시 말하는 줄은 `MAX_DIALOGUE_LINES` 까지이고 그 뒤 줄은 템플릿 대사로 둔다 (SRV-348: 줄마다 부르지 않는다).
+    /// 주요 NPC 가 아니거나 AI 대사이거나 상한이 찼으면 `None`. 기억은 이 대화를 세기 **전** 것이다 (첫 만남이면 비어 있다).
+    pub fn batch(&self, events: &[WorldEvent]) -> Option<(DialogueBrief, usize)> {
+        let (first, rest) = events.split_first()?;
+        let EventBody::DialogueLine {
+            dialogue_id,
+            npc_id,
+            line,
+            ..
+        } = &first.body
+        else {
             return None;
         };
         if line.source != LineSource::Template {
             return None;
         }
         let npc = self.npcs.iter().find(|npc| &npc.id == npc_id)?;
+        let used = self.staged_lines(npc_id, dialogue_id);
+        let room = MAX_DIALOGUE_LINES.saturating_sub(used);
+        if room == 0 {
+            return None;
+        }
+        let mut lines = vec![line.text.clone()];
+        for event in rest.iter().take(room - 1) {
+            match &event.body {
+                EventBody::DialogueLine {
+                    dialogue_id: id,
+                    npc_id: other,
+                    line,
+                    ..
+                } if id == dialogue_id
+                    && other == npc_id
+                    && line.source == LineSource::Template =>
+                {
+                    lines.push(line.text.clone());
+                }
+                _ => break,
+            }
+        }
+        let count = lines.len();
         let memory = self.memories.get(npc_id).map(NpcMemory::summary);
-        Some(DialogueBrief {
+        let brief = DialogueBrief {
             speaker: npc.name.clone(),
             role: role_code(npc),
             traits: npc.traits.clone(),
             memory: trim_memory(memory.unwrap_or_default()),
-            text: line.text.clone(),
-        })
+            lines,
+        };
+        Some((brief, count))
+    }
+
+    /// `batch` 로 AI 에게 보낸 줄 수를 그 대화의 상한에 센다 (실제로 부르기로 한 뒤에만).
+    pub fn count_staged(&mut self, first: &WorldEvent, count: usize) {
+        if let EventBody::DialogueLine {
+            dialogue_id,
+            npc_id,
+            ..
+        } = &first.body
+        {
+            let used = self.staged_lines(npc_id, dialogue_id);
+            self.staged
+                .insert(npc_id.clone(), (dialogue_id.clone(), used + count));
+        }
+    }
+
+    /// 이 대화에서 이미 AI 에게 보낸 줄 수.
+    fn staged_lines(&self, npc_id: &NpcId, dialogue_id: &str) -> usize {
+        match self.staged.get(npc_id) {
+            Some((id, used)) if id == dialogue_id => *used,
+            _ => 0,
+        }
     }
 
     /// 그 NPC 가 의뢰 템플릿을 맡길 수 있으면 AI 에게 물을 입력 (후보는 역할이 맞는 템플릿 전부: 레벨 같은 조건은 엔진이 제안이 열릴 때 본다).
