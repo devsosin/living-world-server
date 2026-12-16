@@ -17,7 +17,7 @@ use crate::chief::{ChiefMemory, propose_chiefs};
 use crate::config::Config;
 use crate::dialogue::DialogueMemory;
 use crate::staging::stage_new_events;
-use crate::usage::{flush, spawn_flusher};
+use crate::usage::{flush, report_status, spawn_flusher};
 use crate::world::{WorldMemory, propose_world};
 
 /// 시작할 때 NPC 기억을 채우려고 읽는 최근 이벤트 수.
@@ -99,6 +99,7 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
     };
     loop {
         sleep(STAGING_POLL).await;
+        report_status(gateway.telemetry(), storage.as_ref(), world_id, now_ms()).await;
         match stage_new_events(
             gateway,
             storage.as_ref(),

@@ -57,6 +57,10 @@ async fn status(State(app): State<AppState>) -> Result<Json<AiStatus>, StatusCod
         stats.today = sum(mine().filter(|row| row.day == today));
         stats.month = sum(mine());
     }
+    // ai-worker 가 보고한 차단기·예산·호출·지연을 합친다 (SRV-345, D-900). 읽지 못하면 엔진 값만 보인다.
+    if let Ok(Some((at_ms, worker))) = app.ai_worker_status().ai_worker_status(DEV_WORLD_ID).await {
+        status.merge_worker(&worker, at_ms, now_unix_secs().saturating_mul(1000));
+    }
     Ok(Json(status))
 }
 

@@ -141,6 +141,7 @@ impl AiTelemetry {
                 limit: self.budget_limit,
             },
             by_layer,
+            worker: None,
         }
     }
 

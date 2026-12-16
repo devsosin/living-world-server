@@ -1,6 +1,7 @@
 //! PostgreSQL + SQLx 어댑터. 쿼리는 런타임 검사(`query`)라 컴파일에 DB 가 필요 없다.
 
 mod ai_usage;
+mod ai_worker_status;
 mod battle;
 mod catalog;
 mod commands;
@@ -11,7 +12,7 @@ mod snapshot;
 
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
-use living_world_protocol::{AiUsageRow, EventSeq, WorldEvent};
+use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, WorldEvent};
 use serde_json::Value;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -22,7 +23,8 @@ use crate::error::StorageError;
 use crate::model::NpcMemoryRecord;
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 use crate::port::{
-    AiUsageStore, BattleRecordStore, CatalogStore, CommandQueue, NpcMemoryStore, WorldStorage,
+    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CommandQueue,
+    NpcMemoryStore, WorldStorage,
 };
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
@@ -238,5 +240,24 @@ impl NpcMemoryStore for PgStorage {
 
     async fn npc_memories(&self, world_id: &str) -> Result<Vec<NpcMemoryRecord>, StorageError> {
         npc_memory::load(&self.pool, world_id).await
+    }
+}
+
+#[async_trait]
+impl AiWorkerStatusStore for PgStorage {
+    async fn put_ai_worker_status(
+        &self,
+        world_id: &str,
+        at_ms: u64,
+        status: &AiStatus,
+    ) -> Result<(), StorageError> {
+        ai_worker_status::put(&self.pool, world_id, at_ms, status).await
+    }
+
+    async fn ai_worker_status(
+        &self,
+        world_id: &str,
+    ) -> Result<Option<(u64, AiStatus)>, StorageError> {
+        ai_worker_status::get(&self.pool, world_id).await
     }
 }

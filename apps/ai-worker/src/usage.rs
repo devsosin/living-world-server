@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use living_world_ai_client::AiTelemetry;
-use living_world_storage::AiUsageStore;
+use living_world_storage::{AiUsageStore, AiWorkerStatusStore};
 use tokio::task::JoinHandle;
 use tokio::time::{self, MissedTickBehavior};
 
@@ -25,6 +25,22 @@ pub async fn flush(telemetry: &AiTelemetry, store: &dyn AiUsageStore, world_id: 
             telemetry.restore_usage(rows);
             0
         }
+    }
+}
+
+/// 지금의 계측 스냅샷(차단기·예산·계층별 호출·지연)을 상태 행으로 보고한다 (SRV-345, D-900). 엔진 `GET /api/ai/status` 가 읽어 합친다.
+/// 실패해도 진행을 막지 않고 다음 확인에서 다시 보고한다.
+pub async fn report_status(
+    telemetry: &AiTelemetry,
+    store: &dyn AiWorkerStatusStore,
+    world_id: &str,
+    now_ms: u64,
+) {
+    if let Err(error) = store
+        .put_ai_worker_status(world_id, now_ms, &telemetry.status())
+        .await
+    {
+        tracing::warn!(%error, "ai-worker 상태를 보고하지 못했다 (다음에 다시 보고한다)");
     }
 }
 

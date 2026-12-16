@@ -37,7 +37,7 @@ pub use action::{
 pub use ai::{
     AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiUsageSummary, AiView, Breaker,
     DecisionSource, EventStaging, LayerStats, ProposalBody, ProposalDecided, ProposalEnvelope,
-    RejectReason, StagingProposal, UsageTotals,
+    RejectReason, StagingProposal, UsageTotals, WORKER_STALE_MS, WorkerReport,
 };
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,
