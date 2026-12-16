@@ -11,6 +11,7 @@ mod codex;
 mod codex_view;
 mod contact;
 mod contribute;
+mod dialogue;
 mod discover;
 mod dungeon;
 mod effective;

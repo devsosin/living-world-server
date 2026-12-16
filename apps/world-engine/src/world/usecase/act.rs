@@ -13,8 +13,8 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, bag, contribute, dungeon, encounter, feed, formation, growth, investigate, mode, moves,
-    nearby, recovery, rest, resume, shop, stamina, tavern, travel_log, view,
+    army, bag, contribute, dialogue, dungeon, encounter, feed, formation, growth, investigate,
+    mode, moves, nearby, recovery, rest, resume, shop, stamina, tavern, travel_log, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -114,18 +114,7 @@ pub(super) fn apply(
         ));
     }
     // 사건 기여·휴식은 위치·예약 이동을 건드리지 않고 각자 이벤트가 상태 변경을 확정한다.
-    let direct = match request.action_id {
-        ActionId::ContributeEvent => Some(contribute::apply(state, now, request)),
-        ActionId::Rest => Some(rest::apply(state, now)),
-        action if investigate::handles(action) => Some(investigate::apply(state, now, request)),
-        action if bag::handles(action) => Some(bag::apply(state, now, request)),
-        action if dungeon::handles(action) => Some(dungeon::apply(state, now, request)),
-        action if shop::handles(action) => Some(shop::apply(state, now, request)),
-        action if tavern::handles(action) => Some(tavern::apply(state, now, request)),
-        action if growth::handles(action) => Some(growth::apply(state, now, request)),
-        action if feed::handles(action) => Some(feed::apply(state, now, request)),
-        _ => None,
-    };
+    let direct = direct_apply(state, now, request);
     if let Some(result) = direct {
         let accepted = result.map_err(|r| reject(state, r))?;
         state.idempotency.record(request.clone(), accepted.clone());
@@ -157,6 +146,27 @@ pub(super) fn apply(
     }
     .map_err(|rejection| reject(state, rejection))?;
     Ok(commit(state, now, request, change))
+}
+
+/// 이동 변경 경로(`Change`)를 거치지 않고 각자 이벤트로 상태를 확정하는 행동. 해당 없으면 `None`.
+fn direct_apply(
+    state: &mut WorldState,
+    now: ClockReading,
+    request: &ActionRequest,
+) -> Option<Result<ActionAccepted, Rejection>> {
+    match request.action_id {
+        ActionId::ContributeEvent => Some(contribute::apply(state, now, request)),
+        ActionId::Rest => Some(rest::apply(state, now)),
+        action if investigate::handles(action) => Some(investigate::apply(state, now, request)),
+        action if bag::handles(action) => Some(bag::apply(state, now, request)),
+        action if dungeon::handles(action) => Some(dungeon::apply(state, now, request)),
+        action if shop::handles(action) => Some(shop::apply(state, now, request)),
+        action if tavern::handles(action) => Some(tavern::apply(state, now, request)),
+        action if growth::handles(action) => Some(growth::apply(state, now, request)),
+        action if dialogue::handles(action) => Some(dialogue::apply(state, now, request)),
+        action if feed::handles(action) => Some(feed::apply(state, now, request)),
+        _ => None,
+    }
 }
 
 fn reject(state: &WorldState, rejection: Rejection) -> WorldError {

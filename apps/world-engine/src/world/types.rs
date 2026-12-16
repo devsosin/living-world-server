@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use living_world_domain::character::{Character, Codex};
-use living_world_domain::ids::LocationId;
+use living_world_domain::ids::{LocationId, NpcId};
 use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
@@ -102,6 +102,8 @@ pub struct WorldState {
     pub investigating_until: Option<GameTime>,
     /// 접속이 모두 끊긴 때의 표식 (재접속 요약용, 저장하지 않는다).
     pub away: Option<AwayMark>,
+    /// 열려 있는 NPC 대화와 직전 선택 (규칙 기반 대화, 저장하지 않는다. 다시 접속하면 NPC 에게 다시 말을 건다).
+    pub dialogue: DialogueSession,
 }
 
 impl WorldState {
@@ -120,4 +122,31 @@ pub struct AwayMark {
     pub time: GameTime,
     pub level: u32,
     pub exp: u64,
+}
+
+/// NPC 대화 세션 (한 번에 하나, 저장하지 않는다). 대화는 읽기 전용이라 월드 상태 버전을 올리지 않는다.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DialogueSession {
+    /// 지금 열려 있는 대화.
+    pub active: Option<ActiveDialogue>,
+    /// 가장 최근 선택 (같은 선택의 되풀이를 한 번만 처리하는 멱등 기준).
+    pub last_choice: Option<LastChoice>,
+    /// 가장 최근에 닫힌 대화 ID (`dialogue_end` 를 되풀이해도 같은 응답을 주기 위해).
+    pub last_closed: Option<String>,
+}
+
+/// 열려 있는 대화: 어느 NPC 와 어느 노드에 있는가.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActiveDialogue {
+    pub id: String,
+    pub npc: NpcId,
+    pub node: String,
+}
+
+/// 마지막으로 처리한 선택.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastChoice {
+    pub dialogue_id: String,
+    pub from_node: String,
+    pub choice_id: String,
 }
