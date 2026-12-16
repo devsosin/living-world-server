@@ -13,6 +13,15 @@ use world_engine::world::DEV_WORLD_ID;
 
 const USAGE: &str = "사용법: DATABASE_URL=... verify-battle [--world <id>] <battle_id>...";
 
+#[derive(Debug, Default)]
+struct Tally {
+    identical: u32,
+    diverged: u32,
+    skipped: u32,
+    missing: u32,
+    errors: u32,
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let mut world_id = DEV_WORLD_ID.to_owned();
@@ -81,13 +90,4 @@ async fn main() -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
-}
-
-#[derive(Debug, Default)]
-struct Tally {
-    identical: u32,
-    diverged: u32,
-    skipped: u32,
-    missing: u32,
-    errors: u32,
 }
