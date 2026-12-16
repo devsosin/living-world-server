@@ -143,6 +143,47 @@ pub struct AiStatus {
     pub breaker: Breaker,
     pub budget: AiBudget,
     pub by_layer: BTreeMap<AiLayer, LayerStats>,
+    /// ai-worker 보고를 합쳤을 때만 있다 (SRV-345). 보고가 없으면 생략한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker: Option<WorkerReport>,
+}
+
+/// 합친 ai-worker 보고의 메타. `stale` 이면 보고가 오래돼 값은 합치지 않았다 (워커가 멈췄거나 꺼짐).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkerReport {
+    pub updated_at_ms: u64,
+    pub stale: bool,
+}
+
+/// 워커 보고가 이 시간(ms)보다 오래되면 낡은 것으로 본다.
+pub const WORKER_STALE_MS: u64 = 30_000;
+
+impl AiStatus {
+    /// ai-worker 가 보고한 상태를 합친다: 호출·토큰·폴백은 더하고 p95 는 큰 쪽, 예산 사용량은 더하고, 차단기는 어느 쪽이든 열려 있으면 열림.
+    /// 오늘·이번 달 합계는 이미 DB 집계라 건드리지 않는다. 보고가 낡았으면 값은 합치지 않고 `stale` 만 표시한다.
+    pub fn merge_worker(&mut self, worker: &AiStatus, updated_at_ms: u64, now_ms: u64) {
+        let stale = now_ms.saturating_sub(updated_at_ms) > WORKER_STALE_MS;
+        self.worker = Some(WorkerReport {
+            updated_at_ms,
+            stale,
+        });
+        if stale {
+            return;
+        }
+        if worker.breaker == Breaker::Open {
+            self.breaker = Breaker::Open;
+        }
+        self.budget.used += worker.budget.used;
+        self.budget.limit = self.budget.limit.max(worker.budget.limit);
+        for (layer, theirs) in &worker.by_layer {
+            let mine = self.by_layer.entry(*layer).or_default();
+            mine.calls += theirs.calls;
+            mine.tokens_in += theirs.tokens_in;
+            mine.tokens_out += theirs.tokens_out;
+            mine.fallbacks += theirs.fallbacks;
+            mine.p95_ms = mine.p95_ms.max(theirs.p95_ms);
+        }
+    }
 }
 
 /// `GET /api/ai/usage?month=YYYY-MM` 응답: 월간 사용량 요약 (D-118, 운영용). `rows` 는 달 전체를 (계층, 공급자, 모델, 모드)별로 합친 것이고 `day` 에 달(`YYYY-MM`)을 싣는다.

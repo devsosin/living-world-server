@@ -216,3 +216,59 @@ async fn usage_and_proposals_need_the_bearer_token_when_one_is_set() {
         assert_eq!(status, StatusCode::OK);
     }
 }
+
+fn worker_status(breaker: Breaker, used: u64) -> AiStatus {
+    let telemetry = AiTelemetry::from_config(&AiConfig {
+        mode: AiMode::Live,
+        ..AiConfig::default()
+    });
+    telemetry.record_call(
+        AiLayer::Individual,
+        CallRecord {
+            tokens_in: used,
+            tokens_out: 0,
+            latency_ms: 90,
+        },
+    );
+    telemetry.set_breaker(breaker);
+    telemetry.status()
+}
+
+#[tokio::test]
+async fn a_fresh_worker_report_shows_its_open_breaker_and_budget_and_a_stale_one_is_only_marked() {
+    use living_world_storage::{AiWorkerStatusStore, MemoryAiWorkerStatus};
+
+    let store = Arc::new(MemoryAiWorkerStatus::new());
+    let now_ms = now_unix_secs() * 1000;
+    store
+        .put_ai_worker_status(DEV_WORLD_ID, now_ms, &worker_status(Breaker::Open, 500))
+        .await
+        .unwrap();
+    let state = app(AiMode::Live).await.with_ai_worker_status(store.clone());
+    let (_, body) = get(state.clone(), "/api/ai/status").await;
+    assert_eq!(body["breaker"], "open");
+    assert_eq!(body["budget"]["used"], 500);
+    assert_eq!(body["by_layer"]["individual"]["calls"], 1);
+    assert_eq!(body["by_layer"]["individual"]["p95_ms"], 90);
+    assert_eq!(body["worker"]["stale"], false);
+
+    // 오래된 보고: 값은 합치지 않고 낡았다고만 표시한다.
+    store
+        .put_ai_worker_status(
+            DEV_WORLD_ID,
+            now_ms - 120_000,
+            &worker_status(Breaker::Open, 500),
+        )
+        .await
+        .unwrap();
+    let (_, body) = get(state, "/api/ai/status").await;
+    assert_eq!(body["breaker"], "closed");
+    assert_eq!(body["budget"]["used"], 0);
+    assert_eq!(body["worker"]["stale"], true);
+}
+
+#[tokio::test]
+async fn without_a_worker_report_the_status_has_no_worker_field() {
+    let (_, body) = get(app(AiMode::Live).await, "/api/ai/status").await;
+    assert!(body.get("worker").is_none());
+}

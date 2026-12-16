@@ -1,6 +1,7 @@
 //! 메모리 저장소: DB 없이 포트를 쓰는 시험·개발용 구현.
 
 mod ai_usage;
+mod ai_worker_status;
 mod battle;
 mod catalog;
 mod commands;
@@ -17,6 +18,7 @@ use crate::model::PersistedWorld;
 use crate::port::WorldStorage;
 
 pub use ai_usage::MemoryAiUsage;
+pub use ai_worker_status::MemoryAiWorkerStatus;
 pub use battle::MemoryBattleRecords;
 pub use npc_memory::MemoryNpcMemory;
 

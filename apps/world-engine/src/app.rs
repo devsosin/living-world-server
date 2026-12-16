@@ -11,7 +11,10 @@ use living_world_ai_client::AiTelemetry;
 use living_world_domain::ids::FactionId;
 use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
-use living_world_storage::{AiUsageStore, BattleRecordStore, MemoryAiUsage, MemoryBattleRecords};
+use living_world_storage::{
+    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, MemoryAiUsage, MemoryAiWorkerStatus,
+    MemoryBattleRecords,
+};
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
@@ -39,6 +42,7 @@ pub struct AppState {
     ai: AiTelemetry,
     records: Arc<dyn BattleRecordStore>,
     ai_usage: Arc<dyn AiUsageStore>,
+    ai_worker_status: Arc<dyn AiWorkerStatusStore>,
     admin_token: Option<Arc<str>>,
 }
 
@@ -54,6 +58,7 @@ impl AppState {
             ai: AiTelemetry::default(),
             records: Arc::new(MemoryBattleRecords::new()),
             ai_usage: Arc::new(MemoryAiUsage::new()),
+            ai_worker_status: Arc::new(MemoryAiWorkerStatus::new()),
             admin_token: None,
         }
     }
@@ -72,6 +77,16 @@ impl AppState {
 
     pub(crate) fn ai_usage(&self) -> &Arc<dyn AiUsageStore> {
         &self.ai_usage
+    }
+
+    /// ai-worker 상태 보고 저장소를 바꾼다 (영속 모드는 PostgreSQL): `GET /api/ai/status` 가 워커 값을 합친다 (SRV-345).
+    pub fn with_ai_worker_status(mut self, store: Arc<dyn AiWorkerStatusStore>) -> AppState {
+        self.ai_worker_status = store;
+        self
+    }
+
+    pub(crate) fn ai_worker_status(&self) -> &Arc<dyn AiWorkerStatusStore> {
+        &self.ai_worker_status
     }
 
     /// 관리자 읽기 경로(`/api/ai/usage`·`/api/ai/proposals`)의 토큰. 없으면 루프백 접속만 허용한다 (전체 관리자 인증은 PHASE 4).

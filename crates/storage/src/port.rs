@@ -4,8 +4,7 @@ use std::fmt::Debug;
 
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
-use living_world_protocol::{AiUsageRow, EventSeq, WorldEvent};
-
+use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, WorldEvent};
 use serde_json::Value;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
@@ -245,4 +244,28 @@ pub trait NpcMemoryStore: Send + Sync + Debug {
     /// # Errors
     /// DB 오류나 깨진 행.
     async fn npc_memories(&self, world_id: &str) -> Result<Vec<NpcMemoryRecord>, StorageError>;
+}
+
+/// ai-worker 상태 보고 저장소 (SRV-345, D-900): 월드당 최신 스냅샷 한 건을 덮어쓰고 읽는다.
+#[async_trait]
+pub trait AiWorkerStatusStore: Send + Sync + Debug {
+    /// 상태 스냅샷을 덮어쓴다 (`at_ms` 는 보고 시각, Unix 밀리초).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn put_ai_worker_status(
+        &self,
+        world_id: &str,
+        at_ms: u64,
+        status: &AiStatus,
+    ) -> Result<(), StorageError>;
+
+    /// 마지막 보고 `(시각, 스냅샷)`. 한 번도 없으면 `None`.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn ai_worker_status(
+        &self,
+        world_id: &str,
+    ) -> Result<Option<(u64, AiStatus)>, StorageError>;
 }

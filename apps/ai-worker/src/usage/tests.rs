@@ -47,3 +47,28 @@ async fn a_failed_flush_is_retried_and_counted_once() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].totals.fallbacks, 1);
 }
+
+#[tokio::test]
+async fn the_status_report_lands_in_the_store_with_its_time() {
+    use living_world_ai_client::CallRecord;
+    use living_world_protocol::{AiLayer, Breaker};
+    use living_world_storage::{AiWorkerStatusStore, MemoryAiWorkerStatus};
+
+    let telemetry = AiTelemetry::default();
+    telemetry.record_call(
+        AiLayer::Individual,
+        CallRecord {
+            tokens_in: 10,
+            tokens_out: 5,
+            latency_ms: 40,
+        },
+    );
+    telemetry.set_breaker(Breaker::Open);
+    let store = MemoryAiWorkerStatus::new();
+    report_status(&telemetry, &store, "w", 1234).await;
+    let (at, status) = store.ai_worker_status("w").await.unwrap().unwrap();
+    assert_eq!(at, 1234);
+    assert_eq!(status.breaker, Breaker::Open);
+    assert_eq!(status.by_layer[&AiLayer::Individual].calls, 1);
+    assert!(store.ai_worker_status("other").await.unwrap().is_none());
+}
