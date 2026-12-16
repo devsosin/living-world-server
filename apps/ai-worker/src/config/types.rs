@@ -2,7 +2,7 @@
 
 use std::env;
 
-use living_world_ai_client::{AiConfig, AiConfigError};
+use living_world_ai_client::{AiConfig, AiConfigError, ai_chief_factions};
 use thiserror::Error;
 
 /// DB 접속 URL 환경변수 키 (필수, `off` 가 아닐 때). 값은 로그에 찍지 않는다.
@@ -20,6 +20,8 @@ pub struct Config {
     pub ai: AiConfig,
     pub database_url: Option<String>,
     pub world_id: String,
+    /// AI Chief 를 켠 세력 (`AI_CHIEF_FACTIONS`, 기본 없음, D-107). world-engine 과 같은 값을 읽는다.
+    pub ai_chief: Vec<String>,
 }
 
 impl Config {
@@ -48,6 +50,7 @@ impl Config {
             ai,
             database_url,
             world_id,
+            ai_chief: ai_chief_factions(&lookup),
         })
     }
 }

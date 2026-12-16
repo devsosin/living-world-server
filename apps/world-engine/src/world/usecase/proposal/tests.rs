@@ -1,7 +1,7 @@
 use living_world_domain::ids::FactionId;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{AiLayer, ProposalBody, ProposalEnvelope, StateVersion};
-use living_world_rules::chief::ChiefAction;
+use living_world_rules::chief::{ChiefAction, SupplyKind};
 
 use super::*;
 use crate::world::repository::builtin_state;
@@ -20,6 +20,12 @@ fn orc(state: &WorldState) -> String {
     state.politics.factions[0].id.0.clone()
 }
 
+/// 첫 세력의 AI Chief 를 켠다 (D-107: 기본은 꺼짐).
+fn enable_ai(state: &mut WorldState) {
+    let id = state.politics.factions[0].id.clone();
+    state.politics.ai_chief.push(id);
+}
+
 fn fingerprint(state: &WorldState) -> String {
     format!(
         "{:?}|{:?}|{:?}",
@@ -30,6 +36,7 @@ fn fingerprint(state: &WorldState) -> String {
 #[test]
 fn a_valid_proposal_is_decided_but_never_changes_state_by_itself() {
     let mut state = builtin_state().unwrap();
+    enable_ai(&mut state);
     let before = fingerprint(&state);
     let version = state.state_version.0;
     let me = orc(&state);
@@ -46,6 +53,7 @@ fn a_valid_proposal_is_decided_but_never_changes_state_by_itself() {
 #[test]
 fn violating_stale_and_duplicate_proposals_are_rejected_and_recorded() {
     let mut state = builtin_state().unwrap();
+    enable_ai(&mut state);
     state.state_version = StateVersion(200);
     let before = fingerprint(&state);
     let version = state.state_version.0;
@@ -92,4 +100,48 @@ fn rejections_count_as_fallbacks_in_the_ai_status() {
     );
     let status = state.ai.status();
     assert_eq!(status.by_layer[&AiLayer::Chief].fallbacks, 1);
+}
+
+#[test]
+fn a_proposal_for_a_faction_without_ai_chief_is_rejected_as_not_enabled() {
+    let mut state = builtin_state().unwrap();
+    let version = state.state_version.0;
+    let me = orc(&state);
+    let record = evaluate_in(
+        &mut state,
+        &envelope("off", &me, version, ChiefAction::Wait),
+        GameTime(0),
+    );
+    assert_eq!(record.reject_reason.as_deref(), Some("not_enabled"));
+    assert!(state.politics.chief_plans.is_empty());
+}
+
+#[test]
+fn a_passing_chief_proposal_is_kept_as_a_plan_and_a_newer_one_replaces_it() {
+    let mut state = builtin_state().unwrap();
+    enable_ai(&mut state);
+    let version = state.state_version.0;
+    let me = orc(&state);
+    evaluate_in(
+        &mut state,
+        &envelope("a", &me, version, ChiefAction::Wait),
+        GameTime(0),
+    );
+    evaluate_in(
+        &mut state,
+        &envelope(
+            "b",
+            &me,
+            version,
+            ChiefAction::Supply {
+                kind: SupplyKind::Food,
+            },
+        ),
+        GameTime(0),
+    );
+    assert_eq!(state.politics.chief_plans.len(), 1);
+    assert!(matches!(
+        state.politics.chief_plans[0].1,
+        ChiefAction::Supply { .. }
+    ));
 }

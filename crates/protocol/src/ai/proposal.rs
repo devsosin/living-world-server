@@ -53,6 +53,8 @@ pub enum RejectReason {
     ChiefRule,
     /// 동시 사건 수·지역 점유·시작 지역 보호·쿨다운 위반.
     EventRule,
+    /// 이 세력은 AI Chief 가 꺼져 있다 (`ai_chief` 플래그, D-107).
+    NotEnabled,
 }
 
 impl RejectReason {
@@ -69,6 +71,7 @@ impl RejectReason {
             RejectReason::UnknownFaction => "unknown_faction",
             RejectReason::ChiefRule => "chief_rule",
             RejectReason::EventRule => "event_rule",
+            RejectReason::NotEnabled => "not_enabled",
         }
     }
 }

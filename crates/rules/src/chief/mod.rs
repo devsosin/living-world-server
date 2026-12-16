@@ -5,6 +5,7 @@
 mod constants;
 mod decide;
 mod errors;
+mod inputs;
 mod types;
 mod utility;
 mod validate;
@@ -12,10 +13,11 @@ mod validate;
 pub use constants::*;
 pub use decide::{allowed_actions, decide};
 pub use errors::ChiefError;
+pub use inputs::chief_inputs;
 pub use types::{
     ActionEffect, ChiefAction, ChiefDecision, ChiefWorld, DiplomacyChange, SupplyKind, Temperament,
 };
-pub use utility::utility;
+pub use utility::{temperament_of, utility};
 pub use validate::validate;
 
 #[cfg(test)]

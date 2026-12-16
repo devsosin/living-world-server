@@ -1,6 +1,8 @@
 //! 계층별 요청 만들기(입력 요약 + 출력 JSON 스키마)와 응답 파싱.
 
+use living_world_domain::faction::{Diplomacy, Faction};
 use living_world_protocol::{AiLayer, ProposalBody, RejectReason};
+use living_world_rules::chief::temperament_of;
 use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -8,7 +10,7 @@ use serde_json::{Value, json};
 use crate::llm::tier_of;
 
 /// Chief 프롬프트 버전 (녹화 키의 일부이므로 프롬프트가 바뀌면 올린다).
-pub const PROMPT_CHIEF: &str = "chief-v1";
+pub const PROMPT_CHIEF: &str = "chief-v2";
 
 /// World 프롬프트 버전.
 pub const PROMPT_WORLD: &str = "world-v1";
@@ -16,19 +18,38 @@ pub const PROMPT_WORLD: &str = "world-v1";
 /// 출력 토큰 상한 (제안은 짧다).
 const MAX_OUTPUT_TOKENS: u32 = 400;
 
-/// 세력 요약: AI 가 알 수 있는 공개 정보만.
+/// 병력이 이 비율(%) 이하면 `weaker`, 이상이면 `stronger` (내 병력 대비).
+const WEAKER_PERCENT: u64 = 67;
+const STRONGER_PERCENT: u64 = 150;
+
+/// 자기 세력 요약: Chief 는 자기 자원·기질은 안다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FactionBrief {
+pub struct OwnBrief {
     pub id: String,
+    /// 세력 기질 (`raider`·`defender`·`trader`).
+    pub temperament: String,
     pub food: u32,
     pub troops: u32,
+    pub troops_cap: u32,
+}
+
+/// 다른 세력 요약: **공개 정보만**. 식량·병력 수치·자원은 주지 않고, 외교 상태와 대략의 병력 비교만 준다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NeighborBrief {
+    pub id: String,
+    /// 내 세력에서 본 외교 상태 (`peace`·`tension`·`war`).
+    pub diplomacy: String,
+    /// 내 병력 대비 대략의 규모 (`weaker`·`even`·`stronger`).
+    pub strength: String,
 }
 
 /// Chief 에게 주는 입력 요약.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChiefBrief {
     pub proposer: String,
-    pub factions: Vec<FactionBrief>,
+    pub own: OwnBrief,
+    /// 다른 세력들 (공개 정보만).
+    pub factions: Vec<NeighborBrief>,
     /// 이 세력 영토 주변 위험도 (0~100).
     pub risk: u8,
     pub trade_blocked: bool,
@@ -43,6 +64,48 @@ pub struct WorldBrief {
     pub factions: Vec<String>,
     /// 최근 사건 템플릿 ID (재발 억제 참고).
     pub recent_events: Vec<String>,
+}
+
+/// 세력의 지금 상태에서 Chief 입력 요약을 만든다. 다른 세력의 비공개 정보(자원)는 담지 않는다.
+pub fn chief_brief(own: &Faction, all: &[Faction], risk: u8, trade_blocked: bool) -> ChiefBrief {
+    let mine = u64::from(own.resources.troops.max(1));
+    let factions = all
+        .iter()
+        .filter(|other| other.id != own.id)
+        .map(|other| {
+            let theirs = u64::from(other.resources.troops);
+            let strength = if theirs * 100 <= mine * WEAKER_PERCENT {
+                "weaker"
+            } else if theirs * 100 >= mine * STRONGER_PERCENT {
+                "stronger"
+            } else {
+                "even"
+            };
+            let diplomacy = match own.diplomacy_with(&other.id) {
+                Some(Diplomacy::Peace) => "peace",
+                Some(Diplomacy::War) => "war",
+                Some(Diplomacy::Tension) | None => "tension",
+            };
+            NeighborBrief {
+                id: other.id.0.clone(),
+                diplomacy: diplomacy.to_owned(),
+                strength: strength.to_owned(),
+            }
+        })
+        .collect();
+    ChiefBrief {
+        proposer: own.id.0.clone(),
+        own: OwnBrief {
+            id: own.id.0.clone(),
+            temperament: temperament_of(&own.id).as_str().to_owned(),
+            food: own.resources.food,
+            troops: own.resources.troops,
+            troops_cap: own.troops_cap,
+        },
+        factions,
+        risk,
+        trade_blocked,
+    }
 }
 
 /// Chief 요청 (등급 Chief).

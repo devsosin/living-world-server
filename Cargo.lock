@@ -7,8 +7,11 @@ name = "ai-worker"
 version = "0.1.0"
 dependencies = [
  "living-world-ai-client",
+ "living-world-domain",
  "living-world-protocol",
+ "living-world-rules",
  "living-world-storage",
+ "serde",
  "serde_json",
  "thiserror",
  "tokio",

@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use living_world_ai_client::AiTelemetry;
+use living_world_domain::ids::FactionId;
 use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use living_world_storage::{BattleRecordStore, MemoryBattleRecords};
@@ -140,6 +141,25 @@ impl AppState {
             .await?;
         self.ai = ai;
         Ok(())
+    }
+
+    /// AI Chief 를 켠 세력을 정한다 (D-107, 기본 없음). 시작 조립이 월드를 만든 직후 한 번 부른다. 모르는 세력 ID 는 무시한다.
+    ///
+    /// # Errors
+    /// 월드가 없거나 액터가 멈췄을 때 `WorldError`.
+    pub async fn set_ai_chief(&self, factions: Vec<String>) -> Result<(), WorldError> {
+        self.world(DEV_WORLD_ID)?
+            .run(move |state| {
+                let known: Vec<FactionId> = state
+                    .politics
+                    .factions
+                    .iter()
+                    .map(|faction| faction.id.clone())
+                    .filter(|id| factions.contains(&id.0))
+                    .collect();
+                state.politics.ai_chief = known;
+            })
+            .await
     }
 
     pub(crate) fn ai(&self) -> &AiTelemetry {

@@ -153,3 +153,18 @@ fn ai_mode_defaults_to_off_and_bad_value_fails_fast() {
     .unwrap_err();
     assert!(matches!(error, ConfigError::Ai(_)));
 }
+
+#[test]
+fn ai_chief_is_off_unless_factions_are_listed() {
+    let base = |key: &str| (key == "WORLD_ENGINE_ADDR").then(|| "127.0.0.1:0".to_owned());
+    assert!(Config::from_lookup(base).unwrap().ai_chief.is_empty());
+    let listed = |key: &str| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:0".to_owned()),
+        "AI_CHIEF_FACTIONS" => Some("redfang_orcs".to_owned()),
+        _ => None,
+    };
+    assert_eq!(
+        Config::from_lookup(listed).unwrap().ai_chief,
+        ["redfang_orcs"]
+    );
+}

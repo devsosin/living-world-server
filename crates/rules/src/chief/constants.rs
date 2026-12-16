@@ -49,3 +49,7 @@ pub const TEMPERAMENTS: [(&str, super::Temperament); 3] = [
     ("merchant_league", super::Temperament::Trader),
 ];
 pub const DEFAULT_TEMPERAMENT: super::Temperament = super::Temperament::Defender;
+
+/// 지역 위험도 한 단계가 Chief 위험 입력(0~100)에 더하는 값, 사건 위험 가산 한 단계의 값.
+pub const RISK_PER_DANGER: u8 = 20;
+pub const RISK_PER_EVENT_BONUS: u8 = 10;

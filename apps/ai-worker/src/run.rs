@@ -13,6 +13,7 @@ use thiserror::Error;
 use tokio::signal;
 use tokio::time::sleep;
 
+use crate::chief::{ChiefMemory, propose_chiefs};
 use crate::config::Config;
 use crate::staging::stage_new_events;
 
@@ -53,7 +54,7 @@ pub async fn run(config: Config) -> Result<(), RunError> {
         Some(storage) if config.ai.mode != AiMode::Off => {
             tokio::select! {
                 _ = signal::ctrl_c() => {}
-                () = drive_staging(&gateway, &storage, &config.world_id) => {}
+                () = drive(&gateway, &storage, &config) => {}
             }
         }
         _ => {
@@ -63,8 +64,11 @@ pub async fn run(config: Config) -> Result<(), RunError> {
     Ok(())
 }
 
-/// 연출 서술 구동 루프: 시작 시점 이후에 기록된 사건 이벤트만 다룬다 (이미 지난 사건을 되풀이해 부르지 않는다).
-async fn drive_staging(gateway: &AiGateway, storage: &Arc<PgStorage>, world_id: &str) {
+/// 구동 루프: 연출 서술(시작 시점 이후에 기록된 사건 이벤트만, 이미 지난 사건을 되풀이해 부르지 않는다)과
+/// AI Chief 제안(켠 세력만)을 5초마다 확인한다.
+async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
+    let world_id = config.world_id.as_str();
+    let mut memory = ChiefMemory::default();
     let mut cursor = match storage.recent_events(world_id, 1).await {
         Ok(events) => events.last().map_or(EventSeq(0), |event| event.seq),
         Err(error) => {
@@ -88,6 +92,19 @@ async fn drive_staging(gateway: &AiGateway, storage: &Arc<PgStorage>, world_id: 
             Err(error) => {
                 tracing::warn!(%error, "연출 서술을 확인하지 못했다 (템플릿 서술로 계속한다)")
             }
+        }
+        if let Err(error) = propose_chiefs(
+            gateway,
+            storage.as_ref(),
+            storage.as_ref(),
+            world_id,
+            &config.ai_chief,
+            &mut memory,
+            now_ms(),
+        )
+        .await
+        {
+            tracing::warn!(%error, "Chief 제안을 확인하지 못했다 (정책으로 진행한다)");
         }
     }
 }

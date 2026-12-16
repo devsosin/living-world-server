@@ -440,6 +440,86 @@ mod proposal_commands {
     }
 }
 
+mod chief_plans {
+    //! 큐로 들어온 Chief 제안이 AI Chief 를 켠 세력에서만 계획이 되는 길 (SRV-68).
+
+    use living_world_protocol::{AiLayer, Command, ProposalBody, ProposalEnvelope};
+    use living_world_rules::chief::ChiefAction;
+    use living_world_storage::{CommandQueue, MemoryStorage, NewCommand};
+
+    use super::*;
+
+    fn proposal(id: &str, proposer: &str) -> NewCommand {
+        let command = Command::Proposal(ProposalEnvelope {
+            proposal_id: id.into(),
+            layer: AiLayer::Chief,
+            proposer: proposer.into(),
+            based_on_version: 1,
+            body: ProposalBody::Chief {
+                action: ChiefAction::Wait,
+            },
+        });
+        let value = serde_json::to_value(&command).unwrap();
+        NewCommand {
+            world_id: "dev".into(),
+            kind: command.kind().into(),
+            payload: value["payload"].clone(),
+            idempotency_key: id.into(),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_a_flagged_faction_keeps_a_queued_proposal_as_a_plan() {
+        let queue = Arc::new(MemoryStorage::new());
+        let clock = Arc::new(ScaledClock::new(
+            Arc::new(ManualTime::new()),
+            GameTime(63_189_600),
+            6.0,
+        ));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        let (flagged, other) = store
+            .run(|state| {
+                let flagged = state.politics.factions[0].id.clone();
+                state.politics.ai_chief.push(flagged.clone());
+                (flagged.0, state.politics.factions[1].id.0.clone())
+            })
+            .await
+            .unwrap();
+        start(
+            Scheduler::External(CommandSource {
+                queue: queue.clone(),
+                world_id: "dev".into(),
+                consumer: "engine-1".into(),
+            }),
+            store.clone(),
+            clock,
+        );
+        queue.submit(proposal("on", &flagged), 0).await.unwrap();
+        queue.submit(proposal("off", &other), 0).await.unwrap();
+        sleep(Duration::from_secs(1)).await;
+        let (plans, reasons) = store
+            .run(|state| {
+                (
+                    state
+                        .politics
+                        .chief_plans
+                        .iter()
+                        .map(|(id, _)| id.0.clone())
+                        .collect::<Vec<_>>(),
+                    state
+                        .proposals
+                        .recent()
+                        .map(|record| record.reject_reason.clone())
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .await
+            .unwrap();
+        assert_eq!(plans, vec![flagged]);
+        assert_eq!(reasons, vec![None, Some("not_enabled".to_owned())]);
+    }
+}
+
 mod staging_commands {
     //! `Command::Staging` 이 명령 큐를 거쳐 이벤트에 AI 서술을 입히는 길 (SRV-71).
 
