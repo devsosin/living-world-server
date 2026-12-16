@@ -6,6 +6,7 @@ use std::io;
 use living_world_protocol::Recorder;
 use living_world_protocol::{BattleFrame, BattleReplay, BattleSnapshot};
 use living_world_rules::battle::{BattleError, constants::RULE_VERSION, replay, start_battle};
+use living_world_storage::{BattleRecordStore, StorageError};
 
 use super::codec::{SeedLog, decode_replay, decode_seed_log};
 
@@ -29,6 +30,15 @@ pub enum VerifyError {
     Battle(#[from] BattleError),
 }
 
+/// `verify_stored` 실패.
+#[derive(Debug, thiserror::Error)]
+pub enum StoredVerifyError {
+    #[error("저장소 오류: {0}")]
+    Storage(#[from] StorageError),
+    #[error(transparent)]
+    Verify(#[from] VerifyError),
+}
+
 /// `seed_log` 로 전투를 다시 돌려 `payload`(저장된 압축 본문)와 비교한다.
 ///
 /// # Errors
@@ -47,6 +57,24 @@ pub fn verify(seed_log: &[u8], payload: &[u8]) -> Result<Verdict, VerifyError> {
     } else {
         Verdict::Diverged
     })
+}
+
+/// 저장소의 기록 하나를 불러 다시 돌려 본다 (관리자 CLI `verify-battle` 이 쓴다). 기록이 없으면 `None`.
+///
+/// # Errors
+/// 저장소 오류, 깨진 기록, 다시 돌리기 실패.
+pub async fn verify_stored(
+    records: &dyn BattleRecordStore,
+    world_id: &str,
+    battle_id: u64,
+) -> Result<Option<Verdict>, StoredVerifyError> {
+    let Some((_, payload)) = records.battle_record(world_id, battle_id).await? else {
+        return Ok(None);
+    };
+    let Some(seed_log) = records.battle_seed_log(world_id, battle_id).await? else {
+        return Ok(None);
+    };
+    Ok(Some(verify(&seed_log, &payload)?))
 }
 
 /// 시드·명령 로그로 전투를 끝까지 다시 돌리며 기록기로 재생 본문을 만든다 (엔진이 전투 중에 한 것과 같은 길).
