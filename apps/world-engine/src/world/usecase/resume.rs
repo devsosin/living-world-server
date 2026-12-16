@@ -88,7 +88,7 @@ fn continue_move(state: &mut WorldState, now: GameTime, resume: &ResumeMove) {
     state.character.position = change.position;
     start_travel(state, now, travel, None, Some(resume.clone()));
     nearby::request(state, true);
-    emit(state, text::move_resumed(&change.text), change.body);
+    emit(state, change.text, change.body);
 }
 
 /// 이동 중 접촉 전에 멈출 때다 (D-024): HP 가 아주 낮고 이동을 이어 갈 수 있으면 접촉 대신 `low_hp` 로 멈춘다.

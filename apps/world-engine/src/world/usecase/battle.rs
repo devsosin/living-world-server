@@ -12,6 +12,7 @@ use living_world_rules::movement::cooldown_until;
 use super::contact;
 use super::dungeon;
 use super::emit::emit;
+use super::place;
 use super::settle::settle_due;
 use super::text;
 use super::{narration, nearby, outcome, recovery, rest, resume};
@@ -29,7 +30,7 @@ const UNKNOWN_FOE: &str = "상대";
 pub async fn begin_battle(
     store: &WorldStore,
     clock: Arc<dyn Clock>,
-    start: BattleStartInfo,
+    mut start: BattleStartInfo,
 ) -> Result<(), WorldError> {
     store
         .run(move |state| {
@@ -51,9 +52,10 @@ pub async fn begin_battle(
                 .collect();
             state.battle = Some(start.battle_id);
             state.engaging = false;
+            start.place = place::battle_place(state);
             emit(
                 state,
-                text::battle_started(&notables),
+                text::battle_started(&notables, start.place.as_ref()),
                 EventBody::BattleStarted(start),
             );
             clock.pause();
@@ -91,10 +93,11 @@ where
 
 /// 전투 종료의 월드 쪽 확정 (시계는 건드리지 않는다): 전투 해제, 쿨다운, `battle_ended` 이벤트,
 /// 결과 반영, 접촉 정리, 주변 갱신. 접속 중 종료와 재시작 때 끊긴 전투 종결이 같은 길을 쓴다.
-pub(super) fn conclude<F>(state: &mut WorldState, now: GameTime, end: BattleEndInfo, apply: F)
+pub(super) fn conclude<F>(state: &mut WorldState, now: GameTime, mut end: BattleEndInfo, apply: F)
 where
     F: FnOnce(&mut WorldState),
 {
+    end.place = place::battle_place(state);
     let victory = matches!(end.result, BattleResult::Victory { .. });
     let result = end.result.clone();
     state.battle = None;

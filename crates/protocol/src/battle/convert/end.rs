@@ -64,6 +64,7 @@ impl BattleEndInfo {
             result: outcome.into(),
             tamed: tamed.iter().map(TamedInfo::from).collect(),
             unit_records: result.records.iter().map(UnitRecordInfo::from).collect(),
+            place: None,
         })
     }
 }

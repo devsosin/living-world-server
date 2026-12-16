@@ -57,5 +57,6 @@ fn draw(battle_id: living_world_protocol::BattleId, state: &BattleState) -> Batt
         result: BattleResult::Draw,
         tamed: Vec::new(),
         unit_records: Vec::new(),
+        place: None,
     }
 }

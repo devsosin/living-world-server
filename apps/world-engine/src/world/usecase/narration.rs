@@ -5,10 +5,15 @@ use living_world_protocol::{BattleEndInfo, BattleResult, BattleSide};
 use living_world_rules::battle::constants::TICKS_PER_SECOND;
 
 use super::josa::{attach, eul_reul, euro, i_ga, wa_gwa};
+use super::place;
 
 /// 전투 종료 이벤트 문장. `enemy` 는 조우 상대의 이름, `share` 는 플레이어가 받는 경험치 몫 (나누지 않으면 `None`, D-053).
 pub(super) fn battle_ended(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
-    format!("{}\n{}", summary(end, enemy, share), numbers(end))
+    let mut text = format!("{}\n{}", summary(end, enemy, share), numbers(end));
+    if let Some(place) = &end.place {
+        text.push_str(&format!("\n{}", place::line(place)));
+    }
+    text
 }
 
 fn summary(end: &BattleEndInfo, enemy: &str, share: Option<u64>) -> String {
@@ -215,6 +220,7 @@ mod tests {
                 withdrawn: false,
                 withdrawn_tick: None,
             }],
+            place: None,
         }
     }
 

@@ -39,6 +39,7 @@ fn battle(state: &mut WorldState, result: BattleResult) {
             result,
             tamed: Vec::new(),
             unit_records: Vec::new(),
+            place: None,
         }),
     );
 }

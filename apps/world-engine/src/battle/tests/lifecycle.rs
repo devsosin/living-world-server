@@ -1,6 +1,6 @@
 //! 시작·틱·종료와 월드 시계·이벤트의 관계.
 
-use living_world_protocol::{BattleResult, EventBody, EventSeq};
+use living_world_protocol::{BattleEndInfo, BattleResult, EventBody, EventSeq};
 
 use super::fixture::{TICK, rig, setup};
 use crate::battle::StartBattle;
@@ -70,7 +70,8 @@ async fn a_battle_ends_by_itself_without_any_connection() {
     let events = rig.world(|s| s.events.since(EventSeq(0))).await;
     assert!(matches!(
         events.last().map(|e| &e.body),
-        Some(EventBody::BattleEnded(end)) if *end == report.end
+        // 월드가 전투 장소(`place`)를 채워 확정한다. 나머지는 보고와 같다.
+        Some(EventBody::BattleEnded(end)) if BattleEndInfo { place: None, ..end.clone() } == report.end
     ));
     assert!(rig.app.battles().get(DEV_WORLD_ID).is_none());
 }

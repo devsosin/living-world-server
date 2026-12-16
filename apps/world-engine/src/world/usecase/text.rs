@@ -1,42 +1,18 @@
 //! 이벤트 서술 템플릿 (서버 고정 문장, AI 서술이 아니다). 문체는 해라체 과거형.
 
-use living_world_protocol::RestEndReason;
+use living_world_protocol::{BattlePlace, RestEndReason};
 use living_world_rules::movement::PauseReason;
 use living_world_rules::recovery::RestPlace;
 
-use super::josa::{attach, eul_reul, euro, wa_gwa};
+use super::josa::{attach, wa_gwa};
+use super::place;
 
-pub(super) fn move_started(from: &str, to: &str) -> String {
-    format!(
-        "{} 떠나 {} 향한다.",
-        attach(from, eul_reul),
-        attach(to, euro)
-    )
-}
-
-/// `place` 는 [`super::view::point_phrase`] 의 지점 표현이다.
-pub(super) fn point_move_started(place: &str) -> String {
-    format!("{} 향한다.", attach(place, euro))
-}
-
-/// 이동 중 목적지를 바꿨다 (`place` 는 지점 표현).
-pub(super) fn move_redirected(place: &str) -> String {
-    format!("목적지를 바꿔 {} 향한다.", attach(place, euro))
-}
-
-pub(super) fn point_move_stopped(place: &str) -> String {
-    format!("{place}에서 걸음을 멈췄다.")
-}
+/// 이동 시작·취소·재개·재지정 이벤트의 `text`: 플레이 로그에 줄을 남기지 않는다는 뜻의 빈 문자열.
+/// 이벤트(와 지도용 상태)는 그대로 가고 클라이언트는 빈 `text` 를 로그에 그리지 않는다.
+pub(super) const NO_LOG_LINE: &str = "";
 
 pub(super) fn point_move_completed(place: &str) -> String {
     format!("{place}에 도착했다.")
-}
-
-pub(super) fn move_stopped(from: &str, to: &str) -> String {
-    format!(
-        "{from}에서 {} 가던 길 위에서 걸음을 멈췄다.",
-        attach(to, euro)
-    )
 }
 
 pub(super) fn move_completed(to: &str) -> String {
@@ -51,16 +27,15 @@ pub(super) fn roamer_met(name: &str) -> String {
     format!("{} 마주쳐 인사를 나눴다.", attach(name, wa_gwa))
 }
 
-pub(super) fn battle_started(notables: &[String]) -> String {
-    if notables.is_empty() {
-        return "전투가 시작됐다.".to_owned();
+pub(super) fn battle_started(notables: &[String], place: Option<&BattlePlace>) -> String {
+    let mut text = "전투가 시작됐다.".to_owned();
+    if let Some(place) = place {
+        text.push_str(&format!("\n{}", place::line(place)));
     }
-    format!("전투가 시작됐다.\n특이한 개체: {}", notables.join(", "))
-}
-
-/// 전투 뒤 자동으로 이어 가는 이동의 서술 (`started` 는 `move_started` 의 문장).
-pub(super) fn move_resumed(started: &str) -> String {
-    format!("싸움을 마치고 다시 길을 나선다. {started}")
+    if !notables.is_empty() {
+        text.push_str(&format!("\n특이한 개체: {}", notables.join(", ")));
+    }
+    text
 }
 
 pub(super) fn move_paused(reason: PauseReason) -> String {
@@ -94,16 +69,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn route_sentences_resolve_particles() {
-        assert_eq!(
-            move_started("성문", "북쪽 숲"),
-            "성문을 떠나 북쪽 숲으로 향한다."
-        );
-        assert_eq!(move_started("마을", "성문"), "마을을 떠나 성문으로 향한다.");
-        assert_eq!(
-            move_stopped("성문", "마을"),
-            "성문에서 마을로 가던 길 위에서 걸음을 멈췄다."
-        );
+    fn arrival_sentences() {
         assert_eq!(move_completed("성문"), "성문에 도착했다.");
     }
 
@@ -115,18 +81,6 @@ mod tests {
 
     #[test]
     fn point_sentences_use_the_place_phrase() {
-        assert_eq!(
-            point_move_started("아르덴 성문 북동쪽 3km 지점"),
-            "아르덴 성문 북동쪽 3km 지점으로 향한다."
-        );
-        assert_eq!(
-            point_move_started("아르덴 성문 근처"),
-            "아르덴 성문 근처로 향한다."
-        );
-        assert_eq!(
-            point_move_stopped("아르덴 성문 근처"),
-            "아르덴 성문 근처에서 걸음을 멈췄다."
-        );
         assert_eq!(
             point_move_completed("아르덴 성문 근처"),
             "아르덴 성문 근처에 도착했다."

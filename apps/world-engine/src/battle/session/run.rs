@@ -97,6 +97,7 @@ fn aborted(session: &Session) -> BattleEndInfo {
         result: BattleResult::Draw,
         tamed: Vec::new(),
         unit_records: Vec::new(),
+        place: None,
     }
 }
 
