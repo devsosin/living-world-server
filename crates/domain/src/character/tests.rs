@@ -143,6 +143,7 @@ fn skill_and_progress_json_carry_no_discovery_conditions() {
         }],
         mastery_effects: Vec::new(),
         icon: None,
+        tier: SkillTier::Basic,
         learn: None,
     };
     let mut character = hero(1);

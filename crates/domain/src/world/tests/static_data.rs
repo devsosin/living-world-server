@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use super::*;
-use crate::character::{SkillKind, exp_for_level};
-use crate::ids::{EncounterTableId, ItemId, LocationId, RouteId, SkillId};
+use crate::character::{LearnCondition, Skill, SkillKind, SkillTier, StatKind, exp_for_level};
+use crate::ids::{EncounterTableId, ItemId, LocationId, RegionId, RouteId, SkillId};
 use crate::item::ShopEntry;
 use crate::map::MapError;
 use crate::time::{CalendarTime, Position};
@@ -374,4 +374,158 @@ fn a_tavern_with_a_zero_wage_or_a_missing_place_is_rejected() {
     let mut world = static_world().unwrap();
     world.taverns[0].location = LocationId::new("nowhere");
     assert!(world.validate().is_err());
+}
+
+fn learn_conditions(id: &str) -> Vec<LearnCondition> {
+    let world = world();
+    let skill = world
+        .skills
+        .iter()
+        .find(|s| s.id == SkillId::new(id))
+        .unwrap();
+    skill.learn.clone().unwrap().conditions
+}
+
+#[test]
+fn every_skill_has_a_tier_and_the_basic_ones_are_the_six_starter_skills() {
+    let world = world();
+    let mut basic: Vec<&str> = world
+        .skills
+        .iter()
+        .filter(|skill| skill.tier == SkillTier::Basic)
+        .map(|skill| skill.id.0.as_str())
+        .collect();
+    basic.sort_unstable();
+    assert_eq!(
+        basic,
+        [
+            "aimed_shot",
+            "fireball",
+            "guard",
+            "power_strike",
+            "scouting",
+            "taming"
+        ]
+    );
+    let mut hidden: Vec<&str> = world
+        .skills
+        .iter()
+        .filter(|skill| skill.tier == SkillTier::Hidden)
+        .map(|skill| skill.id.0.as_str())
+        .collect();
+    hidden.sort_unstable();
+    assert_eq!(
+        hidden,
+        [
+            "field_medicine",
+            "haggling",
+            "iron_skin",
+            "leadership",
+            "tracking",
+            "trade_sense"
+        ]
+    );
+}
+
+#[test]
+fn an_unknown_tier_is_rejected_when_the_seed_is_read() {
+    let text = r#"{"id":"x","name":"x","tier":"legendary","kind":{"type":"passive"}}"#;
+    assert!(serde_json::from_str::<Skill>(text).is_err());
+}
+
+#[test]
+fn basic_skill_conditions_are_eased_as_designed() {
+    use LearnCondition::{
+        DefeatUser, InRegion, NearDeath, RelatedMastery, StatAtLeast, SurvivedSkill,
+    };
+    let stat = |stat, min| StatAtLeast { stat, min };
+    assert_eq!(
+        learn_conditions("guard"),
+        [NearDeath { hp_percent: 40 }, DefeatUser { times: 1 }]
+    );
+    assert_eq!(
+        learn_conditions("power_strike"),
+        [
+            DefeatUser { times: 1 },
+            RelatedMastery {
+                skill: SkillId::new("guard"),
+                level: 1
+            }
+        ]
+    );
+    assert_eq!(
+        learn_conditions("fireball"),
+        [SurvivedSkill { times: 2 }, stat(StatKind::MaxMp, 34)]
+    );
+    assert_eq!(
+        learn_conditions("aimed_shot"),
+        [SurvivedSkill { times: 2 }, stat(StatKind::Accuracy, 8)]
+    );
+    assert_eq!(
+        learn_conditions("scouting"),
+        [
+            InRegion {
+                region: RegionId::new("north_woods")
+            },
+            stat(StatKind::Accuracy, 7)
+        ]
+    );
+    assert_eq!(
+        learn_conditions("taming"),
+        [
+            InRegion {
+                region: RegionId::new("north_woods")
+            },
+            DefeatUser { times: 1 }
+        ]
+    );
+}
+
+#[test]
+fn hidden_skill_conditions_stay_as_they_were() {
+    use LearnCondition::{InRegion, NearDeath, RelatedMastery, StatAtLeast};
+    let stat = |stat, min| StatAtLeast { stat, min };
+    assert_eq!(
+        learn_conditions("iron_skin"),
+        [NearDeath { hp_percent: 25 }, stat(StatKind::Defense, 10)]
+    );
+    assert_eq!(
+        learn_conditions("field_medicine"),
+        [NearDeath { hp_percent: 15 }, stat(StatKind::MaxHp, 90)]
+    );
+    assert_eq!(
+        learn_conditions("tracking"),
+        [
+            RelatedMastery {
+                skill: SkillId::new("scouting"),
+                level: 2
+            },
+            InRegion {
+                region: RegionId::new("gray_borderlands")
+            }
+        ]
+    );
+    assert_eq!(
+        learn_conditions("leadership"),
+        [RelatedMastery {
+            skill: SkillId::new("taming"),
+            level: 2
+        }]
+    );
+    assert_eq!(
+        learn_conditions("trade_sense"),
+        [
+            InRegion {
+                region: RegionId::new("east_trade_region")
+            },
+            stat(StatKind::Evasion, 8)
+        ]
+    );
+    assert_eq!(
+        learn_conditions("haggling"),
+        [RelatedMastery {
+            skill: SkillId::new("trade_sense"),
+            level: 2
+        }]
+    );
 }

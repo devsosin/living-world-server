@@ -32,7 +32,7 @@ pub use mastery::{
     DiscoveryCounters, MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress, WeaponProficiency,
     level_for_counter,
 };
-pub use skill::{Skill, SkillKind, StatKind, StatRequirement};
+pub use skill::{Skill, SkillKind, SkillTier, StatKind, StatRequirement};
 pub use stamina::Stamina;
 pub use trail::TrailProgress;
 pub use types::{Character, ExpGain};
