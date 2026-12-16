@@ -263,7 +263,11 @@ async fn a_key_npc_line_is_restaged_with_the_dialogue_prompt_and_unknown_npcs_ar
     )
     .await
     .unwrap();
-    assert_eq!((pass.submitted, pass.cursor), (1, EventSeq(2)));
+    assert_eq!(
+        (pass.submitted, pass.cursor),
+        (2, EventSeq(2)),
+        "대사 1건 + 의뢰 힌트 1건"
+    );
     let command = storage
         .claim("dev", "engine", 100, 0)
         .await
@@ -305,4 +309,87 @@ async fn a_failing_or_inventing_ai_leaves_the_template_line() {
             .unwrap()
             .is_none()
     );
+}
+
+async fn kinds(storage: &MemoryStorage) -> Vec<(String, serde_json::Value)> {
+    let mut found = Vec::new();
+    while let Some(command) = storage.claim("dev", "engine", 100, 0).await.unwrap() {
+        found.push((command.kind.clone(), command.payload.clone()));
+        storage
+            .complete(command.id, "engine", false, json!({}), 0)
+            .await
+            .unwrap();
+    }
+    found
+}
+
+#[tokio::test]
+async fn a_new_talk_with_a_quest_giver_also_asks_the_ai_for_a_quest_hint() {
+    // 같은 대화의 두 번째 줄은 새 대화가 아니라서 힌트를 다시 묻지 않는다.
+    let events = [
+        npc_line(1, "dlg_1", "gate_innkeeper"),
+        npc_line(2, "dlg_1", "gate_innkeeper"),
+    ];
+    let storage = stored(&events).await;
+    let gw = gateway(MockBehavior::Valid);
+    let pass = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut key_npcs(),
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(pass.submitted, 3, "대사 2줄 + 의뢰 힌트 1건");
+    let found = kinds(&storage).await;
+    let offers: Vec<_> = found
+        .iter()
+        .filter(|(kind, _)| kind == "quest_offer")
+        .collect();
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].1["npc_id"], "gate_innkeeper");
+    assert_eq!(offers[0].1["template_id"], "errand_post");
+    assert!(offers[0].1.get("reward_gold").is_none() && offers[0].1.get("reward").is_none());
+}
+
+#[tokio::test]
+async fn npcs_without_templates_and_failing_ai_submit_no_quest_hint() {
+    let storage = stored(&[npc_line(1, "dlg_1", "class_instructor")]).await;
+    let gw = gateway(MockBehavior::Valid);
+    stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        "dev",
+        EventSeq(0),
+        &mut key_npcs(),
+        0,
+    )
+    .await
+    .unwrap();
+    assert!(
+        kinds(&storage)
+            .await
+            .iter()
+            .all(|(kind, _)| kind != "quest_offer")
+    );
+    let storage = stored(&[npc_line(1, "dlg_1", "gate_innkeeper")]).await;
+    for behavior in [MockBehavior::Violating, MockBehavior::Malformed] {
+        let gw = gateway(behavior);
+        stage_new_events(
+            &gw,
+            &storage,
+            &storage,
+            "dev",
+            EventSeq(0),
+            &mut key_npcs(),
+            0,
+        )
+        .await
+        .unwrap();
+    }
+    assert!(kinds(&storage).await.is_empty());
 }

@@ -8,6 +8,7 @@ mod dialogue;
 mod gateway;
 mod llm;
 mod proposal;
+mod quest;
 mod staging;
 mod telemetry;
 mod usage;
@@ -32,6 +33,9 @@ pub use proposal::{
     AI_CHIEF_FACTIONS_KEY, Accepted, ChiefBrief, NeighborBrief, OwnBrief, PROMPT_CHIEF,
     PROMPT_WORLD, SeenProposals, ValidationContext, WorldBrief, WorldOption, ai_chief_factions,
     chief_brief, chief_request, decided, parse_body, validate, world_brief, world_request,
+};
+pub use quest::{
+    PROMPT_QUEST, QuestBrief, QuestOptionBrief, QuestPick, parse_quest, quest_request,
 };
 pub use staging::{
     MAX_STAGING_CHARS, PROMPT_STAGING, StagingBrief, check_staging, parse_staging, staging_request,

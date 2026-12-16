@@ -23,6 +23,7 @@ pub mod item;
 pub mod job;
 pub mod path;
 pub mod pause;
+pub mod quest;
 pub mod rest;
 pub mod snapshot;
 pub mod squad;
@@ -79,6 +80,7 @@ pub use path::{
     PathSegment, PathView,
 };
 pub use pause::{PauseReason, PausedMove};
+pub use quest::{QuestOfferProposal, QuestView};
 pub use rest::{RestEndReason, RestPlace, RestView};
 pub use snapshot::{
     Attitude, Bearing, Encounter, Movement, NearbyEntry, NearbyId, NearbyKind, NearbySize,

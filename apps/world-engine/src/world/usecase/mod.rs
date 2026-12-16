@@ -36,6 +36,7 @@ mod outcome;
 mod place;
 mod preview;
 pub(in crate::world) mod proposal;
+mod quest;
 mod recent;
 mod recovery;
 mod rest;
@@ -73,6 +74,9 @@ pub(in crate::world) use offers::{
 };
 pub(super) use preview::path_preview;
 pub(in crate::world) use proposal::evaluate as evaluate_proposal;
+pub(in crate::world) use quest::{
+    apply as apply_quest_offer, observe as observe_quests, trigger as quest_trigger,
+};
 pub(super) use recent::recent_events;
 pub(super) use settle::settle;
 pub(super) use snapshot::snapshot;

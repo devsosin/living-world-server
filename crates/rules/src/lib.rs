@@ -17,6 +17,7 @@ pub mod loot;
 pub mod movement;
 pub mod perception;
 pub mod probability;
+pub mod quest;
 pub mod random;
 pub mod recovery;
 pub mod skill;

@@ -10,6 +10,7 @@ use living_world_storage::{CommandQueue, NewCommand, Submitted, WorldStorage};
 use serde_json::Value;
 
 use crate::dialogue::DialogueMemory;
+use crate::quest::offer_quest;
 use crate::submit::SubmitError;
 
 /// 서술을 입히는 이벤트 종류: 사건의 시작·전개·결말과 전쟁 보고 (design/16 "선택적 서술").
@@ -92,6 +93,27 @@ async fn submit_staging(
     Ok(submitted)
 }
 
+/// 호출 한 번의 결과를 센다: 제출은 `submitted`, 폴백은 `fell_back`, AI 가 꺼져 있으면 세지 않는다.
+fn count(
+    pass: &mut StagingPass,
+    calls: &mut usize,
+    outcome: Result<Submitted, SubmitError>,
+) -> Result<(), SubmitError> {
+    match outcome {
+        Ok(_) => {
+            *calls += 1;
+            pass.submitted += 1;
+        }
+        Err(SubmitError::Fallback(Fallback::Disabled)) => {}
+        Err(SubmitError::Fallback(_)) => {
+            *calls += 1;
+            pass.fell_back += 1;
+        }
+        Err(error) => return Err(error),
+    }
+    Ok(())
+}
+
 /// `cursor` 뒤에 새로 기록된 사건 이벤트와 주요 NPC 의 템플릿 대사를 훑어 서술을 요청한다. 폴백은 세고 넘어간다(재시도 없음).
 /// NPC 대사(SRV-70)는 같은 `Command::Staging` 으로 늦게 입혀지고, 실패하면 템플릿 대사가 그대로 남는다.
 ///
@@ -122,27 +144,21 @@ pub async fn stage_new_events(
             (None, Some(brief)) => Some(dialogue_request(&brief)),
             (None, None) => None,
         };
-        let Some(request) = request else {
-            memory.absorb(event);
-            pass.cursor = event.seq;
-            continue;
-        };
-        if calls == MAX_PER_PASS {
+        if request.is_some() && calls == MAX_PER_PASS {
             break;
         }
-        memory.absorb(event);
+        let started = memory.absorb(event);
         pass.cursor = event.seq;
-        match submit_staging(gateway, queue, world_id, event, request, now_ms).await {
-            Ok(_) => {
-                calls += 1;
-                pass.submitted += 1;
-            }
-            Err(SubmitError::Fallback(Fallback::Disabled)) => {}
-            Err(SubmitError::Fallback(_)) => {
-                calls += 1;
-                pass.fell_back += 1;
-            }
-            Err(error) => return Err(error),
+        if let Some(request) = request {
+            let outcome = submit_staging(gateway, queue, world_id, event, request, now_ms).await;
+            count(&mut pass, &mut calls, outcome)?;
+        }
+        // 주요 NPC 와 새 대화가 시작됐으면 그 NPC 가 다음에 낼 의뢰 힌트를 AI 에게 묻는다 (SRV-178).
+        if let (Some(npc), true) = (started, calls < MAX_PER_PASS)
+            && let Some(ask) = memory.quest_ask(&npc)
+        {
+            let outcome = offer_quest(gateway, queue, world_id, event, &ask, now_ms).await;
+            count(&mut pass, &mut calls, outcome)?;
         }
     }
     Ok(pass)

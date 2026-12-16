@@ -12,6 +12,7 @@ use super::trail::TrailProgress;
 use crate::EntityId;
 use crate::ids::{LocationId, SkillId};
 use crate::item::{Equipment, Inventory};
+use crate::quest::QuestLog;
 use crate::stats::Stats;
 use crate::time::Position;
 
@@ -91,6 +92,9 @@ pub struct Character {
     /// 완료한 NPC 이벤트 ID (서버 내부, 직업 요건이 읽는다). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub completed_events: Vec<String>,
+    /// 의뢰 장부 (SRV-178, 서버가 NPC 제안으로 맡긴 일). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "QuestLog::is_empty")]
+    pub quests: QuestLog,
 }
 
 fn is_default(counters: &DiscoveryCounters) -> bool {

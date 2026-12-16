@@ -5,7 +5,8 @@
 
 use living_world_domain::character::Job;
 use living_world_domain::ids::NpcId;
-use living_world_domain::npc::{ChoiceAction, DialogueNode, NpcDef};
+use living_world_domain::npc::{ChoiceAction, DialogueNode, NpcDef, START_NODE};
+use living_world_domain::time::GameTime;
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, DialogueChoiceView, DialogueOutcome,
     DialogueText, ErrorCode, EventBody, EventSeq, LineSource, OpenDialogue,
@@ -14,9 +15,9 @@ use living_world_rules::class::{advance_options, basic_options};
 use living_world_rules::dialogue::{self, DialogueError};
 
 use super::change::Rejection;
-use super::{growth, npc, view};
+use super::{growth, npc, quest, view};
 use crate::clock::ClockReading;
-use crate::world::types::{ActiveDialogue, LastChoice, WorldState};
+use crate::world::types::{ActiveDialogue, LastChoice, OpenOffer, WorldState};
 
 /// 지금 고를 수 있는 직업 행동 (요건을 채운 후보).
 struct AllowedActions {
@@ -70,7 +71,7 @@ pub(super) fn apply(
         .as_deref()
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id 가 필요하다"))?;
     match request.action_id {
-        ActionId::TalkNpc => talk(state, target)?,
+        ActionId::TalkNpc => talk(state, now, target)?,
         ActionId::DialogueChoose => choose(state, now, target, request.choice_id.as_deref())?,
         _ => end(state, target)?,
     }
@@ -85,7 +86,7 @@ pub(super) fn apply(
     })
 }
 
-fn talk(state: &mut WorldState, npc_id: &str) -> Result<(), Rejection> {
+fn talk(state: &mut WorldState, now: ClockReading, npc_id: &str) -> Result<(), Rejection> {
     let def = state
         .catalog
         .npc(&NpcId::new(npc_id))
@@ -115,8 +116,9 @@ fn talk(state: &mut WorldState, npc_id: &str) -> Result<(), Rejection> {
         npc: def.id.clone(),
         node: start.id.clone(),
         line_seq: None,
+        offer: None,
     });
-    say(state, &id, &def, start);
+    say(state, now.game_time, &id, &def, start);
     Ok(())
 }
 
@@ -161,6 +163,9 @@ fn choose(
             "지금은 대화할 수 없다",
         ));
     }
+    if quest_choice(state, now, dialogue_id, &def, &active, choice_id)? {
+        return Ok(());
+    }
     let allowed = allowed_actions(state);
     let step = dialogue::advance(&def, &active.node, choice_id, |action| {
         allowed.permits(action)
@@ -184,7 +189,7 @@ fn choose(
             if let Some(open) = state.dialogue.active.as_mut() {
                 open.node.clone_from(&next.id);
             }
-            say(state, dialogue_id, &def, next);
+            say(state, now.game_time, dialogue_id, &def, next);
         }
         None => close(state, dialogue_id, DialogueOutcome::Completed),
     }
@@ -210,6 +215,83 @@ fn end(state: &mut WorldState, dialogue_id: &str) -> Result<(), Rejection> {
     ))
 }
 
+/// 의뢰 선택지(SRV-178)를 처리한다: 시작 노드의 `quest_ask`, 제안 노드의 `quest_accept`·`quest_decline`. 처리했으면 `true`.
+/// 그 밖의 선택은 일반 대화 트리가 맡는다. 거절되면 대화는 그 자리에 남는다.
+fn quest_choice(
+    state: &mut WorldState,
+    now: ClockReading,
+    dialogue_id: &str,
+    def: &NpcDef,
+    active: &ActiveDialogue,
+    choice_id: &str,
+) -> Result<bool, Rejection> {
+    let on_start = active.node == START_NODE && choice_id == quest::ASK;
+    let on_offer = active.node == quest::OFFER_NODE
+        && (choice_id == quest::ACCEPT || choice_id == quest::DECLINE);
+    if !on_start && !on_offer {
+        return Ok(false);
+    }
+    if on_start {
+        let offer = quest::offer(state, def, now.game_time)
+            .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "지금은 맡길 일이 없다"))?;
+        remember(state, dialogue_id, active, choice_id);
+        if let Some(open) = state.dialogue.active.as_mut() {
+            open.node = quest::OFFER_NODE.to_owned();
+            open.offer = Some(OpenOffer {
+                template: offer.template.id.to_owned(),
+                text: offer.text.clone(),
+                source: offer.source,
+            });
+        }
+        let choices = offer_choices();
+        say_text(state, dialogue_id, def, &offer.text, offer.source, choices);
+        return Ok(true);
+    }
+    let template = active
+        .offer
+        .as_ref()
+        .map(|offer| offer.template.clone())
+        .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "열려 있는 제안이 없다"))?;
+    let accepted = choice_id == quest::ACCEPT;
+    if accepted {
+        quest::accept(state, def, &template, now.game_time)?;
+    } else {
+        quest::decline(state, def, now.game_time);
+    }
+    remember(state, dialogue_id, active, choice_id);
+    say_text(
+        state,
+        dialogue_id,
+        def,
+        quest::closing(accepted),
+        LineSource::Template,
+        Vec::new(),
+    );
+    Ok(true)
+}
+
+/// 방금 처리한 선택을 멱등 기준으로 남긴다.
+fn remember(state: &mut WorldState, dialogue_id: &str, active: &ActiveDialogue, choice_id: &str) {
+    state.dialogue.last_choice = Some(LastChoice {
+        dialogue_id: dialogue_id.to_owned(),
+        from_node: active.node.clone(),
+        choice_id: choice_id.to_owned(),
+    });
+}
+
+fn offer_choices() -> Vec<DialogueChoiceView> {
+    vec![
+        DialogueChoiceView {
+            choice_id: quest::ACCEPT.to_owned(),
+            label: quest::ACCEPT_LABEL.to_owned(),
+        },
+        DialogueChoiceView {
+            choice_id: quest::DECLINE.to_owned(),
+            label: quest::DECLINE_LABEL.to_owned(),
+        },
+    ]
+}
+
 fn allowed_actions(state: &WorldState) -> AllowedActions {
     AllowedActions {
         basic: basic_options(&state.catalog.classes, &state.character),
@@ -219,20 +301,33 @@ fn allowed_actions(state: &WorldState) -> AllowedActions {
 }
 
 /// 스냅샷 `dialogue`: 열려 있는 대화의 지금 노드 대사와 선택지 (대화가 없으면 `None`).
-pub(super) fn open_view(state: &WorldState) -> Option<OpenDialogue> {
+pub(super) fn open_view(state: &WorldState, now: GameTime) -> Option<OpenDialogue> {
     let active = state.dialogue.active.as_ref()?;
     let def = state.catalog.npc(&active.npc)?;
+    if let (Some(offer), true) = (&active.offer, active.node == quest::OFFER_NODE) {
+        return Some(OpenDialogue {
+            dialogue_id: active.id.clone(),
+            npc_id: def.id.clone(),
+            line: current_line(state, active.line_seq, &offer.text, offer.source),
+            choices: offer_choices(),
+        });
+    }
     let node = def.node(&active.node)?;
     Some(OpenDialogue {
         dialogue_id: active.id.clone(),
         npc_id: def.id.clone(),
-        line: current_line(state, active.line_seq, node),
-        choices: choice_views(node, &allowed_actions(state)),
+        line: current_line(state, active.line_seq, &node.text, LineSource::Template),
+        choices: node_choices(state, def, node, now),
     })
 }
 
-/// 지금 보여 줄 대사: 그 줄에 AI 대사가 입혀졌으면 그것, 아니면 템플릿 (AI 가 늦거나 실패하면 템플릿이 남는다).
-fn current_line(state: &WorldState, seq: Option<EventSeq>, node: &DialogueNode) -> DialogueText {
+/// 지금 보여 줄 대사: 그 줄에 AI 대사가 입혀졌으면 그것, 아니면 기본 문구 (AI 가 늦거나 실패하면 기본 문구가 남는다).
+fn current_line(
+    state: &WorldState,
+    seq: Option<EventSeq>,
+    base: &str,
+    source: LineSource,
+) -> DialogueText {
     let staged = seq
         .and_then(|seq| state.events.get(seq))
         .and_then(|event| event.staging.as_ref())
@@ -243,35 +338,82 @@ fn current_line(state: &WorldState, seq: Option<EventSeq>, node: &DialogueNode) 
             source: LineSource::Ai,
         },
         None => DialogueText {
-            text: node.text.clone(),
-            source: LineSource::Template,
+            text: base.to_owned(),
+            source,
         },
     }
 }
 
-fn choice_views(node: &DialogueNode, allowed: &AllowedActions) -> Vec<DialogueChoiceView> {
-    dialogue::offered(node, |action| allowed.permits(action))
-        .into_iter()
+/// 노드에서 지금 보이는 선택지. 시작 노드에는 서버 조건을 통과한 NPC 에게 의뢰 선택지(`quest_ask`)가 더해진다
+/// (끝내는 선택지 앞에).
+fn node_choices(
+    state: &WorldState,
+    def: &NpcDef,
+    node: &DialogueNode,
+    now: GameTime,
+) -> Vec<DialogueChoiceView> {
+    let allowed = allowed_actions(state);
+    let offered = dialogue::offered(node, |action| allowed.permits(action));
+    let mut views: Vec<DialogueChoiceView> = offered
+        .iter()
         .map(|choice| DialogueChoiceView {
             choice_id: choice.id.clone(),
             label: choice.label.clone(),
         })
-        .collect()
+        .collect();
+    if node.id == START_NODE && quest::ask_available(state, def, now) {
+        let at = offered
+            .iter()
+            .position(|choice| choice.next.is_none() && choice.action.is_none())
+            .unwrap_or(views.len());
+        views.insert(
+            at,
+            DialogueChoiceView {
+                choice_id: quest::ASK.to_owned(),
+                label: quest::ASK_LABEL.to_owned(),
+            },
+        );
+    }
+    views
 }
 
 /// 노드의 대사와 보이는 선택지를 `dialogue_line` 으로 남긴다. 선택지가 없으면 이어서 대화를 끝낸다.
-fn say(state: &mut WorldState, dialogue_id: &str, def: &NpcDef, node: &DialogueNode) {
-    let allowed = allowed_actions(state);
-    let choices = choice_views(node, &allowed);
+fn say(
+    state: &mut WorldState,
+    now: GameTime,
+    dialogue_id: &str,
+    def: &NpcDef,
+    node: &DialogueNode,
+) {
+    let choices = node_choices(state, def, node, now);
+    say_text(
+        state,
+        dialogue_id,
+        def,
+        &node.text,
+        LineSource::Template,
+        choices,
+    );
+}
+
+/// 대사 한 줄을 `dialogue_line` 으로 남기고 열린 대화의 `line_seq` 를 맞춘다. 선택지가 없으면 이어서 대화를 끝낸다.
+fn say_text(
+    state: &mut WorldState,
+    dialogue_id: &str,
+    def: &NpcDef,
+    text: &str,
+    source: LineSource,
+    choices: Vec<DialogueChoiceView>,
+) {
     let ends = choices.is_empty();
     state.append_event(
-        format!("{}: {}", def.name, node.text),
+        format!("{}: {text}", def.name),
         EventBody::DialogueLine {
             dialogue_id: dialogue_id.to_owned(),
             npc_id: def.id.clone(),
             line: DialogueText {
-                text: node.text.clone(),
-                source: LineSource::Template,
+                text: text.to_owned(),
+                source,
             },
             choices,
             ends,

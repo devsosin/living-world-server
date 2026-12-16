@@ -147,7 +147,9 @@ async fn dialogue_memory(storage: &dyn WorldStorage, world_id: &str) -> Dialogue
     let mut memory =
         DialogueMemory::new(static_world().map(|world| world.npcs).unwrap_or_default());
     match storage.recent_events(world_id, MEMORY_SEED_EVENTS).await {
-        Ok(events) => events.iter().for_each(|event| memory.absorb(event)),
+        Ok(events) => events.iter().for_each(|event| {
+            memory.absorb(event);
+        }),
         Err(error) => {
             tracing::warn!(%error, "NPC 기억을 채울 이벤트를 읽지 못했다 (빈 기억으로 시작한다)")
         }

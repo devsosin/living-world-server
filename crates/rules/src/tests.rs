@@ -7,6 +7,7 @@ use living_world_domain::item::{Equipment, Inventory};
 use living_world_domain::map::{
     GameMap, Location, LocationKind, MapPoint, Region, Route, TerrainGrid,
 };
+use living_world_domain::quest::QuestLog;
 use living_world_domain::stats::Stats;
 use living_world_domain::time::Position;
 
@@ -97,6 +98,7 @@ pub fn character_at(location: &str) -> Character {
         starting_weapon_chosen: false,
         class_base: None,
         completed_events: Vec::new(),
+        quests: QuestLog::default(),
         stamina: None,
     }
 }

@@ -1,0 +1,1 @@
+{ "seq": 360, "state_version": 1440, "text": "경비 대장 브란의 일을 맡았다: 성문 밖 사냥.", "kind": "quest_accepted", "payload": { "quest_id": "patrol_beasts", "title": "성문 밖 사냥", "npc_id": "gate_captain", "goal": 3 } }

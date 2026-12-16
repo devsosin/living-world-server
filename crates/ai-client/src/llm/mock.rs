@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use tokio::time::sleep;
 
 use crate::dialogue::PROMPT_DIALOGUE;
+use crate::quest::PROMPT_QUEST;
 use crate::staging::PROMPT_STAGING;
 
 /// 모의 LLM 이 하는 일.
@@ -79,6 +80,9 @@ fn response(req: &LlmRequest, text: String) -> LlmResponse {
 }
 
 fn valid(req: &LlmRequest) -> Value {
+    if is_quest(req) {
+        return quest(req, false);
+    }
     if is_staging(req) {
         return staging(req, false);
     }
@@ -112,6 +116,9 @@ fn valid(req: &LlmRequest) -> Value {
 }
 
 fn violating(req: &LlmRequest) -> Value {
+    if is_quest(req) {
+        return quest(req, true);
+    }
     if is_staging(req) {
         return staging(req, true);
     }
@@ -176,4 +183,25 @@ fn staging(req: &LlmRequest, invent: bool) -> Value {
         ENDINGS[pick(req) % ENDINGS.len()]
     };
     json!({ "text": format!("{text} {tail}") })
+}
+
+/// 의뢰 제안 요청인가.
+fn is_quest(req: &LlmRequest) -> bool {
+    req.prompt_version.as_deref() == Some(PROMPT_QUEST)
+}
+
+/// 의뢰 제안 응답: 후보 중 하나를 결정적으로 골라 템플릿 문구에 맺음말을 붙인다. `invent` 면 후보에 없는 템플릿을 낸다.
+fn quest(req: &LlmRequest, invent: bool) -> Value {
+    if invent {
+        return json!({ "template_id": "free_gold", "text": "공짜 골드를 주마." });
+    }
+    let options = input(req)["options"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let Some(option) = options.get(pick(req) % options.len().max(1)) else {
+        return json!({ "template_id": "", "text": "" });
+    };
+    let offer = option["offer"].as_str().unwrap_or_default();
+    json!({ "template_id": option["template_id"], "text": format!("{offer} 서두를 필요는 없다.") })
 }
