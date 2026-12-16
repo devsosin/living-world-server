@@ -311,6 +311,9 @@ pub enum EventBody {
     },
     UnitRecruited {
         unit: UnitView,
+        /// 낸 계약금(금화). 옛 이벤트에는 없다.
+        #[serde(default)]
+        signing_fee: u32,
     },
     UnitDismissed {
         unit_id: EntityId,

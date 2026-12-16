@@ -101,6 +101,7 @@ async fn snapshot_shows_initial_state() {
             "discard_item",
             "buy_item",
             "sell_item",
+            "recruit_mercenary",
             "choose_starting_weapon",
             "set_tactic",
             "set_formation"

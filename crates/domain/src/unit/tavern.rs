@@ -1,0 +1,34 @@
+//! 정착지 주점 정의 (design/24): 정적 용병 프리셋과 고정 가격, 로테이션 없음.
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::LocationId;
+use crate::stats::Stats;
+
+/// 용병 프리셋 하나: 계약금(1회)·일급·모집 가능 레벨.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MercenaryPreset {
+    pub id: String,
+    pub name: String,
+    pub stats: Stats,
+    /// 일일 정산 급여.
+    pub wage: u32,
+    /// 모집 때 한 번 내는 금화. 해고해도 돌려주지 않는다.
+    pub signing_fee: u32,
+    pub required_level: u32,
+}
+
+/// 정착지 하나의 주점. 후보는 정적이고 모집해도 줄어들지 않는다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tavern {
+    pub id: String,
+    pub location: LocationId,
+    pub candidates: Vec<MercenaryPreset>,
+}
+
+impl Tavern {
+    /// ID 로 후보를 찾는다.
+    pub fn candidate(&self, id: &str) -> Option<&MercenaryPreset> {
+        self.candidates.iter().find(|preset| preset.id == id)
+    }
+}

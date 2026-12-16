@@ -51,4 +51,21 @@ pub enum ArmyCommandError {
     /// 보류 목록에 없는 개체.
     #[error("보류 중이 아닌 개체: {0:?}")]
     NotPending(EntityId),
+    /// 용병이 아닌 유닛을 해고하려 했다 (포획 몬스터는 방생한다).
+    #[error("용병이 아닌 유닛은 해고할 수 없다: {0:?} (포획 몬스터는 방생한다)")]
+    NotMercenary(EntityId),
+}
+
+/// 주점 모집 거절 사유. 판정 순서는 레벨 → 슬롯 → 금화다 (D-089, 후보의 `blocked` 와 같다). 거절되면 상태는 바뀌지 않는다.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum RecruitError {
+    /// 플레이어 레벨이 후보의 `required_level` 에 못 미친다 (`LEVEL_TOO_LOW`).
+    #[error("레벨 {required} 이상이어야 고용할 수 있다 (지금 {level})")]
+    LevelTooLow { required: u32, level: u32 },
+    /// 슬롯이 가득 찼다 (`SQUAD_FULL`). 해고하거나 방생해야 한다.
+    #[error("부대 슬롯이 가득 찼다: 해고하거나 방생해야 한다")]
+    SquadFull,
+    /// 계약금이 모자란다 (`NOT_ENOUGH_GOLD`).
+    #[error("계약금 {need} 금화가 필요하다 (가진 금화 {have})")]
+    NotEnoughGold { need: u32, have: u32 },
 }

@@ -352,3 +352,26 @@ fn broken_dungeon_graphs_are_rejected() {
     ));
     assert!(broken(|w| w.dungeons[0].rooms[0].monsters.clear()));
 }
+
+#[test]
+fn the_builtin_world_has_taverns_with_three_presets_each() {
+    let world = static_world().unwrap();
+    assert_eq!(world.taverns.len(), 2);
+    for tavern in &world.taverns {
+        let ids: Vec<_> = tavern.candidates.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["shield_soldier", "raider", "scout"]);
+    }
+}
+
+#[test]
+fn a_tavern_with_a_zero_wage_or_a_missing_place_is_rejected() {
+    let mut world = static_world().unwrap();
+    world.taverns[0].candidates[0].wage = 0;
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::InvalidTavern(_))
+    ));
+    let mut world = static_world().unwrap();
+    world.taverns[0].location = LocationId::new("nowhere");
+    assert!(world.validate().is_err());
+}
