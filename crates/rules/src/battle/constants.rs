@@ -1,8 +1,9 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 15;
+pub const RULE_VERSION: u32 = 16;
 
 /// 진형 격자 열·행 수와 한 칸의 한 변 (단위, design/28). 칸 `(col, row)` 의 중심은 `(4·col+2, 4·row+2)`.
 pub const FORMATION_COLS: u32 = 12;
@@ -25,7 +26,9 @@ pub const MELEE_RANGE: f64 = 1.5;
 /// 테이밍 가능 거리 (단위). 테이밍 검증이 쓴다.
 pub const TAMING_RANGE: f64 = 2.0;
 /// 도주 구역 폭: 맵 경계에서 안쪽 (단위).
-pub const FLEE_ZONE_WIDTH: f64 = 3.0;
+pub const FLEE_ZONE_WIDTH: f64 = 1.5;
+/// 진형 칸을 놓을 수 있는 맵 경계 여백 (단위). 도주 구역 폭과 별개다: 칸 중심이 이 안이면 뺀다.
+pub const FORMATION_EDGE_MARGIN: f64 = 3.0;
 /// 시작 위치가 맵 좌우 경계에서 떨어진 거리 (도주 구역 밖이어야 한다).
 pub const SPAWN_MARGIN: f64 = 6.0;
 
