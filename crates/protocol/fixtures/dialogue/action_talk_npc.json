@@ -1,0 +1,1 @@
+{ "action_id": "talk_npc", "target_id": "class_instructor", "expected_state_version": 1400, "idempotency_key": "talk_npc-1" }

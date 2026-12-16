@@ -2,7 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::character::Stamina;
-use living_world_domain::ids::{FactionId, ItemId, LocationId, RegionId, RouteId, SkillId};
+use living_world_domain::ids::{FactionId, ItemId, LocationId, NpcId, RegionId, RouteId, SkillId};
 use living_world_domain::item::ItemStack;
 use living_world_domain::map::{Bearing, MapPoint};
 use living_world_domain::stats::Stats;
@@ -13,6 +13,9 @@ use serde::{Deserialize, Serialize};
 use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
+use crate::dialogue::{
+    ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText, LineSource,
+};
 use crate::discovery::SpecialAction;
 use crate::explore::{DiscoveredPlace, DungeonSummary, RoomResult, RoomView, TrailHint};
 use crate::growth::CharacterJob;
@@ -364,6 +367,34 @@ pub enum EventBody {
         /// 변화 후 유대감 0~100.
         bond: u32,
         reason: BondReason,
+    },
+    /// NPC 의 한 줄과 선택지 (`talk_npc`·`dialogue_choose` 의 결과). `choices` 가 비면 대화가 끝난다.
+    DialogueLine {
+        dialogue_id: String,
+        npc_id: NpcId,
+        line: DialogueText,
+        choices: Vec<DialogueChoiceView>,
+        /// 이 줄이 마지막이다 (선택지가 없거나 선택해도 이어지지 않는다).
+        #[serde(default, skip_serializing_if = "is_false")]
+        ends: bool,
+    },
+    /// 대화가 닫혔다.
+    DialogueEnded {
+        dialogue_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outcome: Option<DialogueOutcome>,
+    },
+    /// 직업 제안이 새로 생겼다. `text` 는 자각·시스템 알림 문구, 선택은 `choose_class`·`advance_class`.
+    ClassOfferAvailable {
+        offer_id: String,
+        class_id: CharacterJob,
+        source: ClassOfferSource,
+        text: String,
+        source_kind: LineSource,
+    },
+    /// 제안이 사라졌다 (다른 직업으로 바뀌어 요건이 더는 맞지 않는다).
+    ClassOfferWithdrawn {
+        offer_id: String,
     },
 }
 

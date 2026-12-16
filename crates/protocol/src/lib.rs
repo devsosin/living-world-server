@@ -10,6 +10,7 @@
 pub mod action;
 pub mod battle;
 pub mod codex;
+pub mod dialogue;
 pub mod discovery;
 pub mod error;
 pub mod event;
@@ -38,6 +39,10 @@ pub use battle::{
     UnitAppearance, UnitRecordInfo, UnitSlots,
 };
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
+pub use dialogue::{
+    ClassOffer, ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText, LineSource,
+    NpcHere,
+};
 pub use discovery::{ExplorationHint, ExplorationView, SpecialAction, SpecialActionKind};
 pub use error::{ApiError, ErrorCode};
 pub use event::{

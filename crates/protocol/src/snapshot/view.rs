@@ -11,6 +11,7 @@ use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
 use crate::action::ActionId;
+use crate::dialogue::{ClassOffer, NpcHere};
 use crate::discovery::{ExplorationView, SpecialAction};
 use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
 use crate::formation::FormationView;
@@ -88,4 +89,10 @@ pub struct Snapshot {
     /// 자동 발견 힌트 (design/29 6.8). 유효한 힌트가 없으면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exploration: Option<ExplorationView>,
+    /// 지금 장소의 NPC (ID 순). 없으면 생략(NPC 가 없거나 옛 서버).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub npcs_here: Vec<NpcHere>,
+    /// 받을 수 있는 직업 제안 (만료 없음). 없으면 생략.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub class_offers: Vec<ClassOffer>,
 }

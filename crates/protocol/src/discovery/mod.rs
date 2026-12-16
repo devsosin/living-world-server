@@ -17,7 +17,7 @@ pub enum SpecialActionKind {
     Discovery,
     /// 자동 발견으로 드러난 숨은 요소.
     Hidden,
-    /// PHASE 3 NPC 대화.
+    /// NPC 대화 (`talk_npc`, PHASE 2).
     Npc,
     /// 사건이 연 선택.
     Event,

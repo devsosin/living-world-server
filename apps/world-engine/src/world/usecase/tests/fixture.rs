@@ -122,6 +122,7 @@ pub(super) fn request(
         choice: None,
         filter: None,
         formation: None,
+        choice_id: None,
         expected_state_version: StateVersion(version),
         idempotency_key: IdempotencyKey(key.into()),
     }

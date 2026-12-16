@@ -1,0 +1,4 @@
+[
+  { "npc_id": "class_instructor", "name": "교관 하이델", "role": "class_instructor", "can_talk": true },
+  { "npc_id": "gate_captain", "name": "경비 대장 브란", "role": "watch", "can_talk": false }
+]

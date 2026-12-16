@@ -1,0 +1,1 @@
+{ "action_id": "dialogue_choose", "target_id": "dlg_1", "choice_id": "pick_warrior", "expected_state_version": 1402, "idempotency_key": "dialogue_choose-1" }
