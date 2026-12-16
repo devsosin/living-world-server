@@ -1,7 +1,7 @@
 {
   "seq": 23,
   "state_version": 1251,
-  "text": "달리기 시작.",
+  "text": "",
   "kind": "move_mode_changed",
   "payload": {
     "mode": "run",

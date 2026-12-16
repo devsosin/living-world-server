@@ -13,7 +13,7 @@ use living_world_rules::state::Engagement;
 use super::act::start_travel;
 use super::change::{Change, Rejection};
 use super::emit::emit;
-use super::{effective, moves, nearby, recovery, stamina, text};
+use super::{effective, moves, nearby, recovery, stamina};
 use crate::world::types::WorldState;
 
 /// `resume_move`: 멈춰 선택을 기다리는 이동을 이어 간다. 멈춘 이동이 없으면 `INVALID_ACTION`.
@@ -119,7 +119,8 @@ fn pause(state: &mut WorldState, mut resume: ResumeMove, reason: PauseReason) {
         target: resume.target,
     };
     state.resume = Some(resume);
-    emit(state, text::move_paused(reason), body);
+    // 멈춤 안내는 로그 줄을 남기지 않는다 (빈 `text`, 상태·이벤트는 그대로).
+    emit(state, String::new(), body);
 }
 
 /// 지금 자리에서 `resume` 의 목적지로 가는 이동을 계획한다: 노선 이동이었으면 노선으로, 안 되면(후송 등)
