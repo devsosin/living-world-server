@@ -105,18 +105,24 @@ async fn leaving_removes_the_item_and_coming_back_offers_it_again() {
 }
 
 #[tokio::test]
-async fn the_item_expires_after_two_game_hours_without_being_offered_again() {
+async fn an_expired_item_is_offered_again_once_per_expiry_while_the_condition_holds() {
     let fx = fixture();
     at_hidden_first_point(&fx).await;
     let first = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
     let expires = first.special_actions[0].expires_at_seconds.unwrap();
-    // 게임 3시간 = 실제 30분(6배속).
+    // 만료 전에 몇 번을 읽어도 알림은 한 번이다.
+    fx.time.advance_seconds(60);
+    snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    assert_eq!(offered(&fx).await, 1);
+    // 게임 3시간 = 실제 30분(6배속): 만료돼 같은 자리에서 한 번 다시 알린다.
     fx.time.advance_seconds(30 * 60);
     let later = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
     assert!(later.clock.game_time_seconds > expires);
-    assert!(later.special_actions.is_empty());
-    assert_eq!(offered(&fx).await, 1, "같은 자리에서 다시 알리지 않는다");
-    // 행동 자체는 계속 가능하다 (표지만 사라진다).
+    assert_eq!(later.special_actions.len(), 1);
+    assert!(later.special_actions[0].expires_at_seconds.unwrap() > expires);
+    assert_eq!(offered(&fx).await, 2, "만료마다 한 번 다시 알린다");
+    snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    assert_eq!(offered(&fx).await, 2, "다시 알린 뒤 중복은 없다");
     assert!(later.available_actions.contains(&ActionId::InvestigateSign));
 }
 
