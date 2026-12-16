@@ -8,7 +8,7 @@ pub const RETAIN_PROTECTED: u32 = 10;
 /// 이 수 이상의 유닛이 있는 전투는 보호 슬롯 대상 (대규모).
 pub const HIGHLIGHT_UNITS: usize = 50;
 
-/// 압축한 본문 한 건의 상한(바이트). 넘으면 저장하지 않고 `replay_available: false` 로 끝낸다.
+/// 압축한 본문 한 건의 상한(바이트). 넘으면 위치 델타를 솎아 다시 부호화하고, 그래도 넘으면 저장하지 않고 `replay_available: false` 로 끝낸다.
 pub const MAX_RECORD_BYTES: usize = 2 * 1024 * 1024;
 /// zstd 압축 수준 (전투가 끝날 때 한 번 쓰므로 보통 수준이면 충분하다).
 pub const ZSTD_LEVEL: i32 = 3;
