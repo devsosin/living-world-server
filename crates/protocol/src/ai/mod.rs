@@ -3,11 +3,15 @@
 //! 모두 선택 필드·새 경로라 `PROTOCOL_VERSION` 은 그대로다. 필드가 없으면 클라이언트는 "AI 없음" 으로 본다.
 //! 키·공급자 이름은 어떤 응답에도 들어가지 않는다.
 
+mod proposal;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::dialogue::LineSource;
+
+pub use proposal::{ProposalBody, ProposalEnvelope, RejectReason};
 
 /// AI 모드 (`AI_MODE`, D-102·D-115). 클라이언트는 모르는 문자열도 그대로 보여 준다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

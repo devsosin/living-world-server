@@ -71,6 +71,10 @@ async fn handle(
             usecase::settle(store, Arc::clone(clock)).await?;
             CommandOutcome::Done
         }
+        Ok(Command::Proposal(envelope)) => {
+            usecase::evaluate_proposal(store, Arc::clone(clock), envelope).await?;
+            CommandOutcome::Done
+        }
         Ok(_) | Err(_) => CommandOutcome::Failed {
             reason: format!("unsupported_command:{}", claimed.kind),
         },

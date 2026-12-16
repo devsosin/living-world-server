@@ -79,6 +79,14 @@ impl AiTelemetry {
         self.lock().breaker_open = breaker == Breaker::Open;
     }
 
+    /// 계층이 지금까지 쓴 토큰 (입력 + 출력).
+    pub fn layer_tokens(&self, layer: AiLayer) -> u64 {
+        self.lock()
+            .layers
+            .get(&layer)
+            .map_or(0, |data| data.stats.tokens_in + data.stats.tokens_out)
+    }
+
     /// 스냅샷 `ai`.
     pub fn view(&self) -> AiView {
         let inner = self.lock();

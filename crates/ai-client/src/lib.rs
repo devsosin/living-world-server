@@ -1,8 +1,12 @@
-//! LLM API 어댑터, 응답 스키마, AI 모드 설정과 계측. (아직 HTTP 코드 없음)
+//! LLM API 어댑터(llmapi), AI 제안 계약·검증, AI 모드 설정과 계측.
 //!
-//! AI 는 제안만 한다. 모드가 `off` 이거나 호출이 실패해도 게임은 규칙·템플릿으로 계속 돈다.
+//! AI 는 제안만 한다: 응답은 스키마로 파싱하고 규칙으로 검증한 뒤에만 엔진이 확정한다.
+//! 모드가 `off` 이거나 호출이 실패해도 게임은 규칙·템플릿으로 계속 돈다 (`Fallback`).
 
 mod config;
+mod gateway;
+mod llm;
+mod proposal;
 mod telemetry;
 
 use living_world_domain::EntityId;
@@ -10,7 +14,14 @@ use serde::{Deserialize, Serialize};
 
 pub use config::{
     AI_MODE_KEY, AI_TOKEN_BUDGET_KEY, AiConfig, AiConfigError, BreakerConfig, BudgetConfig,
-    PROVIDER_KEY_NAMES,
+    LLM_CONFIG_KEY, PROVIDER_KEY_NAMES, REPLAY_DIR_KEY,
+};
+pub use gateway::{AiGateway, Fallback};
+pub use llm::{BuildError, MockBehavior, MockLlm, build_client, tier_of};
+pub use llmapi::LlmRequest;
+pub use proposal::{
+    Accepted, ChiefBrief, FactionBrief, PROMPT_CHIEF, PROMPT_WORLD, SeenProposals,
+    ValidationContext, WorldBrief, chief_request, decided, parse_body, validate, world_request,
 };
 pub use telemetry::{AiTelemetry, CallRecord};
 

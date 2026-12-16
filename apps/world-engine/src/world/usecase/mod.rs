@@ -35,6 +35,7 @@ mod offers;
 mod outcome;
 mod place;
 mod preview;
+mod proposal;
 mod recent;
 mod recovery;
 mod rest;
@@ -70,6 +71,7 @@ pub(in crate::world) use offers::{
     reconcile as reconcile_offers, reevaluates as reevaluates_offers,
 };
 pub(super) use preview::path_preview;
+pub(in crate::world) use proposal::evaluate as evaluate_proposal;
 pub(super) use recent::recent_events;
 pub(super) use settle::settle;
 pub(super) use snapshot::snapshot;

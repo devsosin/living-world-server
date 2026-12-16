@@ -19,7 +19,7 @@ use living_world_rules::recovery::RestState;
 use tokio::sync::Notify;
 
 use super::faction::Politics;
-use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, TravelLog};
+use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog};
 use super::scheduler::JobQueue;
 use super::usecase::{observe_codex, reconcile_offers, reevaluates_offers};
 
@@ -109,6 +109,8 @@ pub struct WorldState {
     pub offers: Vec<ClassOffer>,
     /// AI 계측·상태 손잡이 (스냅샷 `ai`). 저장하지 않는다. 시작 조립이 설정대로 바꿔 끼운다.
     pub ai: AiTelemetry,
+    /// 평가한 AI 제안 장부 (중복 거부, 서버 전용 `proposal_decided` 기록). 저장하지 않는다.
+    pub proposals: ProposalLedger,
 }
 
 impl WorldState {

@@ -72,3 +72,37 @@ fn event_without_narration_reads_and_omits_it() {
     assert_eq!(value["narration"]["source"], "template");
     assert_eq!(serde_json::from_value::<WorldEvent>(value).unwrap(), with);
 }
+
+#[test]
+fn proposal_fixtures_roundtrip_and_reject_unknown_fields() {
+    let chief: ProposalEnvelope = roundtrip(include_str!("../../fixtures/ai/proposal_chief.json"));
+    assert!(matches!(chief.body, ProposalBody::Chief { .. }));
+    let world: ProposalEnvelope = roundtrip(include_str!("../../fixtures/ai/proposal_world.json"));
+    assert!(matches!(world.body, ProposalBody::World { .. }));
+    let extra = r#"{"type":"world","template_id":"a","region_id":"b","gold":9}"#;
+    assert!(serde_json::from_str::<ProposalBody>(extra).is_err());
+}
+
+#[test]
+fn proposal_command_uses_kind_and_payload() {
+    let envelope: ProposalEnvelope =
+        roundtrip(include_str!("../../fixtures/ai/proposal_chief.json"));
+    let command = crate::Command::Proposal(envelope.clone());
+    let value = serde_json::to_value(&command).unwrap();
+    assert_eq!(value["kind"], "proposal");
+    assert_eq!(value["payload"]["proposer"], "redfang_orcs");
+    assert_eq!(command.kind(), "proposal");
+    assert_eq!(
+        serde_json::from_value::<crate::Command>(value).unwrap(),
+        command
+    );
+}
+
+#[test]
+fn reject_reason_codes_are_stable_snake_case() {
+    assert_eq!(RejectReason::StaleVersion.code(), "stale_version");
+    assert_eq!(
+        serde_json::to_value(RejectReason::ChiefRule).unwrap(),
+        json!("chief_rule")
+    );
+}

@@ -82,7 +82,11 @@ pub fn commit(
 }
 
 /// Chief 가 보는 위험도(0~100)와 교역로 차단 여부: 통제하는 영토의 지역 위험도와 진행 중 사건의 가산에서 계산한다.
-fn inputs(politics: &Politics, regions: &[Region], faction: &FactionId) -> (u8, bool) {
+pub(in crate::world) fn inputs(
+    politics: &Politics,
+    regions: &[Region],
+    faction: &FactionId,
+) -> (u8, bool) {
     let mut risk = 0u8;
     let mut blocked = false;
     for territory in politics

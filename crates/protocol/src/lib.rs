@@ -35,7 +35,7 @@ pub use action::{
 };
 pub use ai::{
     AiBudget, AiLayer, AiMode, AiStatus, AiView, Breaker, DecisionSource, EventNarration,
-    LayerStats, ProposalDecided,
+    LayerStats, ProposalBody, ProposalDecided, ProposalEnvelope, RejectReason,
 };
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,

@@ -1,0 +1,135 @@
+//! llmapi(소유자 crate, D-116)를 감싸는 얇은 어댑터: 모드에 맞는 `LlmClient` 를 만들고, 호출을 계측에 잇는다.
+//! 계층 ↔ 등급: World = 최상위(`Tier::World`), Chief = 그 다음(`Tier::Chief`), 개별·NPC = 소형(`Tier::Npc`).
+//! 키는 환경변수에서만 읽고(`Router::from_config` 의 조회 함수) 값은 어디에도 남기지 않는다.
+
+mod mock;
+
+use std::sync::Arc;
+
+use living_world_protocol::{AiLayer, AiMode};
+use llmapi::{
+    LlmClient, LlmError, Meter, MeteredClient, MockClient, Mode, Outcome, PriceTable,
+    RecordReplayClient, ReplayMode, Router, RouterConfig, Tier, UsageRecord,
+};
+use thiserror::Error;
+
+use crate::config::AiConfig;
+use crate::telemetry::{AiTelemetry, CallRecord};
+
+pub use mock::{MockBehavior, MockLlm};
+
+/// 계층이 쓰는 모델 등급.
+pub fn tier_of(layer: AiLayer) -> Tier {
+    match layer {
+        AiLayer::World => Tier::World,
+        AiLayer::Chief => Tier::Chief,
+        AiLayer::Individual => Tier::Npc,
+    }
+}
+
+fn layer_of(tier: Tier) -> AiLayer {
+    match tier {
+        Tier::World => AiLayer::World,
+        Tier::Chief => AiLayer::Chief,
+        Tier::Npc => AiLayer::Individual,
+    }
+}
+
+/// 클라이언트를 만들 수 없을 때. 메시지에 키 값은 없다.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum BuildError {
+    #[error("LLM 설정을 읽지 못했다: {0}")]
+    Llm(#[from] LlmError),
+    #[error("{mode:?} 모드에 필요한 설정이 없다: {missing}")]
+    Missing { mode: AiMode, missing: &'static str },
+}
+
+/// 호출 하나가 끝날 때마다 계측(`AiTelemetry`)에 성공 호출을 남기는 llmapi 계량 출구.
+#[derive(Debug)]
+struct TelemetrySink(AiTelemetry);
+
+impl Meter for TelemetrySink {
+    fn record(&self, record: &UsageRecord) {
+        if record.outcome == Outcome::Ok {
+            self.0.record_call(
+                layer_of(record.tier),
+                CallRecord {
+                    tokens_in: u64::from(record.usage.input_tokens),
+                    tokens_out: u64::from(record.usage.output_tokens),
+                    latency_ms: u64::try_from(record.latency.as_millis()).unwrap_or(u64::MAX),
+                },
+            );
+        }
+    }
+}
+
+/// 설정한 모드의 클라이언트 (`off` 는 `None`). `mock`·`replay` 는 실호출을 하지 않는다.
+///
+/// # Errors
+/// 라우팅 파일을 읽지 못했거나 모드에 필요한 설정이 없을 때.
+pub fn build_client(
+    config: &AiConfig,
+    lookup: impl Fn(&str) -> Option<String>,
+    telemetry: &AiTelemetry,
+) -> Result<Option<Arc<dyn LlmClient>>, BuildError> {
+    let sink: Arc<dyn Meter> = Arc::new(TelemetrySink(telemetry.clone()));
+    let prices = PriceTable::new();
+    let client: Arc<dyn LlmClient> = match config.mode {
+        AiMode::Off => return Ok(None),
+        AiMode::Mock => Arc::new(
+            MeteredClient::new(MockLlm::new(MockBehavior::Valid), Mode::Mock, prices)
+                .with_sink(sink),
+        ),
+        AiMode::Replay => {
+            let dir = config.replay_dir.clone().ok_or(BuildError::Missing {
+                mode: AiMode::Replay,
+                missing: "LLM_REPLAY_DIR",
+            })?;
+            // 안쪽 클라이언트는 쓰이지 않는다: 녹화가 없으면 `NoRecording` 으로 실패할 뿐 네트워크로 가지 않는다.
+            let replay = RecordReplayClient::new(MockClient::new(), dir, ReplayMode::Replay);
+            Arc::new(MeteredClient::new(replay, Mode::Replay, prices).with_sink(sink))
+        }
+        AiMode::Live | AiMode::Record => {
+            let router = Arc::new(router(config, &lookup)?);
+            let hint = Arc::clone(&router);
+            if config.mode == AiMode::Live {
+                Arc::new(
+                    MeteredClient::new(router, Mode::Live, prices)
+                        .with_target_hint(move |tier| hint.target(tier))
+                        .with_sink(sink),
+                )
+            } else {
+                let dir = config.replay_dir.clone().ok_or(BuildError::Missing {
+                    mode: AiMode::Record,
+                    missing: "LLM_REPLAY_DIR",
+                })?;
+                let target = Arc::clone(&hint);
+                let record = RecordReplayClient::new(router, dir, ReplayMode::Record)
+                    .with_target(move |tier| target.configured_target(tier));
+                Arc::new(
+                    MeteredClient::new(record, Mode::Live, prices)
+                        .with_target_hint(move |tier| hint.target(tier))
+                        .with_sink(sink),
+                )
+            }
+        }
+    };
+    Ok(Some(client))
+}
+
+/// 라우팅 파일 + `LLM_<등급>_*` 환경변수 덮어쓰기로 라우터를 만든다 (키가 없는 공급자는 그 등급이 못 쓰는 상태가 된다).
+fn router(
+    config: &AiConfig,
+    lookup: &impl Fn(&str) -> Option<String>,
+) -> Result<Router, BuildError> {
+    let path = config.llm_config.as_ref().ok_or(BuildError::Missing {
+        mode: config.mode,
+        missing: "AI_LLM_CONFIG",
+    })?;
+    let mut routing = RouterConfig::from_file(path)?;
+    routing.apply_env(lookup)?;
+    Ok(Router::from_config(routing, lookup)?)
+}
+
+#[cfg(test)]
+mod tests;

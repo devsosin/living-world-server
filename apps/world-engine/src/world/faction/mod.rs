@@ -15,6 +15,7 @@ mod tick;
 mod view;
 
 pub(in crate::world) use danger::danger_bonuses;
+pub(in crate::world) use decision::inputs as chief_inputs;
 pub(in crate::world) use lifecycle::close_by_war;
 pub(in crate::world) use participation::{ContributeError, any_open, contribute_event, hunt};
 pub use state::Politics;

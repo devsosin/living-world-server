@@ -1,0 +1,32 @@
+# AI_LLM_CONFIG 가 가리키는 파일의 예 (llmapi 라우팅). 모델 이름은 공급자 문서를 보고 채운다. 키는 환경변수에만 둔다.
+# live·record 모드에만 쓰인다: mock·replay·off 에는 필요 없다.
+# Example tier routing. No key values here: only the NAMES of environment variables.
+# Override per tier with LLM_<TIER>_PROVIDER / _MODEL / _THINKING / _MAX_OUTPUT_TOKENS /
+# _TIMEOUT_SECS / _FALLBACK_PROVIDER / _FALLBACK_MODEL (TIER = WORLD, CHIEF, NPC).
+# Model names age fast: check the provider docs and set them here, not in code.
+
+[tiers.world]            # frontier model: world-level decisions
+provider = "anthropic"
+model = "REPLACE-WITH-FRONTIER-MODEL"
+thinking = "high"
+max_output_tokens = 4000
+timeout_secs = 120
+fallback = { provider = "openai", model = "REPLACE-WITH-FALLBACK-MODEL" }
+
+[tiers.chief]            # next-class model
+provider = "openai"
+model = "REPLACE-WITH-MID-MODEL"
+thinking = "medium"
+timeout_secs = 60
+
+[tiers.npc]              # small model: NPC lines, high volume
+provider = "gemini"
+model = "REPLACE-WITH-SMALL-MODEL"
+thinking = "minimal"
+max_output_tokens = 300
+timeout_secs = 20
+
+# Optional: rename the key variable or point at a proxy.
+# [providers.openai]
+# api_key_env = "OPENAI_API_KEY"
+# base_url = "http://localhost:8080"
