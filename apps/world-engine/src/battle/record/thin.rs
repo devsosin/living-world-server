@@ -3,6 +3,7 @@
 //! 적용하면 된다 (이동이 최대 `stride - 1` 틱 늦게 보일 뿐이고, 보간은 클라이언트가 한다). 형식은 그대로다.
 
 use std::collections::{BTreeSet, HashMap};
+use std::mem::take;
 
 use living_world_protocol::{BattleDelta, BattleReplay, DeltaUnit};
 
@@ -44,7 +45,7 @@ pub fn thin_positions(replay: &BattleReplay, stride: u32) -> BattleReplay {
                 }
             }
             if keep_all {
-                for slot in std::mem::take(&mut pending) {
+                for slot in take(&mut pending) {
                     if let Some(unit) = actual.get(&slot)
                         && emitted.get(&slot) != Some(unit)
                     {
