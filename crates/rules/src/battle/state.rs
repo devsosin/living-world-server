@@ -22,6 +22,7 @@ use super::outcome::BattleOutcome;
 use super::policy::AutoPolicy;
 use super::skills::Ability;
 use super::skills::Cooldowns;
+use super::spatial::SpatialIndex;
 use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
 use crate::capture::{TameProfile, TamedMonster};
 use crate::random::SeededRandom;
@@ -190,6 +191,8 @@ pub struct BattleState {
     /// 전투 배경 지형 (표시용). 모르면 `None`.
     pub terrain: Option<BattleTerrain>,
     pub(super) tamed: Vec<TamedMonster>,
+    /// 표적·인접 탐색 색인. 틱 안에서만 쓴다 (`step` 이 만들고 거둔다).
+    pub(super) spatial: SpatialIndex,
     pub(super) rule_version: u32,
     pub(super) seed: u64,
     pub(super) rng: SeededRandom,
@@ -259,6 +262,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         autopilot: false,
         terrain: setup.terrain,
         tamed: Vec::new(),
+        spatial: SpatialIndex::new(),
         rule_version: RULE_VERSION,
         seed: setup.seed,
         rng: SeededRandom::new(setup.seed),

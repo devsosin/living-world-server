@@ -81,6 +81,11 @@ pub(super) fn attack_power(
 fn flanked(state: &BattleState, index: usize, target: usize) -> bool {
     let (me, foe) = (&state.units[index], &state.units[target]);
     let reach = state.config.melee_range + RANGE_EPSILON;
+    if state.spatial.is_live() {
+        return state
+            .spatial
+            .any_within(&state.units, me.side, foe.position, reach, Some(index));
+    }
     state.units.iter().enumerate().any(|(i, other)| {
         i != index
             && other.side == me.side

@@ -17,6 +17,7 @@ pub(super) fn check_withdrawal(
         let (id, side) = (unit.id, unit.side);
         events.push(BattleEvent::Withdrew { unit: id });
         state.units[index].withdrawn_at = Some(state.tick);
+        state.spatial.left(&state.units, side);
         lose_morale_to_ally_loss(state, side, index);
     }
 }

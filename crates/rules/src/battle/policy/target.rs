@@ -28,6 +28,34 @@ fn pick(state: &BattleState, index: usize, rule: TargetRule) -> Option<usize> {
         TargetRule::Threat => ally_player(state, index).unwrap_or(me.position),
         _ => me.position,
     };
+    if state.spatial.is_live() {
+        let foes = opposing(me.side);
+        let picked = match rule {
+            TargetRule::LowestHp => {
+                state
+                    .spatial
+                    .lowest_hp_nearest(&state.units, foes, me.position)
+            }
+            _ => state.spatial.nearest(&state.units, foes, anchor),
+        };
+        // 테스트에서는 모든 탐색을 전체 훑기와 대조한다.
+        if cfg!(test) {
+            let scanned = pick_scan(state, index, rule, anchor);
+            assert_eq!(picked, scanned, "색인 탐색이 전체 탐색과 다르다");
+        }
+        return picked;
+    }
+    pick_scan(state, index, rule, anchor)
+}
+
+/// 색인 없이 전체 유닛을 훑는 탐색 (틱 밖에서 부를 때와 색인 결과의 기준).
+pub(in crate::battle) fn pick_scan(
+    state: &BattleState,
+    index: usize,
+    rule: TargetRule,
+    anchor: Vec2,
+) -> Option<usize> {
+    let me = &state.units[index];
     let mut best: Option<(usize, (u32, f64))> = None;
     for (i, other) in state.units.iter().enumerate() {
         if other.side == me.side || !other.is_active() {
@@ -65,4 +93,12 @@ fn endangered_player(state: &BattleState, index: usize) -> Option<f64> {
         .iter()
         .find(|u| u.is_player_character && u.is_alive())
         .map(|u| u.hp_ratio())
+}
+
+/// `side` 의 상대 진영.
+fn opposing(side: Side) -> Side {
+    match side {
+        Side::Allied => Side::Hostile,
+        Side::Hostile => Side::Allied,
+    }
 }
