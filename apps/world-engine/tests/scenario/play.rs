@@ -12,7 +12,7 @@ use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::EncounterEntry;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{BattleFrame, BattleMessage, EventSeq};
-use living_world_storage::WorldStorage;
+use living_world_storage::{BattleRecordStore, WorldStorage};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
@@ -52,7 +52,12 @@ impl Play {
 
     /// `new` 와 같고, 시작 전에 상태를 손본다 (던전 입구에 세우기 등).
     pub async fn with(seed: u64, prepare: impl FnOnce(&mut WorldState)) -> Play {
-        Play::start(seed, prepare, None).await
+        Play::start(seed, prepare, None, None).await
+    }
+
+    /// `new` 와 같고, 전투 기록을 이 저장소에 쌓는다.
+    pub async fn recording(seed: u64, records: Arc<dyn BattleRecordStore>) -> Play {
+        Play::start(seed, |_| {}, None, Some(records)).await
     }
 
     /// `with` 와 같고, 월드가 저장소에 저장된다 (`restart` 로 다시 띄울 수 있다).
@@ -61,13 +66,14 @@ impl Play {
         storage: Arc<dyn WorldStorage>,
         prepare: impl FnOnce(&mut WorldState),
     ) -> Play {
-        Play::start(seed, prepare, Some(storage)).await
+        Play::start(seed, prepare, Some(storage), None).await
     }
 
     async fn start(
         seed: u64,
         prepare: impl FnOnce(&mut WorldState),
         storage: Option<Arc<dyn WorldStorage>>,
+        records: Option<Arc<dyn BattleRecordStore>>,
     ) -> Play {
         let mut state = playable_state(Some(seed)).unwrap();
         // 늑대만 나오는 월드, 어디서나 조우가 잘 난다.
@@ -102,6 +108,11 @@ impl Play {
             Persister::spawn(DEV_WORLD_ID.to_owned(), storage, clock.clone(), last)
         });
         let app = AppState::playable_with(clock, state, persister);
+        // 실제 기동(`boot::build_world`)처럼 월드를 만든 뒤에 기록 저장소를 바꿔 끼운다.
+        let app = match records {
+            Some(records) => app.with_records(records),
+            None => app,
+        };
         let sub = app.subscribe("dev", None).await.unwrap();
         Play {
             router: world_engine::router(app.clone()),
