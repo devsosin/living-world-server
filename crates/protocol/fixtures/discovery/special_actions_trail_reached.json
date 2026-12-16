@@ -1,0 +1,5 @@
+[
+  { "id": "sa_investigate_sign_tr_mine_1", "kind": "discovery", "label": "발자국을 따라 조사한다",
+    "hint": "게임 20분", "action_id": "investigate_sign", "target_id": "tr_mine_1",
+    "expires_at_seconds": 63193800 }
+]

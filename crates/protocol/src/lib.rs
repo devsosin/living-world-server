@@ -10,6 +10,7 @@
 pub mod action;
 pub mod battle;
 pub mod codex;
+pub mod discovery;
 pub mod error;
 pub mod event;
 pub mod explore;
@@ -36,6 +37,7 @@ pub use battle::{
     BattleStartInfo, TamedInfo, UnitAppearance, UnitRecordInfo,
 };
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
+pub use discovery::{ExplorationHint, ExplorationView, SpecialAction, SpecialActionKind};
 pub use error::{ApiError, ErrorCode};
 pub use event::{
     CatchUp, CatchUpReason, EncounterSource, EventBody, EventKind, EventsPage, EventsQuery,

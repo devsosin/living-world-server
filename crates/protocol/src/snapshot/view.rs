@@ -11,6 +11,7 @@ use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
 use crate::action::ActionId;
+use crate::discovery::{ExplorationView, SpecialAction};
 use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
 use crate::formation::FormationView;
 use crate::item::PendingLoot;
@@ -81,4 +82,10 @@ pub struct Snapshot {
     /// 전술 진형 격자와 저장된 칸 (design/28). 없으면 생략(옛 서버·진형 기능이 없는 서버).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formation: Option<FormationView>,
+    /// 서버가 표시한 특수 행동 (design/29 3.1). 없으면 생략(행동 패널 숨김). 항목의 `action_id` 는 항상 `available_actions` 에 있다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub special_actions: Vec<SpecialAction>,
+    /// 자동 발견 힌트 (design/29 6.8). 유효한 힌트가 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exploration: Option<ExplorationView>,
 }

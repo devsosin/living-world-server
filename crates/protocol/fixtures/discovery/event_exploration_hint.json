@@ -1,0 +1,7 @@
+{
+  "seq": 410,
+  "state_version": 1320,
+  "text": "북동쪽 어딘가에 누군가 다닌 흔적이 있는 듯하다.",
+  "kind": "exploration_hint",
+  "payload": { "step": 2, "bearing": "ne", "text": "북동쪽 어딘가에 누군가 다닌 흔적이 있는 듯하다." }
+}

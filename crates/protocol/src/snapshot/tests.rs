@@ -54,6 +54,8 @@ fn sample() -> Snapshot {
         tavern: None,
         codex_rev: None,
         formation: None,
+        special_actions: Vec::new(),
+        exploration: None,
     }
 }
 
@@ -173,6 +175,8 @@ fn snapshot_omits_every_phase2_field_when_unused() {
         "dungeon_entrances",
         "shop",
         "tavern",
+        "special_actions",
+        "exploration",
     ] {
         assert!(value.get(key).is_none(), "{key}");
     }

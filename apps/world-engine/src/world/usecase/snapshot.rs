@@ -85,6 +85,8 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         tavern: tavern::view(state),
         codex_rev: Some(state.codex.rev()),
         formation: Some(formation::view(state)),
+        special_actions: Vec::new(),
+        exploration: None,
     }
 }
 

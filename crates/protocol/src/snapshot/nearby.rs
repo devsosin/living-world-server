@@ -53,6 +53,10 @@ pub struct NearbyEntry {
     /// 가까움 단계 몬스터 무리에 특이 이상 개체가 있다는 힌트 (D-045, V3-A). 등급·칭호·특성·편차는 접촉 전에 알 수 없다. 없으면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notable: Option<bool>,
+    /// 적대·가시 몬스터가 전투를 시작할 수 있을 만큼 가깝다 (0.5 km 이하, `approach_nearby` 접촉 확정 거리와 같음, design/29 5.3).
+    /// 없으면 `false`. 클라이언트는 거리 상수로 판정하지 않는다.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub engageable: bool,
 }
 
 /// 주변 목록 전체. 스냅샷 `nearby` 와 `nearby_updated` 페이로드가 같은 모양이다.
@@ -63,4 +67,7 @@ pub struct NearbyView {
     pub entries: Vec<NearbyEntry>,
     /// 계산 시각 (게임 초).
     pub as_of_seconds: GameTime,
+}
+fn is_false(value: &bool) -> bool {
+    !value
 }

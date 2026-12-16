@@ -4,7 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::character::Stamina;
 use living_world_domain::ids::{FactionId, ItemId, LocationId, RegionId, RouteId, SkillId};
 use living_world_domain::item::ItemStack;
-use living_world_domain::map::MapPoint;
+use living_world_domain::map::{Bearing, MapPoint};
 use living_world_domain::stats::Stats;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
 use crate::battle::{BattleEndInfo, BattleStartInfo};
+use crate::discovery::SpecialAction;
 use crate::explore::{DiscoveredPlace, DungeonSummary, RoomResult, RoomView, TrailHint};
 use crate::growth::CharacterJob;
 use crate::ids::{DungeonId, RoomId, TrailId};
@@ -251,6 +252,17 @@ pub enum EventBody {
     },
     PlaceDiscovered {
         place: DiscoveredPlace,
+    },
+    /// 자동 발견 힌트 (design/29 6.6): `step` 1 = 막연한 느낌, 2 = 방위(`bearing`). 서술일 뿐 상태 변화가 아니다.
+    ExplorationHint {
+        step: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bearing: Option<Bearing>,
+        text: String,
+    },
+    /// 새 특수 행동이 생겼다 (항목마다 한 번).
+    SpecialActionOffered {
+        action: SpecialAction,
     },
     DungeonEntered {
         dungeon_id: DungeonId,
