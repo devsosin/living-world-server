@@ -40,6 +40,7 @@ mod shop;
 mod skill_text;
 mod skills;
 mod snapshot;
+mod special;
 mod stamina;
 mod subscribe;
 mod summary;

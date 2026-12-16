@@ -124,7 +124,7 @@ fn find_sighting(
 }
 
 /// 체인 지점 조사 조건 (규칙 `check_investigate` 를 현재 위치·진행으로 부른다).
-fn check_chain(
+pub(super) fn check_chain(
     state: &WorldState,
     now: GameTime,
     trail: &TrailId,

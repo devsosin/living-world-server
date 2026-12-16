@@ -30,6 +30,7 @@ fn hero(level: u32) -> Character {
         discovery_counters: DiscoveryCounters::default(),
         trail_progress: Vec::new(),
         exploration: Default::default(),
+        special_offers: Vec::new(),
         dungeon_run: None,
         dungeon_cooldowns: Vec::new(),
         discovered_places: Vec::new(),

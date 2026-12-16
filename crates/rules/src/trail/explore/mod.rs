@@ -85,7 +85,7 @@ impl TrailIndex {
     }
 
     /// `point` 에서 `radius_km` 안일 수 있는 체인 번호 (칸 단위로 거른 후보, 번호 순).
-    fn near(&self, point: MapPoint, radius_km: f64) -> Vec<usize> {
+    pub fn near(&self, point: MapPoint, radius_km: f64) -> Vec<usize> {
         let (cx, cy) = cell_of(point);
         let reach = (radius_km / TRAIL_CELL_KM).ceil() as i64;
         let mut found = Vec::new();

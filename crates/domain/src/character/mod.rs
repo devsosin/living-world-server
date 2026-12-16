@@ -24,7 +24,7 @@ pub use constants::{BASE_STAMINA_MAX, MAX_LEVEL};
 pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
 pub use dungeon_run::{DungeonCooldown, DungeonRun, RunStatus};
 pub use effective::ProficiencyBonus;
-pub use exploration::{ChainGauge, Exploration};
+pub use exploration::{ChainGauge, Exploration, SpecialOffer};
 pub use job::Job;
 pub use learn::{LearnCondition, LearnCounter, SkillLearn};
 pub use level::{exp_for_level, level_for_exp};

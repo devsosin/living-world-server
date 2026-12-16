@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::TrailId;
+use crate::time::GameTime;
 
 /// 체인 하나의 탐색 상태.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +57,14 @@ impl Exploration {
     fn entry(&self, trail: &TrailId) -> Option<&ChainGauge> {
         self.chains.iter().find(|chain| &chain.trail == trail)
     }
+}
+
+/// 이미 알린 특수 행동 기록 (D-099): 같은 항목을 다시 알리지 않고, 만료 시각을 기억한다.
+/// 후보가 사라지면(장소를 떠남) 기록도 지워 다시 생기면 새로 알린다. 서버 내부 상태다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpecialOffer {
+    pub id: String,
+    pub expires_at: GameTime,
 }
 
 fn is_false(value: &bool) -> bool {

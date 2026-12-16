@@ -3,13 +3,13 @@
 
 use living_world_domain::ids::{SkillId, TrailId};
 use living_world_domain::map::{MapPoint, Terrain};
-use living_world_domain::roamer::{RoamerId, RoamerKind, Tier};
+use living_world_domain::roamer::{Attitude, RoamerId, RoamerKind, Tier};
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_protocol::{NearbyEntry, NearbyId, NearbyKind, NearbyMessage, NearbyView};
 use living_world_rules::movement::resting_point;
 use living_world_rules::perception::{
     OUTER_FACTOR, Perception, SightKind, Sighting, Subject, TREND_WINDOW_MINUTES, Viewpoint,
-    perceive_scaled, trace_discovery_factor,
+    approach_reached, perceive_scaled, trace_discovery_factor,
 };
 use living_world_rules::trail::{scouting_radius_factor, trail_signs};
 
@@ -189,14 +189,23 @@ fn to_view(state: &WorldState, perception: Perception, now: GameTime) -> NearbyV
             .into_iter()
             .map(|sighting| {
                 let notable = notable(state, &sighting);
+                let engageable = engageable(&sighting);
                 NearbyEntry {
                     notable,
+                    engageable,
                     ..entry(sighting)
                 }
             })
             .collect(),
         as_of_seconds: now,
     }
+}
+
+/// 적대·가시 몬스터가 전투를 시작할 수 있을 만큼 가깝다 (`approach_nearby` 접촉 확정 거리와 같은 0.5 km, design/29 5.3).
+fn engageable(sighting: &Sighting) -> bool {
+    sighting.kind == SightKind::Roamer(RoamerKind::MonsterGroup)
+        && sighting.attitude == Attitude::Hostile
+        && approach_reached(sighting.distance_km)
 }
 
 /// 가까운 몬스터 무리의 대표 개체(0번 자리)가 특이 이상이면 `Some(true)` (D-045, V3-A). 등급·칭호는 싣지 않는다.
