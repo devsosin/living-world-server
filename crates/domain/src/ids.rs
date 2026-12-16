@@ -99,3 +99,8 @@ mod tests {
         assert_eq!(serde_json::from_str::<EntityId>(&json).unwrap(), id);
     }
 }
+
+string_id! {
+    /// 주요 NPC 식별자 (예: `gate_captain`).
+    NpcId
+}

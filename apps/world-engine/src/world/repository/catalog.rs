@@ -1,11 +1,12 @@
 //! 월드 규칙이 읽는 정적 목록: 몬스터 종과 조우 테이블.
 
 use living_world_domain::character::{ClassDef, Skill};
-use living_world_domain::ids::{EncounterTableId, MonsterSpeciesId};
+use living_world_domain::ids::{EncounterTableId, LocationId, MonsterSpeciesId, NpcId};
 use living_world_domain::item::{DropTable, Item, Shop};
 use living_world_domain::monster::{
     EncounterTable, MonsterSpecies, VariantTitleDef, VariantTraitDef,
 };
+use living_world_domain::npc::NpcDef;
 use living_world_domain::unit::Tavern;
 use living_world_domain::world::{Dungeon, HiddenLocation, Trail};
 use living_world_rules::trail::TrailIndex;
@@ -25,6 +26,8 @@ pub struct Catalog {
     pub shops: Vec<Shop>,
     /// 정착지 주점 (design/24).
     pub taverns: Vec<Tavern>,
+    /// 주요 NPC (design/08·21). 장소별 목록은 ID 순이다.
+    pub npcs: Vec<NpcDef>,
     /// 흔적 체인 (design/22).
     pub trails: Vec<Trail>,
     /// 체인 첫 지점의 칸 색인 (자동 발견 틱이 전체 흔적을 훑지 않게 한다). `trails` 와 함께 만든다.
@@ -50,6 +53,17 @@ impl Catalog {
         self.drop_tables
             .iter()
             .find(|table| &table.species == species)
+    }
+
+    /// 그 장소에 있는 NPC (ID 순, 시드가 같으면 재시작 뒤에도 같다).
+    pub fn npcs_at<'a>(&'a self, location: &LocationId) -> impl Iterator<Item = &'a NpcDef> {
+        self.npcs
+            .iter()
+            .filter(move |npc| &npc.location == location)
+    }
+
+    pub fn npc(&self, id: &NpcId) -> Option<&NpcDef> {
+        self.npcs.iter().find(|npc| &npc.id == id)
     }
 
     pub fn species(&self, id: &MonsterSpeciesId) -> Option<&MonsterSpecies> {

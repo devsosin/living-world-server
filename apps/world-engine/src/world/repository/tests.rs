@@ -130,3 +130,23 @@ fn replay_after_gives_up_when_the_client_is_ahead_or_the_gap_is_large() {
     assert_eq!(log.replay_after(EventSeq(2)), None);
     assert!(log.replay_after(EventSeq(3)).is_some());
 }
+
+#[test]
+fn npcs_at_lists_the_place_in_id_order_and_is_stable_across_builds() {
+    let ids = |state: &WorldState, place: &str| -> Vec<String> {
+        state
+            .catalog
+            .npcs_at(&LocationId::new(place))
+            .map(|npc| npc.id.0.clone())
+            .collect()
+    };
+    let first = initial::builtin_state().unwrap();
+    let second = initial::builtin_state().unwrap();
+    assert_eq!(
+        ids(&first, "gate"),
+        ["class_instructor", "gate_captain", "gate_innkeeper"]
+    );
+    assert_eq!(ids(&first, "gate"), ids(&second, "gate"));
+    assert_eq!(ids(&first, "merchant_post"), ["merchant_broker"]);
+    assert!(ids(&first, "north_forest").is_empty());
+}

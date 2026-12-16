@@ -1,0 +1,137 @@
+use super::*;
+use crate::character::Job;
+use crate::ids::{FactionId, LocationId, NpcId};
+use crate::world::{StaticWorld, WorldError, static_world};
+
+fn world() -> StaticWorld {
+    static_world().unwrap()
+}
+
+fn npc<'a>(world: &'a StaticWorld, id: &str) -> &'a NpcDef {
+    world.npcs.iter().find(|npc| npc.id.0 == id).unwrap()
+}
+
+#[test]
+fn the_builtin_world_has_five_key_npcs_with_unique_places_and_roles() {
+    let world = world();
+    let ids: Vec<_> = world.npcs.iter().map(|npc| npc.id.0.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "class_instructor",
+            "gate_captain",
+            "gate_innkeeper",
+            "merchant_broker",
+            "redfang_scout_chief"
+        ]
+    );
+    let instructor = npc(&world, "class_instructor");
+    assert_eq!(instructor.role, NpcRole::ClassInstructor);
+    assert_eq!(instructor.location, LocationId::new("gate"));
+    assert_eq!(instructor.faction, Some(FactionId::new("arden_kingdom")));
+}
+
+#[test]
+fn every_npc_has_a_start_node_and_a_way_to_end_the_talk() {
+    for npc in &world().npcs {
+        let start = npc.node(START_NODE).unwrap();
+        assert!(!start.choices.is_empty(), "{}", npc.id.0);
+        assert!(
+            npc.dialogue
+                .iter()
+                .flat_map(|node| &node.choices)
+                .any(|choice| choice.next.is_none()),
+            "{}: 끝낼 수 있는 선택지가 없다",
+            npc.id.0
+        );
+    }
+}
+
+#[test]
+fn only_the_instructor_binds_choices_to_class_actions() {
+    let world = world();
+    for npc in &world.npcs {
+        let has_action = npc
+            .dialogue
+            .iter()
+            .flat_map(|node| &node.choices)
+            .any(|choice| choice.action.is_some());
+        assert_eq!(has_action, npc.id.0 == "class_instructor", "{}", npc.id.0);
+    }
+    let offers = npc(&world, "class_instructor").node("offers").unwrap();
+    assert_eq!(
+        offers.choice("pick_warrior").unwrap().action,
+        Some(ChoiceAction::ChooseClass {
+            class: Job::Warrior
+        })
+    );
+    assert_eq!(
+        offers.choice("advance_merchant").unwrap().action,
+        Some(ChoiceAction::AdvanceClass {
+            class: Job::Merchant
+        })
+    );
+}
+
+#[test]
+fn npc_lookup_by_place_is_in_id_order_and_stable() {
+    let world = world();
+    let at_gate: Vec<_> = world
+        .npcs
+        .iter()
+        .filter(|npc| npc.location.0 == "gate")
+        .map(|npc| npc.id.0.as_str())
+        .collect();
+    assert_eq!(
+        at_gate,
+        ["class_instructor", "gate_captain", "gate_innkeeper"]
+    );
+    assert_eq!(static_world().unwrap().npcs, world.npcs);
+}
+
+#[test]
+fn a_broken_dialogue_tree_is_rejected() {
+    let mut broken = world();
+    broken.npcs[0].dialogue[0].choices[0].next = Some("missing".into());
+    assert!(matches!(broken.validate(), Err(WorldError::InvalidNpc(_))));
+
+    let mut broken = world();
+    broken.npcs[0].dialogue.retain(|node| node.id != START_NODE);
+    assert!(matches!(broken.validate(), Err(WorldError::InvalidNpc(_))));
+
+    let mut broken = world();
+    let dup = broken.npcs[0].dialogue[0].choices[0].clone();
+    broken.npcs[0].dialogue[0].choices.push(dup);
+    assert!(matches!(broken.validate(), Err(WorldError::InvalidNpc(_))));
+}
+
+#[test]
+fn bad_place_faction_duplicate_or_class_action_is_rejected() {
+    let mut broken = world();
+    broken.npcs[1].location = LocationId::new("nowhere");
+    assert!(matches!(
+        broken.validate(),
+        Err(WorldError::UnknownReference { .. })
+    ));
+
+    let mut broken = world();
+    broken.npcs[1].faction = Some(FactionId::new("nobody"));
+    assert!(matches!(
+        broken.validate(),
+        Err(WorldError::UnknownReference { .. })
+    ));
+
+    let mut broken = world();
+    broken.npcs[1].id = NpcId::new("class_instructor");
+    assert!(matches!(
+        broken.validate(),
+        Err(WorldError::Duplicate { .. })
+    ));
+
+    // 기본 직업 행동이 전직 직업을 가리키면 거부한다.
+    let mut broken = world();
+    broken.npcs[0].dialogue[3].choices[0].action = Some(ChoiceAction::ChooseClass {
+        class: Job::Merchant,
+    });
+    assert!(matches!(broken.validate(), Err(WorldError::InvalidNpc(_))));
+}

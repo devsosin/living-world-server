@@ -11,6 +11,7 @@ use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
 use crate::item::{Item, ItemKind, ItemRarity};
 use crate::map::LocationKind;
 use crate::monster::TraitEffect;
+use crate::npc::ChoiceAction;
 use crate::time::Position;
 use crate::unit::UnitKind;
 
@@ -30,6 +31,7 @@ impl StaticWorld {
         self.validate_shops()?;
         self.validate_taverns()?;
         self.validate_politics()?;
+        self.validate_npcs()?;
         self.validate_roamers()?;
         self.validate_trails()?;
         self.validate_dungeons()?;
@@ -213,6 +215,44 @@ impl StaticWorld {
                     return Err(WorldError::InvalidTavern(format!(
                         "{}: {}",
                         tavern.id, preset.id
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// NPC: ID 유일, 장소·세력·직업 참조가 있고 대화 트리가 닫혀 있다. 직업 행동은 종류가 맞아야 한다.
+    fn validate_npcs(&self) -> Result<(), WorldError> {
+        ensure_unique("NPC", self.npcs.iter().map(|npc| &npc.id.0))?;
+        for npc in &self.npcs {
+            self.map
+                .location(&npc.location)
+                .ok_or_else(|| unknown("장소", &npc.location.0))?;
+            if let Some(faction) = &npc.faction
+                && !self.factions.iter().any(|f| &f.id == faction)
+            {
+                return Err(unknown("세력", &faction.0));
+            }
+            npc.validate_dialogue().map_err(WorldError::InvalidNpc)?;
+            for choice in npc.dialogue.iter().flat_map(|node| &node.choices) {
+                let Some(action) = choice.action else {
+                    continue;
+                };
+                let (class, kind) = match action {
+                    ChoiceAction::ChooseClass { class } => (class, ClassKind::Basic),
+                    ChoiceAction::AdvanceClass { class } => (class, ClassKind::Advanced),
+                };
+                if self
+                    .classes
+                    .iter()
+                    .find(|def| def.id == class)
+                    .map(|def| def.kind)
+                    != Some(kind)
+                {
+                    return Err(WorldError::InvalidNpc(format!(
+                        "{}: 선택지 {} 의 직업 행동이 직업 정의와 맞지 않는다",
+                        npc.id.0, choice.id
                     )));
                 }
             }
