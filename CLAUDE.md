@@ -23,7 +23,7 @@ crates/      # libs
   protocol/    # Command / Job / Result / Event contracts
   storage/     # DB, outbox, job queue (no DB code yet)
   ai-client/   # LLM API adapter, response schemas (no HTTP yet)
-tools/       # dev tools (catalog-fmt: seed normaliser, catalog-apply: seed → DB)
+tools/       # dev tools (catalog-fmt: seed normaliser, catalog-apply: seed → DB, battle-bench: 전투 틱 성능 측정)
 catalog/seed/ # catalog source of truth, one JSON file per table (design/27)
 apps/        # bins (one deploy unit each)
   world-engine/      # auth, world actors, resolution, state commits, API/WebSocket
