@@ -14,6 +14,9 @@ use crate::version::EventSeq;
 
 pub use proposal::{ProposalBody, ProposalEnvelope, RejectReason};
 
+/// 워커 보고가 이 시간(ms)보다 오래되면 낡은 것으로 본다.
+pub const WORKER_STALE_MS: u64 = 30_000;
+
 /// AI 모드 (`AI_MODE`, D-102·D-115). 클라이언트는 모르는 문자열도 그대로 보여 준다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -148,16 +151,6 @@ pub struct AiStatus {
     pub worker: Option<WorkerReport>,
 }
 
-/// 합친 ai-worker 보고의 메타. `stale` 이면 보고가 오래돼 값은 합치지 않았다 (워커가 멈췄거나 꺼짐).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WorkerReport {
-    pub updated_at_ms: u64,
-    pub stale: bool,
-}
-
-/// 워커 보고가 이 시간(ms)보다 오래되면 낡은 것으로 본다.
-pub const WORKER_STALE_MS: u64 = 30_000;
-
 impl AiStatus {
     /// ai-worker 가 보고한 상태를 합친다: 호출·토큰·폴백은 더하고 p95 는 큰 쪽, 예산 사용량은 더하고, 차단기는 어느 쪽이든 열려 있으면 열림.
     /// 오늘·이번 달 합계는 이미 DB 집계라 건드리지 않는다. 보고가 낡았으면 값은 합치지 않고 `stale` 만 표시한다.
@@ -184,6 +177,13 @@ impl AiStatus {
             mine.p95_ms = mine.p95_ms.max(theirs.p95_ms);
         }
     }
+}
+
+/// 합친 ai-worker 보고의 메타. `stale` 이면 보고가 오래돼 값은 합치지 않았다 (워커가 멈췄거나 꺼짐).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkerReport {
+    pub updated_at_ms: u64,
+    pub stale: bool,
 }
 
 /// `GET /api/ai/usage?month=YYYY-MM` 응답: 월간 사용량 요약 (D-118, 운영용). `rows` 는 달 전체를 (계층, 공급자, 모델, 모드)별로 합친 것이고 `day` 에 달(`YYYY-MM`)을 싣는다.
