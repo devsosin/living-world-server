@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use living_world_ai_client::{AiGateway, AiTelemetry, BuildError, build_client};
+use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventSeq};
 use living_world_storage::{AiUsageStore, PgStorage, StorageError, WorldStorage};
 use thiserror::Error;
@@ -14,9 +15,13 @@ use tokio::time::sleep;
 
 use crate::chief::{ChiefMemory, propose_chiefs};
 use crate::config::Config;
+use crate::dialogue::DialogueMemory;
 use crate::staging::stage_new_events;
 use crate::usage::{flush, spawn_flusher};
 use crate::world::{WorldMemory, propose_world};
+
+/// 시작할 때 NPC 기억을 채우려고 읽는 최근 이벤트 수.
+const MEMORY_SEED_EVENTS: u32 = 200;
 
 /// 새 사건 이벤트를 확인하는 간격 (실시간).
 const STAGING_POLL: Duration = Duration::from_secs(5);
@@ -83,6 +88,7 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
     let world_id = config.world_id.as_str();
     let mut memory = ChiefMemory::default();
     let mut world_memory = WorldMemory::default();
+    let mut dialogue_memory = dialogue_memory(storage.as_ref(), world_id).await;
     let mut cursor = match storage.recent_events(world_id, 1).await {
         Ok(events) => events.last().map_or(EventSeq(0), |event| event.seq),
         Err(error) => {
@@ -98,6 +104,7 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
             storage.as_ref(),
             world_id,
             cursor,
+            &mut dialogue_memory,
             now_ms(),
         )
         .await
@@ -133,6 +140,19 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
             tracing::warn!(%error, "World 제안을 확인하지 못했다 (규칙 기반 시작으로 진행한다)");
         }
     }
+}
+
+/// 주요 NPC 의 기억을 최근 이벤트로 다시 채운다 (읽지 못하면 빈 기억으로 시작한다: 대사는 기억 없이도 만들어진다).
+async fn dialogue_memory(storage: &dyn WorldStorage, world_id: &str) -> DialogueMemory {
+    let mut memory =
+        DialogueMemory::new(static_world().map(|world| world.npcs).unwrap_or_default());
+    match storage.recent_events(world_id, MEMORY_SEED_EVENTS).await {
+        Ok(events) => events.iter().for_each(|event| memory.absorb(event)),
+        Err(error) => {
+            tracing::warn!(%error, "NPC 기억을 채울 이벤트를 읽지 못했다 (빈 기억으로 시작한다)")
+        }
+    }
+    memory
 }
 
 fn now_ms() -> u64 {

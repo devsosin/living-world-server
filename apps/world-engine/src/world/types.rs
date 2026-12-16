@@ -152,6 +152,8 @@ pub struct ActiveDialogue {
     pub id: String,
     pub npc: NpcId,
     pub node: String,
+    /// 지금 노드 대사를 기록한 `dialogue_line` 이벤트 순번 (AI 대사가 늦게 도착하면 그 줄에 입힌다).
+    pub line_seq: Option<EventSeq>,
 }
 
 /// 마지막으로 처리한 선택.

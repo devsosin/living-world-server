@@ -387,3 +387,56 @@ async fn the_snapshot_carries_the_open_dialogue_and_drops_it_when_closed() {
     act(&fx, end(&id, "e1")).await.unwrap();
     assert!(open(&fx).await.is_none());
 }
+
+// --- AI 대사 (SRV-70) ---
+
+#[tokio::test]
+async fn a_late_ai_line_replaces_only_the_wording_of_the_open_line() {
+    use living_world_protocol::{LineSource, StagingProposal};
+
+    use crate::world::usecase::staging::apply_in;
+
+    let fx = fixture();
+    act(&fx, talk("gate_captain", "t1")).await.unwrap();
+    let (id, choices, _) = last_line(&fx).await;
+    let seq = fx.store.run(|state| state.events.last_seq()).await.unwrap();
+    let version = fx.version().await;
+    let proposal = StagingProposal {
+        event_seq: seq,
+        text: "성문은 내 책임이다. 수상한 낌새만 없다면 말 없이 지나가라.".into(),
+    };
+    fx.store
+        .run(move |state| apply_in(state, &proposal))
+        .await
+        .unwrap()
+        .unwrap();
+    let view = snapshot(&fx.store, fx.clock.clone())
+        .await
+        .unwrap()
+        .dialogue
+        .expect("열린 대화");
+    assert_eq!(view.line.source, LineSource::Ai);
+    assert!(view.line.text.contains("책임"));
+    // 선택지·상태 버전은 그대로다: AI 는 말투만 바꾼다.
+    assert_eq!(
+        view.choices
+            .iter()
+            .map(|c| c.choice_id.clone())
+            .collect::<Vec<_>>(),
+        choices
+    );
+    assert_eq!(fx.version().await, version);
+    let recorded = events(&fx).await;
+    let Some(EventBody::DialogueLine { line, .. }) = recorded.last() else {
+        panic!("마지막은 대사여야 한다");
+    };
+    assert_eq!(line.source, LineSource::Ai);
+    // 다음 노드의 대사는 다시 템플릿으로 시작한다.
+    act(&fx, choose(&id, "about_road", "c1")).await.unwrap();
+    let next = snapshot(&fx.store, fx.clock.clone())
+        .await
+        .unwrap()
+        .dialogue
+        .unwrap();
+    assert_eq!(next.line.source, LineSource::Template);
+}
