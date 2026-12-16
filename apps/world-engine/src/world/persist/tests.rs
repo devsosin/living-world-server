@@ -1089,3 +1089,55 @@ fn evaluated_proposals_survive_a_restart_and_the_same_id_is_not_judged_twice() {
     let result: Result<Accepted, _> = validate(&envelope, &ctx, &mut restored.proposals.seen);
     assert_eq!(result.unwrap_err().code(), "duplicate");
 }
+
+#[test]
+fn an_ai_staging_survives_a_restart_and_a_template_one_is_refilled() {
+    use living_world_protocol::{EventStaging, LineSource};
+
+    let mut state = base();
+    let before = state.events.last_seq();
+    state.append_event(
+        "템플릿 문장".to_owned(),
+        EventBody::ClassOfferWithdrawn {
+            offer_id: "x".to_owned(),
+        },
+    );
+    let seq = EventSeq(before.0 + 1);
+    state
+        .events
+        .restage(
+            seq,
+            EventStaging {
+                text: "AI 가 쓴 서술".to_owned(),
+                source: LineSource::Ai,
+            },
+        )
+        .unwrap();
+    let saved = capture(&state, NOW).unwrap();
+    // 저장소에는 본문·`text` 만 있다: 저장소에서 읽은 이벤트는 템플릿 서술이다.
+    let mut stored = state.events.since(EventSeq(0));
+    for event in &mut stored {
+        event.staging = None;
+    }
+    let restored = restore(base(), &saved, stored.clone()).unwrap();
+    let events = restored.events.since(EventSeq(0));
+    let staged = events.iter().find(|event| event.seq == seq).unwrap();
+    assert_eq!(staged.staging.as_ref().unwrap().source, LineSource::Ai);
+    assert_eq!(staged.staging.as_ref().unwrap().text, "AI 가 쓴 서술");
+    assert!(
+        events
+            .iter()
+            .filter(|event| event.seq != seq)
+            .all(|event| event.staging.as_ref().unwrap().source == LineSource::Template)
+    );
+    // 옛 저장본(필드 없음)은 모두 템플릿이다.
+    let mut old = saved.clone();
+    old.state.as_object_mut().unwrap().remove("stagings");
+    let old = restore(base(), &old, stored).unwrap();
+    assert!(
+        old.events
+            .since(EventSeq(0))
+            .iter()
+            .all(|event| event.staging.as_ref().unwrap().source == LineSource::Template)
+    );
+}

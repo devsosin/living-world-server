@@ -11,7 +11,8 @@ use living_world_domain::territory::Territory;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{
-    BattleId as ProtocolBattleId, ClassOffer, Encounter, EventSeq, StateVersion, WorldEvent,
+    BattleId as ProtocolBattleId, ClassOffer, Encounter, EventSeq, EventStaging, StateVersion,
+    WorldEvent,
 };
 use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
@@ -100,6 +101,9 @@ struct StateDoc {
     /// 평가한 AI 제안 장부: 본 제안 ID 와 `proposal_decided` 기록 (#329). 옛 저장본에는 없다 (빈 장부).
     #[serde(default)]
     proposals: ProposalLedgerDoc,
+    /// AI 가 쓴 이벤트 연출 서술 `(순번, 서술)` (#329). 옛 저장본에는 없다 (모두 템플릿).
+    #[serde(default)]
+    stagings: Vec<(EventSeq, EventStaging)>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -149,6 +153,7 @@ pub(super) fn capture(
         codex: state.codex.clone(),
         offers: state.offers.clone(),
         proposals: state.proposals.to_doc(),
+        stagings: state.events.ai_stagings(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -333,6 +338,7 @@ pub(super) fn restore(
         base.politics.rng = SeededRandom::from_state(rng);
     }
     base.events = EventLog::restore(events, EventSeq(saved.last_seq));
+    base.events.apply_stagings(doc.stagings);
     reconcile_offers(&mut base);
     Ok(base)
 }

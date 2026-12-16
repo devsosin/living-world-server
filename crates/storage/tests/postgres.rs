@@ -450,27 +450,3 @@ async fn command_queue_gives_up_after_max_attempts(pool: PgPool) {
     );
     assert_eq!(queue.state(id).await.unwrap(), Some(CommandState::Failed));
 }
-
-#[sqlx::test(migrations = "../../migrations")]
-#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
-async fn an_ai_staging_survives_but_a_template_one_is_refilled_from_text(pool: PgPool) {
-    use living_world_protocol::{EventStaging, LineSource};
-    let storage = PgStorage::from_pool(pool);
-    let mut ai = event(1);
-    ai.staging = Some(EventStaging {
-        text: "AI 가 쓴 서술".into(),
-        source: LineSource::Ai,
-    });
-    let mut template = event(2);
-    template.staging = Some(EventStaging {
-        text: template.text.clone(),
-        source: LineSource::Template,
-    });
-    storage
-        .commit("dev", &[ai.clone(), template], &world(2))
-        .await
-        .unwrap();
-    // AI 서술은 그대로, 템플릿 서술은 저장하지 않아 `None` 으로 돌아온다 (엔진이 `text` 로 다시 채운다).
-    let back = storage.events_after("dev", EventSeq(0), 10).await.unwrap();
-    assert_eq!(back, vec![ai, event(2)]);
-}

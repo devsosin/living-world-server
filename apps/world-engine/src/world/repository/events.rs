@@ -52,6 +52,35 @@ impl EventLog {
         &self.events[self.events.len() - 1]
     }
 
+    /// 이미 기록된 이벤트의 연출 서술을 바꾼다 (AI 서술이 늦게 도착했을 때, SRV-71). 사실 필드·`text` 는 건드리지 않는다.
+    /// 구독자에게는 다시 보내지 않는다: 새 서술은 이벤트 조회·재시작 뒤에 보인다. 이벤트가 로그에 없으면 `None`.
+    pub fn restage(&mut self, seq: EventSeq, staging: EventStaging) -> Option<&WorldEvent> {
+        let event = self.events.iter_mut().find(|event| event.seq == seq)?;
+        event.staging = Some(staging);
+        Some(&*event)
+    }
+
+    /// 템플릿이 아닌(AI) 서술만 순번과 함께: 상태 문서에 저장해 재시작 뒤에도 같은 `source` 로 되살린다 (#329).
+    pub fn ai_stagings(&self) -> Vec<(EventSeq, EventStaging)> {
+        self.events
+            .iter()
+            .filter_map(|event| {
+                event
+                    .staging
+                    .clone()
+                    .filter(|staging| staging.source != LineSource::Template)
+                    .map(|staging| (event.seq, staging))
+            })
+            .collect()
+    }
+
+    /// 저장해 둔 AI 서술을 되살린 이벤트에 다시 입힌다 (로그에 없는 순번은 건너뛴다).
+    pub fn apply_stagings(&mut self, stagings: impl IntoIterator<Item = (EventSeq, EventStaging)>) {
+        for (seq, staging) in stagings {
+            self.restage(seq, staging);
+        }
+    }
+
     /// 마지막 이벤트 순번 (이벤트가 없으면 0).
     pub fn last_seq(&self) -> EventSeq {
         self.last_seq
