@@ -249,8 +249,7 @@ fn requests_use_the_layer_tier_prompt_version_and_a_schema() {
     assert_eq!(request.prompt_version.as_deref(), Some(PROMPT_CHIEF));
     assert!(request.json_schema.is_some());
     let world = world_request(&WorldBrief {
-        templates: vec![],
-        regions: vec![],
+        options: vec![],
         factions: vec![],
         recent_events: vec![],
     });

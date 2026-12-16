@@ -104,6 +104,9 @@ struct StateDoc {
     /// AI 가 쓴 이벤트 연출 서술 `(순번, 서술)` (#329). 옛 저장본에는 없다 (모두 템플릿).
     #[serde(default)]
     stagings: Vec<(EventSeq, EventStaging)>,
+    /// World AI 가 연 사건의 시작 시각 (콘텐츠 예산, SRV-69). 옛 저장본에는 없다.
+    #[serde(default)]
+    ai_events: Vec<GameTime>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -154,6 +157,7 @@ pub(super) fn capture(
         offers: state.offers.clone(),
         proposals: state.proposals.to_doc(),
         stagings: state.events.ai_stagings(),
+        ai_events: state.politics.ai_events.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -334,6 +338,7 @@ pub(super) fn restore(
         base.politics.last_event = doc.last_event;
         base.politics.wars = doc.wars;
     }
+    base.politics.ai_events = doc.ai_events;
     if let Some(rng) = doc.politics_rng {
         base.politics.rng = SeededRandom::from_state(rng);
     }

@@ -1,6 +1,5 @@
 //! ai-worker 실행: AI 모드에 맞는 게이트웨이를 만들고 종료 신호까지 기다린다.
-//! 사건 연출 서술(SRV-71)은 여기서 주기적으로 구동한다. 계층별 제안(Chief SRV-68·World SRV-69) 구동은 각 이슈가
-//! `propose_and_submit` 위에 얹는다.
+//! 연출 서술(SRV-71)·Chief 제안(SRV-68)·World 제안(SRV-69)을 여기서 주기적으로 구동한다.
 
 use std::env;
 use std::sync::Arc;
@@ -17,6 +16,7 @@ use crate::chief::{ChiefMemory, propose_chiefs};
 use crate::config::Config;
 use crate::staging::stage_new_events;
 use crate::usage::{flush, spawn_flusher};
+use crate::world::{WorldMemory, propose_world};
 
 /// 새 사건 이벤트를 확인하는 간격 (실시간).
 const STAGING_POLL: Duration = Duration::from_secs(5);
@@ -82,6 +82,7 @@ pub async fn run(config: Config) -> Result<(), RunError> {
 async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
     let world_id = config.world_id.as_str();
     let mut memory = ChiefMemory::default();
+    let mut world_memory = WorldMemory::default();
     let mut cursor = match storage.recent_events(world_id, 1).await {
         Ok(events) => events.last().map_or(EventSeq(0), |event| event.seq),
         Err(error) => {
@@ -118,6 +119,18 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
         .await
         {
             tracing::warn!(%error, "Chief 제안을 확인하지 못했다 (정책으로 진행한다)");
+        }
+        if let Err(error) = propose_world(
+            gateway,
+            storage.as_ref(),
+            storage.as_ref(),
+            world_id,
+            &mut world_memory,
+            now_ms(),
+        )
+        .await
+        {
+            tracing::warn!(%error, "World 제안을 확인하지 못했다 (규칙 기반 시작으로 진행한다)");
         }
     }
 }

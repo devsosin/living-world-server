@@ -4,6 +4,7 @@ use living_world_domain::event::WorldEvent;
 use living_world_domain::faction::{Diplomacy, DiplomacyEntry, Faction};
 use living_world_domain::ids::{EventId, FactionId, RegionId};
 use living_world_domain::territory::Territory;
+use living_world_domain::time::GameTime;
 use living_world_rules::chief::ChiefAction;
 use living_world_rules::random::SeededRandom;
 
@@ -26,6 +27,8 @@ pub struct Politics {
     pub ai_chief: Vec<FactionId>,
     /// 검증을 통과해 다음 틱을 기다리는 AI 계획 (세력당 하나, 새 계획이 옛 것을 대신한다). 저장하지 않는다: 재시작하면 정책.
     pub chief_plans: Vec<(FactionId, ChiefAction)>,
+    /// World AI 가 연 사건의 시작 시각 (콘텐츠 예산, SRV-69). 저장한다: 재시작이 예산을 되돌리지 않게.
+    pub ai_events: Vec<GameTime>,
 }
 
 impl Politics {
@@ -40,6 +43,7 @@ impl Politics {
             wars: Vec::new(),
             ai_chief: Vec::new(),
             chief_plans: Vec::new(),
+            ai_events: Vec::new(),
         }
     }
 

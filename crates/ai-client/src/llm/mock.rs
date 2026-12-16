@@ -84,15 +84,16 @@ fn valid(req: &LlmRequest) -> Value {
     let seed = pick(req);
     let input = input(req);
     if req.tier == Tier::World {
-        let templates = ids(&input, "templates");
-        let regions = ids(&input, "regions");
-        let (Some(template), Some(region)) = (
-            templates.get(seed % templates.len().max(1)),
-            regions.get(seed % regions.len().max(1)),
-        ) else {
+        let options = input["options"].as_array().cloned().unwrap_or_default();
+        let Some(option) = options.get(seed % options.len().max(1)) else {
             return json!({ "type": "world", "template_id": "", "region_id": "", "factions": [] });
         };
-        return json!({ "type": "world", "template_id": template, "region_id": region, "factions": [] });
+        let regions = ids(option, "regions");
+        let region = regions
+            .get((seed / 7) % regions.len().max(1))
+            .cloned()
+            .unwrap_or_default();
+        return json!({ "type": "world", "template_id": option["template"], "region_id": region, "factions": [] });
     }
     let me = input["proposer"].as_str().unwrap_or_default().to_owned();
     let others: Vec<String> = ids(&input, "factions")

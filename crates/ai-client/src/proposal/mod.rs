@@ -8,8 +8,8 @@ mod validate;
 
 pub use flags::{AI_CHIEF_FACTIONS_KEY, ai_chief_factions};
 pub use request::{
-    ChiefBrief, NeighborBrief, OwnBrief, PROMPT_CHIEF, PROMPT_WORLD, WorldBrief, chief_brief,
-    chief_request, parse_body, world_request,
+    ChiefBrief, NeighborBrief, OwnBrief, PROMPT_CHIEF, PROMPT_WORLD, WorldBrief, WorldOption,
+    chief_brief, chief_request, parse_body, world_brief, world_request,
 };
 pub use seen::SeenProposals;
 pub use validate::{Accepted, ValidationContext, decided, validate};

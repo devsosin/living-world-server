@@ -55,6 +55,8 @@ pub enum RejectReason {
     EventRule,
     /// 이 세력은 AI Chief 가 꺼져 있다 (`ai_chief` 플래그, D-107).
     NotEnabled,
+    /// World AI 가 연 사건이 게임 하루 콘텐츠 예산을 넘었다 (SRV-69).
+    ContentBudget,
 }
 
 impl RejectReason {
@@ -72,6 +74,7 @@ impl RejectReason {
             RejectReason::ChiefRule => "chief_rule",
             RejectReason::EventRule => "event_rule",
             RejectReason::NotEnabled => "not_enabled",
+            RejectReason::ContentBudget => "content_budget",
         }
     }
 }
