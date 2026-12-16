@@ -141,7 +141,7 @@ fn reaching_the_edge_zone_flees_at_once_without_reward() {
     let log = [(1, BattleCommand::MoveUnit { to: edge })];
     let (state, ticks) = replay(BattleSetup::new(BattleId(1), 1, p), &log).unwrap();
     assert_eq!(state.outcome, Some(BattleOutcome::Fled));
-    assert!(state.tick < 10);
+    assert!(state.tick < 20);
     let pos = ticks.last().unwrap().units[0].position;
     assert!(state.config.in_flee_zone(pos));
     let mut ledger = RewardLedger::default();

@@ -72,7 +72,7 @@ fn a_big_fight_is_not_cut_short_at_the_first_tick() {
 #[test]
 fn the_player_can_still_flee_from_a_big_group() {
     let mut state = start_battle(crowd(1, 6)).unwrap();
-    state.units[0].position = Vec2::new(1.0, 16.0);
+    state.units[0].position = Vec2::new(0.5, 16.0);
     step(&mut state, &[]).unwrap();
     assert_eq!(state.outcome, Some(BattleOutcome::Fled));
 }
@@ -120,4 +120,13 @@ fn print_tick_time() {
             worst.as_secs_f64() * 1e6
         );
     }
+}
+
+#[test]
+fn the_flee_zone_is_only_the_outer_strip_of_the_map() {
+    let config = BattleConfig::default();
+    assert!(config.in_flee_zone(Vec2::new(1.5, 16.0)));
+    assert!(!config.in_flee_zone(Vec2::new(1.6, 16.0)));
+    assert!(!config.in_flee_zone(Vec2::new(3.0, 16.0)));
+    assert!(config.in_flee_zone(Vec2::new(24.0, 32.0 - 1.5)));
 }

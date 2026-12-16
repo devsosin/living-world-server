@@ -28,7 +28,7 @@ use crate::capture::{TameProfile, TamedMonster};
 use crate::random::SeededRandom;
 use crate::variant::TraitEffects;
 
-/// 한 줄에 놓는 최대 인원. 9명부터는 첫 유닛이 도주 구역(경계 3 이내)에 든다 (32 ÷ 10 < 3.2 아래로).
+/// 한 줄에 놓는 최대 인원. 9명부터는 첫 유닛이 경계 3 이내(32 ÷ 10 < 3.2 아래로)에 든다.
 const ROWS_PER_COLUMN: usize = 8;
 /// 줄이 늘 때 안쪽으로 물러나는 거리 (단위).
 const COLUMN_GAP: f64 = 2.5;
@@ -290,7 +290,7 @@ fn validate(participants: &[BattleParticipant]) -> Result<(), BattleError> {
 }
 
 /// 아군은 왼쪽, 적은 오른쪽 가장자리 안쪽에 세로로 고르게 놓는다. 한 줄은 `ROWS_PER_COLUMN` 명까지이고
-/// 넘치면 안쪽으로 줄을 더한다 (D-053): 같은 줄 안은 간격이 3.5 이상이라 겹치지 않고 도주 구역 밖이다.
+/// 넘치면 안쪽으로 줄을 더한다 (D-053): 같은 줄 안은 간격이 3.5 이상이라 겹치지 않고 경계에서 멀다.
 fn place(
     config: &BattleConfig,
     participants: Vec<BattleParticipant>,
