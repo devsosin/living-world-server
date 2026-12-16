@@ -3,7 +3,8 @@
 
 pub(in crate::battle) mod codec;
 mod constants;
-mod save;
+pub(in crate::battle) mod save;
+mod thin;
 mod verify;
 
 pub use constants::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT};

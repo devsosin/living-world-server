@@ -24,6 +24,9 @@ pub const DATABASE_URL_KEY: &str = "DATABASE_URL";
 pub const SOURCE_COMMIT_KEY: &str = "WORLD_ENGINE_SOURCE_COMMIT";
 
 /// 스케줄러 위치 환경변수 키 (선택): `inprocess`(기본) 또는 `external`(scheduler-worker 가 명령 큐로 깨운다, `DATABASE_URL` 필요).
+/// 관리자 읽기 경로 토큰 환경변수 키 (선택). 있으면 `Authorization: Bearer <토큰>` 이 필요하고, 없으면 루프백(127.0.0.1/::1) 접속만 허용한다.
+pub const ADMIN_TOKEN_KEY: &str = "WORLD_ENGINE_ADMIN_TOKEN";
+
 pub const SCHEDULER_MODE_KEY: &str = "SCHEDULER_MODE";
 
 /// 만기 작업을 누가 깨우는가.
@@ -48,6 +51,8 @@ pub struct Config {
     pub source_commit: Option<String>,
     /// 스케줄러 위치 (`SCHEDULER_MODE`).
     pub scheduler: SchedulerMode,
+    /// 관리자 읽기 경로 토큰 (비밀: 로그에 찍지 않는다).
+    pub admin_token: Option<String>,
 
     /// AI 모드·예산 (`AI_MODE` 기본 off).
     pub ai: AiConfig,
@@ -89,6 +94,7 @@ impl Config {
             database_url,
             source_commit,
             scheduler,
+            admin_token: lookup(ADMIN_TOKEN_KEY).filter(|token| !token.trim().is_empty()),
 
             ai: AiConfig::from_lookup(&lookup)?,
             ai_chief: ai_chief_factions(&lookup),

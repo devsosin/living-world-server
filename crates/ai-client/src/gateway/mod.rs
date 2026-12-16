@@ -9,6 +9,7 @@ use std::time::Duration;
 use living_world_protocol::{AiLayer, AiMode, Breaker, ProposalBody, RejectReason};
 use llmapi::{LlmClient, LlmRequest};
 use thiserror::Error;
+use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
 use crate::config::AiConfig;
@@ -34,6 +35,9 @@ pub enum Fallback {
     /// 연속 실패로 서킷이 열려 있다.
     #[error("서킷 차단 중이다")]
     BreakerOpen,
+    /// 동시 호출 상한에 걸렸다 (기다리지 않고 폴백한다).
+    #[error("동시 호출 상한이다")]
+    Busy,
     /// 호출이 실패했다 (오류 분류 이름만, 본문·키 없음).
     #[error("호출 실패: {0}")]
     Call(&'static str),
@@ -60,6 +64,7 @@ pub struct AiGateway {
     config: AiConfig,
     telemetry: AiTelemetry,
     state: Arc<Mutex<State>>,
+    permits: Arc<Semaphore>,
 }
 
 impl AiGateway {
@@ -69,11 +74,13 @@ impl AiGateway {
         config: AiConfig,
         telemetry: AiTelemetry,
     ) -> AiGateway {
+        let config_permits = config.limits.max_concurrent.max(1);
         AiGateway {
             client,
             config,
             telemetry,
             state: Arc::new(Mutex::new(State::default())),
+            permits: Arc::new(Semaphore::new(config_permits)),
         }
     }
 
@@ -134,6 +141,10 @@ impl AiGateway {
             .filter(|_| self.config.mode != AiMode::Off)
         else {
             return Err(Fallback::Disabled);
+        };
+        // 상한이 차 있으면 기다리지 않고 폴백한다 (주기 하한 장부도 건드리지 않는다).
+        let Ok(_permit) = self.permits.clone().try_acquire_owned() else {
+            return Err(self.fell_back(layer, Fallback::Busy));
         };
         self.admit(layer, now_ms)?;
         match self.call(client.as_ref(), layer, request).await {

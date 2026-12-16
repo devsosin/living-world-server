@@ -37,6 +37,7 @@ pub async fn build(config: &Config) -> Result<AppState, Box<dyn Error>> {
     }
     tracing::info!(mode = ?config.ai.mode, "AI 모드");
     app.set_ai(AiTelemetry::from_config(&config.ai)).await?;
+    app.set_admin_token(config.admin_token.clone());
     if config.ai.mode != AiMode::Off {
         app.set_ai_chief(config.ai_chief.clone()).await?;
     }
