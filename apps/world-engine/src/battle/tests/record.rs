@@ -20,10 +20,11 @@ use tower::ServiceExt;
 
 use super::fixture::{Captured, Rig, rig, setup_for};
 use crate::app::router;
+use crate::battle::record::Finished;
 use crate::battle::record::codec::{
     SeedLog, decode_replay, decode_seed_log, encode_replay, encode_seed_log,
 };
-use crate::battle::record::{Finished, save_within};
+use crate::battle::record::save::save_within;
 use crate::battle::{BattleReport, StartBattle, Verdict, verify, verify_stored};
 use crate::world::DEV_WORLD_ID;
 

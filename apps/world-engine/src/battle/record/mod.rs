@@ -3,12 +3,10 @@
 
 pub(in crate::battle) mod codec;
 mod constants;
-mod save;
+pub(in crate::battle) mod save;
 mod thin;
 mod verify;
 
 pub use constants::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT};
-#[cfg(test)]
-pub(in crate::battle) use save::save_within;
 pub use save::{Finished, save};
 pub use verify::{StoredVerifyError, Verdict, VerifyError, verify, verify_stored};
