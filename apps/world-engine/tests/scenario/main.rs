@@ -111,6 +111,15 @@ fn the_whole_game_replays_identically_from_the_same_seed() {
         first.1.len()
     );
     assert_eq!(first.0, second.0, "이벤트 열");
+    // AI 가 꺼진 무인 진행: 모든 이벤트의 연출 서술은 서버 템플릿이다 (AI 장애 폴백과 같은 모양, SRV-71).
+    assert!(
+        first
+            .0
+            .iter()
+            .all(|event| event["staging"]["source"] == "template"
+                && event["staging"]["text"] == event["text"]),
+        "AI 가 꺼져 있으면 연출 서술은 템플릿이다"
+    );
     if let Some(at) = first.1.iter().zip(&second.1).position(|(a, b)| a != b) {
         panic!(
             "프레임 {at} 부터 다르다 ({} / {}): {} <> {}",

@@ -1,15 +1,23 @@
 //! ai-worker 실행: AI 모드에 맞는 게이트웨이를 만들고 종료 신호까지 기다린다.
-//! 계층별 호출 주기·입력 요약 구동은 Chief(SRV-68)·World(SRV-69) 이슈가 `propose_and_submit` 위에 얹는다.
+//! 사건 연출 서술(SRV-71)은 여기서 주기적으로 구동한다. 계층별 제안(Chief SRV-68·World SRV-69) 구동은 각 이슈가
+//! `propose_and_submit` 위에 얹는다.
 
 use std::env;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use living_world_ai_client::{AiGateway, AiTelemetry, BuildError, build_client};
-use living_world_storage::{PgStorage, StorageError};
+use living_world_protocol::{AiMode, EventSeq};
+use living_world_storage::{PgStorage, StorageError, WorldStorage};
 use thiserror::Error;
 use tokio::signal;
+use tokio::time::sleep;
 
 use crate::config::Config;
+use crate::staging::stage_new_events;
+
+/// 새 사건 이벤트를 확인하는 간격 (실시간).
+const STAGING_POLL: Duration = Duration::from_secs(5);
 
 /// 실행 중 오류.
 #[derive(Debug, Error)]
@@ -32,7 +40,7 @@ pub async fn run(config: Config) -> Result<(), RunError> {
     let telemetry = AiTelemetry::from_config(&config.ai);
     let client = build_client(&config.ai, |key| env::var(key).ok(), &telemetry)?;
     let gateway = AiGateway::new(client, config.ai.clone(), telemetry);
-    let _queue = match &config.database_url {
+    let storage = match &config.database_url {
         Some(url) => {
             let storage = Arc::new(PgStorage::connect(url).await?);
             storage.migrate().await?;
@@ -41,6 +49,53 @@ pub async fn run(config: Config) -> Result<(), RunError> {
         None => None,
     };
     tracing::info!(mode = ?config.ai.mode, world = %config.world_id, ?gateway, "ai-worker 대기 중");
-    let _ = signal::ctrl_c().await;
+    match storage {
+        Some(storage) if config.ai.mode != AiMode::Off => {
+            tokio::select! {
+                _ = signal::ctrl_c() => {}
+                () = drive_staging(&gateway, &storage, &config.world_id) => {}
+            }
+        }
+        _ => {
+            let _ = signal::ctrl_c().await;
+        }
+    }
     Ok(())
+}
+
+/// 연출 서술 구동 루프: 시작 시점 이후에 기록된 사건 이벤트만 다룬다 (이미 지난 사건을 되풀이해 부르지 않는다).
+async fn drive_staging(gateway: &AiGateway, storage: &Arc<PgStorage>, world_id: &str) {
+    let mut cursor = match storage.recent_events(world_id, 1).await {
+        Ok(events) => events.last().map_or(EventSeq(0), |event| event.seq),
+        Err(error) => {
+            tracing::warn!(%error, "이벤트 끝 순번을 읽지 못했다: 연출 서술을 쉬고 다시 본다");
+            EventSeq(0)
+        }
+    };
+    loop {
+        sleep(STAGING_POLL).await;
+        match stage_new_events(
+            gateway,
+            storage.as_ref(),
+            storage.as_ref(),
+            world_id,
+            cursor,
+            now_ms(),
+        )
+        .await
+        {
+            Ok(pass) => cursor = pass.cursor,
+            Err(error) => {
+                tracing::warn!(%error, "연출 서술을 확인하지 못했다 (템플릿 서술로 계속한다)")
+            }
+        }
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
 }

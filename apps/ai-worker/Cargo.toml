@@ -13,7 +13,7 @@ living-world-protocol.workspace = true
 living-world-storage.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["signal"] }
+tokio = { workspace = true, features = ["signal", "time", "macros"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

@@ -10,6 +10,8 @@ use llmapi::{
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
+use crate::staging::PROMPT_STAGING;
+
 /// 모의 LLM 이 하는 일.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MockBehavior {
@@ -76,6 +78,9 @@ fn response(req: &LlmRequest, text: String) -> LlmResponse {
 }
 
 fn valid(req: &LlmRequest) -> Value {
+    if is_staging(req) {
+        return staging(req, false);
+    }
     let seed = pick(req);
     let input = input(req);
     if req.tier == Tier::World {
@@ -105,6 +110,9 @@ fn valid(req: &LlmRequest) -> Value {
 }
 
 fn violating(req: &LlmRequest) -> Value {
+    if is_staging(req) {
+        return staging(req, true);
+    }
     if req.tier == Tier::World {
         json!({ "type": "world", "template_id": "meteor_strike", "region_id": "nowhere", "factions": [] })
     } else {
@@ -142,4 +150,25 @@ fn ids(input: &Value, key: &str) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// 연출 서술 요청인가 (프롬프트 버전으로 안다).
+fn is_staging(req: &LlmRequest) -> bool {
+    req.prompt_version.as_deref() == Some(PROMPT_STAGING)
+}
+
+/// 연출 서술 응답: 템플릿 문장(입력 `text`)에 결정적으로 고른 맺음말을 붙인다. `invent` 면 새 수치를 지어낸다.
+fn staging(req: &LlmRequest, invent: bool) -> Value {
+    const ENDINGS: [&str; 3] = [
+        "소문이 빠르게 퍼진다.",
+        "사람들의 시선이 그쪽으로 쏠린다.",
+        "바람이 한층 차가워진다.",
+    ];
+    let text = input(req)["text"].as_str().unwrap_or_default().to_owned();
+    let tail = if invent {
+        "병사 9999명이 더 나타났다."
+    } else {
+        ENDINGS[pick(req) % ENDINGS.len()]
+    };
+    json!({ "text": format!("{text} {tail}") })
 }

@@ -211,6 +211,22 @@ async fn paused_clock_holds_the_jobs_until_it_resumes() {
     assert!(arrived(&store).await);
 }
 
+async fn source(store: &WorldStore, seq: u64) -> living_world_protocol::LineSource {
+    store
+        .run(move |state| {
+            state
+                .events
+                .get(living_world_protocol::EventSeq(seq))
+                .unwrap()
+                .staging
+                .clone()
+                .unwrap()
+                .source
+        })
+        .await
+        .unwrap()
+}
+
 mod external_scheduler {
     //! 바깥 스케줄러 모드(SRV-66): 명령 큐로 깨워도 엔진 안 태스크와 같은 결과이고, 같은 명령은 한 번만 처리된다.
 
@@ -421,5 +437,85 @@ mod proposal_commands {
             .unwrap();
         assert_eq!(accepted, vec![true, false]);
         assert_eq!(version_after, version);
+    }
+}
+
+mod staging_commands {
+    //! `Command::Staging` 이 명령 큐를 거쳐 이벤트에 AI 서술을 입히는 길 (SRV-71).
+
+    use living_world_protocol::{Command, EventBody, EventSeq, LineSource, StagingProposal};
+    use living_world_storage::{CommandQueue, CommandState, MemoryStorage, NewCommand, Submitted};
+
+    use super::*;
+
+    fn staging(seq: u64, text: &str) -> NewCommand {
+        let command = Command::Staging(StagingProposal {
+            event_seq: EventSeq(seq),
+            text: text.into(),
+        });
+        let value = serde_json::to_value(&command).unwrap();
+        NewCommand {
+            world_id: "dev".into(),
+            kind: command.kind().into(),
+            payload: value["payload"].clone(),
+            idempotency_key: format!("staging:{seq}:{text}"),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_valid_staging_lands_and_an_invented_one_is_failed_leaving_the_template() {
+        let queue = Arc::new(MemoryStorage::new());
+        let clock = Arc::new(ScaledClock::new(
+            Arc::new(ManualTime::new()),
+            GameTime(63_189_600),
+            6.0,
+        ));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        let seq = store
+            .run(|state| {
+                state
+                    .events
+                    .append(
+                        state.state_version,
+                        "부족이 3일째 모여 있다.".to_owned(),
+                        EventBody::MoveCompleted {
+                            location: None,
+                            point: None,
+                        },
+                    )
+                    .seq
+                    .0
+            })
+            .await
+            .unwrap();
+        start(
+            Scheduler::External(CommandSource {
+                queue: queue.clone(),
+                world_id: "dev".into(),
+                consumer: "engine-1".into(),
+            }),
+            store.clone(),
+            clock,
+        );
+        let Submitted::Queued(bad) = queue
+            .submit(staging(seq, "병사 900명이 모였다."), 0)
+            .await
+            .unwrap()
+        else {
+            panic!("새 명령이어야 한다");
+        };
+        sleep(Duration::from_secs(1)).await;
+        assert_eq!(queue.state(bad).await.unwrap(), Some(CommandState::Failed));
+        assert_eq!(source(&store, seq).await, LineSource::Template);
+        let Submitted::Queued(good) = queue
+            .submit(staging(seq, "부족이 3일째 국경에 모였다."), 0)
+            .await
+            .unwrap()
+        else {
+            panic!("새 명령이어야 한다");
+        };
+        sleep(Duration::from_secs(1)).await;
+        assert_eq!(queue.state(good).await.unwrap(), Some(CommandState::Done));
+        assert_eq!(source(&store, seq).await, LineSource::Ai);
     }
 }

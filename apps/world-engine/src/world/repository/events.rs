@@ -81,6 +81,11 @@ impl EventLog {
         }
     }
 
+    /// 순번으로 이벤트 하나 (로그에 남아 있을 때).
+    pub fn get(&self, seq: EventSeq) -> Option<&WorldEvent> {
+        self.events.iter().rev().find(|event| event.seq == seq)
+    }
+
     /// 마지막 이벤트 순번 (이벤트가 없으면 0).
     pub fn last_seq(&self) -> EventSeq {
         self.last_seq
