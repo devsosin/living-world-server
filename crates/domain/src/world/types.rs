@@ -10,6 +10,7 @@ use crate::ids::LocationId;
 use crate::item::{DropTable, Item, Shop};
 use crate::map::GameMap;
 use crate::monster::{EncounterTable, MonsterSpecies, VariantTitleDef, VariantTraitDef};
+use crate::npc::NpcDef;
 use crate::roamer::Roamer;
 use crate::territory::Territory;
 use crate::time::GameTime;
@@ -39,6 +40,9 @@ pub struct StaticWorld {
     /// 정착지 주점 (design/24). 옛 데이터에는 없다.
     #[serde(default)]
     pub taverns: Vec<Tavern>,
+    /// 주요 NPC 정의 (design/08·21, 카탈로그 표). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub npcs: Vec<NpcDef>,
     /// 흔적 체인 (design/22). 옛 데이터에는 없다.
     #[serde(default)]
     pub trails: Vec<Trail>,

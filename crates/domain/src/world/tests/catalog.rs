@@ -31,6 +31,7 @@ fn seed_rows_are_sorted_and_cover_the_split_tables() {
             ("drop_tables", 8),
             ("dungeons", 5),
             ("items", 30),
+            ("npcs", 5),
             ("shops", 3),
             ("skills", 12),
             ("species", 8),

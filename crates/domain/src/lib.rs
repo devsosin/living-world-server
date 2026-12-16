@@ -7,6 +7,7 @@ pub mod ids;
 pub mod item;
 pub mod map;
 pub mod monster;
+pub mod npc;
 pub mod roamer;
 pub mod stats;
 pub mod territory;

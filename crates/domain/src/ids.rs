@@ -84,6 +84,11 @@ string_id! {
     ItemId
 }
 
+string_id! {
+    /// 주요 NPC 식별자 (예: `gate_captain`).
+    NpcId
+}
+
 /// 월드 안의 개체를 가리키는 식별자.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct EntityId(pub u64);
