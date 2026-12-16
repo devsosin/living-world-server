@@ -1,6 +1,6 @@
 //! 클라이언트 만들기: 실호출 없는 모드(mock·replay)만 만들고, 키·설정이 없으면 만들지 않는다.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 
 use living_world_protocol::{AiLayer, AiMode};
@@ -114,4 +114,48 @@ async fn a_recording_made_with_the_mock_replays_the_same_answer() {
     let replayed = client.complete(chief_request(&brief())).await.unwrap();
     assert_eq!(replayed.text, recorded.text);
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn replay_with_a_missing_directory_fails_at_build() {
+    let cfg = AiConfig {
+        mode: AiMode::Replay,
+        replay_dir: Some(PathBuf::from("/nonexistent/lw-ai-snapshots")),
+        ..AiConfig::default()
+    };
+    let result = build_client(&cfg, |_| None, &AiTelemetry::from_config(&cfg));
+    assert!(matches!(result, Err(BuildError::ReplayDirMissing(_))));
+}
+
+#[tokio::test]
+async fn snapshots_hold_no_key_values() {
+    const FAKE_KEY: &str = "sk-test-not-a-real-key-123456";
+    let dir = env::temp_dir().join(format!("lw-ai-nokey-{}", process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let recorder = RecordReplayClient::new(
+        MockLlm::new(MockBehavior::Valid),
+        dir.clone(),
+        ReplayMode::Record,
+    );
+    recorder.complete(chief_request(&brief())).await.unwrap();
+    let files = walk(&dir);
+    assert!(!files.is_empty());
+    for file in files {
+        let body = fs::read_to_string(&file).unwrap().to_lowercase();
+        assert!(!body.contains(FAKE_KEY) && !body.contains("authorization"));
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
 }
