@@ -9,7 +9,7 @@ use living_world_storage::BattleRecordStore;
 use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc;
 use tokio::task::block_in_place;
-use tokio::time::{Instant, MissedTickBehavior, interval_at};
+use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at};
 
 use super::state::{Advance, Session};
 use crate::battle::constants::{LARGE_BATTLE_UNITS, SLOW_TICK_RATIO};
@@ -54,9 +54,7 @@ async fn run(
     period: Duration,
     context: Context,
 ) {
-    let mut ticker = interval_at(Instant::now() + period, period);
-    // 늦은 틱을 몰아서 따라잡지 않는다: 틱 간격이 클라이언트 보간의 전제다.
-    ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut ticker = tick_timer(period);
     let end = loop {
         tokio::select! {
             _ = ticker.tick() => match advance(&mut session, period) {
@@ -78,6 +76,15 @@ async fn run(
         }
     };
     conclude(session, end, context).await;
+}
+
+/// 처음 시각을 기준으로 한 절대 격자(`start + n·period`)에서 틱을 낸다.
+/// `Delay` 는 늦게 깬 시각부터 다음 틱을 다시 재서 깰 때마다 1ms 안팎이 쌓인다(200ms → 약 202ms, server#379).
+/// `Skip` 은 격자를 지키고, 한 틱 넘게 늦으면 몰아서 따라잡지 않고 건너뛴다: 틱 간격이 클라이언트 보간의 전제다.
+fn tick_timer(period: Duration) -> Interval {
+    let mut ticker = interval_at(Instant::now() + period, period);
+    ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    ticker
 }
 
 fn answer(session: &mut Session, message: Message) {
@@ -173,6 +180,19 @@ fn should_offload(units: usize, flavor: RuntimeFlavor) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn tick_timer_keeps_its_grid_when_a_wakeup_is_late() {
+        let period = Duration::from_millis(200);
+        let mut ticker = tick_timer(period);
+        assert_eq!(ticker.missed_tick_behavior(), MissedTickBehavior::Skip);
+        let start = Instant::now();
+        // 첫 틱에 5ms 늦게 깬 뒤에도 다음 틱은 격자(400ms)에 맞는다 (`Delay` 라면 405ms).
+        tokio::time::advance(Duration::from_millis(205)).await;
+        ticker.tick().await;
+        ticker.tick().await;
+        assert_eq!(start.elapsed(), Duration::from_millis(400));
+    }
 
     #[test]
     fn only_large_battles_on_a_multi_thread_runtime_are_offloaded() {
