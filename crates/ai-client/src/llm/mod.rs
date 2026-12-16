@@ -18,23 +18,6 @@ use crate::telemetry::{AiTelemetry, CallRecord};
 
 pub use mock::{MockBehavior, MockLlm};
 
-/// 계층이 쓰는 모델 등급.
-pub fn tier_of(layer: AiLayer) -> Tier {
-    match layer {
-        AiLayer::World => Tier::World,
-        AiLayer::Chief => Tier::Chief,
-        AiLayer::Individual => Tier::Npc,
-    }
-}
-
-fn layer_of(tier: Tier) -> AiLayer {
-    match tier {
-        Tier::World => AiLayer::World,
-        Tier::Chief => AiLayer::Chief,
-        Tier::Npc => AiLayer::Individual,
-    }
-}
-
 /// 클라이언트를 만들 수 없을 때. 메시지에 키 값은 없다.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum BuildError {
@@ -60,6 +43,23 @@ impl Meter for TelemetrySink {
                 },
             );
         }
+    }
+}
+
+fn layer_of(tier: Tier) -> AiLayer {
+    match tier {
+        Tier::World => AiLayer::World,
+        Tier::Chief => AiLayer::Chief,
+        Tier::Npc => AiLayer::Individual,
+    }
+}
+
+/// 계층이 쓰는 모델 등급.
+pub fn tier_of(layer: AiLayer) -> Tier {
+    match layer {
+        AiLayer::World => Tier::World,
+        AiLayer::Chief => Tier::Chief,
+        AiLayer::Individual => Tier::Npc,
     }
 }
 

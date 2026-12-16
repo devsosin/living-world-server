@@ -2,8 +2,8 @@
 
 use serde_json::json;
 
-use super::MemoryStorage;
 use crate::commands::{CommandState, MAX_ATTEMPTS, NewCommand, Submitted};
+use crate::memory::MemoryStorage;
 use crate::port::CommandQueue;
 
 fn command(key: &str) -> NewCommand {

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
@@ -9,7 +11,6 @@ use tower::ServiceExt;
 
 use crate::app::{AppState, router};
 use crate::clock::FrozenClock;
-use std::sync::Arc;
 
 async fn app(mode: AiMode) -> AppState {
     let clock = Arc::new(FrozenClock::new(GameTime(0)));

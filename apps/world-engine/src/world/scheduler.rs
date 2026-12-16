@@ -17,6 +17,12 @@ use crate::clock::{Clock, ClockReading};
 pub use external::CommandSource;
 pub use queue::{JobKind, JobQueue, ScheduledJob};
 
+/// 만기 계산이 0 이어도 최소로 쉬는 시간 (바쁜 대기를 막는다).
+const MIN_WAIT: Duration = Duration::from_millis(1);
+
+/// 시계가 멈췄거나 배율이 0 일 때 다시 확인하는 간격.
+const IDLE_RECHECK: Duration = Duration::from_secs(1);
+
 /// 만기 작업을 누가 깨우는가.
 #[derive(Debug, Default)]
 pub enum Scheduler {
@@ -26,12 +32,6 @@ pub enum Scheduler {
     /// 바깥 scheduler-worker 가 명령 큐로 깨운다 (엔진은 큐에서 명령을 집어 처리).
     External(CommandSource),
 }
-
-/// 만기 계산이 0 이어도 최소로 쉬는 시간 (바쁜 대기를 막는다).
-const MIN_WAIT: Duration = Duration::from_millis(1);
-
-/// 시계가 멈췄거나 배율이 0 일 때 다시 확인하는 간격.
-const IDLE_RECHECK: Duration = Duration::from_secs(1);
 
 /// 설정한 스케줄러를 띄운다 (tokio 런타임 안에서 부른다).
 pub fn start(scheduler: Scheduler, store: WorldStore, clock: Arc<dyn Clock>) {

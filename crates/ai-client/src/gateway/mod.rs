@@ -61,15 +61,6 @@ pub struct AiGateway {
     state: Arc<Mutex<State>>,
 }
 
-impl fmt::Debug for AiGateway {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("AiGateway")
-            .field("mode", &self.config.mode)
-            .field("has_client", &self.client.is_some())
-            .finish_non_exhaustive()
-    }
-}
-
 impl AiGateway {
     /// `client` 가 `None` 이거나 모드가 `off` 면 모든 호출이 `Fallback::Disabled` 다.
     pub fn new(
@@ -210,6 +201,15 @@ impl AiGateway {
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl fmt::Debug for AiGateway {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AiGateway")
+            .field("mode", &self.config.mode)
+            .field("has_client", &self.client.is_some())
+            .finish_non_exhaustive()
     }
 }
 

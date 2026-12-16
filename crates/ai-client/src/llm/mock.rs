@@ -75,38 +75,6 @@ fn response(req: &LlmRequest, text: String) -> LlmResponse {
     }
 }
 
-/// 글자 4개 = 토큰 1개로 어림한 결정적 값.
-fn tokens(chars: usize) -> u32 {
-    u32::try_from(chars.div_ceil(4).max(1)).unwrap_or(u32::MAX)
-}
-
-/// 요청에서 고정된 수 하나 (같은 요청이면 같다).
-fn pick(req: &LlmRequest) -> usize {
-    let key = request_key(req, None);
-    let head: String = key.chars().take(8).collect();
-    usize::from_str_radix(&head, 16).unwrap_or(0)
-}
-
-/// 마지막 사용자 메시지의 입력 요약 JSON.
-fn input(req: &LlmRequest) -> Value {
-    req.messages
-        .last()
-        .and_then(|message| serde_json::from_str(&message.content).ok())
-        .unwrap_or(Value::Null)
-}
-
-fn ids(input: &Value, key: &str) -> Vec<String> {
-    input[key]
-        .as_array()
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|v| v.as_str().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 fn valid(req: &LlmRequest) -> Value {
     let seed = pick(req);
     let input = input(req);
@@ -142,4 +110,36 @@ fn violating(req: &LlmRequest) -> Value {
     } else {
         json!({ "type": "chief", "action": { "action": "attack", "target": "no_such_faction" } })
     }
+}
+
+/// 글자 4개 = 토큰 1개로 어림한 결정적 값.
+fn tokens(chars: usize) -> u32 {
+    u32::try_from(chars.div_ceil(4).max(1)).unwrap_or(u32::MAX)
+}
+
+/// 요청에서 고정된 수 하나 (같은 요청이면 같다).
+fn pick(req: &LlmRequest) -> usize {
+    let key = request_key(req, None);
+    let head: String = key.chars().take(8).collect();
+    usize::from_str_radix(&head, 16).unwrap_or(0)
+}
+
+/// 마지막 사용자 메시지의 입력 요약 JSON.
+fn input(req: &LlmRequest) -> Value {
+    req.messages
+        .last()
+        .and_then(|message| serde_json::from_str(&message.content).ok())
+        .unwrap_or(Value::Null)
+}
+
+fn ids(input: &Value, key: &str) -> Vec<String> {
+    input[key]
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
