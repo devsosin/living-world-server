@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::error::Error;
 use std::future::pending;
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::Router;
@@ -38,6 +39,7 @@ pub struct AppState {
     ai: AiTelemetry,
     records: Arc<dyn BattleRecordStore>,
     ai_usage: Arc<dyn AiUsageStore>,
+    admin_token: Option<Arc<str>>,
 }
 
 impl AppState {
@@ -52,6 +54,7 @@ impl AppState {
             ai: AiTelemetry::default(),
             records: Arc::new(MemoryBattleRecords::new()),
             ai_usage: Arc::new(MemoryAiUsage::new()),
+            admin_token: None,
         }
     }
 
@@ -69,6 +72,15 @@ impl AppState {
 
     pub(crate) fn ai_usage(&self) -> &Arc<dyn AiUsageStore> {
         &self.ai_usage
+    }
+
+    /// 관리자 읽기 경로(`/api/ai/usage`·`/api/ai/proposals`)의 토큰. 없으면 루프백 접속만 허용한다 (전체 관리자 인증은 PHASE 4).
+    pub fn set_admin_token(&mut self, token: Option<String>) {
+        self.admin_token = token.map(Arc::from);
+    }
+
+    pub(crate) fn admin_token(&self) -> Option<&str> {
+        self.admin_token.as_deref()
     }
 
     /// 내장 정적 월드 한 개(`dev`)로 시작하는 상태 (tokio 런타임 안에서 부른다).
@@ -278,12 +290,15 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
     let closing = state.clone();
     let listener = TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "world-engine 대기 중");
-    axum::serve(listener, router(state))
-        .with_graceful_shutdown(async move {
-            shutdown_signal().await;
-            shutdown.begin_shutdown();
-        })
-        .await?;
+    axum::serve(
+        listener,
+        router(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        shutdown_signal().await;
+        shutdown.begin_shutdown();
+    })
+    .await?;
     closing.close_persistence().await;
     Ok(())
 }
