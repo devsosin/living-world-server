@@ -22,6 +22,22 @@ use crate::world::usecase::engage::setup::prepare;
 use crate::world::usecase::outcome::apply;
 use crate::world::usecase::resolve_interrupted;
 
+/// 보스 전투 한 판의 정산 결과.
+struct BossFight {
+    /// 플레이어가 받은 경험치.
+    player: u64,
+    /// 포획 몬스터의 경험치 이벤트 양.
+    units: Vec<u64>,
+    /// 쓰러뜨린 적 경험치 합 중 일반 풀 몫(부하)과 보스 처치 몫.
+    normal: u64,
+    boss_kill: u64,
+    /// 정산 뒤 그 던전의 보스 처치 횟수.
+    kills: u32,
+    /// 같은 보고서를 한 번 더 반영한 뒤의 처치 횟수·경험치 (중복 정산 방지).
+    kills_again: u32,
+    player_again: u64,
+}
+
 fn victory(gold: u32, drops: &[&str]) -> BattleResult {
     BattleResult::Victory {
         experience: 0,
@@ -377,22 +393,6 @@ async fn a_restart_during_a_room_battle_finishes_it_into_the_run() {
     // 이기면 방이 해결돼 런이 이어지고, 지면 런이 끝난다 (둘 중 하나는 반드시 반영된다).
     assert!(won != failed, "won={won} failed={failed}");
     assert_eq!(events.1.is_none(), failed);
-}
-
-/// 보스 전투 한 판의 정산 결과.
-struct BossFight {
-    /// 플레이어가 받은 경험치.
-    player: u64,
-    /// 포획 몬스터의 경험치 이벤트 양.
-    units: Vec<u64>,
-    /// 쓰러뜨린 적 경험치 합 중 일반 풀 몫(부하)과 보스 처치 몫.
-    normal: u64,
-    boss_kill: u64,
-    /// 정산 뒤 그 던전의 보스 처치 횟수.
-    kills: u32,
-    /// 같은 보고서를 한 번 더 반영한 뒤의 처치 횟수·경험치 (중복 정산 방지).
-    kills_again: u32,
-    player_again: u64,
 }
 
 /// 보스 방 직전까지 간 월드에서 보스 전투를 끝까지 돌려 정산한다. `prior_kills` 는 이미 쓰러뜨린 횟수다.
