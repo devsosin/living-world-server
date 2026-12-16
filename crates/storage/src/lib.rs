@@ -2,6 +2,7 @@
 //! SQL 은 이 crate 안에만 있고 domain·rules 는 SQL 을 모른다.
 
 mod catalog;
+mod commands;
 mod error;
 mod memory;
 mod model;
@@ -9,8 +10,9 @@ mod port;
 mod postgres;
 
 pub use catalog::{ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow};
+pub use commands::{ClaimedCommand, CommandState, MAX_ATTEMPTS, NewCommand, Submitted};
 pub use error::StorageError;
 pub use memory::MemoryStorage;
 pub use model::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
-pub use port::{CatalogStore, WorldStorage};
+pub use port::{CatalogStore, CommandQueue, WorldStorage};
 pub use postgres::PgStorage;

@@ -112,3 +112,31 @@ fn source_commit_is_optional_and_blank_means_none() {
         None
     );
 }
+
+#[test]
+fn scheduler_mode_defaults_to_inprocess_and_external_needs_a_database() {
+    let with = |mode: Option<&'static str>, database: bool| {
+        Config::from_lookup(move |key| match key {
+            "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+            "SCHEDULER_MODE" => mode.map(Into::into),
+            "DATABASE_URL" => database.then(|| "postgres://x".into()),
+            _ => None,
+        })
+    };
+    assert_eq!(
+        with(None, false).unwrap().scheduler,
+        SchedulerMode::InProcess
+    );
+    assert_eq!(
+        with(Some("external"), true).unwrap().scheduler,
+        SchedulerMode::External
+    );
+    assert!(matches!(
+        with(Some("external"), false),
+        Err(ConfigError::Invalid { .. })
+    ));
+    assert!(matches!(
+        with(Some("cloud"), true),
+        Err(ConfigError::Invalid { .. })
+    ));
+}

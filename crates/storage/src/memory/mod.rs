@@ -1,6 +1,7 @@
 //! 메모리 저장소: DB 없이 포트를 쓰는 시험·개발용 구현.
 
 mod catalog;
+mod commands;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard};
@@ -17,6 +18,7 @@ use crate::port::WorldStorage;
 pub struct MemoryStorage {
     worlds: Mutex<HashMap<String, Record>>,
     catalog: Mutex<catalog::MemoryCatalog>,
+    commands: Mutex<commands::MemoryCommands>,
 }
 
 impl MemoryStorage {
@@ -103,3 +105,6 @@ struct Record {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod commands_tests;

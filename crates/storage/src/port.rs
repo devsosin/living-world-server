@@ -5,8 +5,10 @@ use std::fmt::Debug;
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
 use living_world_protocol::{EventSeq, WorldEvent};
+use serde_json::Value;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
+use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::PersistedWorld;
 
@@ -71,4 +73,67 @@ pub trait CatalogStore: Send + Sync + Debug {
     /// # Errors
     /// DB 오류나 깨진 행.
     async fn load_catalog(&self) -> Result<CatalogSnapshot, StorageError>;
+}
+
+/// 내부 명령 큐 (D-105 A): 워커가 제출하고 world-engine 이 집어 처리한다. 시각(`now_ms`)은 호출한 쪽이 주어
+/// 구현이 시계를 모른다(시험이 시간을 정한다). 메모리 구현과 PostgreSQL 구현이 같은 규칙을 지킨다.
+#[async_trait]
+pub trait CommandQueue: Send + Sync + Debug {
+    /// 명령을 넣는다. 같은 월드·같은 멱등 키가 이미 있으면 `Duplicate` 로 아무것도 넣지 않는다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn submit(&self, command: NewCommand, now_ms: u64) -> Result<Submitted, StorageError>;
+
+    /// 가장 오래된 처리 가능한 명령 하나를 `consumer` 의 이름으로 집는다 (`queued` 이거나 lease 가 만료된 `leased`).
+    /// lease 는 `now_ms + lease_ms` 까지다. 집어 간 횟수가 `MAX_ATTEMPTS` 를 넘은 명령은 집지 않고 `failed` 로 끝낸다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn claim(
+        &self,
+        world_id: &str,
+        consumer: &str,
+        lease_ms: u64,
+        now_ms: u64,
+    ) -> Result<Option<ClaimedCommand>, StorageError>;
+
+    /// lease 를 연장한다. lease 를 잃었거나(다른 처리자가 집었거나) 이미 끝났으면 `false`.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn heartbeat(
+        &self,
+        id: u64,
+        consumer: &str,
+        lease_ms: u64,
+        now_ms: u64,
+    ) -> Result<bool, StorageError>;
+
+    /// 결과를 쓰고 끝낸다 (`outcome` 은 `protocol::CommandOutcome` 의 JSON). lease 를 가진 처리자만 끝낼 수 있고,
+    /// 이미 끝났거나 lease 를 잃었으면 `false` 라 결과가 두 번 쓰이지 않는다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn complete(
+        &self,
+        id: u64,
+        consumer: &str,
+        failed: bool,
+        outcome: Value,
+        now_ms: u64,
+    ) -> Result<bool, StorageError>;
+
+    /// 명령의 상태 (없으면 `None`).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn state(&self, id: u64) -> Result<Option<CommandState>, StorageError>;
+
+    /// `finished_before_ms` 이전에 끝난(`done`·`failed`) 행을 지우고 지운 수를 돌려준다.
+    /// 멱등 키가 풀리므로 키는 시간 구간(버킷)을 담아야 한다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn purge_finished(&self, finished_before_ms: u64) -> Result<u64, StorageError>;
 }

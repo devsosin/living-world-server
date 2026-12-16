@@ -8,9 +8,16 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+living-world-protocol.workspace = true
+living-world-storage.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

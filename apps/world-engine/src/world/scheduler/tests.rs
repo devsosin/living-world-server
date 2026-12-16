@@ -210,3 +210,136 @@ async fn paused_clock_holds_the_jobs_until_it_resumes() {
     sleep(Duration::from_secs(real + 2)).await;
     assert!(arrived(&store).await);
 }
+
+mod external_scheduler {
+    //! 바깥 스케줄러 모드(SRV-66): 명령 큐로 깨워도 엔진 안 태스크와 같은 결과이고, 같은 명령은 한 번만 처리된다.
+
+    use living_world_protocol::Command;
+    use living_world_storage::{CommandQueue, CommandState, MemoryStorage, NewCommand, Submitted};
+    use serde_json::json;
+
+    use super::*;
+
+    const START: GameTime = GameTime(63_189_600);
+
+    fn settle_command(key: &str) -> NewCommand {
+        NewCommand {
+            world_id: "dev".into(),
+            kind: Command::SettleDue.kind().into(),
+            payload: serde_json::to_value(Command::SettleDue)
+                .unwrap()
+                .get("payload")
+                .cloned()
+                .unwrap_or(json!({})),
+            idempotency_key: key.into(),
+        }
+    }
+
+    fn source(queue: &Arc<MemoryStorage>, consumer: &str) -> CommandSource {
+        CommandSource {
+            queue: queue.clone(),
+            world_id: "dev".into(),
+            consumer: consumer.into(),
+        }
+    }
+
+    async fn walk_and_settle(external: Option<Arc<MemoryStorage>>) -> String {
+        let time = Arc::new(ManualTime::new());
+        let clock = Arc::new(ScaledClock::new(time.clone(), START, 6.0));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        store
+            .run(|state| state.map.routes[0].danger = 0)
+            .await
+            .unwrap();
+        match &external {
+            None => start(Scheduler::InProcess, store.clone(), clock.clone()),
+            Some(queue) => start(
+                Scheduler::External(source(queue, "engine-1")),
+                store.clone(),
+                clock.clone(),
+            ),
+        }
+        usecase::act(&store, clock.clone(), move_request())
+            .await
+            .unwrap();
+        time.advance_seconds(1500);
+        if let Some(queue) = &external {
+            queue.submit(settle_command("tick-1"), 0).await.unwrap();
+        }
+        sleep(Duration::from_secs(1501)).await;
+        store
+            .run(|state| {
+                format!(
+                    "{:?}|{:?}|{:?}",
+                    state.character.position,
+                    state.state_version,
+                    state.events.last_seq()
+                )
+            })
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn external_ticks_give_the_same_result_as_the_inprocess_scheduler() {
+        let inprocess = walk_and_settle(None).await;
+        let external = walk_and_settle(Some(Arc::new(MemoryStorage::new()))).await;
+        assert_eq!(inprocess, external);
+        assert!(inprocess.contains("AtNode"), "{inprocess}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_settle_command_is_done_once_and_duplicates_are_not_queued_again() {
+        let queue = Arc::new(MemoryStorage::new());
+        let time = Arc::new(ManualTime::new());
+        let clock = Arc::new(ScaledClock::new(time, START, 6.0));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        start(
+            Scheduler::External(source(&queue, "engine-1")),
+            store,
+            clock,
+        );
+        let Submitted::Queued(id) = queue.submit(settle_command("t"), 0).await.unwrap() else {
+            panic!("새 명령이어야 한다");
+        };
+        assert!(matches!(
+            queue.submit(settle_command("t"), 0).await.unwrap(),
+            Submitted::Duplicate(_)
+        ));
+        sleep(Duration::from_secs(1)).await;
+        assert_eq!(queue.state(id).await.unwrap(), Some(CommandState::Done));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unknown_commands_fail_without_changing_state() {
+        let queue = Arc::new(MemoryStorage::new());
+        let time = Arc::new(ManualTime::new());
+        let clock = Arc::new(ScaledClock::new(time, START, 6.0));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        start(
+            Scheduler::External(source(&queue, "engine-1")),
+            store.clone(),
+            clock,
+        );
+        let before = store.run(|state| state.state_version).await.unwrap();
+        let Submitted::Queued(id) = queue
+            .submit(
+                NewCommand {
+                    kind: "launch_missiles".into(),
+                    ..settle_command("x")
+                },
+                0,
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("새 명령이어야 한다");
+        };
+        sleep(Duration::from_secs(1)).await;
+        assert_eq!(queue.state(id).await.unwrap(), Some(CommandState::Failed));
+        assert_eq!(
+            store.run(|state| state.state_version).await.unwrap(),
+            before
+        );
+    }
+}

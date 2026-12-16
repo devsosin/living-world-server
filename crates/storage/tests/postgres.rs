@@ -376,3 +376,76 @@ async fn db_rows_build_the_same_static_world_as_the_seed(pool: PgPool) {
     assert_eq!(snapshot.catalog_version, 1);
     assert_eq!(snapshot.content_hash.len(), 64);
 }
+
+fn command(key: &str) -> living_world_storage::NewCommand {
+    living_world_storage::NewCommand {
+        world_id: "dev".into(),
+        kind: "settle_due".into(),
+        payload: json!({}),
+        idempotency_key: key.into(),
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn command_queue_dedupes_leases_and_commits_once(pool: PgPool) {
+    use living_world_storage::{CommandQueue, CommandState, Submitted};
+    let queue = PgStorage::from_pool(pool);
+    let first = queue.submit(command("t1"), 0).await.unwrap();
+    assert!(matches!(first, Submitted::Queued(_)));
+    assert!(matches!(
+        queue.submit(command("t1"), 1).await.unwrap(),
+        Submitted::Duplicate(_)
+    ));
+    let mine = queue.claim("dev", "a", 100, 0).await.unwrap().unwrap();
+    assert!(queue.claim("dev", "b", 100, 50).await.unwrap().is_none());
+    assert!(queue.heartbeat(mine.id, "a", 100, 60).await.unwrap());
+    // lease 만료 뒤 다른 처리자가 가져가면 먼저 집은 쪽은 끝낼 수 없다.
+    let taken = queue.claim("dev", "b", 100, 200).await.unwrap().unwrap();
+    assert_eq!((taken.id, taken.attempts), (mine.id, 2));
+    assert!(
+        !queue
+            .complete(mine.id, "a", false, json!({}), 201)
+            .await
+            .unwrap()
+    );
+    assert!(
+        queue
+            .complete(taken.id, "b", false, json!({"status": "done"}), 202)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !queue
+            .complete(taken.id, "b", false, json!({}), 203)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        queue.state(taken.id).await.unwrap(),
+        Some(CommandState::Done)
+    );
+    assert_eq!(queue.purge_finished(1_000).await.unwrap(), 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn command_queue_gives_up_after_max_attempts(pool: PgPool) {
+    use living_world_storage::{CommandQueue, CommandState, MAX_ATTEMPTS, Submitted};
+    let queue = PgStorage::from_pool(pool);
+    let Submitted::Queued(id) = queue.submit(command("t1"), 0).await.unwrap() else {
+        panic!("새 명령이어야 한다");
+    };
+    for round in 0..MAX_ATTEMPTS {
+        let now = u64::from(round) * 1000;
+        assert!(queue.claim("dev", "a", 10, now).await.unwrap().is_some());
+    }
+    assert!(
+        queue
+            .claim("dev", "a", 10, 100_000)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(queue.state(id).await.unwrap(), Some(CommandState::Failed));
+}

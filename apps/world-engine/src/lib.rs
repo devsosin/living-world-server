@@ -12,4 +12,5 @@ pub mod world;
 mod ws;
 
 pub use app::{AppState, router, run};
-pub use boot::{build, load_catalog_world, persisted, persisted_with};
+pub use boot::{build, load_catalog_world, persisted, persisted_using, persisted_with};
+pub use world::{CommandSource, Scheduler};
