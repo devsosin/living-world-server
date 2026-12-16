@@ -11,12 +11,27 @@ pub fn basic_options(classes: &[ClassDef], character: &Character) -> Vec<Job> {
     options(classes, character, ClassKind::Basic)
 }
 
-/// 기본 직업을 고른 뒤 `advance_class` 로 갈 수 있는 전직 (이미 그 직업이면 없다).
+/// `advance_class` 로 갈 수 있는 전직 (이미 그 직업이면 없다). 기본 직업을 고른 캐릭터는 요건을 채운 전직 전부,
+/// 모험가는 **이벤트 직업**(요건에 이벤트 완료가 있는 전직)만 — 이벤트 직업은 자기 요건만 본다 (SRV-174, 소유자 결정 2026-12-16).
 pub fn advance_options(classes: &[ClassDef], character: &Character) -> Vec<Job> {
-    if !character.job.is_basic() {
+    let from_adventurer = character.job == Job::Adventurer;
+    if !character.job.is_basic() && !from_adventurer {
         return Vec::new();
     }
-    options(classes, character, ClassKind::Advanced)
+    let mut open: Vec<&ClassDef> = classes
+        .iter()
+        .filter(|def| def.kind == ClassKind::Advanced && met(character, def))
+        .filter(|def| !from_adventurer || is_event_job(def))
+        .collect();
+    open.sort_by_key(|def| def.order);
+    open.into_iter().map(|def| def.id).collect()
+}
+
+/// 이벤트 직업인가: 요건에 이벤트 완료가 들어 있다.
+pub(super) fn is_event_job(def: &ClassDef) -> bool {
+    def.requirements
+        .iter()
+        .any(|requirement| matches!(requirement, ClassRequirement::EventCompleted { .. }))
 }
 
 fn options(classes: &[ClassDef], character: &Character, kind: ClassKind) -> Vec<Job> {

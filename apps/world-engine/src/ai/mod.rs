@@ -1,4 +1,5 @@
 //! `GET /api/ai/status`: AI 모드·차단기·예산·계층별 계측, `GET /api/ai/usage`: 월간 사용량 요약 (읽기 전용, 운영·개발용).
+//! `GET /api/ai/proposals`: 최근 `proposal_decided` 기록 (관리자용 읽기 전용, #329). 저장된 기록을 재시작 뒤에도 본다.
 //! 월드 경로 밖이고 인증이 없다. 키·공급자 이름은 상태 응답에 없다 (사용량 요약은 모델별 합계를 싣는다). 상태를 바꾸지 않는다.
 //! 오늘·이번 달 사용량은 저장소(ai-worker 가 쌓는 일 집계)가 있으면 그 값이 우선이고, 없으면 이 프로세스의 계측이다.
 
@@ -9,11 +10,19 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
 use living_world_ai_client::{day_of, month_of, month_range, now_unix_secs};
-use living_world_protocol::{AiLayer, AiStatus, AiUsageRow, AiUsageSummary, UsageTotals};
-use serde::Deserialize;
+use living_world_protocol::{
+    AiLayer, AiStatus, AiUsageRow, AiUsageSummary, ProposalDecided, UsageTotals,
+};
+use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::world::DEV_WORLD_ID;
+
+/// `GET /api/ai/proposals` 응답: 오래된 것부터.
+#[derive(Debug, Serialize)]
+pub struct ProposalsView {
+    pub recent: Vec<ProposalDecided>,
+}
 
 #[derive(Debug, Deserialize)]
 struct UsageQuery {
@@ -25,6 +34,7 @@ struct UsageQuery {
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/ai/status", get(status))
+        .route("/ai/proposals", get(proposals))
         .route("/ai/usage", get(usage))
 }
 
@@ -121,6 +131,15 @@ fn valid_month(month: &str) -> bool {
             &month[5..],
             "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"
         )
+}
+
+async fn proposals(State(app): State<AppState>) -> Result<Json<ProposalsView>, StatusCode> {
+    let store = app.world(DEV_WORLD_ID).map_err(|_| StatusCode::NOT_FOUND)?;
+    let recent = store
+        .run(|state| state.proposals.recent().cloned().collect())
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(Json(ProposalsView { recent }))
 }
 
 #[cfg(test)]

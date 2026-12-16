@@ -4,7 +4,7 @@ use living_world_domain::character::{Character, ClassDef, Job, class_def};
 use living_world_domain::ids::SkillId;
 use thiserror::Error;
 
-use super::options::{advance_options, basic_options, met};
+use super::options::{advance_options, basic_options, is_event_job, met};
 
 /// 직업 변경 결과.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,7 +57,8 @@ pub fn advance_class(
     character: &Character,
     target: Job,
 ) -> Result<ClassChange, ClassError> {
-    if character.job == Job::Adventurer {
+    // 모험가는 이벤트 직업만 바로 받는다. 그 밖의 전직은 기본 직업이 먼저다.
+    if character.job == Job::Adventurer && !class_def(classes, target).is_some_and(is_event_job) {
         return Err(ClassError::NoBaseClass);
     }
     let reachable = advance_options(classes, character).contains(&target)

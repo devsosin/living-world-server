@@ -333,3 +333,36 @@ fn a_system_notice_opens_the_advance_and_replays_identically() {
     let second = run(notice_then_advance(SEED));
     assert_eq!(first, second);
 }
+
+/// 이벤트 직업을 모험가가 바로 받는다 (SRV-174, 소유자 결정 2026-12-16): 기본 직업 없이 순찰만 끝내면 제안이 열리고,
+/// 재시작해도 같은 제안이며, 전직하면 철회된다.
+async fn adventurer_takes_event_job(seed: u64) -> Value {
+    let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    let mut play = Play::persisted(seed, Arc::clone(&storage), |_| {}).await;
+    assert_eq!(play.snapshot().await["character"]["job"], "adventurer");
+    let id = talk(&mut play, "gate_captain").await;
+    say(&mut play, &id, "about_patrol").await;
+    say(&mut play, &id, "accept_patrol").await;
+    let held = play.snapshot().await;
+    assert_eq!(held["character"]["job"], "adventurer");
+    assert_eq!(offers(&held), ["offer_event_sentinel"]);
+    let mut play = play.restart(seed, &storage).await;
+    play.drain_events();
+    assert_eq!(offers(&play.snapshot().await), ["offer_event_sentinel"]);
+    assert!(kinds(&play, "class_offer_available").is_empty());
+    ok(
+        &mut play,
+        json!({"action_id": "advance_class", "target_id": "sentinel"}),
+    )
+    .await;
+    let end = play.snapshot().await;
+    assert_eq!(end["character"]["job"], "sentinel");
+    assert!(offers(&end).is_empty());
+    json!({"job": end["character"]["job"], "state_version": end["state_version"]})
+}
+
+#[test]
+fn an_adventurer_receives_the_event_job_directly_and_replays_identically() {
+    let first = run(adventurer_takes_event_job(SEED));
+    assert_eq!(first, run(adventurer_takes_event_job(SEED)));
+}

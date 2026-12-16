@@ -152,9 +152,9 @@ pub struct AiUsageSummary {
     pub rows: Vec<AiUsageRow>,
 }
 
-/// 이벤트 선택 필드 `narration`: 연출 서술. 사실 필드(`kind`·`payload`)와 별개이고, AI 가 늦거나 실패하면 `template` 으로 채운다.
+/// 이벤트 선택 필드 `staging`: 연출 서술. 사실 필드(`kind`·`payload`)와 별개이고, AI 가 늦거나 실패하면 `template` 으로 채운다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EventNarration {
+pub struct EventStaging {
     pub text: String,
     pub source: LineSource,
 }

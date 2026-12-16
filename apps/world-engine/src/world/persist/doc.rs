@@ -11,7 +11,8 @@ use living_world_domain::territory::Territory;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{
-    BattleId as ProtocolBattleId, ClassOffer, Encounter, EventSeq, StateVersion, WorldEvent,
+    BattleId as ProtocolBattleId, ClassOffer, Encounter, EventSeq, EventStaging, StateVersion,
+    WorldEvent,
 };
 use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
@@ -26,7 +27,7 @@ use super::errors::PersistError;
 use super::relocate::{MAP_REVISION, relocate};
 use crate::clock::ClockReading;
 use crate::world::faction::TICK_SECONDS;
-use crate::world::repository::EventLog;
+use crate::world::repository::{EventLog, ProposalLedger, ProposalLedgerDoc};
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
 use crate::world::usecase::{backfill_codex, next_midnight, reconcile_offers};
@@ -97,6 +98,12 @@ struct StateDoc {
     /// 알린 직업 제안 (SRV-173). 옛 저장본에는 없다 (복원 때 한 번 다시 평가한다).
     #[serde(default)]
     offers: Vec<ClassOffer>,
+    /// 평가한 AI 제안 장부: 본 제안 ID 와 `proposal_decided` 기록 (#329). 옛 저장본에는 없다 (빈 장부).
+    #[serde(default)]
+    proposals: ProposalLedgerDoc,
+    /// AI 가 쓴 이벤트 연출 서술 `(순번, 서술)` (#329). 옛 저장본에는 없다 (모두 템플릿).
+    #[serde(default)]
+    stagings: Vec<(EventSeq, EventStaging)>,
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -145,6 +152,8 @@ pub(super) fn capture(
         last_run: state.last_run,
         codex: state.codex.clone(),
         offers: state.offers.clone(),
+        proposals: state.proposals.to_doc(),
+        stagings: state.events.ai_stagings(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -298,6 +307,7 @@ pub(super) fn restore(
     base.last_run = doc.last_run;
     base.codex = doc.codex;
     base.offers = doc.offers;
+    base.proposals = ProposalLedger::from_doc(doc.proposals);
     backfill_codex(&mut base);
     base.vitals_mark = doc.vitals_mark.unwrap_or(GameTime(saved.game_time));
     base.encounter = doc.encounter;
@@ -328,6 +338,7 @@ pub(super) fn restore(
         base.politics.rng = SeededRandom::from_state(rng);
     }
     base.events = EventLog::restore(events, EventSeq(saved.last_seq));
+    base.events.apply_stagings(doc.stagings);
     reconcile_offers(&mut base);
     Ok(base)
 }
