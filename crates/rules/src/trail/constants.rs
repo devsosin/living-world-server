@@ -24,3 +24,21 @@ pub const SCOUTING_RADIUS_MAX_FACTOR: f64 = 1.5;
 pub const HINT_STEP_KM: f64 = 2.0;
 pub const HINT_STEP_PER_LEVEL_KM: f64 = 0.25;
 pub const HINT_STEP_MIN_KM: f64 = 0.5;
+
+/// 자동 발견 탐색 게이지 (design/29 6.6, D-073 C·D-097·D-098, 수치는 가설).
+/// 게이지를 올리는 틱 간격 (게임 분).
+pub const EXPLORE_TICK_MINUTES: u64 = 10;
+/// 게이지 단계: 2 막연한 느낌, 4 방위, 6 첫 지점이 드러난다 (게이지는 6 에서 멈춘다).
+pub const GAUGE_VAGUE: u32 = 2;
+pub const GAUGE_BEARING: u32 = 4;
+pub const GAUGE_EXPOSE: u32 = 6;
+/// 틱당 증가량 (깊이: 가장자리·중간·깊음·중심).
+pub const GAUGE_PER_TICK: [u32; 4] = [1, 1, 2, 2];
+/// 정찰 숙련이 이 값 이상이면 틱당 증가량에 더하는 값과, 한 틱 최대 증가량.
+pub const GAUGE_SCOUT_MASTERY: u32 = 3;
+pub const GAUGE_SCOUT_BONUS: u32 = 1;
+pub const GAUGE_TICK_MAX: u32 = 3;
+/// 흔적 지각 반경에 곱하는 깊이 배수 (깊이: 가장자리·중간·깊음·중심, D-098).
+pub const TRACE_DEPTH_FACTOR: [f64; 4] = [1.0, 1.0, 0.8, 0.8];
+/// 체인 색인의 칸 한 변 (km).
+pub const TRAIL_CELL_KM: f64 = 5.0;

@@ -35,6 +35,10 @@ const TRIP_LIMIT: usize = 6;
 
 /// 조우가 없는 월드, 던전 전투를 이길 만큼 센 캐릭터, 급여를 받는 용병 한 명.
 fn prepare(state: &mut WorldState) {
+    // 시간 경과 자동 발견은 이 시나리오의 범위가 아니다(SRV-139): 체인이 이미 드러난 상태로 시작한다.
+    for trail in state.catalog.trails.clone() {
+        state.character.exploration.entry_mut(&trail.id).exposed = true;
+    }
     for route in &mut state.map.routes {
         route.danger = 0;
     }

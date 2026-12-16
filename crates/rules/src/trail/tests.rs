@@ -1,4 +1,4 @@
-use living_world_domain::character::TrailProgress;
+use living_world_domain::character::{Exploration, TrailProgress};
 use living_world_domain::ids::{LocationId, TrailId};
 use living_world_domain::map::{Bearing, MapPoint};
 use living_world_domain::roamer::Tier;
@@ -149,7 +149,15 @@ fn view(at: MapPoint) -> Viewpoint {
 #[test]
 fn the_next_waypoint_shows_as_a_sign_only_inside_the_outer_range() {
     let trails = [trail()];
-    let signs = trail_signs(&trails, &[], view(point(10.0, 14.0)), 5.0, 1.5, None);
+    let signs = trail_signs(
+        &trails,
+        &[],
+        &exposed(),
+        view(point(10.0, 14.0)),
+        5.0,
+        1.5,
+        None,
+    );
     assert_eq!(signs.len(), 1);
     assert_eq!(
         signs[0].subject,
@@ -160,11 +168,28 @@ fn the_next_waypoint_shows_as_a_sign_only_inside_the_outer_range() {
     );
     assert_eq!(signs[0].tier, Tier::Sign);
     // 반경이 작으면 (밤·숲) 7.5 km 밖이라 보이지 않는다.
-    let far = trail_signs(&trails, &[], view(point(10.0, 20.0)), 5.0, 1.5, None);
+    let far = trail_signs(
+        &trails,
+        &[],
+        &exposed(),
+        view(point(10.0, 20.0)),
+        5.0,
+        1.5,
+        None,
+    );
     assert!(far.is_empty());
     // 정찰 숙련으로 반경이 커지면 같은 자리에서 보인다.
     assert_eq!(
-        trail_signs(&trails, &[], view(point(10.0, 20.0)), 7.5, 1.5, None).len(),
+        trail_signs(
+            &trails,
+            &[],
+            &exposed(),
+            view(point(10.0, 20.0)),
+            7.5,
+            1.5,
+            None
+        )
+        .len(),
         1
     );
 }
@@ -174,8 +199,48 @@ fn the_sign_moves_on_to_the_next_waypoint_and_vanishes_when_done() {
     let trails = [trail()];
     let here = view(point(14.0, 6.0));
     let list = [progress(1, 0)];
-    let signs = trail_signs(&trails, &list, here, 5.0, 1.5, None);
+    let signs = trail_signs(&trails, &list, &exposed(), here, 5.0, 1.5, None);
     assert!(matches!(&signs[0].subject, Subject::Trail { index: 1, .. }));
-    assert!(trail_signs(&trails, &[progress(3, 0)], here, 5.0, 1.5, None).is_empty());
-    assert!(trail_signs(&trails, &[progress(2, 0)], here, 5.0, 1.5, Some(3)).is_empty());
+    assert!(trail_signs(&trails, &[progress(3, 0)], &exposed(), here, 5.0, 1.5, None).is_empty());
+    assert!(
+        trail_signs(
+            &trails,
+            &[progress(2, 0)],
+            &exposed(),
+            here,
+            5.0,
+            1.5,
+            Some(3)
+        )
+        .is_empty()
+    );
+}
+
+fn exposed() -> Exploration {
+    let mut exploration = Exploration::default();
+    exploration.entry_mut(&TrailId::new("t")).exposed = true;
+    exploration
+}
+
+#[test]
+fn an_unexposed_chain_with_no_clues_stays_hidden() {
+    let trails = [trail()];
+    let here = view(point(10.0, 14.0));
+    let near_second = view(point(14.0, 8.0));
+    let none = Exploration::default();
+    assert!(trail_signs(&trails, &[], &none, here, 5.0, 1.5, None).is_empty());
+    // 단서가 있으면(옛 저장본 포함) 이미 드러난 것으로 본다.
+    assert_eq!(
+        trail_signs(
+            &trails,
+            &[progress(1, 0)],
+            &none,
+            near_second,
+            5.0,
+            1.5,
+            None
+        )
+        .len(),
+        1
+    );
 }
