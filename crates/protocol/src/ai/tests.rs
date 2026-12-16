@@ -3,7 +3,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::event::{EventBody, WorldEvent};
+use crate::event::{EventBody, EventKind, WorldEvent};
 use crate::version::{EventSeq, StateVersion};
 
 fn roundtrip<T: Serialize + DeserializeOwned>(raw: &str) -> T {
@@ -105,4 +105,15 @@ fn reject_reason_codes_are_stable_snake_case() {
         serde_json::to_value(RejectReason::ChiefRule).unwrap(),
         json!("chief_rule")
     );
+}
+
+#[test]
+fn staging_updated_roundtrips_and_names_the_event_it_restages() {
+    let event: WorldEvent = roundtrip(include_str!("../../fixtures/ai/event_staging_updated.json"));
+    assert_eq!(event.body.kind(), EventKind::StagingUpdated);
+    let EventBody::StagingUpdated { event_seq, staging } = event.body else {
+        panic!("staging_updated 여야 한다");
+    };
+    assert!(event_seq < event.seq, "갱신은 대상 이벤트보다 뒤 seq 다");
+    assert_eq!(staging.source, LineSource::Ai);
 }

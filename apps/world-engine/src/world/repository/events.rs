@@ -53,7 +53,7 @@ impl EventLog {
     }
 
     /// 이미 기록된 이벤트의 연출 서술을 바꾼다 (AI 서술이 늦게 도착했을 때, SRV-71). 사실 필드·`text` 는 건드리지 않는다.
-    /// 구독자에게는 다시 보내지 않는다: 새 서술은 이벤트 조회·재시작 뒤에 보인다. 이벤트가 로그에 없으면 `None`.
+    /// 이 함수는 구독자에게 보내지 않는다: 라이브 구독자에게는 호출한 쪽(`usecase::staging`)이 `staging_updated` 를 따로 낸다(D-119). 이벤트가 로그에 없으면 `None`.
     pub fn restage(&mut self, seq: EventSeq, staging: EventStaging) -> Option<&WorldEvent> {
         let event = self.events.iter_mut().find(|event| event.seq == seq)?;
         if staging.source == LineSource::Ai

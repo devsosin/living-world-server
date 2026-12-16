@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::catch_up::CatchUp;
 use super::narration::{EncounterSource, Narration};
+use crate::ai::EventStaging;
 use crate::battle::{BattleEndInfo, BattleStartInfo};
 use crate::dialogue::{
     ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText, LineSource,
@@ -27,6 +28,7 @@ use crate::rest::{RestEndReason, RestPlace};
 use crate::snapshot::{Encounter, NearbyId};
 use crate::squad::{BondReason, MoraleReason, UnitView};
 use crate::trade::TradeKind;
+use crate::version::EventSeq;
 use crate::world::{
     ChiefActionKind, WarOutcome, WarSide, WarStatus, WorldEventId, WorldEventOutcome,
     WorldEventSummary,
@@ -400,6 +402,12 @@ pub enum EventBody {
     NpcEventCompleted {
         event_id: String,
         npc_id: NpcId,
+    },
+    /// 이미 방송된 이벤트(`event_seq`)에 AI 연출 서술이 늦게 입혀졌다 (D-119, #338). 새 `seq` 를 받지만 `state_version` 은 올리지 않는다.
+    /// 클라이언트는 `event_seq` 의 이벤트를 찾아 `staging` 을 바꾼다 (`dialogue_line` 이면 `line` 도 같은 문장·`source: ai` 로 바꾼다).
+    StagingUpdated {
+        event_seq: EventSeq,
+        staging: EventStaging,
     },
     /// 의뢰를 맡았다 (대화 선택지 `quest_accept`). 목표·제목은 서버 템플릿이다.
     QuestAccepted {
