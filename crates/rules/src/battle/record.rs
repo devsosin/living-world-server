@@ -29,6 +29,9 @@ pub(super) fn record_damage(state: &mut BattleState, attacker: usize, target: us
     state.units[target].lowest_hp = state.units[target].lowest_hp.min(hp);
     state.units[target].damage_taken += dealt;
     state.units[attacker].damage_dealt += dealt;
+    if dealt > 0 {
+        state.spatial.damaged(&state.units, target);
+    }
     lose_morale_to_damage(state, target, dealt);
     if dealt > 0 && state.units[target].hp == 0 {
         let side = state.units[target].side;

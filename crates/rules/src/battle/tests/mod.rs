@@ -11,6 +11,7 @@ mod layout;
 mod loadout;
 mod policy;
 mod skills;
+mod spatial;
 mod speed;
 mod tame;
 mod traits;

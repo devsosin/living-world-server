@@ -65,11 +65,7 @@ fn fits(state: &BattleState, index: usize, target: usize, skill: Ability) -> boo
         Ability::Guard => {
             unit.guard_ticks == 0
                 && unit.hp_ratio() < GUARD_BELOW
-                && state.units.iter().any(|other| {
-                    other.side != unit.side
-                        && other.is_active()
-                        && other.position.distance(unit.position) <= melee
-                })
+                && has_foe_within(state, unit, melee)
         }
         Ability::Tame | Ability::PackHunt | Ability::Charge => false,
     }
@@ -106,4 +102,22 @@ fn cast(
     if state.units[target].hp == 0 && target_event.is_some() {
         events.push(BattleEvent::Defeated { unit: target_id });
     }
+}
+
+/// 근접 거리 안에 적이 있는가.
+fn has_foe_within(state: &BattleState, unit: &Combatant, melee: f64) -> bool {
+    if state.spatial.is_live() {
+        let foes = match unit.side {
+            Side::Allied => Side::Hostile,
+            Side::Hostile => Side::Allied,
+        };
+        return state
+            .spatial
+            .any_within(&state.units, foes, unit.position, melee, None);
+    }
+    state.units.iter().any(|other| {
+        other.side != unit.side
+            && other.is_active()
+            && other.position.distance(unit.position) <= melee
+    })
 }

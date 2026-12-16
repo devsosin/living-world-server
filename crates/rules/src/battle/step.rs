@@ -46,9 +46,11 @@ pub fn step(
         }
     }
     autopilot::act(state, &mut events);
+    state.spatial.rebuild(&state.units);
     for index in 0..state.units.len() {
         act(state, index, &mut events);
     }
+    state.spatial.retire();
     state.outcome = judge(state);
     let records = state
         .outcome
@@ -85,7 +87,9 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
     match action {
         Action::Idle => {}
         Action::Move(to) => {
+            let (side, from) = (state.units[index].side, state.units[index].position);
             state.units[index].position = to;
+            state.spatial.moved(index, side, from, to);
             direct::arrive(state, index);
         }
         Action::Attack(target) => {
