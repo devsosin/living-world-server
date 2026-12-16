@@ -9,7 +9,7 @@ use living_world_ai_client::AiTelemetry;
 use living_world_domain::world::{
     StaticWorld, seed_rows, static_world, static_world_from_rows, static_world_from_seed,
 };
-use living_world_protocol::{CatchUpReason, EventSeq};
+use living_world_protocol::{AiMode, CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{
     AiUsageStore, BattleRecordStore, CatalogStore, CommandQueue, PgStorage, WorldStorage,
@@ -37,6 +37,9 @@ pub async fn build(config: &Config) -> Result<AppState, Box<dyn Error>> {
     }
     tracing::info!(mode = ?config.ai.mode, "AI 모드");
     app.set_ai(AiTelemetry::from_config(&config.ai)).await?;
+    if config.ai.mode != AiMode::Off {
+        app.set_ai_chief(config.ai_chief.clone()).await?;
+    }
     Ok(app)
 }
 

@@ -112,6 +112,15 @@ impl AiGateway {
         self.accept(layer, parse_staging(template, &text))
     }
 
+    /// 계층의 실시간 주기 하한이 지났는가 (호출하지 않고 본다: 구동하는 쪽이 하한 전에는 부르지도, 폴백으로 세지도 않으려고).
+    pub fn is_due(&self, layer: AiLayer, now_ms: u64) -> bool {
+        let floor = u64::try_from(self.config.min_interval(layer).as_millis()).unwrap_or(u64::MAX);
+        self.lock()
+            .last_call_ms
+            .get(&layer)
+            .is_none_or(|last| now_ms.saturating_sub(*last) >= floor)
+    }
+
     /// 호출 하나: 꺼짐 확인 → 허용(차단기·예산·주기) → 타임아웃·재시도 호출. 호출 실패는 차단기에 센다.
     async fn ask(
         &self,

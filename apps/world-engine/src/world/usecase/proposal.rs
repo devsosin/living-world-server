@@ -1,5 +1,5 @@
 //! AI 제안 평가 (SRV-67): 스키마를 통과한 제안을 지금 상태로 검증해 결정을 기록한다.
-//! 여기서는 상태를 바꾸지 않는다: 확정(반영)은 계층별 이슈(Chief SRV-68, World SRV-69)가 이 결정 뒤에 잇는다.
+//! 상태(자원·외교)는 여기서 바꾸지 않는다: 통과한 Chief 제안은 계획으로 맡겨 두고 다음 세력 틱이 확정한다 (SRV-68). World 제안의 확정은 SRV-69 가 잇는다.
 //! 거부된 제안은 사유와 함께 서버 전용 기록(`proposal_decided`)에 남고, 그 틱은 규칙 정책이 정한다.
 
 use std::sync::Arc;
@@ -7,7 +7,7 @@ use std::sync::Arc;
 use living_world_ai_client::{Accepted, ValidationContext, decided, validate};
 use living_world_domain::ids::FactionId;
 use living_world_domain::time::GameTime;
-use living_world_protocol::{ProposalDecided, ProposalEnvelope};
+use living_world_protocol::{ProposalDecided, ProposalEnvelope, RejectReason};
 
 use crate::clock::Clock;
 use crate::world::constants::PROPOSAL_MAX_STALE_VERSIONS;
@@ -53,10 +53,21 @@ pub(in crate::world) fn evaluate_in(
         risk,
         trade_blocked,
     };
-    let result = validate(envelope, &ctx, &mut state.proposals.seen);
+    let mut result = validate(envelope, &ctx, &mut state.proposals.seen);
+    // Chief 제안은 AI Chief 를 켠 세력만 쓸 수 있다 (D-107, 기본 꺼짐).
+    if matches!(result, Ok(Accepted::Chief { .. })) && !state.politics.is_ai_chief(&proposer) {
+        result = Err(RejectReason::NotEnabled);
+    }
     let record = decided(envelope, &result);
     match &result {
-        Ok(Accepted::Chief { .. } | Accepted::World(_)) => {
+        Ok(Accepted::Chief {
+            faction, action, ..
+        }) => {
+            // 확정은 다음 세력 틱이 한다 (같은 `commit` 으로 다시 검증). 여기서는 계획으로 맡겨 둘 뿐이다.
+            state.politics.set_plan(faction.clone(), action.clone());
+            tracing::info!(layer = ?envelope.layer, proposer = %envelope.proposer, "AI 제안이 검증을 통과했다");
+        }
+        Ok(Accepted::World(_)) => {
             tracing::info!(layer = ?envelope.layer, proposer = %envelope.proposer, "AI 제안이 검증을 통과했다");
         }
         Err(reason) => {

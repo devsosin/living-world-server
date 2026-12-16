@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use living_world_ai_client::{
-    AiConfig, AiGateway, AiTelemetry, ChiefBrief, FactionBrief, MockBehavior, MockLlm,
-    chief_request,
+    AiConfig, AiGateway, AiTelemetry, MockBehavior, MockLlm, chief_brief, chief_request,
 };
+use living_world_domain::world::static_world;
 use living_world_protocol::AiMode;
 use living_world_storage::{CommandQueue, MemoryStorage};
 
@@ -31,23 +31,8 @@ fn job() -> ProposalJob {
 }
 
 fn request() -> LlmRequest {
-    chief_request(&ChiefBrief {
-        proposer: "redfang_orcs".into(),
-        factions: vec![
-            FactionBrief {
-                id: "redfang_orcs".into(),
-                food: 10,
-                troops: 10,
-            },
-            FactionBrief {
-                id: "kingdom".into(),
-                food: 10,
-                troops: 10,
-            },
-        ],
-        risk: 10,
-        trade_blocked: false,
-    })
+    let factions = static_world().unwrap().factions;
+    chief_request(&chief_brief(&factions[0], &factions, 10, false))
 }
 
 #[tokio::test]

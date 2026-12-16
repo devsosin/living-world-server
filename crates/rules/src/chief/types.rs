@@ -16,6 +16,17 @@ pub enum Temperament {
     Trader,
 }
 
+impl Temperament {
+    /// 입력 요약·기록에 쓰는 안정된 이름.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Temperament::Raider => "raider",
+            Temperament::Defender => "defender",
+            Temperament::Trader => "trader",
+        }
+    }
+}
+
 /// 보급의 종류.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -1,5 +1,6 @@
 //! 세력 틱: 플레이어 없이 상태가 변하고 이벤트가 쌓이는지, 재현되는지, 검증 실패 제안이 거절되는지.
 
+mod ai_chief;
 mod chain;
 mod commit;
 mod player;

@@ -4,6 +4,7 @@ use living_world_domain::event::WorldEvent;
 use living_world_domain::faction::{Diplomacy, DiplomacyEntry, Faction};
 use living_world_domain::ids::{EventId, FactionId, RegionId};
 use living_world_domain::territory::Territory;
+use living_world_rules::chief::ChiefAction;
 use living_world_rules::random::SeededRandom;
 
 use super::constants::POLITICS_SEED_MIX;
@@ -21,6 +22,10 @@ pub struct Politics {
     pub rng: SeededRandom,
     /// 진행 중인 국경전 (SRV-41). 사건이 끝나면 거둔다.
     pub wars: Vec<ActiveWar>,
+    /// AI Chief 를 켠 세력 (`ai_chief` 플래그, D-107: 기본 꺼짐). 켠 세력만 AI 제안을 먼저 쓰고, 없거나 거부되면 같은 틱에 정책이 정한다.
+    pub ai_chief: Vec<FactionId>,
+    /// 검증을 통과해 다음 틱을 기다리는 AI 계획 (세력당 하나, 새 계획이 옛 것을 대신한다). 저장하지 않는다: 재시작하면 정책.
+    pub chief_plans: Vec<(FactionId, ChiefAction)>,
 }
 
 impl Politics {
@@ -33,6 +38,8 @@ impl Politics {
             last_event: 0,
             rng: SeededRandom::new(seed ^ POLITICS_SEED_MIX),
             wars: Vec::new(),
+            ai_chief: Vec::new(),
+            chief_plans: Vec::new(),
         }
     }
 
@@ -53,6 +60,26 @@ impl Politics {
 
     pub fn faction_mut(&mut self, id: &FactionId) -> Option<&mut Faction> {
         self.factions.iter_mut().find(|faction| &faction.id == id)
+    }
+
+    /// 이 세력은 AI Chief 가 켜져 있는가.
+    pub fn is_ai_chief(&self, id: &FactionId) -> bool {
+        self.ai_chief.contains(id)
+    }
+
+    /// AI 계획을 맡긴다 (같은 세력의 옛 계획은 대신한다).
+    pub fn set_plan(&mut self, id: FactionId, action: ChiefAction) {
+        self.chief_plans.retain(|(faction, _)| faction != &id);
+        self.chief_plans.push((id, action));
+    }
+
+    /// 맡겨 둔 AI 계획을 꺼낸다 (한 번만 쓴다).
+    pub fn take_plan(&mut self, id: &FactionId) -> Option<ChiefAction> {
+        let at = self
+            .chief_plans
+            .iter()
+            .position(|(faction, _)| faction == id)?;
+        Some(self.chief_plans.remove(at).1)
     }
 
     pub fn territory(&self, region: &RegionId) -> Option<&Territory> {

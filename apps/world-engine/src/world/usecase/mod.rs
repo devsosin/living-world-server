@@ -35,7 +35,7 @@ mod offers;
 mod outcome;
 mod place;
 mod preview;
-mod proposal;
+pub(in crate::world) mod proposal;
 mod recent;
 mod recovery;
 mod rest;

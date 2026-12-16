@@ -3,11 +3,12 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 
+use living_world_domain::world::static_world;
 use living_world_protocol::{AiLayer, AiMode};
 use llmapi::{LlmClient, LlmError};
 
 use super::*;
-use crate::proposal::{ChiefBrief, chief_request};
+use crate::proposal::{ChiefBrief, chief_brief, chief_request};
 
 fn config(mode: AiMode) -> AiConfig {
     AiConfig {
@@ -17,12 +18,8 @@ fn config(mode: AiMode) -> AiConfig {
 }
 
 fn brief() -> ChiefBrief {
-    ChiefBrief {
-        proposer: "a".into(),
-        factions: vec![],
-        risk: 0,
-        trade_blocked: false,
-    }
+    let factions = static_world().unwrap().factions;
+    chief_brief(&factions[0], &factions, 0, false)
 }
 
 #[test]

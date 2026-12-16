@@ -20,10 +20,6 @@ pub const CHIEF_ASSIST_PERCENT: u32 = 25;
 /// 식량이 바닥나면 틱마다 병력의 이 퍼센트가 이탈한다.
 pub const STARVATION_DESERT_PERCENT: u32 = 5;
 
-/// 지역 위험도 한 단계가 Chief 위험 입력(0~100)에 더하는 값, 사건 위험 가산 한 단계의 값.
-pub const RISK_PER_DANGER: u8 = 20;
-pub const RISK_PER_EVENT_BONUS: u8 = 10;
-
 /// 적대 사건이 막히지 못했을 때 그 지역이 입는 피해.
 pub const SETBACK_STABILITY_LOSS: i32 = 10;
 pub const SETBACK_GARRISON_LOSS: u32 = 10;

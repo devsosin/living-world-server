@@ -20,10 +20,11 @@ pub use config::{
 };
 pub use gateway::{AiGateway, Fallback};
 pub use llm::{BuildError, MockBehavior, MockLlm, build_client, tier_of};
-pub use llmapi::LlmRequest;
+pub use llmapi::{LlmError, LlmRequest};
 pub use proposal::{
-    Accepted, ChiefBrief, FactionBrief, PROMPT_CHIEF, PROMPT_WORLD, SeenProposals,
-    ValidationContext, WorldBrief, chief_request, decided, parse_body, validate, world_request,
+    AI_CHIEF_FACTIONS_KEY, Accepted, ChiefBrief, NeighborBrief, OwnBrief, PROMPT_CHIEF,
+    PROMPT_WORLD, SeenProposals, ValidationContext, WorldBrief, ai_chief_factions, chief_brief,
+    chief_request, decided, parse_body, validate, world_request,
 };
 pub use staging::{
     MAX_STAGING_CHARS, PROMPT_STAGING, StagingBrief, check_staging, parse_staging, staging_request,

@@ -87,7 +87,7 @@ pub fn utility(faction: &Faction, action: &ChiefAction, world: &ChiefWorld<'_>) 
 }
 
 /// 세력의 기질 (표에 없으면 기본값).
-pub(super) fn temperament_of(id: &FactionId) -> Temperament {
+pub fn temperament_of(id: &FactionId) -> Temperament {
     TEMPERAMENTS
         .iter()
         .find(|(name, _)| *name == id.0)

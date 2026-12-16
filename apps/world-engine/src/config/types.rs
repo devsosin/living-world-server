@@ -3,7 +3,7 @@
 use std::env;
 use std::net::SocketAddr;
 
-use living_world_ai_client::{AiConfig, AiConfigError};
+use living_world_ai_client::{AiConfig, AiConfigError, ai_chief_factions};
 use thiserror::Error;
 
 use crate::clock::DEFAULT_TIME_SCALE;
@@ -51,6 +51,8 @@ pub struct Config {
 
     /// AI 모드·예산 (`AI_MODE` 기본 off).
     pub ai: AiConfig,
+    /// AI Chief 를 켠 세력 (`AI_CHIEF_FACTIONS`, 기본 없음 = 모두 정책, D-107).
+    pub ai_chief: Vec<String>,
 }
 
 impl Config {
@@ -89,6 +91,7 @@ impl Config {
             scheduler,
 
             ai: AiConfig::from_lookup(&lookup)?,
+            ai_chief: ai_chief_factions(&lookup),
         })
     }
 }

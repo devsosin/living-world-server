@@ -2,13 +2,14 @@
 
 use std::time::Duration;
 
+use living_world_domain::world::static_world;
 use living_world_protocol::{AiLayer, AiMode, Breaker, ProposalBody, RejectReason};
 use llmapi::LlmError;
 
 use super::*;
 use crate::config::{AiConfig, BudgetConfig};
 use crate::llm::{MockBehavior, MockLlm};
-use crate::proposal::{ChiefBrief, FactionBrief, chief_request};
+use crate::proposal::{ChiefBrief, chief_brief, chief_request};
 use crate::telemetry::CallRecord;
 
 const TEMPLATE: &str = "붉은엄니 부족이 3일째 국경에 모여 있다.";
@@ -27,23 +28,8 @@ fn mock_config() -> AiConfig {
 }
 
 fn brief() -> ChiefBrief {
-    ChiefBrief {
-        proposer: "kingdom".into(),
-        factions: vec![
-            FactionBrief {
-                id: "kingdom".into(),
-                food: 10,
-                troops: 10,
-            },
-            FactionBrief {
-                id: "orcs".into(),
-                food: 10,
-                troops: 10,
-            },
-        ],
-        risk: 10,
-        trade_blocked: false,
-    }
+    let factions = static_world().unwrap().factions;
+    chief_brief(&factions[1], &factions, 10, false)
 }
 
 #[tokio::test]

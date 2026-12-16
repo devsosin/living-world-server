@@ -1,16 +1,15 @@
 //! Chief 결정: 정책(`rules::chief::decide`) 또는 외부 제안(PHASE 2 AI)이 낸 행동을 같은 길로 검증하고 확정한다.
 //! 제안 → 검증(`rules::chief::validate`) → 자원·외교 반영. 검증에 실패한 제안은 아무것도 바꾸지 않는다.
 
-use living_world_domain::event::{EventState, template};
 use living_world_domain::faction::FactionError;
 use living_world_domain::ids::FactionId;
 use living_world_domain::map::Region;
 use living_world_rules::chief::{
-    ActionEffect, ChiefAction, ChiefDecision, ChiefError, ChiefWorld, decide, validate,
+    ActionEffect, ChiefAction, ChiefDecision, ChiefError, ChiefWorld, chief_inputs, decide,
+    validate,
 };
 use thiserror::Error;
 
-use super::constants::{RISK_PER_DANGER, RISK_PER_EVENT_BONUS};
 use super::state::Politics;
 
 /// 제안을 확정하지 못한 이유.
@@ -81,38 +80,11 @@ pub fn commit(
     Ok(effect)
 }
 
-/// Chief 가 보는 위험도(0~100)와 교역로 차단 여부: 통제하는 영토의 지역 위험도와 진행 중 사건의 가산에서 계산한다.
+/// Chief 가 보는 위험도(0~100)와 교역로 차단 여부 (계산은 `rules::chief::chief_inputs`).
 pub(in crate::world) fn inputs(
     politics: &Politics,
     regions: &[Region],
     faction: &FactionId,
 ) -> (u8, bool) {
-    let mut risk = 0u8;
-    let mut blocked = false;
-    for territory in politics
-        .territories
-        .iter()
-        .filter(|t| &t.controller == faction)
-    {
-        let danger = regions
-            .iter()
-            .find(|r| r.id == territory.region)
-            .map_or(0, |r| r.danger);
-        let mut bonus = 0u8;
-        for event in politics
-            .events
-            .iter()
-            .filter(|e| e.state == EventState::Active && e.region == territory.region)
-        {
-            if let Some(t) = template(&event.template.0) {
-                bonus = bonus.saturating_add(t.risk_bonus);
-                blocked |= t.trade_restricted;
-            }
-        }
-        let here = danger
-            .saturating_mul(RISK_PER_DANGER)
-            .saturating_add(bonus.saturating_mul(RISK_PER_EVENT_BONUS));
-        risk = risk.max(here.min(100));
-    }
-    (risk, blocked)
+    chief_inputs(&politics.territories, &politics.events, regions, faction)
 }

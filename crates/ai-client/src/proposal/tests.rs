@@ -35,10 +35,6 @@ impl Fixture {
     fn orc(&self) -> String {
         self.world.factions[0].id.0.clone()
     }
-
-    fn other(&self) -> String {
-        self.world.factions[1].id.0.clone()
-    }
 }
 
 fn envelope(id: &str, proposer: &str, version: u64, body: ProposalBody) -> ProposalEnvelope {
@@ -247,16 +243,7 @@ fn parse_rejects_bad_json_unknown_fields_and_wrong_layer() {
 #[test]
 fn requests_use_the_layer_tier_prompt_version_and_a_schema() {
     let fx = Fixture::new();
-    let brief = ChiefBrief {
-        proposer: fx.orc(),
-        factions: vec![FactionBrief {
-            id: fx.other(),
-            food: 1,
-            troops: 2,
-        }],
-        risk: 3,
-        trade_blocked: false,
-    };
+    let brief = chief_brief(&fx.world.factions[0], &fx.world.factions, 3, false);
     let request = chief_request(&brief);
     assert_eq!(request.tier, llmapi::Tier::Chief);
     assert_eq!(request.prompt_version.as_deref(), Some(PROMPT_CHIEF));
@@ -269,4 +256,60 @@ fn requests_use_the_layer_tier_prompt_version_and_a_schema() {
     });
     assert_eq!(world.tier, llmapi::Tier::World);
     assert_eq!(world.prompt_version.as_deref(), Some(PROMPT_WORLD));
+}
+
+#[test]
+fn the_chief_brief_never_carries_other_factions_private_numbers() {
+    let fx = Fixture::new();
+    let own = &fx.world.factions[0];
+    let brief = chief_brief(own, &fx.world.factions, 20, false);
+    assert_eq!(brief.own.food, own.resources.food);
+    assert_eq!(brief.factions.len(), fx.world.factions.len() - 1);
+    let text = serde_json::to_string(&brief).unwrap();
+    // 다른 세력은 식량·병력·자원 키가 없고 외교·규모 요약만 있다.
+    let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    for other in value["factions"].as_array().unwrap() {
+        let keys: Vec<&str> = other
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(keys, ["diplomacy", "id", "strength"]);
+    }
+    for other in fx.world.factions.iter().filter(|f| f.id != own.id) {
+        let secret = other.resources.food.to_string();
+        let shown = value["factions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item.to_string().contains(&format!(":{secret}")));
+        assert!(!shown, "{} 의 식량이 요약에 있다", other.id.0);
+    }
+}
+
+#[test]
+fn the_brief_reads_strength_and_diplomacy_from_the_proposers_side() {
+    let fx = Fixture::new();
+    let mut own = fx.world.factions[0].clone();
+    let mut other = fx.world.factions[1].clone();
+    own.resources.troops = 300;
+    other.resources.troops = 100;
+    let brief = chief_brief(&own, &[own.clone(), other.clone()], 0, true);
+    assert_eq!(brief.factions[0].strength, "weaker");
+    other.resources.troops = 600;
+    let brief = chief_brief(&own, &[own.clone(), other], 0, true);
+    assert_eq!(brief.factions[0].strength, "stronger");
+    assert!(brief.trade_blocked);
+}
+
+#[test]
+fn ai_chief_flags_are_off_by_default_and_parse_a_comma_list() {
+    assert!(ai_chief_factions(|_| None).is_empty());
+    let read = |raw: &'static str| ai_chief_factions(move |_| Some(raw.to_owned()));
+    assert_eq!(
+        read(" redfang_orcs ,, arden_kingdom,redfang_orcs"),
+        ["redfang_orcs", "arden_kingdom"]
+    );
+    assert!(read(" , ").is_empty());
 }

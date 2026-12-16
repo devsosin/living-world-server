@@ -146,7 +146,7 @@ fn ids(input: &Value, key: &str) -> Vec<String> {
         .map(|items| {
             items
                 .iter()
-                .filter_map(|v| v.as_str().map(str::to_owned))
+                .filter_map(|v| v.as_str().or_else(|| v["id"].as_str()).map(str::to_owned))
                 .collect()
         })
         .unwrap_or_default()
