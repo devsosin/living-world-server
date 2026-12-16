@@ -6,7 +6,7 @@ mod types;
 
 pub use types::{
     AI_MODE_KEY, AI_TOKEN_BUDGET_KEY, AiConfig, AiConfigError, BreakerConfig, BudgetConfig,
-    LLM_CONFIG_KEY, PROVIDER_KEY_NAMES, REPLAY_DIR_KEY,
+    LLM_CONFIG_KEY, PRICE_TABLE_KEY, PROVIDER_KEY_NAMES, REPLAY_DIR_KEY,
 };
 
 #[cfg(test)]
