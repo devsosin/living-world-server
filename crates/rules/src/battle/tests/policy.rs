@@ -2,6 +2,7 @@ use living_world_domain::EntityId;
 use living_world_domain::unit::Tactic;
 
 use super::fixtures::*;
+use crate::battle::constants::RULE_VERSION;
 use crate::battle::*;
 
 /// 아군 `[플레이어 1, 늑대 3]` 대 적 `[2, 4]`: 늑대(아래쪽)에게는 4 가 가깝고, 플레이어(위쪽)에게는 2 가 가깝다.
@@ -72,7 +73,7 @@ fn balanced_squad_guards_a_hurt_player_but_attack_does_not() {
 fn wolf_flee_chance(tactic: Tactic, hp: u32) -> f64 {
     let mut setup = squad(tactic);
     setup.participants[1].hp = hp;
-    start_battle(setup).unwrap().units[1].flee_chance()
+    start_battle(setup).unwrap().units[1].flee_chance(RULE_VERSION)
 }
 
 #[test]
