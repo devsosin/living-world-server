@@ -54,15 +54,29 @@ if [ "$MODE" = record ]; then
   mkdir -p "$SNAP"
 fi
 
+# 종료 정리 (SRV-439): EXIT·INT·TERM 어디서든 한 번만 돈다. 자식(엔진·워커·sleep)을 TERM 으로 내리고, 남으면 KILL 하며,
+# DB 컨테이너를 지운다. 전경 sleep 은 trap 을 늦추므로 아래에서 sleep 도 백그라운드 + wait 로 둔다.
+cleaning=0
 cleanup() {
-  local pid
+  [ "$cleaning" = 0 ] || return 0
+  cleaning=1
+  trap '' INT TERM
+  local pid alive
   for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; done
+  for _ in $(seq 1 50); do
+    alive=0
+    for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && alive=1; done
+    [ "$alive" = 0 ] && break
+    sleep 0.1
+  done
+  for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] && kill -9 "$pid" 2>/dev/null || true; done
   wait 2>/dev/null || true
   docker rm -f "$DB_NAME" >/dev/null 2>&1 || true
   rm -rf "$TMP"
 }
 trap cleanup EXIT
-trap 'exit 0' INT TERM
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
 
 flag=()
 [ "$PROFILE" = release ] && flag=(--release)
@@ -113,4 +127,10 @@ curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null || { cat "$TMP/engine.log" 
 
 echo "e2e-server: 준비됨 — http://127.0.0.1:$PORT (AI_MODE=$MODE, ${SCALE}배, 시드 $SEED). 끝내려면 Ctrl-C."
 echo "e2e-server: 로그는 $TMP/*.log (종료하면 지워진다)"
-if [ -n "$RUN_SECS" ]; then sleep "$RUN_SECS"; else wait "${PIDS[0]}"; fi
+if [ -n "$RUN_SECS" ]; then
+  sleep "$RUN_SECS" &
+  PIDS+=($!)
+  wait $!
+else
+  wait "${PIDS[0]}"
+fi
