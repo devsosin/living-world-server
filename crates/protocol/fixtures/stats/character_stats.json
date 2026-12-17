@@ -4,6 +4,9 @@
   "job": "warrior",
   "level": 5,
   "exp": 1000,
+  "level_cap": 999,
+  "exp_level_start": 800,
+  "exp_next_level": 1250,
   "hp": 152,
   "mp": 27,
   "stats": {
