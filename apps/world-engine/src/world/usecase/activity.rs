@@ -13,9 +13,11 @@ use living_world_protocol::{EventBody, StateVersion};
 use living_world_rules::attributes::attribute_entries;
 use living_world_rules::passive::{self, PassiveUp};
 use living_world_rules::skill::proficiency_bonus;
-use living_world_rules::training::{self, Trained, TrainingSource, training_def};
+use living_world_rules::training::{
+    self, Trained, TrainingSource, credit_hidden, open_stage, training_def,
+};
 
-use super::{skill_text, stats};
+use super::{affinity, quest, skill_text, stage, stats};
 use crate::world::types::WorldState;
 /// 서버가 확정한 활동 하나.
 #[derive(Debug, Clone, Copy)]
@@ -137,6 +139,13 @@ pub(super) fn apply(state: &mut WorldState, activity: Activity) -> Vec<(String, 
             };
             let day = today(state);
             events.extend(train(state, day, source, 1));
+            if source == TrainingSource::DummyMelee {
+                hidden_strike(state, day);
+            }
+            events.extend(affinity::strike(state, day));
+            if !state.catching_up && state.signal.connected() {
+                quest::dummy_hit(state);
+            }
         }
     }
     events
@@ -178,6 +187,23 @@ fn connected_part(state: &WorldState, at: GameTime, walk: u64, run: u64) -> (u64
             .unwrap_or(0)
     };
     (scale(walk), scale(run))
+}
+
+/// 근접 허수아비 타격을 숨은 점수에 센다 (design/35 §2): 접속 중이고 단계 장소에서 레벨이 구간 안일 때(창이 열렸을 때)만이다.
+/// 점수는 보이는 수련과 별개의 풀이라 보이는 수련의 상한·일 +1 을 쓰지 않는다. 이벤트는 없고 스냅샷의 거친 단계만 움직인다.
+fn hidden_strike(state: &mut WorldState, day: u64) {
+    if state.catching_up || !state.signal.connected() {
+        return;
+    }
+    let Some(stage) = open_stage(
+        &state.catalog.training_stages,
+        stage::location(state),
+        state.character.level,
+    )
+    .cloned() else {
+        return;
+    };
+    credit_hidden(&mut state.character, &stage, day);
 }
 
 /// 활동표의 전투당 반영 상한 (행이 없거나 상한이 없으면 제한 없음).

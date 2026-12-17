@@ -4,6 +4,7 @@ use living_world_domain::ids::LocationId;
 use living_world_domain::time::Position;
 use living_world_protocol::NpcHere;
 
+use super::affinity;
 use crate::world::types::WorldState;
 
 /// 캐릭터가 NPC 가 있을 수 있는 장소에 정지해 있으면 그 장소 (이동 중이거나 던전 중이면 없다).
@@ -36,6 +37,7 @@ pub(super) fn view(state: &WorldState) -> Vec<NpcHere> {
             name: npc.name.clone(),
             role: npc.role,
             can_talk,
+            bond: affinity::band(state, &npc.id),
         })
         .collect()
 }

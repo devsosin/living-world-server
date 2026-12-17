@@ -52,6 +52,8 @@ pub enum ItemSource {
     DungeonRoom,
     Shop,
     Claim,
+    /// 의뢰 보상.
+    Quest,
 }
 
 /// 스냅샷 `catalog.items[]` 항목.

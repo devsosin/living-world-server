@@ -27,11 +27,12 @@ const ORDER: [AttributeId; 6] = [
     AttributeId::Evasion,
 ];
 
-/// 스탯 4종의 합계와 구성 (직업·성장·배분·수련).
+/// 스탯 4종의 합계와 구성 (직업·성장·배분·수련). 합계에는 숨은 단련(design/35 D-154 A)도 들어가지만 구성에는 보이지 않는다.
 pub fn stat_entries(character: &Character) -> Vec<StatEntry> {
     let table = character.growth_table();
     let steps = character.level.saturating_sub(1);
     let grown = table.base.grown_milli(table.growth_milli, steps);
+    let hidden = character.hidden_bonus();
     STAT_IDS
         .into_iter()
         .map(|id| {
@@ -40,7 +41,7 @@ pub fn stat_entries(character: &Character) -> Vec<StatEntry> {
             let (allocated, trained) = (character.allocated.get(id), character.trained.get(id));
             StatEntry {
                 id,
-                total: base + growth + allocated + trained,
+                total: base + growth + allocated + trained + hidden.get(id),
                 base,
                 growth,
                 allocated,

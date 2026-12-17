@@ -5,11 +5,13 @@
 mod auto_training;
 mod job;
 mod skill;
+mod training_window;
 mod weapon;
 
 pub use auto_training::{AutoTrainingKind, AutoTrainingView, TrainingStopReason};
 pub use job::{CharacterJob, ClassOption, StartingWeaponOption};
 pub use skill::{MasteryFill, SkillDef, SkillKind, SkillProgress, StatKey};
+pub use training_window::{LevelRange, TrainingWindowCloseReason, TrainingWindowView};
 pub use weapon::{PassiveView, TrainingView, WeaponProficiency};
 
 #[cfg(test)]

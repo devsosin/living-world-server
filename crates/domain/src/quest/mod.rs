@@ -24,6 +24,14 @@ pub struct QuestCooldown {
     pub until: GameTime,
 }
 
+/// 아르바이트의 하루 장부: 그 게임 날짜에 끝낸 건수와 받은 골드 (하루 한도의 근거).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartTimeDay {
+    pub day: u64,
+    pub count: u32,
+    pub gold: u32,
+}
+
 /// 캐릭터의 의뢰 장부. 저장본에 함께 저장되고 옛 저장본에는 없다.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuestLog {
@@ -34,6 +42,9 @@ pub struct QuestLog {
     pub done: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cooldowns: Vec<QuestCooldown>,
+    /// 아르바이트의 오늘 장부 (design/35 §3). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "is_default_day")]
+    pub part_time: PartTimeDay,
 }
 
 impl QuestLog {
@@ -61,6 +72,25 @@ impl QuestLog {
         });
     }
 
+    /// 그 게임 날짜에 끝낸 아르바이트 (건수, 골드). 다른 날짜의 장부는 0 으로 본다.
+    pub fn part_time_today(&self, day: u64) -> (u32, u32) {
+        if self.part_time.day == day {
+            (self.part_time.count, self.part_time.gold)
+        } else {
+            (0, 0)
+        }
+    }
+
+    /// 아르바이트 한 건을 장부에 적는다.
+    pub fn record_part_time(&mut self, day: u64, gold: u32) {
+        let (count, total) = self.part_time_today(day);
+        self.part_time = PartTimeDay {
+            day,
+            count: count + 1,
+            gold: total.saturating_add(gold),
+        };
+    }
+
     /// 의뢰를 맡는다.
     pub fn accept(&mut self, template: &str, npc: &NpcId, goal: u32) {
         self.active.push(ActiveQuest {
@@ -72,10 +102,11 @@ impl QuestLog {
     }
 
     /// `counts` 가 참인 진행 중 의뢰를 한 칸씩 나아가게 한다. 돌려주는 값은 (템플릿 ID, 진행, 목표, 끝났는가) 목록이고,
-    /// 끝난 의뢰는 진행 중에서 빠지고 `done` 에 들어간다.
+    /// 끝난 의뢰는 진행 중에서 빠지고 `done` 에 들어간다 (`repeatable` 이 참인 템플릿은 `done` 에 넣지 않아 다시 맡을 수 있다).
     pub fn advance(
         &mut self,
         counts: impl Fn(&ActiveQuest) -> bool,
+        repeatable: impl Fn(&str) -> bool,
     ) -> Vec<(String, u32, u32, bool)> {
         let mut moved = Vec::new();
         for quest in self.active.iter_mut().filter(|quest| counts(quest)) {
@@ -90,11 +121,17 @@ impl QuestLog {
         for (template, _, _, finished) in &moved {
             if *finished {
                 self.active.retain(|quest| &quest.template != template);
-                self.done.push(template.clone());
+                if !repeatable(template) {
+                    self.done.push(template.clone());
+                }
             }
         }
         moved
     }
+}
+
+fn is_default_day(day: &PartTimeDay) -> bool {
+    *day == PartTimeDay::default()
 }
 
 #[cfg(test)]
@@ -110,12 +147,12 @@ mod tests {
         let mut log = QuestLog::default();
         assert!(log.is_empty());
         log.accept("patrol_beasts", &npc(), 2);
-        let first = log.advance(|_| true);
+        let first = log.advance(|_| true, |_| false);
         assert_eq!(first, vec![("patrol_beasts".to_owned(), 1, 2, false)]);
-        let second = log.advance(|_| true);
+        let second = log.advance(|_| true, |_| false);
         assert_eq!(second, vec![("patrol_beasts".to_owned(), 2, 2, true)]);
         assert!(log.active.is_empty() && log.is_done("patrol_beasts"));
-        assert!(log.advance(|_| true).is_empty());
+        assert!(log.advance(|_| true, |_| false).is_empty());
     }
 
     #[test]

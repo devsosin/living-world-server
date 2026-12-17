@@ -714,3 +714,42 @@ fn the_training_table_has_one_row_per_source_with_sane_thresholds_and_known_plac
     assert!(w.training[0].open_at(&w.start_location.0));
     assert!(!w.training[0].open_at("elsewhere"));
 }
+
+#[test]
+fn the_training_stages_name_settlements_and_a_sane_level_band() {
+    let w = world();
+    assert_eq!(w.training_stages.len(), 1);
+    let kingdom = &w.training_stages[0];
+    assert_eq!(
+        (kingdom.id.as_str(), kingdom.level_min, kingdom.level_max),
+        ("kingdom", 1, 20)
+    );
+    assert!(kingdom.is_open("gate", 1) && kingdom.is_open("gate", 20));
+    assert!(!kingdom.is_open("gate", 21) && !kingdom.is_open("arden_farm", 5));
+    let broken = |edit: fn(&mut StaticWorld)| {
+        let mut copy = w.clone();
+        edit(&mut copy);
+        matches!(copy.validate(), Err(WorldError::InvalidTraining(_)))
+    };
+    assert!(broken(
+        |w| w.training_stages[0].locations = vec!["nowhere".into()]
+    ));
+    assert!(broken(|w| w.training_stages[0].locations.clear()));
+    assert!(broken(|w| w.training_stages[0].level_min = 21));
+    assert!(broken(|w| w.training_stages[0].level_min = 0));
+    assert!(broken(|w| w.training_stages[0].level_max = MAX_LEVEL + 1));
+    assert!(broken(|w| w.training_stages[0].point_cap = 0));
+    assert!(broken(|w| w.training_stages[0].daily_cap = 0));
+    assert!(broken(|w| w.training_stages[0].hits_per_point = 0));
+    assert!(broken(
+        |w| w.training_stages[0].affinity.npc = "nobody".into()
+    ));
+    assert!(broken(|w| w.training_stages[0].affinity.hits_per_point = 0));
+    assert!(broken(|w| w.training_stages[0].affinity.job_day_cap = 1));
+    let mut duplicate = w.clone();
+    duplicate.training_stages.push(kingdom.clone());
+    assert!(matches!(
+        duplicate.validate(),
+        Err(WorldError::Duplicate { .. })
+    ));
+}
