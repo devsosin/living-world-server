@@ -89,6 +89,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             variant_traits: world.variant_traits,
             unit_jobs: world.unit_jobs,
             training: world.training,
+            training_stages: world.training_stages,
         },
         politics: Politics::new(world.factions, world.territories, RNG_SEED),
         last_entity: INITIAL_ENTITY_ID,

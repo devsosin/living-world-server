@@ -44,6 +44,15 @@ pub struct UnitView {
     /// 직업이 있는 용병·사병의 직업·단계·다음 승급 (스냅샷이 채운다). 평평한 `job_id` 는 같은 행의 ID 다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job: Option<Box<UnitJobView>>,
+    /// 직업이 있는 용병·병사가 전투에서 쓰는 스킬 순서 (켜 둔 것만, 정하지 않았으면 라인 기본 순서, D-159 A). 스냅샷이 채운다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_order: Option<Vec<String>>,
+    /// 순서에 넣을 수 있는 스킬 ID (그 라인의 카탈로그 스킬). 직업이 없으면 생략.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skill_options: Vec<String>,
+    /// 순서에 넣을 수 있는 칸 수 (직업 단계 1~3). 직업이 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_slots: Option<u32>,
     /// 스탯 시트가 있는 유닛의 치명타·이동·공격 속도 (플레이어 `attributes[]` 와 같은 모양·식, 스냅샷이 채운다). 시트가 없으면 생략.
     /// 공격 속도의 숙련 항목은 없다 (유닛은 숙련 기록이 없다).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -73,6 +82,9 @@ impl From<&Unit> for UnitView {
                 .is_active()
                 .then(|| unit.sheet.unspent_points(level)),
             job: None,
+            skill_order: None,
+            skill_options: Vec::new(),
+            skill_slots: None,
             attributes: Vec::new(),
         }
     }

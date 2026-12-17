@@ -45,7 +45,10 @@ pub(super) fn with_wolf(reward: u64) -> WorldState {
         .for_each(|def| def.exp_reward = reward);
     state.character.exp = 0;
     state.character.level = 1;
-    let unit = wolf(&state);
+    let mut unit = wolf(&state);
+    // 경험치 분배 시험이다: 아군 늑대가 도주 규칙(D-158)에 걸리기 전에 쓰러지지 않게 HP 를 넉넉히 둔다.
+    unit.stats.max_hp *= 5;
+    unit.hp = unit.stats.max_hp;
     state.army.try_add(unit).unwrap();
     state
 }

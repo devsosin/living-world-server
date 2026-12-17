@@ -6,6 +6,7 @@ use living_world_domain::character::Stamina;
 use living_world_domain::ids::{FactionId, ItemId, LocationId, NpcId, RegionId, RouteId, SkillId};
 use living_world_domain::item::ItemStack;
 use living_world_domain::map::{Bearing, MapPoint};
+use living_world_domain::npc::AffinityBand;
 use living_world_domain::stats::StatId;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
@@ -20,7 +21,9 @@ use crate::dialogue::{
 };
 use crate::discovery::SpecialAction;
 use crate::explore::{DiscoveredPlace, DungeonSummary, RoomResult, RoomView, TrailHint};
-use crate::growth::{AutoTrainingKind, CharacterJob, TrainingStopReason};
+use crate::growth::{
+    AutoTrainingKind, CharacterJob, TrainingStopReason, TrainingWindowCloseReason,
+};
 use crate::ids::{DungeonId, RoomId, TrailId};
 use crate::item::{EquipSlot, ItemRarity, ItemSource, WeaponType};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
@@ -294,6 +297,11 @@ pub enum EventBody {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stopped: Option<TrainingStopReason>,
     },
+    /// 수련 창이 닫혔다 (design/35, D-153 A): 레벨이 단계의 구간을 넘었다. 이미 얻은 숨은 점수는 남는다.
+    TrainingWindowClosed {
+        stage_id: String,
+        reason: TrainingWindowCloseReason,
+    },
     /// 단련(걷기·맷집)의 단계가 올랐다 (design/33). `passive` 는 `walking`·`toughness`. 무기 숙련은 `weapon_proficiency_up` 이 그대로 알린다.
     PassiveLevelUp {
         passive: String,
@@ -428,6 +436,14 @@ pub enum EventBody {
         /// 이 줄이 마지막이다 (선택지가 없거나 선택해도 이어지지 않는다).
         #[serde(default, skip_serializing_if = "is_false")]
         ends: bool,
+        /// 이 NPC 의 말투 구간 (호감도를 쌓는 NPC 만, 값 없이 구간 ID). AI 대사의 말투 힌트이고 사실이 아니다.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tone: Option<AffinityBand>,
+    },
+    /// NPC 가 플레이어를 대하는 구간이 바뀌었다 (design/35 D-155 B): 호감도 값은 없고 새 구간 ID 만 있다. 인사 대사의 말투가 이 구간을 따른다.
+    NpcBondChanged {
+        npc_id: NpcId,
+        band: AffinityBand,
     },
     /// 대화가 닫혔다.
     DialogueEnded {
@@ -471,11 +487,14 @@ pub enum EventBody {
         progress: u32,
         goal: u32,
     },
-    /// 의뢰를 끝냈다. 보상은 서버 표의 골드이고 이 이벤트와 함께 캐릭터 골드에 들어간다.
+    /// 의뢰를 끝냈다. 보상은 서버 표의 골드·아이템이고 이 이벤트와 함께 캐릭터 골드에 들어간다.
     QuestCompleted {
         quest_id: String,
         title: String,
         reward_gold: u32,
+        /// 보상 아이템 (서버 표, 가방에 못 넣은 것은 보류 전리품으로 간다). 숨은 점수 같은 숨은 보상은 싣지 않는다.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        reward_items: Vec<ItemStack>,
     },
 }
 
@@ -517,6 +536,11 @@ pub enum StateChangeCause {
     /// 진형을 저장했다(`set_formation`). `cells` 는 저장된 칸 수이고 0 이면 해제다.
     FormationSet {
         cells: u32,
+    },
+    /// 부대 유닛의 스킬 사용 순서를 저장했다(`set_unit_skill_order`). `skills` 는 저장 뒤의 순서이고, 기본으로 되돌렸으면 기본 순서다.
+    UnitSkillOrderSet {
+        unit_id: EntityId,
+        skills: Vec<String>,
     },
 }
 

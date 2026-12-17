@@ -90,4 +90,6 @@ pub enum ActionId {
     AllocateUnitStat,
     /// `target_id` = 부대 유닛의 개체 ID(문자열). 직업이 있는 용병·사병을 같은 라인의 다음 단계로 승급한다 (직업 변경은 없다). **골드는 들지 않고 조건만 본다**(D-147): 유닛 레벨(2단계 100, 3단계 400), 승전 참가 150·6,000회, 근속 20·200일, 라인 주특기 카운터(검 근접 적중 1,500·8,000, 방패 피격 1,000·6,000, 척후 회피 1,000·6,000, 마법 MP 스킬 800·5,000), 승급 순간 사기 60 이상, 최근 7 게임일에 체불·굶음 없음, 최종 단계(2→3)는 보스 방 승리 동행 1회. 희귀도는 횟수를 바꾸지 않고 최종 단계만 정한다(일반 2, 그 밖은 3). 조건별 진행은 스냅샷 `army.units[].job.next.progress`. 전투·접근 중이면 `IN_BATTLE`, 던전 안·직업 없음·라인의 끝·희귀도 상한은 `INVALID_ACTION`, 모르는 유닛은 `TARGET_NOT_FOUND`, 레벨이 모자라면 `LEVEL_TOO_LOW`, 그 밖의 조건이 모자라면 `PROMOTE_CONDITION_UNMET`(메시지에 사유). **되돌릴 수 없다**. 성공하면 `unit_promoted`(`gold_spent` 는 항상 0).
     PromoteUnit,
+    /// `target_id` = 부대 유닛 ID(직업이 있는 용병·병사), `skills` = 켜 둔 스킬 ID 를 쓸 순서대로(`army.units[].skill_options` 안, 중복·`skill_slots` 초과는 `INVALID_ACTION`). `skills` 를 생략하면 기본 순서로 되돌리고 빈 목록은 모든 스킬을 끈다. 전투 중에는 못 쓴다(다음 전투부터 적용).
+    SetUnitSkillOrder,
 }

@@ -80,7 +80,7 @@ fn a_config_without_a_rule_version_reads_as_the_legacy_version() {
 
 #[test]
 fn a_battle_starts_with_the_version_of_its_config_and_both_replay() {
-    for version in [LEGACY_RULE_VERSION, 17, 18, RULE_VERSION] {
+    for version in [LEGACY_RULE_VERSION, 17, 18, 20, 21, 22, RULE_VERSION] {
         let participants = vec![
             participant(1, Side::Allied, true, stats(60, 9, 6)),
             participant(2, Side::Hostile, false, stats(60, 9, 6)),
@@ -209,4 +209,27 @@ fn unit_stat_input_is_a_version_19_input_and_18_keeps_units_at_default() {
     assert_eq!(player_of(&v18), (1_000, 110), "플레이어는 18 부터 읽는다");
     let v19 = with_ally_combat(19);
     assert_eq!(unit_of(&v19), (1_000, 110));
+}
+
+#[test]
+fn every_replayable_version_still_replays_and_21_changes_only_the_stat_input() {
+    use super::fixtures::{duel, run};
+    use crate::battle::constants::REPLAYABLE_RULE_VERSIONS;
+    assert_eq!(
+        REPLAYABLE_RULE_VERSIONS,
+        [16, 17, 18, 19, 20, 21, 22, 23, 24]
+    );
+    let outcome = |version: u32| {
+        let mut setup =
+            BattleSetup::new(BattleId(7), 7, duel(stats(120, 14, 20), stats(100, 12, 20)));
+        setup.config.rule_version = version;
+        let (state, ticks) = run(setup);
+        (state.tick, state.outcome, ticks.len())
+    };
+    // 숨은 단련은 입력 능력치에만 들어가므로 같은 입력의 20 과 21 기록은 같은 결과다 (분기 없음).
+    assert_eq!(outcome(20), outcome(21));
+    for version in REPLAYABLE_RULE_VERSIONS {
+        let (tick, finished, _) = outcome(version);
+        assert!(tick > 0 && finished.is_some(), "{version}");
+    }
 }

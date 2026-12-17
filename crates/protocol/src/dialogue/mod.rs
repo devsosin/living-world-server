@@ -11,11 +11,13 @@
 //!
 //! 이벤트 직업(SRV-174): `complete_event` 선택지가 NPC 이벤트를 끝내면 `npc_event_completed` 가 오고, 그 이벤트를 요건으로 가진 직업은 `source: event` 제안이 된다.
 //!
+//! NPC 호감도(design/35, D-155 B): 값은 서버만 안다. 스냅샷 `npcs_here[].bond`·이벤트 `npc_bond_changed`·`dialogue_line.tone` 은 거친 구간 ID(`stranger`·`acquaintance`·`trusted`·`disciple`)만 싣는다.
+//!
 //! 직업 제안(SRV-173): 제안은 스냅샷 `class_offers` 와 `class_offer_available`·`class_offer_withdrawn` 이벤트로 오고, 고르는 길은
 //! 평소 `choose_class`·`advance_class`(`target_id` = `class_id`)뿐이다. 열린 대화는 스냅샷 `dialogue`(`OpenDialogue`)에도 있다.
 
 use living_world_domain::ids::NpcId;
-use living_world_domain::npc::NpcRole;
+use living_world_domain::npc::{AffinityBand, NpcRole};
 use serde::{Deserialize, Serialize};
 
 use crate::growth::CharacterJob;
@@ -40,6 +42,9 @@ pub struct NpcHere {
     pub role: NpcRole,
     /// 지금 말을 걸 수 있는가 (정지해 있고 전투·던전 중이 아닐 때). `false` 면 `talk_npc` 는 거절된다.
     pub can_talk: bool,
+    /// 이 NPC 가 플레이어를 대하는 거친 구간 (호감도를 쌓는 NPC 만, design/35 D-155 B). 값은 없고 구간 ID 뿐이다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bond: Option<AffinityBand>,
 }
 
 /// 대화 문구: 본문과 출처.

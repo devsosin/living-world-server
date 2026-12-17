@@ -19,6 +19,7 @@ use tokio::task::block_in_place;
 use super::fixture::{fixture, request};
 use super::outcome::{fight, sturdy, tame_log, world};
 use crate::world::errors::WorldError;
+use crate::world::repository::ClientSignal;
 use crate::world::types::WorldState;
 use crate::world::usecase::engage::setup::prepare;
 use crate::world::usecase::outcome::apply;
@@ -438,4 +439,33 @@ fn every_seed_skill_carries_the_client_icon_hash_and_the_snapshot_sends_it() {
     }));
     let defs = catalog_view(&state);
     assert_eq!(defs[0].icon.as_deref(), Some("55238e32b3c3"));
+}
+
+#[tokio::test]
+async fn skills_do_not_grow_or_get_discovered_without_a_connection() {
+    let f = fixture();
+    let mut away = fresh("orc_scout");
+    away.signal = ClientSignal::tracked(f.clock.clone());
+    away.character.discover_skill(skill("guard"));
+    away.character.skill_progress[0].counter = 9;
+    let cast = (
+        1,
+        BattleCommand::UseSkill {
+            skill: Ability::Guard,
+            target: None,
+        },
+    );
+    play(&mut away, &[cast]);
+    assert!(discovered(&away).is_empty(), "접속이 없으면 발견도 없다");
+    assert_eq!(away.character.skill_progress[0].counter, 9);
+    assert!(!events(&away).iter().any(|body| matches!(
+        body,
+        EventBody::SkillMasteryUp { .. } | EventBody::SkillDiscovered { .. }
+    )));
+    // 같은 전투를 접속 신호가 있을 때 치르면 오른다.
+    let mut here = fresh("orc_scout");
+    here.signal = ClientSignal::tracked(f.clock.clone());
+    here.signal.touch();
+    play(&mut here, &[]);
+    assert!(discovered(&here).contains(&"power_strike".to_owned()));
 }

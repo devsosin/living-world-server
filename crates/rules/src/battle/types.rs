@@ -129,6 +129,15 @@ pub struct BattleSetup {
     /// 유닛별 일반 공격 사거리 (단위, 24 부터). 없는 유닛은 근접 사거리이고 옛 기록에는 없다.
     #[serde(default)]
     pub unit_ranges: Vec<(EntityId, f64)>,
+    /// 유닛별 스킬 사용 순서 (용병·병사, 23 부터, D-159). 앞에 있는 것부터 처음 쓸 수 있는 스킬을 쓴다. 없으면 스킬 없이 일반 공격이고 옛 기록에는 없다.
+    #[serde(default)]
+    pub unit_skill_orders: Vec<(EntityId, Vec<Ability>)>,
+    /// 출전하는 부대 유닛의 평균 사기 (0~100, 22 부터 아군 도주 확률 보정). 없으면 기준값이라 보정이 1 이다.
+    #[serde(default)]
+    pub army_morale: Option<u32>,
+    /// 플레이어 통솔 (0~100 파생값, D-157 결정 대기). 지금은 보정에 반영하지 않는다.
+    #[serde(default)]
+    pub leadership: Option<u32>,
     /// 아군 진형 (D-050·D-051): 칸 중심이 시작 위치다. 비어 있으면 옛 자동 배치 (결과가 같다). 아군이 아닌 ID 의 항목은 무시한다.
     pub formation: Vec<FormationCell>,
     /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
@@ -157,6 +166,9 @@ impl BattleSetup {
             unit_combat: Vec::new(),
             unit_temper: Vec::new(),
             unit_ranges: Vec::new(),
+            unit_skill_orders: Vec::new(),
+            army_morale: None,
+            leadership: None,
             formation: Vec::new(),
             terrain: None,
         }

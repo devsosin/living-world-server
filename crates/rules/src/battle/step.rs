@@ -1,5 +1,6 @@
 //! 고정 틱 진행.
 
+use super::ally_skill;
 use super::attack::{damage_at, hit_chance_at};
 use super::autopilot;
 use super::constants::{CERTAIN_BASIS_POINTS, CRITICAL_DAMAGE_PERCENT};
@@ -77,7 +78,7 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
     unit.guard_ticks = unit.guard_ticks.saturating_sub(1);
     unit.cooldowns.tick_down();
     roll_flee(state, index);
-    if enemy_skill::act(state, index, events) {
+    if enemy_skill::act(state, index, events) || ally_skill::act(state, index, events) {
         check_withdrawal(state, index, events);
         return;
     }

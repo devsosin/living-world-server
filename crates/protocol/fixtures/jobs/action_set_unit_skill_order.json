@@ -1,0 +1,7 @@
+{
+  "action_id": "set_unit_skill_order",
+  "target_id": "7",
+  "skills": ["fireball"],
+  "expected_state_version": 1501,
+  "idempotency_key": "set_unit_skill_order-1"
+}

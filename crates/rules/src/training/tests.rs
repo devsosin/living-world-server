@@ -1,8 +1,9 @@
-use living_world_domain::character::Character;
+use living_world_domain::character::{Character, HiddenProgress};
 use living_world_domain::stats::StatId;
 use living_world_domain::world::static_world;
 
 use super::*;
+use crate::attributes::stat_entries;
 
 fn def(source: TrainingSource) -> TrainingDef {
     training_def(&static_world().unwrap().training, source)
@@ -152,4 +153,167 @@ fn rows_report_the_bar_the_cap_and_whats_left_today() {
             .daily_left,
         1
     );
+}
+
+fn kingdom() -> Vec<TrainingStage> {
+    static_world().unwrap().training_stages
+}
+
+#[test]
+fn the_kingdom_window_is_open_at_the_gate_within_the_level_band() {
+    let stages = kingdom();
+    let open = |location: Option<&str>, level| {
+        window_at(&stages, location, level).map(|window| (window.stage.id.clone(), window.open))
+    };
+    assert_eq!(open(Some("gate"), 1), Some(("kingdom".into(), true)));
+    assert_eq!(open(Some("gate"), 20), Some(("kingdom".into(), true)));
+    // 구간 경계 바로 밖, 장소 밖, 이동 중은 닫혀 있고 단계는 그대로 보인다.
+    assert_eq!(open(Some("gate"), 21), Some(("kingdom".into(), false)));
+    assert_eq!(open(Some("arden_farm"), 5), Some(("kingdom".into(), false)));
+    assert_eq!(open(None, 5), Some(("kingdom".into(), false)));
+    // 장소로 돌아오면 다시 열린다 (D-153 A: 장소는 구간 안에서 자유롭게 오간다).
+    assert_eq!(open(Some("gate"), 5), Some(("kingdom".into(), true)));
+    assert_eq!(window_at(&[], Some("gate"), 1), None);
+}
+
+#[test]
+fn only_the_open_stage_feeds_hidden_progress() {
+    let stages = kingdom();
+    assert!(open_stage(&stages, Some("gate"), 20).is_some());
+    assert!(open_stage(&stages, Some("gate"), 21).is_none());
+    assert!(open_stage(&stages, Some("arden_farm"), 1).is_none());
+    assert!(open_stage(&stages, None, 1).is_none());
+}
+
+#[test]
+fn the_window_closes_by_level_only_when_the_level_crosses_the_band_edge() {
+    let stage = &kingdom()[0];
+    assert!(closed_by_level(stage, 20, 21));
+    assert!(closed_by_level(stage, 19, 23));
+    assert!(!closed_by_level(stage, 19, 20));
+    assert!(
+        !closed_by_level(stage, 21, 22),
+        "이미 닫힌 뒤에는 다시 알리지 않는다"
+    );
+}
+
+fn kingdom_stage() -> TrainingStage {
+    kingdom().remove(0)
+}
+
+fn strikes(character: &mut Character, stage: &TrainingStage, day: u64, count: u32) {
+    for _ in 0..count {
+        credit_hidden(character, stage, day);
+    }
+}
+
+#[test]
+fn twenty_five_strikes_make_one_hidden_point_and_the_seed_sets_the_numbers() {
+    let stage = kingdom_stage();
+    assert_eq!(
+        (
+            stage.hidden_stat,
+            stage.point_cap,
+            stage.daily_cap,
+            stage.hits_per_point
+        ),
+        (StatId::Str, 40, 20, 25)
+    );
+    let mut character = hero(5);
+    strikes(&mut character, &stage, 1, 24);
+    assert_eq!(character.hidden_points("kingdom"), 0);
+    assert_eq!(
+        credit_hidden(&mut character, &stage, 1),
+        HiddenStrike::Point { points: 1 }
+    );
+    assert_eq!(character.hidden_points("kingdom"), 1);
+    assert_eq!(
+        credit_hidden(&mut character, &stage, 1),
+        HiddenStrike::Counted
+    );
+}
+
+#[test]
+fn hidden_points_stop_at_twenty_a_game_day_and_forty_in_all() {
+    let stage = kingdom_stage();
+    let mut character = hero(5);
+    strikes(&mut character, &stage, 7, 25 * 20);
+    assert_eq!(character.hidden_points("kingdom"), 20);
+    // 같은 날 더 쳐도 오르지 않고 타수도 쌓이지 않는다.
+    assert_eq!(
+        credit_hidden(&mut character, &stage, 7),
+        HiddenStrike::DayCapped
+    );
+    assert!(!hidden_open(&character, &stage, 7));
+    assert!(hidden_open(&character, &stage, 8));
+    strikes(&mut character, &stage, 8, 25 * 20);
+    assert_eq!(character.hidden_points("kingdom"), 40);
+    assert_eq!(
+        credit_hidden(&mut character, &stage, 9),
+        HiddenStrike::Capped
+    );
+    assert!(!hidden_open(&character, &stage, 9));
+    assert_eq!(character.hidden_points("kingdom"), 40);
+}
+
+#[test]
+fn the_tier_is_a_coarse_five_step_and_never_the_number() {
+    let stage = kingdom_stage();
+    let mut character = hero(5);
+    let tier = |character: &Character| hidden_tier(character, &stage);
+    assert_eq!(tier(&character), 0);
+    let mut seen = Vec::new();
+    for points in 0..=40u32 {
+        character.hidden.clear();
+        if points > 0 {
+            character.hidden.push(HiddenProgress {
+                stage: "kingdom".into(),
+                stat: StatId::Str,
+                points,
+                hits: 0,
+                day: 0,
+                day_points: 0,
+            });
+        }
+        seen.push(tier(&character));
+    }
+    assert!(
+        seen.windows(2).all(|pair| pair[0] <= pair[1]),
+        "단계는 줄지 않는다"
+    );
+    assert_eq!(seen.iter().copied().max(), Some(4));
+    assert_eq!(
+        (seen[0], seen[1], seen[13], seen[14], seen[39], seen[40]),
+        (0, 1, 1, 2, 3, 4)
+    );
+    assert_eq!(HIDDEN_PHRASES.len(), 5);
+    assert_eq!(hidden_phrase(0), HIDDEN_PHRASES[0]);
+    assert_eq!(hidden_phrase(9), HIDDEN_PHRASES[4]);
+}
+
+#[test]
+fn four_points_are_one_strength_added_into_the_existing_formula() {
+    use living_world_domain::character::HIDDEN_POINTS_PER_STAT;
+    let mut character = hero(10);
+    let before = character.stat_totals(10);
+    character.hidden.push(HiddenProgress {
+        stage: "kingdom".into(),
+        stat: StatId::Str,
+        points: 3,
+        hits: 0,
+        day: 0,
+        day_points: 0,
+    });
+    assert_eq!(character.stat_totals(10), before, "3점은 아직 +0");
+    character.hidden[0].points = 40;
+    assert_eq!(HIDDEN_POINTS_PER_STAT, 4);
+    assert_eq!(character.stat_totals(10).strength, before.strength + 10);
+    assert_eq!(character.stat_totals(10).vitality, before.vitality);
+    // 구성에는 숨은 값이 없다: 합계만 오르고 수련(trained)은 그대로다.
+    let entry = stat_entries(&character)
+        .into_iter()
+        .find(|entry| entry.id == StatId::Str)
+        .unwrap();
+    assert_eq!(entry.total, before.strength + 10);
+    assert_eq!(entry.trained, 0);
 }

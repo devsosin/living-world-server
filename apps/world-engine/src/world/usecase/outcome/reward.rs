@@ -10,6 +10,7 @@ use living_world_rules::growth::{boss_share, monster_xp_share, party_xp_share};
 
 use super::super::dungeon::{self, BossRoom};
 use super::super::loot;
+use super::super::stage;
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
@@ -48,6 +49,7 @@ pub(super) fn claim(
         u64::from(reward.experience),
         u64::from(reward.boss_experience),
     );
+    let level_before = state.character.level;
     let gain = state.character.gain_exp(share.player);
     if gain.points_gained > 0 {
         let (points, unspent_points) = (gain.points_gained, state.character.unspent_points);
@@ -59,6 +61,7 @@ pub(super) fn claim(
             },
         );
     }
+    stage::level_changed(state, level_before);
     if let Some(room) = dungeon::boss_room(state) {
         state.character.record_boss_kill(&room.dungeon);
     }

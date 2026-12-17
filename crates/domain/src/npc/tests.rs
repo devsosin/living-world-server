@@ -144,3 +144,28 @@ fn bad_place_faction_duplicate_or_class_action_is_rejected() {
     });
     assert!(matches!(broken.validate(), Err(WorldError::InvalidNpc(_))));
 }
+
+#[test]
+fn the_instructor_greets_by_affinity_band_and_strangers_get_the_start_node() {
+    use super::AffinityBand;
+    let w = world();
+    let heidel = npc(&w, "class_instructor");
+    assert_eq!(heidel.greeting(AffinityBand::Stranger), None);
+    let acquaintance = heidel.greeting(AffinityBand::Acquaintance).unwrap();
+    assert!(heidel.greeting(AffinityBand::Disciple).is_some());
+    assert_ne!(
+        heidel.greeting(AffinityBand::Disciple).unwrap(),
+        acquaintance
+    );
+    // 구간 사이는 아래 구간의 인사를 쓰고, 인사가 없는 NPC 는 늘 `None` 이다.
+    assert_eq!(AffinityBand::of(19), AffinityBand::Stranger);
+    assert_eq!(AffinityBand::of(20), AffinityBand::Acquaintance);
+    assert_eq!(AffinityBand::of(49), AffinityBand::Acquaintance);
+    assert_eq!(AffinityBand::of(50), AffinityBand::Trusted);
+    assert_eq!(AffinityBand::of(80), AffinityBand::Disciple);
+    assert_eq!(AffinityBand::of(100), AffinityBand::Disciple);
+    assert_eq!(
+        npc(&w, "gate_captain").greeting(AffinityBand::Disciple),
+        None
+    );
+}

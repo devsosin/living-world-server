@@ -10,6 +10,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::constants::{
+    JOB_TIMIDITY_MAGIC, JOB_TIMIDITY_SCOUT, JOB_TIMIDITY_SHIELD, JOB_TIMIDITY_SWORD,
+};
 use crate::stats::BaseStats;
 
 /// 직업 라인 (D-139 B 의 첫 4개).
@@ -24,6 +27,28 @@ pub enum JobLine {
     Scout,
     /// 마법 (견습 마법사 → 마법사 → 대마법사).
     Magic,
+}
+
+impl JobLine {
+    /// 이 라인 유닛의 겁 (도주 확률 곱 = 겁 ÷ 50, D-158 A).
+    pub fn timidity(self) -> u32 {
+        match self {
+            JobLine::Sword => JOB_TIMIDITY_SWORD,
+            JobLine::Shield => JOB_TIMIDITY_SHIELD,
+            JobLine::Scout => JOB_TIMIDITY_SCOUT,
+            JobLine::Magic => JOB_TIMIDITY_MAGIC,
+        }
+    }
+
+    /// 이 라인이 쓰는 카탈로그 스킬 ID (기본 사용 순서, D-159 A): 마법 화염구·검 강타·척후 조준 사격·방패 방어.
+    pub fn skills(self) -> &'static [&'static str] {
+        match self {
+            JobLine::Sword => &["power_strike"],
+            JobLine::Shield => &["guard"],
+            JobLine::Scout => &["aimed_shot"],
+            JobLine::Magic => &["fireball"],
+        }
+    }
 }
 
 /// 직업 표의 행 하나 (한 라인의 한 단계).
@@ -59,6 +84,57 @@ pub struct UnitJobDef {
     /// 옛 승급 골드 (D-147 로 폐지). 호환을 위해 필드만 남기고 시드는 비워 둔다 (0).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub cost: u32,
+}
+
+impl UnitJobDef {
+    /// 이 단계의 스킬 슬롯 수: 1단계 1칸, 2단계 2칸, 3단계 3칸 (D-159 A, 새 스킬은 콘텐츠 후속이라 칸이 남을 수 있다).
+    pub fn skill_slots(&self) -> u32 {
+        self.tier
+    }
+
+    /// 이 직업이 순서에 넣을 수 있는 스킬 (라인의 카탈로그 스킬 ID, 기본 순서).
+    pub fn skill_options(&self) -> &'static [&'static str] {
+        self.line.skills()
+    }
+
+    /// 플레이어가 정하지 않았을 때의 순서: 라인의 기본 목록을 슬롯 수만큼.
+    pub fn default_skill_order(&self) -> Vec<String> {
+        self.skill_options()
+            .iter()
+            .take(self.skill_slots() as usize)
+            .map(|id| (*id).to_owned())
+            .collect()
+    }
+
+    /// 순서 목록이 이 직업에 맞는지: 허용된 스킬만, 중복 없이, 슬롯 수 이하.
+    pub fn validate_skill_order(&self, skills: &[String]) -> Result<(), SkillOrderError> {
+        let options = self.skill_options();
+        for (index, id) in skills.iter().enumerate() {
+            if !options.contains(&id.as_str()) {
+                return Err(SkillOrderError::NotAllowed(id.clone()));
+            }
+            if skills[..index].contains(id) {
+                return Err(SkillOrderError::Duplicate(id.clone()));
+            }
+        }
+        if skills.len() > self.skill_slots() as usize {
+            return Err(SkillOrderError::TooMany {
+                slots: self.skill_slots(),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// 스킬 순서 검증 오류 (D-159 A).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SkillOrderError {
+    /// 이 라인·단계가 허용하지 않는 스킬 ID.
+    NotAllowed(String),
+    /// 같은 스킬이 두 번 들어 있다.
+    Duplicate(String),
+    /// 슬롯(단계 수)을 넘는다.
+    TooMany { slots: u32 },
 }
 
 fn is_zero(value: &u32) -> bool {

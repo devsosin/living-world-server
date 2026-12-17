@@ -10,11 +10,13 @@ use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
 use super::constants::{
-    GUARD_DEFENSE_BONUS, MORALE_MAX, RANGE_RULE_VERSION, STAT_INPUT_RULE_VERSION,
-    TIMIDITY_RULE_VERSION, UNIT_STAT_INPUT_RULE_VERSION,
+    ALLY_FLEE_RULE_VERSION, ALLY_SKILL_RULE_VERSION, GUARD_DEFENSE_BONUS, MORALE_MAX,
+    RANGE_RULE_VERSION, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
+    UNIT_STAT_INPUT_RULE_VERSION,
 };
 use super::counters::BattleCounters;
 use super::errors::BattleError;
+use super::flee::{army_morale_multiplier, leadership_multiplier};
 use super::formation::place_allied;
 use super::geometry::Vec2;
 use super::input::BattleCommand;
@@ -85,8 +87,12 @@ pub struct Combatant {
     pub timidity: u32,
     /// 자극받은 중립 태도인가 (도주 임계 35%).
     pub provoked: bool,
+    /// 아군 도주 확률에 곱하는 보정 (부대 사기 × 통솔, 22 부터). 적·플레이어는 1.
+    pub flee_scale: f64,
     /// 해금한 고유 스킬(자동 발동, design/26). 포획 몬스터 아군에게만 있다.
     pub unit_skills: Vec<Ability>,
+    /// 용병·병사의 스킬 사용 순서 (23 부터). 비어 있으면 스킬 없이 일반 공격이다.
+    pub skill_order: Vec<Ability>,
     /// 포획 몬스터 아군의 레벨 (표시용, 규칙에 영향 없음).
     pub level: Option<u32>,
     /// 능력치에서 나온 치명타 확률 (1/100 %p). 특성의 치명타(`TraitEffects::crit_points`)와 더해 45% 로 자른다 (D-138).
@@ -264,6 +270,9 @@ struct PerUnit<'a> {
     unit_combat: &'a [(EntityId, UnitCombat)],
     unit_temper: &'a [(EntityId, Temper)],
     unit_ranges: &'a [(EntityId, f64)],
+    unit_skill_orders: &'a [(EntityId, Vec<Ability>)],
+    army_morale: Option<u32>,
+    leadership: Option<u32>,
     formation: &'a [FormationCell],
 }
 
@@ -284,6 +293,9 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_combat: &setup.unit_combat,
             unit_temper: &setup.unit_temper,
             unit_ranges: &setup.unit_ranges,
+            unit_skill_orders: &setup.unit_skill_orders,
+            army_morale: setup.army_morale,
+            leadership: setup.leadership,
             formation: &setup.formation,
         },
     )?;
@@ -342,6 +354,9 @@ fn place(
         unit_combat,
         unit_temper,
         unit_ranges,
+        unit_skill_orders,
+        army_morale,
+        leadership,
         formation,
     } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
@@ -370,6 +385,7 @@ fn place(
             let combat = combat_of(unit_combat, p.id, p.is_player_character, config);
             let temper = temper_of(unit_temper, p.id, config);
             let attack_range = range_of(unit_ranges, p.id, config);
+            let flee_scale = flee_scale_of(config, &p, (army_morale, leadership));
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -396,39 +412,36 @@ fn place(
                 lowest_hp: p.hp.min(p.stats.max_hp),
                 counters: BattleCounters::default(),
                 loadout: p.is_player_character.then(|| loadout.clone()).flatten(),
-                look: looks
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, look)| look.clone()),
+                look: lookup(looks, p.id).cloned(),
                 withdrawn_at: None,
                 morale: MORALE_MAX,
                 fleeing: false,
                 timidity: temper.timidity,
                 provoked: temper.provoked,
-                unit_skills: unit_skills
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, skills)| skills.clone())
-                    .unwrap_or_default(),
+                flee_scale,
+                unit_skills: lookup(unit_skills, p.id).cloned().unwrap_or_default(),
                 charge_primed: false,
-                variant: unit_variants
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, variant)| variant.clone()),
+                skill_order: skill_order_of(unit_skill_orders, p.id, config),
+                variant: lookup(unit_variants, p.id).cloned(),
                 traits: unit_traits
                     .iter()
                     .find(|(id, _)| *id == p.id)
                     .map_or_else(TraitEffects::default, |(_, effects)| *effects),
-                level: unit_levels
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, level)| *level),
+                level: lookup(unit_levels, p.id).copied(),
                 speed_percent: speed_of(unit_speeds, p.id),
                 attack_range,
             }
         })
         .collect();
     Ok(units)
+}
+
+/// 유닛 ID 로 표에서 값을 찾는다.
+fn lookup<T>(table: &[(EntityId, T)], id: EntityId) -> Option<&T> {
+    table
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .map(|(_, value)| value)
 }
 
 /// 유닛의 이동 속도 (없으면 기준값).
@@ -500,4 +513,33 @@ fn slot(config: &BattleConfig, edge: f64, inward: f64, index: usize, total: usiz
     let row = index % ROWS_PER_COLUMN + 1;
     let x = edge + inward * COLUMN_GAP * column as f64;
     (x, config.map_height * row as f64 / (in_column + 1) as f64)
+}
+
+/// 아군 비플레이어 유닛의 도주 확률 보정 (부대 사기 보정 × 통솔 보정). 22 미만이거나 적·플레이어면 1이다.
+fn flee_scale_of(
+    config: &BattleConfig,
+    p: &BattleParticipant,
+    (army_morale, leadership): (Option<u32>, Option<u32>),
+) -> f64 {
+    if config.rule_version < ALLY_FLEE_RULE_VERSION
+        || p.side != Side::Allied
+        || p.is_player_character
+    {
+        return 1.0;
+    }
+    army_morale_multiplier(army_morale) * leadership_multiplier(leadership)
+}
+
+/// 유닛의 스킬 사용 순서. 22 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
+fn skill_order_of(
+    orders: &[(EntityId, Vec<Ability>)],
+    id: EntityId,
+    config: &BattleConfig,
+) -> Vec<Ability> {
+    orders
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .filter(|_| config.rule_version >= ALLY_SKILL_RULE_VERSION)
+        .map(|(_, order)| order.clone())
+        .unwrap_or_default()
 }

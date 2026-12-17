@@ -66,9 +66,10 @@ pub use explore::{
 };
 pub use formation::{FormationGrid, FormationRequest, FormationView};
 pub use growth::{
-    AutoTrainingKind, AutoTrainingView, CharacterJob, ClassOption, MasteryFill, PassiveView,
-    SkillDef, SkillKind, SkillProgress, StartingWeaponOption, StatKey, TrainingStopReason,
-    TrainingView, WeaponProficiency,
+    AutoTrainingKind, AutoTrainingView, CharacterJob, ClassOption, LevelRange, MasteryFill,
+    PassiveView, SkillDef, SkillKind, SkillProgress, StartingWeaponOption, StatKey,
+    TrainingStopReason, TrainingView, TrainingWindowCloseReason, TrainingWindowView,
+    WeaponProficiency,
 };
 pub use ids::{CandidateId, DungeonId, PlaceId, RoomId, ShopId, TavernId, TrailId};
 pub use item::{

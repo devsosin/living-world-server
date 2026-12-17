@@ -1,6 +1,7 @@
 //! use case 테스트.
 
 mod accepted;
+mod affinity;
 mod appearance;
 mod army;
 mod arrival;
@@ -16,11 +17,13 @@ mod discovery_scenario;
 mod dungeon;
 mod dungeon_combat;
 mod enemy_skills;
+mod errands;
 mod explore;
 mod feed;
 mod fixture;
 mod formation;
 mod group;
+mod hidden;
 mod interrupted;
 mod investigate;
 mod loot;
@@ -41,6 +44,7 @@ mod shop;
 mod skill_seen;
 mod skills;
 mod special;
+mod stage;
 mod stats;
 mod summary;
 mod tavern;
@@ -48,6 +52,7 @@ mod training;
 mod travel;
 mod unit_jobs;
 mod unit_service;
+mod unit_skill_order;
 mod unit_stats;
 mod upkeep;
 mod variant_scenario;

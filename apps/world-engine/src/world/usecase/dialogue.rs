@@ -3,7 +3,7 @@
 //! (`choose_class`·`advance_class`)뿐이며 평소 행동과 같은 요건 검증을 거친다. 행동이 거절되면 대화는 그 자리에 남는다.
 //! 같은 선택을 되풀이해도 한 번만 처리하고(멱등), 대화 세션은 저장하지 않는다.
 
-use living_world_domain::character::Job;
+use living_world_domain::character::{Job, SECONDS_PER_DAY};
 use living_world_domain::ids::NpcId;
 use living_world_domain::npc::{ChoiceAction, DialogueNode, NpcDef, START_NODE};
 use living_world_domain::time::GameTime;
@@ -15,7 +15,7 @@ use living_world_rules::class::{advance_options, basic_options};
 use living_world_rules::dialogue::{self, DialogueError};
 
 use super::change::Rejection;
-use super::{growth, npc, quest, view};
+use super::{affinity, growth, npc, quest, view};
 use crate::clock::ClockReading;
 use crate::world::types::{ActiveDialogue, LastChoice, OpenOffer, WorldState};
 
@@ -110,6 +110,7 @@ fn talk(state: &mut WorldState, now: ClockReading, npc_id: &str) -> Result<(), R
     if let Some(open) = state.dialogue.active.clone() {
         close(state, &open.id, DialogueOutcome::Interrupted);
     }
+    affinity::first_talk(state, &def.id, now.game_time.0 / SECONDS_PER_DAY);
     let id = format!("dlg_{}", state.last_job + 1);
     state.dialogue.active = Some(ActiveDialogue {
         id: id.clone(),
@@ -316,7 +317,12 @@ pub(super) fn open_view(state: &WorldState, now: GameTime) -> Option<OpenDialogu
     Some(OpenDialogue {
         dialogue_id: active.id.clone(),
         npc_id: def.id.clone(),
-        line: current_line(state, active.line_seq, &node.text, LineSource::Template),
+        line: current_line(
+            state,
+            active.line_seq,
+            &node_text(state, def, node),
+            LineSource::Template,
+        ),
         choices: node_choices(state, def, node, now),
     })
 }
@@ -377,6 +383,15 @@ fn node_choices(
     views
 }
 
+/// 노드의 대사: 시작 노드는 호감도 구간의 인사 대사가 있으면 그것이다 (낯선 사이는 시작 노드 그대로, design/35 D-155 B).
+fn node_text(state: &WorldState, def: &NpcDef, node: &DialogueNode) -> String {
+    let greeting = (node.id == START_NODE)
+        .then(|| affinity::band(state, &def.id))
+        .flatten()
+        .and_then(|band| def.greeting(band));
+    greeting.unwrap_or(&node.text).to_owned()
+}
+
 /// 노드의 대사와 보이는 선택지를 `dialogue_line` 으로 남긴다. 선택지가 없으면 이어서 대화를 끝낸다.
 fn say(
     state: &mut WorldState,
@@ -386,11 +401,12 @@ fn say(
     node: &DialogueNode,
 ) {
     let choices = node_choices(state, def, node, now);
+    let text = node_text(state, def, node);
     say_text(
         state,
         dialogue_id,
         def,
-        &node.text,
+        &text,
         LineSource::Template,
         choices,
     );
@@ -417,6 +433,7 @@ fn say_text(
             },
             choices,
             ends,
+            tone: affinity::band(state, &def.id),
         },
     );
     let seq = state.events.last_seq();
