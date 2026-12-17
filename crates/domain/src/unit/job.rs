@@ -86,26 +86,6 @@ pub struct UnitJobDef {
     pub cost: u32,
 }
 
-fn is_zero(value: &u32) -> bool {
-    *value == 0
-}
-
-/// ID 로 직업 행을 찾는다.
-pub fn unit_job<'a>(jobs: &'a [UnitJobDef], id: &str) -> Option<&'a UnitJobDef> {
-    jobs.iter().find(|job| job.id == id)
-}
-
-/// 스킬 순서 검증 오류 (D-159 A).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SkillOrderError {
-    /// 이 라인·단계가 허용하지 않는 스킬 ID.
-    NotAllowed(String),
-    /// 같은 스킬이 두 번 들어 있다.
-    Duplicate(String),
-    /// 슬롯(단계 수)을 넘는다.
-    TooMany { slots: u32 },
-}
-
 impl UnitJobDef {
     /// 이 단계의 스킬 슬롯 수: 1단계 1칸, 2단계 2칸, 3단계 3칸 (D-159 A, 새 스킬은 콘텐츠 후속이라 칸이 남을 수 있다).
     pub fn skill_slots(&self) -> u32 {
@@ -144,4 +124,24 @@ impl UnitJobDef {
         }
         Ok(())
     }
+}
+
+/// 스킬 순서 검증 오류 (D-159 A).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SkillOrderError {
+    /// 이 라인·단계가 허용하지 않는 스킬 ID.
+    NotAllowed(String),
+    /// 같은 스킬이 두 번 들어 있다.
+    Duplicate(String),
+    /// 슬롯(단계 수)을 넘는다.
+    TooMany { slots: u32 },
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
+/// ID 로 직업 행을 찾는다.
+pub fn unit_job<'a>(jobs: &'a [UnitJobDef], id: &str) -> Option<&'a UnitJobDef> {
+    jobs.iter().find(|job| job.id == id)
 }
