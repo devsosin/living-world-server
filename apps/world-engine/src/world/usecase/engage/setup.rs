@@ -11,7 +11,7 @@ use living_world_protocol::Encounter;
 use living_world_rules::army::{battle_ready, morale_stats};
 use living_world_rules::attributes::combat_derived;
 use living_world_rules::battle::{
-    Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitCombat, UnitLook,
+    Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, Temper, UnitCombat, UnitLook,
 };
 use living_world_rules::capture::TameProfile;
 use living_world_rules::encounter::{DepthTier, battle_terrain, leader_stats, scaled_reward};
@@ -143,6 +143,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_growth(state, &mut setup);
     add_variants(state, &hostile, &foe_variants, &mut setup);
     add_speeds(state, &hostile, &mut setup);
+    add_temper(&hostile, &mut setup);
     add_player_combat(state, &mut setup);
     add_unit_combat(state, &mut setup);
     setup.terrain = terrain(state);
@@ -190,6 +191,18 @@ fn add_growth(state: &WorldState, setup: &mut BattleSetup) {
     }
 }
 
+/// 적의 종별 겁을 싣는다 (D-142, 서버 전용). 중립 태도 적은 아직 전투에 나오지 않아 모두 적대(임계 15%)다.
+fn add_temper(hostile: &[(EntityId, &MonsterSpecies)], setup: &mut BattleSetup) {
+    for (id, species) in hostile {
+        setup.unit_temper.push((
+            *id,
+            Temper {
+                timidity: species.timidity(),
+                provoked: false,
+            },
+        ));
+    }
+}
 /// 종이 정한 이동 속도를 싣는다 (D-056): 적은 조우 종, 출전한 포획 몬스터는 자기 종의 값. 플레이어·용병·병사는 기준값이다.
 fn add_speeds(
     state: &WorldState,

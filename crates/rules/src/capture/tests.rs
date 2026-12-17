@@ -35,6 +35,7 @@ fn species(capturable: bool) -> MonsterSpecies {
         growth_milli: None,
         pack: None,
         speed_percent: None,
+        timidity: None,
         skills: Vec::new(),
         leader_skills: Vec::new(),
     }
@@ -97,4 +98,14 @@ fn ledger_issues_each_monster_once() {
     let mut ledger = TameLedger::default();
     assert!(ledger.claim(&monster));
     assert!(!ledger.claim(&monster));
+}
+
+#[test]
+fn timidity_shifts_capture_by_two_thousandths_per_point_within_ten_points() {
+    use super::timidity_capture_modifier as modifier;
+    assert_eq!(modifier(50), 0.0);
+    assert!((modifier(80) + 0.06).abs() < 1e-12);
+    assert!((modifier(20) - 0.06).abs() < 1e-12);
+    assert_eq!(modifier(0), 0.10);
+    assert_eq!(modifier(100), -0.10);
 }

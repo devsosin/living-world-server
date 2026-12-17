@@ -259,3 +259,101 @@ fn stat_balance_army_table() {
         }
     }
 }
+
+/// 같은 레벨 대등한 적 `foes` 마리와 싸울 때 적이 도주로 전투를 떠난 비율(S11a, D-142): (적 수 대비 %, 한 마리라도 떠난 판 %, 승 %, 패 %).
+fn flee_rates(level: u32, foes: u64, timidity: u32, version: u32) -> [f64; 5] {
+    let items = static_world().unwrap().items;
+    let hero = hero(level, Build::Even, 0);
+    let stats = hero.effective_stats(&items, ProficiencyBonus::default());
+    let derived = combat_derived(&hero, &items);
+    let (mut fled, mut battles_with_flee, mut started, mut wins, mut defeats) =
+        (0u64, 0u64, 0u64, 0u64, 0u64);
+    for seed in 0..BATTLES {
+        let mut parts = vec![participant(1, Side::Allied, true, stats)];
+        for i in 0..foes {
+            parts.push(participant(100 + i, Side::Hostile, false, foe(level)));
+        }
+        let mut setup = BattleSetup::new(BattleId(seed), seed, parts);
+        setup.config.rule_version = version;
+        setup.unit_combat = vec![(
+            EntityId(1),
+            UnitCombat {
+                crit_basis_points: derived.crit_basis_points,
+                attack_speed_percent: derived.attack_speed_percent,
+            },
+        )];
+        setup.unit_speeds = vec![(EntityId(1), derived.move_speed_percent)];
+        setup.unit_temper = (0..foes)
+            .map(|i| {
+                (
+                    EntityId(100 + i),
+                    Temper {
+                        timidity,
+                        provoked: false,
+                    },
+                )
+            })
+            .collect();
+        let (state, _) = run(setup);
+        let withdrawn = state
+            .units
+            .iter()
+            .filter(|u| u.side == Side::Hostile && u.is_withdrawn())
+            .count();
+        started += state
+            .units
+            .iter()
+            .filter(|u| u.side == Side::Hostile && (u.fleeing || u.is_withdrawn()))
+            .count() as u64;
+        fled += withdrawn as u64;
+        battles_with_flee += u64::from(withdrawn > 0);
+        wins += u64::from(matches!(state.outcome, Some(BattleOutcome::Victory(_))));
+        defeats += u64::from(matches!(state.outcome, Some(BattleOutcome::Defeat(_))));
+    }
+    let n = BATTLES as f64;
+    [
+        100.0 * started as f64 / (n * foes as f64),
+        100.0 * fled as f64 / (n * foes as f64),
+        100.0 * battles_with_flee as f64 / n,
+        100.0 * wins as f64 / n,
+        100.0 * defeats as f64 / n,
+    ]
+}
+
+#[test]
+#[ignore = "수치 표 출력용"]
+fn stat_balance_flee_table() {
+    println!(
+        "레벨|적수|겁|v19 도주 시작%/이탈%|v20 도주 시작%/이탈%/한 마리라도 이탈한 판%/승%/패%"
+    );
+    // 평균은 겁 20·30·40(적대 종)과 80(겁 많은 종)으로 나눠 (도주 시작, 이탈) 을 낸다.
+    let mut groups = [[0.0f64; 2]; 2];
+    let mut counts = [0.0f64; 2];
+    for level in [5, 20, 50] {
+        for foes in [1, 3] {
+            for timidity in [0, 20, 30, 40, 80] {
+                let old = flee_rates(level, foes, timidity, 19);
+                let new = flee_rates(level, foes, timidity, 20);
+                println!(
+                    "{level}|{foes}|{timidity}|{:.1}/{:.1}|{:.1}/{:.1}/{:.1}/{:.0}/{:.0}",
+                    old[0], old[1], new[0], new[1], new[2], new[3], new[4]
+                );
+                let group = match timidity {
+                    0 => continue,
+                    80 => 1,
+                    _ => 0,
+                };
+                groups[group][0] += new[0];
+                groups[group][1] += new[1];
+                counts[group] += 1.0;
+            }
+        }
+    }
+    println!(
+        "v20 평균 도주 시작/이탈: 적대 종(겁 20·30·40) {:.1}%/{:.1}%, 겁 많은 종(80) {:.1}%/{:.1}%",
+        groups[0][0] / counts[0],
+        groups[0][1] / counts[0],
+        groups[1][0] / counts[1],
+        groups[1][1] / counts[1]
+    );
+}
