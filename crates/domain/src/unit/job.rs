@@ -11,7 +11,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::stats::BaseStats;
-
 use super::constants::{
     JOB_TIMIDITY_MAGIC, JOB_TIMIDITY_SCOUT, JOB_TIMIDITY_SHIELD, JOB_TIMIDITY_SWORD,
 };
@@ -28,6 +27,18 @@ pub enum JobLine {
     Scout,
     /// 마법 (견습 마법사 → 마법사 → 대마법사).
     Magic,
+}
+
+impl JobLine {
+    /// 이 라인 유닛의 겁 (도주 확률 곱 = 겁 ÷ 50, D-158 A).
+    pub fn timidity(self) -> u32 {
+        match self {
+            JobLine::Sword => JOB_TIMIDITY_SWORD,
+            JobLine::Shield => JOB_TIMIDITY_SHIELD,
+            JobLine::Scout => JOB_TIMIDITY_SCOUT,
+            JobLine::Magic => JOB_TIMIDITY_MAGIC,
+        }
+    }
 }
 
 /// 직업 표의 행 하나 (한 라인의 한 단계).
@@ -72,16 +83,4 @@ fn is_zero(value: &u32) -> bool {
 /// ID 로 직업 행을 찾는다.
 pub fn unit_job<'a>(jobs: &'a [UnitJobDef], id: &str) -> Option<&'a UnitJobDef> {
     jobs.iter().find(|job| job.id == id)
-}
-
-impl JobLine {
-    /// 이 라인 유닛의 겁 (도주 확률 곱 = 겁 ÷ 50, D-158 A).
-    pub fn timidity(self) -> u32 {
-        match self {
-            JobLine::Sword => JOB_TIMIDITY_SWORD,
-            JobLine::Shield => JOB_TIMIDITY_SHIELD,
-            JobLine::Scout => JOB_TIMIDITY_SCOUT,
-            JobLine::Magic => JOB_TIMIDITY_MAGIC,
-        }
-    }
 }

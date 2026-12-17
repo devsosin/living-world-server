@@ -10,6 +10,8 @@ use crate::battle::*;
 
 const UNIT: EntityId = EntityId(3);
 
+const SEEDS: u64 = 300;
+
 /// 플레이어·적 하나·아군 유닛 하나 (HP `hp`, 겁 `timidity`, 부대 평균 사기 `army_morale`).
 fn with_ally(timidity: u32, hp: u32, army_morale: Option<u32>) -> BattleState {
     let mut p = duel(stats(10_000, 1, 0), stats(100, 1, 0));
@@ -79,8 +81,6 @@ fn old_versions_keep_the_old_ally_formula() {
     assert!(state.units[2].flee_chance(ALLY_FLEE_RULE_VERSION - 1) > 0.0);
     assert_eq!(state.units[2].flee_scale, 1.0);
 }
-
-const SEEDS: u64 = 300;
 
 /// 플레이어 + 아군 둘(HP 60) 대 늑대 셋. (아군 이탈%, 아군 사망%, 승리%) 를 낸다.
 fn skirmish(version: u32, timidity: u32, army_morale: u32) -> (f64, f64, f64) {
