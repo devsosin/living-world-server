@@ -20,6 +20,10 @@ pub enum ClassRequirement {
     SkillDiscovered { skill: SkillId },
     /// NPC 이벤트 `event` 를 완료했다 (이벤트 직업·숨은 전직 조건, design/21). 이벤트는 NPC 선택지(`complete_event`)가 끝낸다.
     EventCompleted { event: String },
+    /// 수련 포함 기본 스탯(4종, `stat_totals`)이 `min` 이상 (design/33, 장비 보정은 보지 않는다).
+    StatBaseAtLeast { stat: StatId, min: u32 },
+    /// 단련(`PASSIVES` 의 `passive` ID) 단계가 `level` 이상 (1~5).
+    PassiveAtLeast { passive: String, level: u32 },
 }
 
 /// 직업 하나의 정의.

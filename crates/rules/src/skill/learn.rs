@@ -69,6 +69,12 @@ fn condition_met(
             .mastery_of(other)
             .is_some_and(|mastery| mastery >= *level),
         LearnCondition::StatAtLeast { stat, min } => stat_value(&context.stats, *stat) >= *min,
+        LearnCondition::StatBaseAtLeast { stat, min } => {
+            character.stat_totals(character.level).get(*stat) >= *min
+        }
+        LearnCondition::PassiveAtLeast { passive, level } => character
+            .passive_level(passive)
+            .is_some_and(|current| current >= *level),
         LearnCondition::InRegion { region } => context.region == Some(region),
     }
 }

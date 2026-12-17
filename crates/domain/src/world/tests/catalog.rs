@@ -157,3 +157,31 @@ fn the_sample_event_job_requires_an_event_that_an_npc_choice_completes() {
         Err(WorldError::InvalidClass(_))
     ));
 }
+
+#[test]
+fn stat_and_passive_requirements_load_and_bad_passives_are_rejected() {
+    let set = |requirements: serde_json::Value| {
+        let mut rows = seed_rows().unwrap();
+        rows.get_mut("classes")
+            .unwrap()
+            .iter_mut()
+            .find(|row| row.id == "sentinel")
+            .unwrap()
+            .data["requirements"] = requirements;
+        static_world_from_rows(&rows)
+    };
+    let ok = set(json!([
+        {"type": "stat_base_at_least", "stat": "str", "min": 12},
+        {"type": "passive_at_least", "passive": "toughness", "level": 3}
+    ]));
+    assert!(ok.is_ok());
+    assert!(matches!(
+        set(json!([{"type": "passive_at_least", "passive": "nope", "level": 2}])),
+        Err(WorldError::UnknownReference { .. })
+    ));
+    assert!(matches!(
+        set(json!([{"type": "passive_at_least", "passive": "walking", "level": 9}])),
+        Err(WorldError::InvalidClass(_))
+    ));
+    assert!(set(json!([{"type": "stat_base_at_least", "stat": "sense", "min": 1}])).is_err());
+}
