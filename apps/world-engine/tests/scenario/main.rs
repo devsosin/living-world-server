@@ -8,6 +8,7 @@ mod job;
 mod job_paths;
 mod phase2;
 mod play;
+mod training_window;
 
 use std::sync::Arc;
 
