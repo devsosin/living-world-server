@@ -1,8 +1,10 @@
 //! 도주 시작 판정과 사기 (D-016): 고정 임계가 아니라 HP 비율·사기에 따른 틱별 확률이다.
 
 use super::constants::{
-    FLEE_HP_WEIGHT, FLEE_MAX_CHANCE_PER_TICK, FLEE_MORALE_WEIGHT, MORALE_LOSS_ALLY_LOST,
-    MORALE_LOSS_PER_DAMAGE_RATIO, MORALE_MAX, MORALE_RECOVERY_PER_TICK,
+    FLEE_BELOW_HOSTILE, FLEE_BELOW_PROVOKED, FLEE_HP_WEIGHT, FLEE_MAX_CHANCE_PER_TICK,
+    FLEE_MAX_CHANCE_PER_TICK_V20, FLEE_MORALE_WEIGHT, MORALE_LOSS_ALLY_LOST,
+    MORALE_LOSS_PER_DAMAGE_RATIO, MORALE_MAX, MORALE_RECOVERY_PER_TICK, TIMIDITY_BASE,
+    TIMIDITY_RULE_VERSION,
 };
 use super::state::{BattleState, Combatant};
 use super::types::Side;
@@ -14,10 +16,16 @@ impl Combatant {
         self.is_active() && !self.is_player_character && !self.fleeing
     }
 
-    /// 이번 틱에 도주를 시작할 확률. 프리셋 임계 이상의 HP 면 0, 아래로 내려갈수록 HP 부족분과
-    /// 사기 하락분에 비례해 커진다.
-    pub fn flee_chance(&self) -> f64 {
-        let threshold = self.policy.retreat_below;
+    /// 이번 틱에 도주를 시작할 확률. 임계 이상의 HP 면 0, 아래로 내려갈수록 HP 부족분과
+    /// 사기 하락분에 비례해 커진다. 20 부터 적(적대 진영)은 임계가 태도로 정해지고 확률에 종별 겁이
+    /// 곱해진다 (겁 0 이면 도주하지 않는다). 아군 유닛은 옛 식 그대로다.
+    pub fn flee_chance(&self, rule_version: u32) -> f64 {
+        let timid = rule_version >= TIMIDITY_RULE_VERSION && self.side == Side::Hostile;
+        let threshold = match (timid, self.provoked) {
+            (false, _) => self.policy.retreat_below,
+            (true, true) => FLEE_BELOW_PROVOKED,
+            (true, false) => FLEE_BELOW_HOSTILE,
+        };
         let hp_ratio = self.hp_ratio();
         if threshold <= 0.0 || hp_ratio >= threshold {
             return 0.0;
@@ -25,7 +33,11 @@ impl Combatant {
         let hp_pressure = (threshold - hp_ratio) / threshold;
         let morale_pressure = 1.0 - self.morale.clamp(0.0, MORALE_MAX);
         let pressure = FLEE_HP_WEIGHT * hp_pressure + FLEE_MORALE_WEIGHT * morale_pressure;
-        (FLEE_MAX_CHANCE_PER_TICK * pressure).clamp(0.0, FLEE_MAX_CHANCE_PER_TICK)
+        if !timid {
+            return (FLEE_MAX_CHANCE_PER_TICK * pressure).clamp(0.0, FLEE_MAX_CHANCE_PER_TICK);
+        }
+        let temper = f64::from(self.timidity) / f64::from(TIMIDITY_BASE);
+        (FLEE_MAX_CHANCE_PER_TICK_V20 * pressure * temper).clamp(0.0, FLEE_MAX_CHANCE_PER_TICK_V20)
     }
 }
 
@@ -37,7 +49,7 @@ pub(super) fn roll_flee(state: &mut BattleState, index: usize) {
     if !unit.can_start_fleeing() {
         return;
     }
-    let chance = unit.flee_chance();
+    let chance = unit.flee_chance(state.rule_version);
     if chance > 0.0 && state.rng.next_unit() < chance {
         state.units[index].fleeing = true;
     }
