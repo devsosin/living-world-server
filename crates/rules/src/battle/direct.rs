@@ -2,8 +2,9 @@
 
 use living_world_domain::EntityId;
 
-use super::constants::{GUARD_DURATION_TICKS, RANGE_EPSILON};
+use super::constants::{DIRECT_HOLD_RULE_VERSION, GUARD_DURATION_TICKS, RANGE_EPSILON};
 use super::events::BattleEvent;
+use super::geometry::Vec2;
 use super::input::Accepted;
 use super::policy::{Action, nearest_enemy};
 use super::record::record_damage;
@@ -64,11 +65,28 @@ pub(super) fn decide(state: &BattleState, index: usize) -> Option<Action> {
     {
         return Some(Action::Attack(foe));
     }
-    Some(Action::Move(unit.position.step_toward(
-        to,
-        unit.step_distance(&state.config),
-        0.0,
-    )))
+    let next = unit
+        .position
+        .step_toward(to, unit.step_distance(&state.config), 0.0);
+    if holds_position(state, index, next) {
+        return Some(Action::Idle);
+    }
+    Some(Action::Move(next))
+}
+
+/// 공격 대기 중이고 가장 가까운 적이 사거리 안이면, 그 적에게 더 다가가는 걸음은 하지 않는다 (규칙 25).
+/// 멀어지거나 같은 거리를 유지하는 걸음은 막지 않아 수동 후퇴는 그대로 된다.
+fn holds_position(state: &BattleState, index: usize, next: Vec2) -> bool {
+    let unit = &state.units[index];
+    if state.rule_version < DIRECT_HOLD_RULE_VERSION || unit.attack_cooldown == 0 {
+        return false;
+    }
+    let Some(foe) = nearest_enemy(state, index) else {
+        return false;
+    };
+    let foe_pos = state.units[foe].position;
+    unit.position.distance(foe_pos) <= unit.attack_range + RANGE_EPSILON
+        && next.distance(foe_pos) < unit.position.distance(foe_pos)
 }
 
 /// 이동한 뒤 목표에 닿았으면 직접 이동을 끝낸다.

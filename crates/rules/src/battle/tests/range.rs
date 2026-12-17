@@ -263,3 +263,66 @@ fn before_after_table() {
         }
     }
 }
+
+/// 플레이어 첫 발의 공격 직전 거리(그 틱 시작 때 거리, 플레이어가 적보다 먼저 움직이므로 적의 이동은 이미 반영)와
+/// 공격 대기 중 적과의 최소 거리. `direct` 면 첫 틱에 적 위치로 이동 명령을 내린다.
+fn player_shots(version: u32, direct: bool) -> (f64, f64) {
+    let mut state = start_battle(duel_setup(BOW_ATTACK_RANGE, version, 1)).unwrap();
+    let foe_pos = state.units[1].position;
+    let (mut first, mut closest) = (None, f64::MAX);
+    for tick in 1..=40 {
+        let before = distance(&state);
+        let commands = if direct && tick == 1 {
+            vec![(1, BattleCommand::MoveUnit { to: foe_pos })]
+        } else {
+            vec![]
+        };
+        let result = step(&mut state, &commands).unwrap();
+        let shot = result
+            .events
+            .iter()
+            .any(|e| matches!(e, BattleEvent::Attacked { attacker, .. } if *attacker == PLAYER));
+        if shot {
+            first.get_or_insert(before);
+        } else if state.units[0].attack_cooldown > 0 {
+            closest = closest.min(distance(&state));
+        }
+        if state.is_finished() {
+            break;
+        }
+    }
+    (first.expect("공격이 나가지 않았다"), closest)
+}
+
+#[test]
+fn the_first_bow_shot_comes_within_one_step_of_the_range_in_both_modes() {
+    for direct in [false, true] {
+        let (first, _) = player_shots(RANGE_RULE_VERSION + 1, direct);
+        assert!(
+            (BOW_ATTACK_RANGE - 0.6..=BOW_ATTACK_RANGE + 1e-6).contains(&first),
+            "direct={direct}: 첫 발 거리 {first}"
+        );
+    }
+}
+
+#[test]
+fn direct_move_does_not_walk_through_the_target_while_waiting_for_the_cooldown() {
+    let (_, closest) = player_shots(RANGE_RULE_VERSION + 1, true);
+    // 적이 스스로 다가오는 만큼은 가까워지지만, 플레이어가 적 위로 걸어 들어가 겹치지는 않는다.
+    assert!(closest >= MELEE_RANGE - 1e-6, "대기 중 겹쳤다: {closest}");
+    // 옛 규칙(24)은 겹쳐 지나간다: 재생을 위해 동작을 그대로 둔다.
+    let (_, old) = player_shots(RANGE_RULE_VERSION, true);
+    assert!(old < MELEE_RANGE - 0.5, "{old} vs {closest}");
+}
+
+#[test]
+fn direct_move_can_still_walk_away_from_a_foe_in_range() {
+    use crate::battle::geometry::Vec2;
+    let mut state = start_battle(duel_setup(BOW_ATTACK_RANGE, RANGE_RULE_VERSION + 1, 1)).unwrap();
+    state.units[0].position = Vec2::new(20.0, 30.0);
+    state.units[1].position = Vec2::new(23.0, 30.0);
+    state.units[0].attack_cooldown = 5;
+    let away = Vec2::new(5.0, 30.0);
+    step(&mut state, &[(1, BattleCommand::MoveUnit { to: away })]).unwrap();
+    assert!(state.units[0].position.x < 20.0 - 1e-6, "물러서지 않았다");
+}
