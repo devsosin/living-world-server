@@ -407,7 +407,7 @@ async fn the_allocation_preview_route_lists_four_stats_and_changes_nothing() {
     let (status, body) = get(&w.app, "/worlds/dev/allocation_preview").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["stats"].as_array().unwrap().len(), 4);
-    assert_eq!(body["stats"][0]["attributes"].as_array().unwrap().len(), 6);
+    assert_eq!(body["stats"][0]["attributes"].as_array().unwrap().len(), 9);
     assert_eq!(body["state_version"], before["state_version"]);
     assert_eq!(snapshot(&w.app).await, before);
 }
