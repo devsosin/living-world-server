@@ -40,31 +40,30 @@ pub(super) fn apply(
         ));
     }
     let stat = parse_stat(request.target_id.as_deref())?;
-    let amount = request.amount.unwrap_or(1);
+    // 배분은 1포인트씩이다 (design/33 v0.5). 다른 `amount` 는 조용히 무시하지 않고 거절한다.
+    if request.amount.is_some_and(|amount| amount != 1) {
+        return Err(Rejection::new(
+            ErrorCode::InvalidAction,
+            "스탯은 한 번에 1포인트씩만 배분한다",
+        ));
+    }
     // 최대치가 바뀌니 회복분을 먼저 확정한다.
     recovery::commit(state, now.game_time);
     let weapon = state.character.weapon_type(&state.catalog.items);
     let proficiency = proficiency_bonus(&state.character, weapon);
-    let changes = preview_allocation(
-        &state.character,
-        &state.catalog.items,
-        proficiency,
-        stat,
-        amount,
-    );
+    let changes = preview_allocation(&state.character, &state.catalog.items, proficiency, stat, 1);
     state
         .character
-        .allocate_stat(stat, amount)
+        .allocate_stat(stat)
         .map_err(|AllocateError::NoUnspentPoints| {
             Rejection::new(ErrorCode::NoUnspentPoints, "배분할 스탯 포인트가 모자라다")
         })?;
     let unspent_points = state.character.unspent_points;
     emit(
         state,
-        format!("{} +{amount}. 되돌릴 수 없다.", stat_label(stat)),
+        format!("{} +1. 되돌릴 수 없다.", stat_label(stat)),
         EventBody::StatAllocated {
             stat,
-            amount,
             unspent_points,
             changes,
         },

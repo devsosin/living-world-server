@@ -118,7 +118,9 @@ fn the_preview_matches_what_the_allocation_really_does() {
     let none = ProficiencyBonus::default();
     let preview = preview_allocation(&hero, &catalog(), none, StatId::Str, 3);
     let before = hero.effective_stats(&catalog(), none);
-    hero.allocate_stat(StatId::Str, 3).unwrap();
+    for _ in 0..3 {
+        hero.allocate_stat(StatId::Str).unwrap();
+    }
     let after = hero.effective_stats(&catalog(), none);
     for change in &preview {
         assert_eq!(change.before, field(before, change.id));

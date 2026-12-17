@@ -42,11 +42,9 @@ async fn allocating_spends_points_updates_the_snapshot_and_emits_one_event() {
     let before = snapshot(&f.store, f.clock.clone()).await.unwrap().character;
     assert_eq!(before.unspent_points, 5);
     let version = f.version().await.0;
-    f.act(allocate("str", Some(3), version, "a1"))
-        .await
-        .unwrap();
+    f.act(allocate("str", None, version, "a1")).await.unwrap();
     let after = snapshot(&f.store, f.clock.clone()).await.unwrap().character;
-    assert_eq!(after.unspent_points, 2);
+    assert_eq!(after.unspent_points, 4);
     let str_before = before
         .base_stats
         .iter()
@@ -57,8 +55,8 @@ async fn allocating_spends_points_updates_the_snapshot_and_emits_one_event() {
         .iter()
         .find(|s| s.id == StatId::Str)
         .unwrap();
-    assert_eq!(str_after.allocated, str_before.allocated + 3);
-    assert_eq!(str_after.total, str_before.total + 3);
+    assert_eq!(str_after.allocated, str_before.allocated + 1);
+    assert_eq!(str_after.total, str_before.total + 1);
     assert!(after.effective_stats.unwrap().attack > before.effective_stats.unwrap().attack);
     let events = f.store.run(|s| s.events.since(EventSeq(0))).await.unwrap();
     let allocated: Vec<_> = events
@@ -66,25 +64,31 @@ async fn allocating_spends_points_updates_the_snapshot_and_emits_one_event() {
         .filter_map(|e| match &e.body {
             EventBody::StatAllocated {
                 stat,
-                amount,
                 unspent_points,
                 changes,
-            } => Some((*stat, *amount, *unspent_points, changes.clone())),
+            } => Some((*stat, *unspent_points, changes.clone())),
             _ => None,
         })
         .collect();
     assert_eq!(allocated.len(), 1);
-    let (stat, amount, left, changes) = &allocated[0];
-    assert_eq!((*stat, *amount, *left), (StatId::Str, 3, 2));
+    let (stat, left, changes) = &allocated[0];
+    assert_eq!((*stat, *left), (StatId::Str, 4));
     assert!(!changes.is_empty() && changes.iter().all(|c| c.after > c.before));
 }
 
 #[tokio::test]
-async fn the_default_amount_is_one() {
+async fn an_explicit_amount_of_one_works_and_any_other_amount_is_refused() {
     let f = fixture();
     give_points(&f, 2).await;
     let version = f.version().await.0;
-    f.act(allocate("vit", None, version, "a1")).await.unwrap();
+    f.act(allocate("vit", Some(1), version, "a1"))
+        .await
+        .unwrap();
+    let version = f.version().await.0;
+    assert_eq!(
+        code(f.act(allocate("vit", Some(3), version, "a2")).await),
+        ErrorCode::InvalidAction
+    );
     let left = f.store.run(|s| s.character.unspent_points).await.unwrap();
     assert_eq!(left, 1);
 }
@@ -92,15 +96,11 @@ async fn the_default_amount_is_one() {
 #[tokio::test]
 async fn without_enough_points_nothing_changes() {
     let f = fixture();
-    give_points(&f, 2).await;
+    give_points(&f, 0).await;
     let version = f.version().await.0;
     let before = f.store.run(|s| s.character.clone()).await.unwrap();
     assert_eq!(
-        code(f.act(allocate("agi", Some(3), version, "a1")).await),
-        ErrorCode::NoUnspentPoints
-    );
-    assert_eq!(
-        code(f.act(allocate("agi", Some(0), version, "a2")).await),
+        code(f.act(allocate("agi", None, version, "a1")).await),
         ErrorCode::NoUnspentPoints
     );
     assert_eq!(
@@ -129,13 +129,13 @@ async fn allocating_is_refused_during_a_fight() {
 #[tokio::test]
 async fn the_same_request_twice_spends_the_points_once() {
     let f = fixture();
-    give_points(&f, 4).await;
+    give_points(&f, 1).await;
     let version = f.version().await.0;
-    f.act(allocate("int", Some(4), version, "same"))
+    f.act(allocate("int", Some(1), version, "same"))
         .await
         .unwrap();
     // 같은 키·같은 요청: 첫 응답을 그대로 돌려주고 포인트를 다시 쓰지 않는다.
-    f.act(allocate("int", Some(4), version, "same"))
+    f.act(allocate("int", Some(1), version, "same"))
         .await
         .unwrap();
     let (left, spent) = f
@@ -143,11 +143,11 @@ async fn the_same_request_twice_spends_the_points_once() {
         .run(|s| (s.character.unspent_points, s.character.allocated.intellect))
         .await
         .unwrap();
-    assert_eq!((left, spent), (0, 4));
+    assert_eq!((left, spent), (0, 1));
     // 다른 키로 같은 일을 또 하면 잔여 검사가 막는다.
     let version = f.version().await.0;
     assert_eq!(
-        code(f.act(allocate("int", Some(4), version, "other")).await),
+        code(f.act(allocate("int", Some(1), version, "other")).await),
         ErrorCode::NoUnspentPoints
     );
 }

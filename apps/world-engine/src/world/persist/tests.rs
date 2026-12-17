@@ -1178,7 +1178,9 @@ fn stat_points_and_allocations_give_the_same_values_after_a_restart() {
     use living_world_domain::stats::StatId;
     let mut state = base();
     state.character.unspent_points = 7;
-    state.character.allocate_stat(StatId::Agi, 4).unwrap();
+    for _ in 0..4 {
+        state.character.allocate_stat(StatId::Agi).unwrap();
+    }
     state.character.trained.vitality = 1;
     state.character.stats = state.character.base_stats(state.character.level);
     let saved = capture(&state, NOW).unwrap();

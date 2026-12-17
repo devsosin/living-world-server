@@ -256,10 +256,9 @@ pub enum EventBody {
         points: u32,
         unspent_points: u32,
     },
-    /// 스탯 포인트를 배분했다(되돌릴 수 없다). `changes` 는 바뀐 능력치의 전후 값이다.
+    /// 스탯 포인트 1개를 배분했다(되돌릴 수 없다). `changes` 는 바뀐 능력치의 전후 값이다.
     StatAllocated {
         stat: StatId,
-        amount: u32,
         unspent_points: u32,
         changes: Vec<AttributeChange>,
     },

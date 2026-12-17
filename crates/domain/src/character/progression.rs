@@ -39,17 +39,17 @@ impl Character {
         }
     }
 
-    /// 미배분 포인트 `amount` 개를 한 스탯에 확정한다 (되돌릴 수 없다). 능력치 캐시를 다시 채우고
-    /// 현재 HP·MP 는 그대로 둔다 (최대치만 는다).
+    /// 미배분 포인트 1개를 한 스탯에 확정한다 (되돌릴 수 없다, 한 번에 1포인트 — design/33 v0.5).
+    /// 능력치 캐시를 다시 채우고 현재 HP·MP 는 그대로 둔다 (최대치만 는다).
     ///
     /// # Errors
-    /// `amount` 가 0 이거나 미배분 포인트보다 크면 `NoUnspentPoints`.
-    pub fn allocate_stat(&mut self, stat: StatId, amount: u32) -> Result<(), AllocateError> {
-        if amount == 0 || amount > self.unspent_points {
+    /// 미배분 포인트가 0 이면 `NoUnspentPoints`.
+    pub fn allocate_stat(&mut self, stat: StatId) -> Result<(), AllocateError> {
+        if self.unspent_points == 0 {
             return Err(AllocateError::NoUnspentPoints);
         }
-        self.unspent_points -= amount;
-        self.allocated = self.allocated.with_added(stat, amount);
+        self.unspent_points -= 1;
+        self.allocated = self.allocated.with_added(stat, 1);
         self.stats = self.base_stats(self.level);
         Ok(())
     }
