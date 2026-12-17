@@ -1,0 +1,12 @@
+{
+  "seq": 540,
+  "state_version": 1530,
+  "text": "자동 수련을 멈췄다: 스태미나가 바닥났다 (허수아비 50번)",
+  "kind": "training_progress",
+  "payload": {
+    "kind": "dummy_melee",
+    "hits": 50,
+    "gained": ["str"],
+    "stopped": "stamina_empty"
+  }
+}

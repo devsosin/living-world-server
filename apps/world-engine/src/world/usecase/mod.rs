@@ -4,6 +4,7 @@ mod act;
 mod activity;
 mod allocation_preview;
 mod army;
+mod auto_train;
 mod bag;
 mod battle;
 mod bond;
