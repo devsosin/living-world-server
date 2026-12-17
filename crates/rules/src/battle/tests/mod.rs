@@ -15,6 +15,7 @@ mod loadout;
 mod policy;
 mod range;
 mod rule_version;
+mod side_bias;
 mod skills;
 mod spatial;
 mod speed;

@@ -10,9 +10,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::constants::{
-    JOB_TIMIDITY_MAGIC, JOB_TIMIDITY_SCOUT, JOB_TIMIDITY_SHIELD, JOB_TIMIDITY_SWORD,
-};
 use crate::stats::BaseStats;
 
 /// 직업 라인 (D-139 B 의 첫 4개).
@@ -30,16 +27,6 @@ pub enum JobLine {
 }
 
 impl JobLine {
-    /// 이 라인 유닛의 겁 (도주 확률 곱 = 겁 ÷ 50, D-158 A).
-    pub fn timidity(self) -> u32 {
-        match self {
-            JobLine::Sword => JOB_TIMIDITY_SWORD,
-            JobLine::Shield => JOB_TIMIDITY_SHIELD,
-            JobLine::Scout => JOB_TIMIDITY_SCOUT,
-            JobLine::Magic => JOB_TIMIDITY_MAGIC,
-        }
-    }
-
     /// 이 라인이 쓰는 카탈로그 스킬 ID (기본 사용 순서, D-159 A): 마법 화염구·검 강타·척후 조준 사격·방패 방어.
     pub fn skills(self) -> &'static [&'static str] {
         match self {
@@ -63,6 +50,8 @@ pub struct UnitJobDef {
     pub base: BaseStats,
     /// 이 단계의 레벨당 자동 성장 (1/1000 단위, 단계 배율 적용·희귀도 배율 전).
     pub growth: BaseStats,
+    /// 이 직업 유닛의 겁 (도주 확률 곱 = 겁 ÷ 50, D-158 A). 시드 값이며 한 라인의 단계는 같은 값이다 (design/34 H-1).
+    pub timidity: u32,
     /// 승급할 다음 단계의 행 ID. 끝 단계는 없다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub promote_to: Option<String>,
