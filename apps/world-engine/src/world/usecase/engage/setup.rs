@@ -248,7 +248,7 @@ fn ally_timidity(state: &WorldState, unit: &Unit) -> u32 {
             .job
             .as_deref()
             .and_then(|id| unit_job(&state.catalog.unit_jobs, id))
-            .map_or(JOB_TIMIDITY_DEFAULT, |job| job.line.timidity()),
+            .map_or(JOB_TIMIDITY_DEFAULT, |job| job.timidity),
     }
 }
 

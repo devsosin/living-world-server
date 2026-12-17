@@ -14,7 +14,7 @@ use crate::map::LocationKind;
 use crate::monster::TraitEffect;
 use crate::npc::ChoiceAction;
 use crate::time::Position;
-use crate::unit::{JOB_TIER_MAX, UnitJobDef, UnitKind, unit_job};
+use crate::unit::{JOB_TIER_MAX, JOB_TIMIDITY_MAX, UnitJobDef, UnitKind, unit_job};
 
 /// 특성 효과가 가리킬 수 있는 고유 스킬 ID.
 const TRAIT_SKILLS: [&str; 2] = ["pack_hunt", "charge"];
@@ -318,6 +318,9 @@ impl StaticWorld {
             }
             if job.base.is_zero() || job.growth.is_zero() {
                 return Err(bad_job(job, "기본 스탯·성장이 비었다"));
+            }
+            if job.timidity > JOB_TIMIDITY_MAX {
+                return Err(bad_job(job, "겁은 0~100 이어야 한다"));
             }
             match &job.promote_to {
                 Some(next) => {

@@ -45,6 +45,7 @@ fn jobs() -> Vec<UnitJobDef> {
         name: "시험 방패병".into(),
         base: stats4(5, 12, 2, 0),
         growth: stats4(400, 800, 200, 0),
+        timidity: 20,
         promote_to: None,
         min_level: 0,
         min_wins: 0,
