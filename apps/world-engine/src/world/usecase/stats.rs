@@ -4,7 +4,6 @@
 use living_world_domain::attributes::{AttributeEntry, StatEntry};
 use living_world_domain::character::AllocateError;
 use living_world_domain::stats::StatId;
-
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, EventBody,
 };
