@@ -2,11 +2,15 @@ use living_world_domain::EntityId;
 use living_world_domain::ids::ItemId;
 
 use super::fixtures::*;
+use crate::battle::constants::{RULE_VERSION, TIMIDITY_RULE_VERSION};
 use crate::battle::outcome::judge;
 use crate::battle::record::record_damage;
 use crate::battle::*;
 
 const FOE: EntityId = EntityId(2);
+
+/// 겁·태도 입력 전(19 이하)의 도주 식.
+const OLD_FLEE_VERSION: u32 = TIMIDITY_RULE_VERSION - 1;
 
 /// 적 하나가 HP `hp` 로 시작하는 결투 (플레이어는 거의 피해를 못 준다).
 fn hurt_foe(seed: u64, hp: u32) -> BattleSetup {
@@ -42,24 +46,24 @@ fn chase() -> BattleState {
 #[test]
 fn flee_chance_is_zero_above_the_threshold_and_for_the_attack_preset() {
     let mut state = start_battle(hurt_foe(1, 100)).unwrap();
-    assert_eq!(state.units[1].flee_chance(), 0.0);
+    assert_eq!(state.units[1].flee_chance(OLD_FLEE_VERSION), 0.0);
     state.units[1].hp = 20;
-    assert_eq!(state.units[1].flee_chance(), 0.0);
+    assert_eq!(state.units[1].flee_chance(OLD_FLEE_VERSION), 0.0);
     state.units[1].policy.retreat_below = 0.0;
     state.units[1].hp = 1;
-    assert_eq!(state.units[1].flee_chance(), 0.0);
+    assert_eq!(state.units[1].flee_chance(OLD_FLEE_VERSION), 0.0);
 }
 
 #[test]
 fn lower_hp_or_morale_raises_the_flee_chance() {
     let mut state = start_battle(hurt_foe(1, 19)).unwrap();
-    let at_19 = state.units[1].flee_chance();
+    let at_19 = state.units[1].flee_chance(OLD_FLEE_VERSION);
     state.units[1].hp = 5;
-    let at_5 = state.units[1].flee_chance();
+    let at_5 = state.units[1].flee_chance(OLD_FLEE_VERSION);
     assert!(0.0 < at_19 && at_19 < at_5);
     state.units[1].morale = 0.3;
-    assert!(state.units[1].flee_chance() > at_5);
-    assert!(state.units[1].flee_chance() <= constants::FLEE_MAX_CHANCE_PER_TICK);
+    assert!(state.units[1].flee_chance(OLD_FLEE_VERSION) > at_5);
+    assert!(state.units[1].flee_chance(OLD_FLEE_VERSION) <= constants::FLEE_MAX_CHANCE_PER_TICK);
 }
 
 #[test]
@@ -191,4 +195,69 @@ fn a_withdrawal_shakes_the_morale_of_the_remaining_allies() {
     step(&mut state, &[]).unwrap();
     assert!(state.units[1].is_withdrawn());
     assert!(state.units[2].morale < constants::MORALE_MAX);
+}
+
+fn timid_foe(timidity: u32, provoked: bool, hp: u32) -> BattleState {
+    let mut setup = hurt_foe(1, hp);
+    setup.unit_temper = vec![(FOE, Temper { timidity, provoked })];
+    start_battle(setup).unwrap()
+}
+
+#[test]
+fn v20_hostile_foes_start_fleeing_only_below_fifteen_percent() {
+    assert_eq!(
+        timid_foe(50, false, 15).units[1].flee_chance(RULE_VERSION),
+        0.0
+    );
+    assert!(timid_foe(50, false, 14).units[1].flee_chance(RULE_VERSION) > 0.0);
+}
+
+#[test]
+fn v20_provoked_foes_flee_from_thirty_five_percent_and_the_policy_is_ignored() {
+    assert_eq!(
+        timid_foe(50, true, 35).units[1].flee_chance(RULE_VERSION),
+        0.0
+    );
+    assert!(timid_foe(50, true, 34).units[1].flee_chance(RULE_VERSION) > 0.0);
+    let mut state = timid_foe(50, false, 10);
+    state.units[1].policy.retreat_below = 0.0;
+    assert!(state.units[1].flee_chance(RULE_VERSION) > 0.0);
+}
+
+#[test]
+fn v20_chance_scales_with_timidity_and_is_capped_at_six_percent() {
+    let at = |timidity| timid_foe(timidity, false, 1).units[1].flee_chance(RULE_VERSION);
+    assert_eq!(at(0), 0.0);
+    assert!(at(20) < at(40) && at(40) < at(50));
+    assert!(at(100) <= constants::FLEE_MAX_CHANCE_PER_TICK_V20 + 1e-12);
+    // 문서 예: 겁 40, HP 10%, 사기 0.7 → 약 1.5%.
+    let mut state = timid_foe(40, false, 10);
+    state.units[1].morale = 0.7;
+    let chance = state.units[1].flee_chance(RULE_VERSION);
+    assert!((chance - 0.0144).abs() < 0.001, "{chance}");
+}
+
+#[test]
+fn allied_units_and_old_versions_keep_the_old_formula() {
+    let state = timid_foe(0, false, 10);
+    assert!(state.units[1].flee_chance(OLD_FLEE_VERSION) > 0.0);
+    let mut ally = timid_foe(0, false, 10);
+    ally.units[1].side = Side::Allied;
+    assert!(ally.units[1].flee_chance(RULE_VERSION) > 0.0);
+}
+
+#[test]
+fn a_version_19_battle_ignores_the_temper_input() {
+    let mut setup = hurt_foe(1, 100);
+    setup.config.rule_version = OLD_FLEE_VERSION;
+    setup.unit_temper = vec![(
+        FOE,
+        Temper {
+            timidity: 0,
+            provoked: true,
+        },
+    )];
+    let state = start_battle(setup).unwrap();
+    assert_eq!(state.units[1].timidity, constants::TIMIDITY_BASE);
+    assert!(!state.units[1].provoked);
 }

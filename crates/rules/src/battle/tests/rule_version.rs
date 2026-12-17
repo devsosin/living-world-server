@@ -27,8 +27,8 @@ fn percent(version: u32, accuracy: u32, evasion: u32) -> f64 {
 }
 
 #[test]
-fn the_current_version_is_19_and_the_legacy_boundary_is_16() {
-    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (19, 16));
+fn the_current_version_is_20_and_the_legacy_boundary_is_16() {
+    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (20, 16));
     assert_eq!(BattleConfig::default().rule_version, RULE_VERSION);
 }
 

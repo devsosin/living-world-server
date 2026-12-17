@@ -49,6 +49,9 @@ pub struct MonsterSpecies {
     /// 전투 이동 속도 (기준 100 의 %, D-056). 없으면 100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed_percent: Option<u32>,
+    /// 종 겁 (0~100, D-142): 적의 도주 확률 곱과 포획 보정에 쓴다. 서버 전용이라 스냅샷·API 에 싣지 않는다. 없으면 20.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timidity: Option<u32>,
     /// 이 종의 적이 쓰는 카탈로그 스킬 ID (D-081). 비어 있으면 일반 공격만 한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<String>,
@@ -57,7 +60,15 @@ pub struct MonsterSpecies {
     pub leader_skills: Vec<String>,
 }
 
+/// 종 `timidity` 가 없을 때의 겁 (D-142, 비포획 종 기본).
+pub const TIMIDITY_DEFAULT: u32 = 20;
+
 impl MonsterSpecies {
+    /// 종 겁 (없으면 `TIMIDITY_DEFAULT`).
+    pub fn timidity(&self) -> u32 {
+        self.timidity.unwrap_or(TIMIDITY_DEFAULT)
+    }
+
     /// 전투 이동 속도 (기준 100 의 %).
     pub fn speed(&self) -> u32 {
         self.speed_percent.unwrap_or(SPEED_PERCENT_BASE)

@@ -7,3 +7,8 @@ pub const TAMING_SKILL_WEIGHT: f64 = 0.02;
 /// 성공률 하한·상한. 명중률 식과 같은 5%·95%.
 pub const MIN_CAPTURE_CHANCE: f64 = 0.05;
 pub const MAX_CAPTURE_CHANCE: f64 = 0.95;
+/// 겁 1 차이당 성공률 보정 `(50 − timidity) × 0.002` 와 그 한도 (D-143, 겁 많을수록 어렵다).
+pub const TIMIDITY_CAPTURE_WEIGHT: f64 = 0.002;
+pub const TIMIDITY_CAPTURE_LIMIT: f64 = 0.10;
+/// 보정이 0 인 겁 값.
+pub const TIMIDITY_CAPTURE_PIVOT: i32 = 50;
