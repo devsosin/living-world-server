@@ -48,10 +48,7 @@ pub const PROMOTE_MIN_MORALE: u32 = 60;
 /// 승급 전 이 게임 일수 동안 급여 체불·굶음이 없어야 한다 (D-147).
 pub const PROMOTE_LAPSE_FREE_DAYS: u64 = 7;
 
-/// 용병·병사 직업 라인별 겁 (D-158 A, 가설): 검·방패·척후·마법. 직업을 모르는 옛 유닛은 기준값(50)이다.
-pub const JOB_TIMIDITY_SWORD: u32 = 30;
-pub const JOB_TIMIDITY_SHIELD: u32 = 20;
-pub const JOB_TIMIDITY_SCOUT: u32 = 50;
-pub const JOB_TIMIDITY_MAGIC: u32 = 60;
 /// 직업을 모르는 용병·병사의 겁 (도주 확률 곱이 1).
 pub const JOB_TIMIDITY_DEFAULT: u32 = 50;
+/// 직업 겁의 상한 (시드 검사와 DB `unit_jobs_timidity_check` 가 같은 범위를 쓴다).
+pub const JOB_TIMIDITY_MAX: u32 = 100;

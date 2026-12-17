@@ -371,6 +371,7 @@ fn mage_job(tier: u32) -> UnitJobDef {
         name: "마법사".into(),
         base: BaseStats::ZERO,
         growth: BaseStats::ZERO,
+        timidity: 50,
         promote_to: None,
         min_level: 0,
         min_wins: 0,

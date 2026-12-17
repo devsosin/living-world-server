@@ -662,6 +662,7 @@ fn a_broken_unit_job_chain_is_rejected() {
         |w| w.unit_jobs[0].promote_to = Some("sword_3".into())
     ));
     assert!(broken(|w| w.unit_jobs[0].tier = 4));
+    assert!(broken(|w| w.unit_jobs[0].timidity = 101));
     assert!(broken(|w| w.unit_jobs[0].min_level = 0));
     assert!(broken(|w| w.unit_jobs[0].min_level = MAX_LEVEL + 1));
     assert!(broken(|w| w.unit_jobs[0].min_wins = 0));
@@ -752,4 +753,19 @@ fn the_training_stages_name_settlements_and_a_sane_level_band() {
         duplicate.validate(),
         Err(WorldError::Duplicate { .. })
     ));
+}
+
+#[test]
+fn unit_job_timidity_comes_from_the_seed_with_the_values_it_had_as_constants() {
+    let world = world();
+    for (line, want) in [
+        (JobLine::Sword, 30),
+        (JobLine::Shield, 20),
+        (JobLine::Scout, 50),
+        (JobLine::Magic, 60),
+    ] {
+        let rows: Vec<_> = world.unit_jobs.iter().filter(|j| j.line == line).collect();
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|job| job.timidity == want), "{line:?}");
+    }
 }
