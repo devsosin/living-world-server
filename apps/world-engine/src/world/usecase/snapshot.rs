@@ -15,7 +15,7 @@ use living_world_rules::variant::describe;
 use super::settle::settle_due;
 use super::{
     dialogue, discover, dungeon, effective, explore, feed, formation, growth, nearby, npc, quest,
-    recovery, rest, resume, shop, skills, special, stats, tavern, upkeep, view,
+    recovery, rest, resume, shop, skills, special, stats, tavern, unit_combat, upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -49,6 +49,7 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
         if unit.species.is_some() || unit.unit.sheet.is_active() {
             unit.level_cap = Some(cap);
         }
+        unit.attributes = unit_combat::entries(state, &unit.unit);
         unit.job = UnitJobView::of(&unit.unit, &state.catalog.unit_jobs, state.character.gold)
             .map(Box::new);
     }

@@ -214,3 +214,29 @@ fn attack_speed_mastery_part_uses_the_weapon_family_and_shares_the_cap() {
     assert_eq!(mastery[0].value, i64::from(3 * (level - 1)));
     assert_eq!(split.value, none.value + 3 * (level - 1));
 }
+
+#[test]
+fn unit_combat_uses_the_player_formulas_without_mastery_and_multiplies_species_speed() {
+    use super::{unit_combat_derived, unit_combat_entries};
+    for agility in [0, 6, 20, 80, 400] {
+        let derived = unit_combat_derived(agility, 100);
+        assert_eq!(derived.crit_basis_points, crit_basis_points(agility));
+        assert_eq!(derived.move_speed_percent, move_speed_percent(agility));
+        assert!(derived.attack_speed_percent <= 125);
+        let entries = unit_combat_entries(agility, 100);
+        for entry in &entries {
+            let sum: i64 = entry.parts.iter().map(|part| part.value).sum();
+            assert_eq!(sum, i64::from(entry.value), "{:?}", entry.id);
+        }
+    }
+    // 종 속도 120% 의 몬스터: 능력치 배율을 곱하고, 구성의 base 가 종 속도다.
+    let derived = unit_combat_derived(0, 120);
+    assert_eq!(derived.move_speed_percent, 120);
+    let entries = unit_combat_entries(25, 120);
+    let moved = entries
+        .iter()
+        .find(|e| e.id == AttributeId::MoveSpeed)
+        .unwrap();
+    assert_eq!(moved.value, 120 * move_speed_percent(25) / 100);
+    assert_eq!(moved.parts[0].value, 120);
+}

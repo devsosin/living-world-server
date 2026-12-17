@@ -27,8 +27,8 @@ fn percent(version: u32, accuracy: u32, evasion: u32) -> f64 {
 }
 
 #[test]
-fn the_current_version_is_18_and_the_legacy_boundary_is_16() {
-    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (18, 16));
+fn the_current_version_is_19_and_the_legacy_boundary_is_16() {
+    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (19, 16));
     assert_eq!(BattleConfig::default().rule_version, RULE_VERSION);
 }
 
@@ -80,7 +80,7 @@ fn a_config_without_a_rule_version_reads_as_the_legacy_version() {
 
 #[test]
 fn a_battle_starts_with_the_version_of_its_config_and_both_replay() {
-    for version in [LEGACY_RULE_VERSION, 17, RULE_VERSION] {
+    for version in [LEGACY_RULE_VERSION, 17, 18, RULE_VERSION] {
         let participants = vec![
             participant(1, Side::Allied, true, stats(60, 9, 6)),
             participant(2, Side::Hostile, false, stats(60, 9, 6)),
@@ -176,4 +176,37 @@ fn attack_speed_accumulates_and_100_percent_matches_the_old_interval() {
         7,
     );
     assert!(legacy.0.units.iter().all(|u| u.attack_speed_percent == 100));
+}
+
+fn with_ally_combat(version: u32) -> BattleState {
+    let mut participants = super::fixtures::duel(stats(400, 12, 30), stats(400, 12, 30));
+    participants.push(participant(3, Side::Allied, false, stats(400, 12, 30)));
+    let mut setup = BattleSetup::new(BattleId(1), 5, participants);
+    setup.config.rule_version = version;
+    let combat = UnitCombat {
+        crit_basis_points: 1_000,
+        attack_speed_percent: 110,
+    };
+    setup.unit_combat = vec![
+        (living_world_domain::EntityId(1), combat),
+        (living_world_domain::EntityId(3), combat),
+    ];
+    start_battle(setup).unwrap()
+}
+
+#[test]
+fn unit_stat_input_is_a_version_19_input_and_18_keeps_units_at_default() {
+    let unit_of = |state: &BattleState| {
+        let unit = state.units.iter().find(|u| u.id.0 == 3).unwrap();
+        (unit.crit_basis_points, unit.attack_speed_percent)
+    };
+    let player_of = |state: &BattleState| {
+        let unit = state.units.iter().find(|u| u.id.0 == 1).unwrap();
+        (unit.crit_basis_points, unit.attack_speed_percent)
+    };
+    let v18 = with_ally_combat(18);
+    assert_eq!(unit_of(&v18), (0, 100), "18 기록은 유닛을 0/100 으로 둔다");
+    assert_eq!(player_of(&v18), (1_000, 110), "플레이어는 18 부터 읽는다");
+    let v19 = with_ally_combat(19);
+    assert_eq!(unit_of(&v19), (1_000, 110));
 }

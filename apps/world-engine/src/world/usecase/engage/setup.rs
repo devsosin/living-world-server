@@ -20,7 +20,7 @@ use living_world_rules::movement::resting_point;
 use living_world_rules::random::RandomSource;
 use living_world_rules::variant::{TraitEffects, resolve_effects, scaled_xp, variant_stats};
 
-use super::super::{dungeon, effective, formation, outcome, skills};
+use super::super::{dungeon, effective, formation, outcome, skills, unit_combat};
 use super::variants;
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
@@ -144,6 +144,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_variants(state, &hostile, &foe_variants, &mut setup);
     add_speeds(state, &hostile, &mut setup);
     add_player_combat(state, &mut setup);
+    add_unit_combat(state, &mut setup);
     setup.terrain = terrain(state);
     // 진형: 이번에 나가는 아군(플레이어 + 준비된 부대 유닛)의 칸만. 못 나가는 유닛의 칸은 건너뛴다 (D-086).
     let allied: Vec<EntityId> = setup
@@ -232,6 +233,29 @@ fn add_player_combat(state: &WorldState, setup: &mut BattleSetup) {
     ));
     if derived.move_speed_percent != SPEED_PERCENT_BASE {
         setup.unit_speeds.push((id, derived.move_speed_percent));
+    }
+}
+
+/// 출전하는 스탯 시트 유닛(용병·병사·포획 몬스터)의 능력치 기반 치명타·이동·공격 속도를 싣는다 (소유자 2026-12-17, 규칙 19).
+/// 시트가 없는 유닛은 싣지 않아 종 값 그대로다. 포획 몬스터의 이동 속도는 종 속도에 능력치 배율을 곱한 값으로 `add_speeds` 의 항목을 대신한다.
+fn add_unit_combat(state: &WorldState, setup: &mut BattleSetup) {
+    for unit in ready_units(state) {
+        let Some(derived) = unit_combat::derived(state, unit) else {
+            continue;
+        };
+        setup.unit_combat.push((
+            unit.id,
+            UnitCombat {
+                crit_basis_points: derived.crit_basis_points,
+                attack_speed_percent: derived.attack_speed_percent,
+            },
+        ));
+        setup.unit_speeds.retain(|(id, _)| *id != unit.id);
+        if derived.move_speed_percent != SPEED_PERCENT_BASE {
+            setup
+                .unit_speeds
+                .push((unit.id, derived.move_speed_percent));
+        }
     }
 }
 

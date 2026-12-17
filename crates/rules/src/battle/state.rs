@@ -9,7 +9,9 @@ use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
 use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
-use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION};
+use super::constants::{
+    GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION, UNIT_STAT_INPUT_RULE_VERSION,
+};
 use super::counters::BattleCounters;
 use super::errors::BattleError;
 use super::formation::place_allied;
@@ -360,7 +362,7 @@ fn place(
                 .filter(|_| p.side == Side::Allied)
                 .and_then(|positions| positions.get(&p.id))
                 .map_or((x, y), |at| (at.x, at.y));
-            let combat = combat_of(unit_combat, p.id, config);
+            let combat = combat_of(unit_combat, p.id, p.is_player_character, config);
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -427,16 +429,23 @@ fn speed_of(unit_speeds: &[(EntityId, u32)], id: EntityId) -> u32 {
         .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent)
 }
 
-/// 유닛의 능력치 전투 입력. 17 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
+/// 유닛의 능력치 전투 입력. 17 이하 규칙은 이 입력을 몰랐으므로 있어도 무시하고, 18 이하는 플레이어만 읽는다
+/// (부대 유닛 입력은 19 부터) — 옛 기록 재생 유지.
 fn combat_of(
     unit_combat: &[(EntityId, UnitCombat)],
     id: EntityId,
+    is_player: bool,
     config: &BattleConfig,
 ) -> UnitCombat {
+    let first_version = if is_player {
+        STAT_INPUT_RULE_VERSION
+    } else {
+        UNIT_STAT_INPUT_RULE_VERSION
+    };
     unit_combat
         .iter()
         .find(|(unit, _)| *unit == id)
-        .filter(|_| config.rule_version >= STAT_INPUT_RULE_VERSION)
+        .filter(|_| config.rule_version >= first_version)
         .map_or_else(UnitCombat::default, |(_, combat)| *combat)
 }
 
