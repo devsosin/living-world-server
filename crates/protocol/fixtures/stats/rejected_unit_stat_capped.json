@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "INVALID_ACTION",
+  "message": "이 스탯은 희귀도 상한에 닿았다",
+  "state_version": 1401
+}

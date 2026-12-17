@@ -82,4 +82,6 @@ pub enum ActionId {
     TrainDummy,
     /// `target_id` = `dialogue_id`. 대화를 닫는다(`dialogue_ended`, `outcome` = `left`). 이미 닫힌 대화는 같은 응답을 돌려준다.
     DialogueEnd,
+    /// `target_id` = 부대 유닛의 개체 ID(문자열), `choice_id` = 스탯 ID(`str`·`vit`·`agi`·`int`, `target_id` 는 유닛이라 스탯은 요청의 `choice_id` 에 싣는다), `amount` 는 생략하거나 1(그 밖은 `INVALID_ACTION`). 스탯 시트가 있는 유닛(새로 고용한 용병·종 표가 있는 포획 몬스터)만, 전투·접근 중이면 `IN_BATTLE`, 던전 안이면 `INVALID_ACTION`, 모르는 유닛은 `TARGET_NOT_FOUND`, 시트가 없는 유닛과 그 스탯이 희귀도 상한에 닿았으면 `INVALID_ACTION`, 미배분 포인트가 없으면 `NO_UNSPENT_POINTS`. **확정이고 되돌릴 수 없다**. 성공하면 `unit_stat_allocated`. 같은 멱등 키의 재전송은 포인트를 다시 쓰지 않는다.
+    AllocateUnitStat,
 }

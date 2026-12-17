@@ -202,7 +202,13 @@ fn a_freshly_tamed_monster_has_the_wild_species_stats() {
             variant: None,
         };
         let unit = unit_from_tamed(&tamed, Some(&sp), &[]);
-        assert_eq!(unit.stats, sp.stats, "{id}");
+        // 스탯 시트가 있는 종은 시트에서 식으로 나온 값이고, 야생 값에 가깝다 (표는 `army/tests/sheet.rs` 가 비교한다).
+        assert_eq!(Some(unit.stats), unit.sheet.derived(1), "{id}");
+        assert!(
+            unit.stats.max_hp.abs_diff(sp.stats.max_hp) * 10 <= sp.stats.max_hp,
+            "{id}"
+        );
+        assert!(unit.stats.attack.abs_diff(sp.stats.attack) <= 1, "{id}");
         assert_eq!(sp.stats_at(1), sp.stats, "{id}");
     }
 }

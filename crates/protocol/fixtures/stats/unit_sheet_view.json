@@ -1,0 +1,79 @@
+{
+  "id": 7,
+  "name": "방패병",
+  "kind": {
+    "type": "mercenary"
+  },
+  "stats": {
+    "max_hp": 80,
+    "max_mp": 0,
+    "attack": 6,
+    "defense": 8,
+    "accuracy": 4,
+    "evasion": 2
+  },
+  "hp": 80,
+  "status": "ready",
+  "level": 11,
+  "xp": 5100,
+  "rarity": "epic",
+  "base_stats": {
+    "str": 5,
+    "vit": 11,
+    "agi": 2,
+    "int": 0
+  },
+  "growth_milli": {
+    "str": 500,
+    "vit": 900,
+    "agi": 200,
+    "int": 0
+  },
+  "allocated": {
+    "str": 0,
+    "vit": 2,
+    "agi": 0,
+    "int": 0
+  },
+  "battle_ready": true,
+  "xp_to_next": 1060,
+  "stat_entries": [
+    {
+      "id": "str",
+      "total": 12,
+      "base": 5,
+      "growth": 7,
+      "allocated": 0,
+      "cap": 18,
+      "capped": false
+    },
+    {
+      "id": "vit",
+      "total": 26,
+      "base": 11,
+      "growth": 13,
+      "allocated": 2,
+      "cap": 28,
+      "capped": false
+    },
+    {
+      "id": "agi",
+      "total": 5,
+      "base": 2,
+      "growth": 3,
+      "allocated": 0,
+      "cap": 12,
+      "capped": false
+    },
+    {
+      "id": "int",
+      "total": 0,
+      "base": 0,
+      "growth": 0,
+      "allocated": 0,
+      "cap": 9,
+      "capped": false
+    }
+  ],
+  "unspent_points": 8
+}

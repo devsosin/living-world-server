@@ -2,7 +2,7 @@
 
 use living_world_domain::character::{MAX_LEVEL, exp_for_level};
 use living_world_domain::ids::MonsterSpeciesId;
-use living_world_domain::unit::{Army, Unit, UnitKind};
+use living_world_domain::unit::{Army, Unit, UnitKind, UnitStatEntry};
 use living_world_rules::army::battle_ready;
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +32,13 @@ pub struct UnitView {
     /// 플레이어 레벨 기준의 레벨 상한. `level` 이 이 값에 닿으면 경험치가 쌓이지 않는다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_cap: Option<u32>,
+    /// 스탯 시트가 있는 유닛의 스탯 4종 합계·구성·상한 (힘/체력/민첩/지능 순). 희귀도(`rarity`)와 원본 값(`base_stats`·
+    /// `growth_milli`·`allocated`)은 `Unit` 의 평평한 필드로 함께 나간다. `Unit.stats`(능력치)와 이름이 겹치지 않게 `stat_entries` 다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stat_entries: Vec<UnitStatEntry>,
+    /// 스탯 시트가 있는 유닛의 미배분 포인트 (`얻은 수 - 배분한 수` 로 계산한 값). 시트가 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unspent_points: Option<u32>,
 }
 
 impl From<&Unit> for UnitView {
@@ -40,11 +47,10 @@ impl From<&Unit> for UnitView {
             UnitKind::CapturedMonster { species } => Some(species.clone()),
             UnitKind::Mercenary | UnitKind::Soldier => None,
         };
-        let xp_to_next = species.as_ref().and_then(|_| {
-            let level = unit.growth.level_or_default();
-            (level < MAX_LEVEL)
-                .then(|| exp_for_level(level + 1).saturating_sub(unit.growth.xp_or_default()))
-        });
+        let level = unit.growth.level_or_default();
+        let leveled = species.is_some() || unit.sheet.is_active();
+        let xp_to_next = (leveled && level < MAX_LEVEL)
+            .then(|| exp_for_level(level + 1).saturating_sub(unit.growth.xp_or_default()));
         UnitView {
             unit: unit.clone(),
             species,
@@ -52,6 +58,11 @@ impl From<&Unit> for UnitView {
             can_feed: None,
             xp_to_next,
             level_cap: None,
+            stat_entries: unit.sheet.entries(level).map(Vec::from).unwrap_or_default(),
+            unspent_points: unit
+                .sheet
+                .is_active()
+                .then(|| unit.sheet.unspent_points(level)),
         }
     }
 }
