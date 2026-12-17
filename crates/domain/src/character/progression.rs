@@ -9,15 +9,15 @@ use super::types::{Character, ExpGain};
 use crate::ids::{DungeonId, SkillId};
 use crate::stats::StatId;
 
+/// 옛 `taming` 수치를 숙련 단계로 옮길 때의 조련 스킬 ID.
+const TAMING_SKILL: &str = "taming";
+
 /// 스탯 배분 거절 사유.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AllocateError {
     /// 배분할 미배분 포인트가 모자라거나 수량이 0 이다 (`NO_UNSPENT_POINTS`).
     NoUnspentPoints,
 }
-
-/// 옛 `taming` 수치를 숙련 단계로 옮길 때의 조련 스킬 ID.
-const TAMING_SKILL: &str = "taming";
 
 impl Character {
     /// 경험치를 얻고 레벨업을 반영한다. 레벨업 시 최대치만 늘고 현재 HP/MP 는 그대로다.
