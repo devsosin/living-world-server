@@ -25,6 +25,7 @@ use crate::battle::record::codec::{
     SeedLog, decode_replay, decode_seed_log, encode_replay, encode_seed_log,
 };
 use crate::battle::record::save::save_within;
+use crate::battle::record::verify::resimulate;
 use crate::battle::{BattleReport, StartBattle, Verdict, verify, verify_stored};
 use crate::world::DEV_WORLD_ID;
 
@@ -228,8 +229,8 @@ async fn a_record_from_an_older_rule_version_says_so() {
     )
     .unwrap();
     // 옛 규칙 버전으로 찍힌 기록처럼 덮어쓴다.
-    meta.rule_version = RULE_VERSION - 1;
-    log.rule_version = RULE_VERSION - 1;
+    meta.rule_version = RULE_VERSION - 2;
+    log.rule_version = RULE_VERSION - 2;
     let old = BattleRecord {
         meta,
         payload: payload.clone(),
@@ -247,7 +248,7 @@ async fn a_record_from_an_older_rule_version_says_so() {
     assert_eq!(headers["x-rule-outdated"], "true");
     assert_eq!(
         headers["x-rule-version"],
-        (RULE_VERSION - 1).to_string().as_str()
+        (RULE_VERSION - 2).to_string().as_str()
     );
     assert_eq!(
         headers["x-current-rule-version"],
@@ -260,7 +261,7 @@ async fn a_record_from_an_older_rule_version_says_so() {
     assert_eq!(
         verify(&old.seed_log, &payload).unwrap(),
         Verdict::RuleVersionChanged {
-            recorded: RULE_VERSION - 1,
+            recorded: RULE_VERSION - 2,
             current: RULE_VERSION
         }
     );
@@ -426,5 +427,41 @@ async fn a_record_over_the_limit_is_thinned_stored_and_still_verifies() {
             .await
             .unwrap()
             .is_none()
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_version_16_record_replays_with_its_own_formulas() {
+    let mut rig = rig();
+    let (_, report, _) = play(&mut rig, 9).await;
+    let id = report.end.battle_id.0;
+    let records = rig.app.records();
+    let mut log: SeedLog = decode_seed_log(
+        &records
+            .battle_seed_log(DEV_WORLD_ID, id)
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    // 16 판 전투를 그 버전으로 돌려 저장한 것처럼 만든다: 옛 식으로 다시 돌리면 같다.
+    log.rule_version = RULE_VERSION - 1;
+    log.setup.config.rule_version = RULE_VERSION - 1;
+    let payload = encode_replay(&resimulate(log.clone()).unwrap()).unwrap();
+    assert_eq!(
+        verify(&encode_seed_log(&log).unwrap(), &payload).unwrap(),
+        Verdict::Identical
+    );
+    // 버전 표식이 16 으로 읽히는 옛 기록(설정에 버전 없음)도 같은 길이다.
+    let mut value = serde_json::to_value(&log).unwrap();
+    value["setup"]["config"]
+        .as_object_mut()
+        .unwrap()
+        .remove("rule_version");
+    let legacy: SeedLog = serde_json::from_value(value).unwrap();
+    assert_eq!(legacy.setup.config.rule_version, RULE_VERSION - 1);
+    assert_eq!(
+        verify(&encode_seed_log(&legacy).unwrap(), &payload).unwrap(),
+        Verdict::Identical
     );
 }

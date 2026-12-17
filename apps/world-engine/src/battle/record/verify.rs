@@ -5,7 +5,8 @@ use std::io;
 
 use living_world_protocol::Recorder;
 use living_world_protocol::{BattleFrame, BattleReplay, BattleSnapshot};
-use living_world_rules::battle::{BattleError, constants::RULE_VERSION, replay, start_battle};
+use living_world_rules::battle::constants::{REPLAYABLE_RULE_VERSIONS, RULE_VERSION};
+use living_world_rules::battle::{BattleError, replay, start_battle};
 use living_world_storage::{BattleRecordStore, StorageError};
 
 use super::codec::{SeedLog, decode_replay, decode_seed_log};
@@ -14,11 +15,11 @@ use super::thin::{THIN_STRIDES, thin_positions};
 /// 다시 돌려 본 결과.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
-    /// 같은 규칙 버전에서 다시 돌린 기록이 저장본과 완전히 같다.
+    /// 기록한 규칙 버전(16·17)의 식으로 다시 돌린 기록이 저장본과 완전히 같다.
     Identical,
     /// 같은 규칙 버전인데 다르다: 비결정 요소나 저장 버그다.
     Diverged,
-    /// 기록한 규칙 버전이 지금과 달라 다시 돌리지 않았다. 저장된 스트림은 그때 모습 그대로 재생된다.
+    /// 기록한 규칙 버전이 재생을 지원하지 않는 옛 버전이라 다시 돌리지 않았다. 저장된 스트림은 그때 모습 그대로 재생된다.
     RuleVersionChanged { recorded: u32, current: u32 },
 }
 
@@ -45,13 +46,15 @@ pub enum StoredVerifyError {
 /// # Errors
 /// 기록이 깨졌거나 규칙이 전투를 다시 돌리지 못할 때.
 pub fn verify(seed_log: &[u8], payload: &[u8]) -> Result<Verdict, VerifyError> {
-    let log = decode_seed_log(seed_log)?;
-    if log.rule_version != RULE_VERSION {
+    let mut log = decode_seed_log(seed_log)?;
+    // 규칙 버전별 분기: 지원하는 옛 버전(16)은 그 버전의 식으로 다시 돌린다 (설정에 버전을 맞춘다).
+    if !REPLAYABLE_RULE_VERSIONS.contains(&log.rule_version) {
         return Ok(Verdict::RuleVersionChanged {
             recorded: log.rule_version,
             current: RULE_VERSION,
         });
     }
+    log.setup.config.rule_version = log.rule_version;
     let stored = decode_replay(payload)?;
     let fresh = resimulate(log)?;
     // 상한을 넘어 위치 델타를 솎아 저장한 기록은 솎은 사본과 같으면 같은 것으로 본다 (`thin`).

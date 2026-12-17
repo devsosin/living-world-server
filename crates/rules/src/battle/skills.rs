@@ -3,12 +3,13 @@
 
 use living_world_domain::attributes::Attributes;
 
+use super::attack::strike_at;
 use super::config::BattleConfig;
 use super::constants::{
     AIMED_SHOT_COOLDOWN_TICKS, AIMED_SHOT_MP_COST, AIMED_SHOT_POWER_PERCENT, AIMED_SHOT_RANGE,
     CHARGE_COOLDOWN_TICKS, CHARGE_POWER_PERCENT, CHARGE_TRIGGER_RANGE, FIREBALL_COOLDOWN_TICKS,
     FIREBALL_MP_COST, FIREBALL_POWER_PERCENT, GUARD_COOLDOWN_TICKS, GUARD_DEFENSE_BONUS,
-    MASTERY_POWER_PERCENT, MASTERY_RANGE_BONUS, MIN_DAMAGE, PACK_HUNT_COOLDOWN_TICKS,
+    LEGACY_RULE_VERSION, MASTERY_POWER_PERCENT, MASTERY_RANGE_BONUS, PACK_HUNT_COOLDOWN_TICKS,
     PACK_HUNT_POWER_PERCENT, POWER_STRIKE_COOLDOWN_TICKS, POWER_STRIKE_MP_COST,
     POWER_STRIKE_POWER_PERCENT, TAME_COOLDOWN_TICKS,
 };
@@ -202,9 +203,18 @@ impl Cooldowns {
 
 /// 피해 스킬 공통 식: `max(최소 피해, 공격 × 위력% − 방어)`. 반드시 맞고 난수를 쓰지 않는다.
 pub fn strike_damage(attacker: &Attributes, defender: &Attributes, power_percent: u64) -> u32 {
+    strike_damage_at(LEGACY_RULE_VERSION, attacker, defender, power_percent)
+}
+
+/// 규칙 버전의 피해 스킬 식. 17 부터는 위력 반영 공격값의 20% 하한이 있다.
+pub fn strike_damage_at(
+    rule_version: u32,
+    attacker: &Attributes,
+    defender: &Attributes,
+    power_percent: u64,
+) -> u32 {
     let power = u64::from(attacker.attack) * power_percent / 100;
-    let raw = power.saturating_sub(u64::from(defender.defense));
-    u32::try_from(raw).unwrap_or(u32::MAX).max(MIN_DAMAGE)
+    strike_at(rule_version, power, defender.defense)
 }
 
 /// 화염구 피해 (숙련 1).

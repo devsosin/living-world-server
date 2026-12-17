@@ -30,7 +30,7 @@ mod types;
 mod unit_skill;
 mod withdraw;
 
-pub use attack::{damage, hit_chance};
+pub use attack::{damage, damage_at, hit_chance, hit_chance_at};
 pub use config::BattleConfig;
 pub use counters::BattleCounters;
 pub use errors::BattleError;
@@ -48,6 +48,7 @@ pub use record::UnitRecord;
 pub use replay::replay;
 pub use skills::{
     Ability, AbilityCooldown, AbilitySpec, Cooldowns, fireball_damage, strike_damage,
+    strike_damage_at,
 };
 pub use state::{BattleState, Combatant, start_battle};
 pub use step::step;

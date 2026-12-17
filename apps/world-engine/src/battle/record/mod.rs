@@ -5,7 +5,7 @@ pub(in crate::battle) mod codec;
 mod constants;
 pub(in crate::battle) mod save;
 mod thin;
-mod verify;
+pub(in crate::battle) mod verify;
 
 pub use constants::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT};
 pub use save::{Finished, save};

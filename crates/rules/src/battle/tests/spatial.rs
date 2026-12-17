@@ -5,6 +5,7 @@ use living_world_domain::EntityId;
 use living_world_domain::unit::Tactic;
 
 use super::fixtures::{participant, run, stats};
+use crate::battle::constants::{LEGACY_RULE_VERSION, RULE_VERSION};
 use crate::battle::*;
 
 /// 아군 `allied` 명(첫 명이 플레이어)과 적 `hostile` 명. 전술·스킬을 ID 로 섞는다.
@@ -87,16 +88,35 @@ fn same_seed_gives_same_battle() {
     assert_eq!(a, b);
 }
 
-/// 색인을 넣기 전 코드(RULE_VERSION 14)로 구한 지문. 12v20 은 그대로이고, 60v80·200v200 은 RULE_VERSION 16(도주 구역 폭 1.5)에서 다시 구했다. 결과가 바뀌면 규칙 버전을 올려야 한다.
+/// 색인을 넣기 전 코드(RULE_VERSION 14)로 구한 지문. 12v20 은 그대로이고, 60v80·200v200 은 RULE_VERSION 16(도주 구역 폭 1.5)에서 다시 구했다.
+/// 규칙 버전 16 설정은 옛 명중·피해 식으로 같은 지문을 낸다(옛 기록 다시 보기). 결과가 바뀌면 규칙 버전을 올려야 한다.
 #[test]
-fn battles_match_the_pre_index_fingerprints() {
+fn battles_of_rule_version_16_keep_their_fingerprints() {
     let golden = [
         (12, 20, 1, 16_347_608_648_412_608_401_u64),
         (60, 80, 3, 12_692_112_902_887_671_112),
         (200, 200, 5, 8_028_642_478_110_380_661),
     ];
     for (allied, hostile, seed, expected) in golden {
-        let ticks = run(setup(allied, hostile, seed)).1;
-        assert_eq!(fingerprint(&ticks), expected, "{allied}v{hostile}");
+        let mut battle = setup(allied, hostile, seed);
+        battle.config.rule_version = LEGACY_RULE_VERSION;
+        let ticks = run(battle).1;
+        assert_eq!(fingerprint(&ticks), expected, "v16 {allied}v{hostile}");
+    }
+}
+
+/// 규칙 버전 17(명중 비율식·피해 하한)의 지문. 같은 설정이 늘 같은 전투를 낸다.
+#[test]
+fn battles_of_rule_version_17_have_their_own_fingerprints() {
+    let golden = [
+        (12, 20, 1, 11_872_217_129_919_350_338_u64),
+        (60, 80, 3, 1_137_729_581_536_909_798),
+        (200, 200, 5, 10_312_899_021_324_879_279),
+    ];
+    for (allied, hostile, seed, expected) in golden {
+        let battle = setup(allied, hostile, seed);
+        assert_eq!(battle.config.rule_version, RULE_VERSION);
+        let ticks = run(battle).1;
+        assert_eq!(fingerprint(&ticks), expected, "v17 {allied}v{hostile}");
     }
 }

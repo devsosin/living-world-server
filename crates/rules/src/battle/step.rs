@@ -1,6 +1,6 @@
 //! 고정 틱 진행.
 
-use super::attack::{damage, hit_chance};
+use super::attack::{damage_at, hit_chance_at};
 use super::autopilot;
 use super::constants::CRITICAL_DAMAGE_PERCENT;
 use super::direct;
@@ -114,7 +114,8 @@ fn attack(
     );
     attacker_stats.attack =
         u32::try_from(u64::from(attacker_stats.attack) * power_percent / 100).unwrap_or(u32::MAX);
-    let chance = hit_chance(
+    let chance = hit_chance_at(
+        state.rule_version,
         state.config.base_hit_chance,
         &attacker_stats,
         &defender_stats,
@@ -124,7 +125,7 @@ fn attack(
     let crit_chance = f64::from(state.units[index].traits.crit_points) / 100.0;
     let critical = hit && crit_chance > 0.0 && state.rng.next_unit() < crit_chance;
     let dealt = if hit {
-        let mut raw = damage(&attacker_stats, &defender_stats);
+        let mut raw = damage_at(state.rule_version, &attacker_stats, &defender_stats);
         if critical {
             raw = u32::try_from(u64::from(raw) * CRITICAL_DAMAGE_PERCENT / 100).unwrap_or(u32::MAX);
         }

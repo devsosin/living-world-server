@@ -9,7 +9,7 @@ use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
 use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
-use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX, RULE_VERSION};
+use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX};
 use super::counters::BattleCounters;
 use super::errors::BattleError;
 use super::formation::place_allied;
@@ -253,6 +253,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             formation: &setup.formation,
         },
     )?;
+    let rule_version = setup.config.rule_version;
     Ok(BattleState {
         battle_id: setup.battle_id,
         config: setup.config,
@@ -263,7 +264,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         terrain: setup.terrain,
         tamed: Vec::new(),
         spatial: SpatialIndex::new(),
-        rule_version: RULE_VERSION,
+        rule_version,
         seed: setup.seed,
         rng: SeededRandom::new(setup.seed),
         command_log: Vec::new(),

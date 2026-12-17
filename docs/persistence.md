@@ -101,3 +101,9 @@ docker exec living-world-test-db psql -U world -d world -c \
 scripts/catalog-diff.sh origin/develop   # (선택) 다른 ref 의 시드와 비교
 play-test/reset.sh                       # down -v: 변경 기록도 지워진다. 시드·덤프는 저장소에 있으므로 괜찮다
 ```
+
+## 옛 스탯 체계 저장본 (D-140, RULE_VERSION 17)
+
+- 저장본(`StateDoc`)에 `stats_schema`(지금 1)를 적는다. 없거나 낮은 저장본은 이행하지 않고 복원을 거부한다(`PersistError::LegacyCharacter`). 엔진은 시작하지 않고 0 이 아닌 코드로 끝난다. 월드 저장소는 건드리지 않는다.
+- 초기화는 저장소를 비우는 운영 절차다(테스트 서버 `play-test/reset.sh`, 실서버는 소유자). 이벤트 로그가 추가 전용이라 엔진 안에서 지우지 않는다.
+- 새 스탯 필드(`allocated`·`trained`·`unspent_points`)는 읽을 때 기본값이 있지만, 위 거부 때문에 옛 캐릭터가 이 기본값으로 열리는 일은 없다.
