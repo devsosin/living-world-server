@@ -136,10 +136,10 @@ fn max_level_stops_at_its_start_value() {
     let mut unit = tamed(&sp);
     // 플레이어 레벨 10 이 상한이면 레벨 11 시작 직전에서 멈춘다.
     grant_xp(&mut unit, &sp, &[], 100_000, 10);
-    assert_eq!((unit.growth.level, unit.growth.xp), (Some(10), Some(5082)));
+    assert_eq!((unit.growth.level, unit.growth.xp), (Some(10), Some(4999)));
     assert_eq!(
         xp_ceiling(999),
-        132_634_532,
+        855_934_924,
         "최고 레벨은 그 레벨의 시작 값"
     );
     assert_eq!(unit.stats, sp.stats_at(10));
