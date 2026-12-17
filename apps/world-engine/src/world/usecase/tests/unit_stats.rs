@@ -16,6 +16,7 @@ use living_world_rules::random::SeededRandom;
 use super::fixture::{Fixture, fixture, request};
 use super::outcome::soldier;
 use crate::world::errors::WorldError;
+use crate::world::usecase::engage::setup::prepare;
 use crate::world::usecase::snapshot;
 
 fn stats4(strength: u32, vitality: u32, agility: u32, intellect: u32) -> BaseStats {
@@ -409,4 +410,45 @@ fn a_captured_wolf_with_the_species_sheet_levels_up_through_the_sheet_and_keeps_
     assert!(level > 1);
     assert_eq!(unit.stats, unit.sheet.derived(level).unwrap());
     assert!(unit.growth.bond_or_default() > 20, "승리 유대감은 그대로");
+}
+
+#[tokio::test]
+async fn sheet_units_carry_the_three_combat_attributes_into_the_snapshot_and_the_battle() {
+    use living_world_domain::attributes::AttributeId;
+    use living_world_rules::attributes::unit_combat_derived;
+    let fx = world().await;
+    let unit = hire(&fx, "shield_soldier", "c1").await;
+    let legacy = hire(&fx, "old_raider", "c2").await;
+    let view = view_of(&fx, unit.id.0).await;
+    let agility = unit.sheet.totals(1).unwrap().agility;
+    let expected = unit_combat_derived(agility, 100);
+    let ids: Vec<AttributeId> = view.attributes.iter().map(|entry| entry.id).collect();
+    assert_eq!(
+        ids,
+        [
+            AttributeId::CritChance,
+            AttributeId::MoveSpeed,
+            AttributeId::AttackSpeed
+        ]
+    );
+    assert_eq!(view.attributes[0].value, expected.crit_basis_points);
+    assert_eq!(view.attributes[2].value, expected.attack_speed_percent);
+    // 시트가 없는 유닛은 속성이 없고 JSON 에도 키가 없다.
+    let legacy_json = serde_json::to_value(view_of(&fx, legacy.id.0).await).unwrap();
+    assert!(legacy_json.get("attributes").is_none());
+    // 전투 설정에도 같은 값이 실리고, 시트 없는 유닛은 기본값이다.
+    let setup = fx
+        .store
+        .run(move |state| {
+            state.encounter = Some(super::outcome::world("orc_scout").encounter.unwrap());
+            prepare(state).map(|request| request.setup)
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let combat = |id: EntityId| setup.unit_combat.iter().find(|(unit, _)| *unit == id);
+    let (_, carried) = combat(unit.id).expect("시트 유닛은 전투 입력을 싣는다");
+    assert_eq!(carried.crit_basis_points, expected.crit_basis_points);
+    assert_eq!(carried.attack_speed_percent, expected.attack_speed_percent);
+    assert!(combat(legacy.id).is_none());
 }

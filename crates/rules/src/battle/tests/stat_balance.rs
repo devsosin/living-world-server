@@ -8,10 +8,11 @@ use living_world_domain::character::{Character, ProficiencyBonus, WeaponProficie
 use living_world_domain::ids::ItemId;
 use living_world_domain::item::WeaponType;
 use living_world_domain::stats::BaseStats;
+use living_world_domain::unit::{UnitRarity, UnitStatSheet};
 use living_world_domain::world::static_world;
 
 use super::fixtures::*;
-use crate::attributes::combat_derived;
+use crate::attributes::{combat_derived, unit_combat_derived};
 use crate::battle::*;
 use crate::tests::character_at;
 
@@ -147,6 +148,114 @@ fn stat_balance_table() {
                     cell(&b)
                 );
             }
+        }
+    }
+}
+
+/// 부대 전투 시뮬레이션의 일반 희귀도 유닛 시트: 기본 힘10·체력10·민첩10·지능4, 성장 0.8/0.8/0.6/0.
+fn unit_sheet() -> UnitStatSheet {
+    UnitStatSheet::new(
+        UnitRarity::Common,
+        BaseStats {
+            strength: 10,
+            vitality: 10,
+            agility: 10,
+            intellect: 4,
+        },
+        BaseStats {
+            strength: 800,
+            vitality: 800,
+            agility: 600,
+            intellect: 0,
+        },
+    )
+}
+
+/// 부대 전투: 플레이어(권장 빌드, 입력 있음) + 일반 희귀도 용병 `allies` 명이 레벨이 같은 적 `allies + 1` 마리와 싸운다.
+/// "전 = 유닛 0/100/100(규칙 18)", "후 = 유닛도 능력치에서 나온 값(규칙 19)". 유닛 스탯은 기본 힘10·체력10·민첩10·지능4, 성장 0.8/0.8/0.6/0.
+fn army_fight(level: u32, allies: u64, unit_inputs: bool) -> Row {
+    let items = static_world().unwrap().items;
+    let hero = hero(level, Build::Even, 0);
+    let hero_stats = hero.effective_stats(&items, ProficiencyBonus::default());
+    let hero_derived = combat_derived(&hero, &items);
+    let sheet = unit_sheet();
+    let unit_stats = sheet.derived(level).unwrap();
+    let unit_derived = unit_combat_derived(sheet.totals(level).unwrap().agility, 100);
+    let mut row = Row::default();
+    for seed in 0..BATTLES {
+        let mut parts = vec![participant(1, Side::Allied, true, hero_stats)];
+        for i in 0..allies {
+            parts.push(participant(10 + i, Side::Allied, false, unit_stats));
+        }
+        for i in 0..=allies {
+            parts.push(participant(100 + i, Side::Hostile, false, foe(level)));
+        }
+        let mut setup = BattleSetup::new(BattleId(seed), seed, parts);
+        setup.unit_combat = vec![(
+            EntityId(1),
+            UnitCombat {
+                crit_basis_points: hero_derived.crit_basis_points,
+                attack_speed_percent: hero_derived.attack_speed_percent,
+            },
+        )];
+        setup.unit_speeds = vec![(EntityId(1), hero_derived.move_speed_percent)];
+        if unit_inputs {
+            for i in 0..allies {
+                setup.unit_combat.push((
+                    EntityId(10 + i),
+                    UnitCombat {
+                        crit_basis_points: unit_derived.crit_basis_points,
+                        attack_speed_percent: unit_derived.attack_speed_percent,
+                    },
+                ));
+                setup
+                    .unit_speeds
+                    .push((EntityId(10 + i), unit_derived.move_speed_percent));
+            }
+        }
+        let (state, _) = run(setup);
+        row.ticks += u64::from(state.tick);
+        row.wins += u64::from(matches!(state.outcome, Some(BattleOutcome::Victory(_))));
+        row.defeats += u64::from(matches!(state.outcome, Some(BattleOutcome::Defeat(_))));
+        row.fled += u64::from(matches!(state.outcome, Some(BattleOutcome::Fled)));
+        row.hp_left += state.units[0].hp_ratio();
+    }
+    row
+}
+
+#[test]
+#[ignore = "수치 표 출력용"]
+fn stat_balance_army_table() {
+    println!(
+        "레벨|유닛수|유닛 입력(치명%/이동%/공속%)|전 승/패/이탈 %/틱/플레이어HP잔량|후 승/패/이탈 %/틱/플레이어HP잔량"
+    );
+    for level in [5, 20, 50, 100] {
+        for allies in [2, 4] {
+            let (a, b) = (
+                army_fight(level, allies, false),
+                army_fight(level, allies, true),
+            );
+            let n = BATTLES as f64;
+            let cell = |r: &Row| {
+                format!(
+                    "{:.0}%/{:.0}%/{:.0}%/{:.0}/{:.2}",
+                    100.0 * r.wins as f64 / n,
+                    100.0 * r.defeats as f64 / n,
+                    100.0 * r.fled as f64 / n,
+                    r.ticks as f64 / n,
+                    r.hp_left / n
+                )
+            };
+            let agility = unit_sheet().totals(level).unwrap().agility;
+            let d = unit_combat_derived(agility, 100);
+            println!(
+                "{level}|{allies}|{:.1}/{}/{}|{}|{}",
+                f64::from(d.crit_basis_points) / 100.0,
+                d.move_speed_percent,
+                d.attack_speed_percent,
+                cell(&a),
+                cell(&b)
+            );
         }
     }
 }
