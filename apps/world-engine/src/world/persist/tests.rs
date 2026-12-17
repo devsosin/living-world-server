@@ -1244,3 +1244,55 @@ async fn starting_on_an_old_save_stops_and_leaves_the_stored_world_untouched() {
     let kept = storage.load(DEV_WORLD_ID).await.unwrap().unwrap();
     assert_eq!(kept.state, saved.state);
 }
+
+#[test]
+fn unit_sheets_and_unspent_points_give_the_same_values_after_a_restart() {
+    use living_world_domain::stats::{BaseStats, StatId};
+    use living_world_domain::unit::{Unit, UnitKind, UnitRarity, UnitStatSheet, UnitStatus};
+    use living_world_rules::army::allocate_unit_stat;
+    use living_world_rules::growth::grant_xp;
+
+    let mut state = base();
+    state.character.level = 30;
+    let sheet = UnitStatSheet::new(
+        UnitRarity::Legendary,
+        BaseStats {
+            strength: 5,
+            vitality: 11,
+            agility: 2,
+            intellect: 0,
+        },
+        BaseStats {
+            strength: 500,
+            vitality: 900,
+            agility: 200,
+            intellect: 0,
+        },
+    );
+    let mut unit = Unit {
+        id: EntityId(91),
+        name: "방패병".into(),
+        kind: UnitKind::Mercenary,
+        stats: sheet.derived(1).unwrap(),
+        hp: 86,
+        status: UnitStatus::Ready,
+        growth: Default::default(),
+        upkeep: Default::default(),
+        sheet,
+    };
+    unit.growth.level = Some(1);
+    unit.growth.xp = Some(0);
+    grant_xp(&mut unit, None, &[], 100_000, 30);
+    for stat in [StatId::Vit, StatId::Str, StatId::Agi, StatId::Int] {
+        allocate_unit_stat(&mut unit, stat, &[]).unwrap();
+    }
+    let level = unit.growth.level_or_default();
+    let unspent = unit.sheet.unspent_points(level);
+    state.army.try_add(unit.clone()).unwrap();
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    let back = restored.army.get(EntityId(91)).unwrap();
+    assert_eq!(back, &unit);
+    assert_eq!(back.sheet.unspent_points(level), unspent);
+    assert_eq!(back.sheet.derived(level), Some(back.stats));
+}

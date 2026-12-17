@@ -15,7 +15,7 @@ use super::trip_stats::{self, TripEnd};
 use super::{
     army, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation, growth,
     investigate, mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern,
-    travel_log, view,
+    travel_log, unit_stats, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -72,7 +72,10 @@ pub(super) fn apply(
             state,
             Rejection::new(
                 // 스탯 배분만 전용 코드를 쓴다 (design/33 `IN_BATTLE`).
-                if request.action_id == ActionId::AllocateStat {
+                if matches!(
+                    request.action_id,
+                    ActionId::AllocateStat | ActionId::AllocateUnitStat
+                ) {
                     ErrorCode::InBattle
                 } else {
                     ErrorCode::InvalidAction
@@ -170,6 +173,7 @@ fn direct_apply(
         action if tavern::handles(action) => Some(tavern::apply(state, now, request)),
         action if growth::handles(action) => Some(growth::apply(state, now, request)),
         action if stats::handles(action) => Some(stats::apply(state, now, request)),
+        action if unit_stats::handles(action) => Some(unit_stats::apply(state, now, request)),
         action if dialogue::handles(action) => Some(dialogue::apply(state, now, request)),
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
         action if dummy::handles(action) => Some(dummy::apply(state, now, request)),

@@ -37,7 +37,7 @@ pub(in crate::world) async fn snapshot(
         .await
 }
 
-/// 부대 스냅샷: 포획 몬스터에는 플레이어 레벨 기준 `level_cap` 을 채운다.
+/// 부대 스냅샷: 포획 몬스터와 스탯 시트가 있는 유닛에는 플레이어 레벨 기준 `level_cap` 을 채운다.
 pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView {
     let mut view = ArmyView::from(&recovery::army_at(state, now));
     let cap = level_cap(state.character.level);
@@ -46,7 +46,7 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
         if unit.species.is_some() {
             unit.can_feed = Some(feed::can_feed(state, &unit.unit, now));
         }
-        if unit.species.is_some() {
+        if unit.species.is_some() || unit.unit.sheet.is_active() {
             unit.level_cap = Some(cap);
         }
     }

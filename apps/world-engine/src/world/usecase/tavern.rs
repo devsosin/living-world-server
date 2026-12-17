@@ -9,7 +9,7 @@ use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, CandidateId, ErrorCode, EventBody,
     MercenaryCandidate, RecruitBlock, TavernId, TavernView, UnitView,
 };
-use living_world_rules::army::{ArmyCommandError, check_recruit, dismiss, recruit};
+use living_world_rules::army::{ArmyCommandError, Hire, check_recruit, dismiss, recruit};
 
 use super::change::Rejection;
 use super::emit::emit;
@@ -53,10 +53,16 @@ fn recruit_mercenary(
     let tavern = tavern_here(state)
         .cloned()
         .ok_or_else(|| Rejection::new(ErrorCode::NotAtTavern, "주점이 있는 정착지에 있지 않다"))?;
-    let candidate = request
+    let (slot, candidate) = request
         .target_id
         .as_deref()
-        .and_then(|id| tavern.candidate(id))
+        .and_then(|id| {
+            tavern
+                .candidates
+                .iter()
+                .enumerate()
+                .find(|(_, preset)| preset.id == id)
+        })
         .ok_or_else(|| {
             Rejection::new(
                 ErrorCode::TargetNotFound,
@@ -69,8 +75,12 @@ fn recruit_mercenary(
         state.character.level,
         state.character.gold,
         candidate,
-        unit_id,
-        now.game_time.0,
+        Hire {
+            unit_id,
+            hired_at: now.game_time.0,
+            world_seed: state.world_seed,
+            slot,
+        },
     )
     .map_err(|error| Rejection::new(ErrorCode::from(&error), error.to_string()))?;
     let fee = state.character.gold - hired.gold;

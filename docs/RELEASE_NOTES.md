@@ -7,3 +7,10 @@
 - 실서버(8701): 에이전트는 초기화하지 않는다. 소유자가 `play/` 를 직접 갱신(저장소 비움)한 뒤 다시 띄운다. `play/refresh.sh`(데이터 유지)만 하면 엔진이 시작하지 않는다.
 - 전투 기록: 규칙 버전 16 이하의 기록은 옛 명중·피해 식으로 다시 돌려 확인한다(`BattleConfig::rule_version`, 설정에 버전이 없는 옛 기록은 16). 15 이하는 재생을 지원하지 않는다.
 - 규칙 버전 17 이 바꾼 것: 명중 확률 비율식, 피해 하한(공격의 20%), 레벨 상한 999와 새 경험치 곡선, 능력치 식(스탯 4종). 치명타·공격 속도·이동 속도의 전투 반영은 후속 이슈(#354, #365)에서 같은 17 에 더한다.
+
+## 부대 유닛의 스탯 (design/33, SRV-366) — 호환되는 추가
+
+- 새로 고용한 용병(시드 프리셋 `base_stats`)과 포획 몬스터(종 `base_stats`)는 플레이어처럼 4종 스탯(힘·체력·민첩·지능)을 갖고 희귀도(`common`·`rare`·`epic`·`legendary`)에 따라 자란다. 시트가 없는 옛 유닛은 그대로 동작한다(이행 없음).
+- 행동 `allocate_unit_stat`: `target_id` = 유닛 ID, `choice_id` = 스탯 ID, `amount` 생략 또는 1. 이벤트 `unit_stat_allocated`. 전투 중 `IN_BATTLE`, 던전 안·시트 없음·상한 닿음 `INVALID_ACTION`, 모르는 유닛 `TARGET_NOT_FOUND`, 포인트 없음 `NO_UNSPENT_POINTS`.
+- 스냅샷 `army.units[]`: 시트가 있는 유닛에만 `rarity`·`base_stats`·`growth_milli`·`allocated`(평평한 필드), `stat_entries[]`, `unspent_points`가 더해진다. 시트 없는 유닛의 JSON은 이전과 같다.
+- 용병 고용: 희귀도는 서버가 해시로 정하고(75/20/4.5/0.5%) 계약금·일급에 ×1/1.6/2.5/4 가 곱해진다. 시트가 있는 용병·포획 몬스터는 전투 승리 경험치를 받아 레벨이 오른다. `RULE_VERSION` 은 그대로다.

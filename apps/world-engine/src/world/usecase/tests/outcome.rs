@@ -67,9 +67,12 @@ pub(super) fn tame_log(target: u64) -> Vec<(Tick, BattleCommand)> {
 }
 
 /// 부대가 먼저 쓰러뜨리지 못하게 상대를 단단하게 만든다 (테이밍 시험).
+/// 야생 종의 HP 를 400 으로 만들어 전투가 길어지게 하고, 포획 유닛이 종 `stats` 를 그대로 잇는 옛 경로(스탯 시트 없음)를 쓰게 한다.
 pub(super) fn sturdy(state: &mut WorldState) {
     for def in &mut state.catalog.species {
         def.stats.max_hp = 400;
+        def.base_stats = None;
+        def.growth_milli = None;
     }
 }
 
