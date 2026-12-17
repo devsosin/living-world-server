@@ -21,7 +21,7 @@ mod types;
 
 pub use classes::{ClassDef, ClassKind, ClassRequirement, class_def};
 pub use codex::Codex;
-pub use constants::{BASE_STAMINA_MAX, MAX_LEVEL};
+pub use constants::{BASE_STAMINA_MAX, MAX_LEVEL, POINTS_PER_LEVEL};
 pub use discovery::{DISCOVERIES, DiscoveryCondition, SkillDiscovery};
 pub use dungeon_run::{BossKills, DungeonCooldown, DungeonRun, RunStatus};
 pub use effective::ProficiencyBonus;
@@ -34,6 +34,7 @@ pub use mastery::{
     DiscoveryCounters, MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress, WeaponProficiency,
     level_for_counter,
 };
+pub use progression::AllocateError;
 pub use skill::{Skill, SkillKind, SkillTier, StatKind, StatRequirement};
 pub use stamina::Stamina;
 pub use trail::TrailProgress;

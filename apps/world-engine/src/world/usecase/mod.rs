@@ -49,6 +49,7 @@ mod snapshot;
 mod special;
 mod staging;
 mod stamina;
+mod stats;
 mod subscribe;
 mod summary;
 mod tavern;

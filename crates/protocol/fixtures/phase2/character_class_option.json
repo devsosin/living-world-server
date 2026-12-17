@@ -10,6 +10,7 @@
   "gold": 300,
   "food": 10,
   "taming": 0,
+  "unspent_points": 0,
   "position": { "type": "at_node", "location": "gate" },
   "skills": ["scouting", "trade_sense"],
   "inventory": { "capacity": 24, "stacks": [] },

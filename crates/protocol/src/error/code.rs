@@ -72,6 +72,10 @@ pub enum ErrorCode {
     SkillRequirementNotMet,
     /// 전직 요건 미충족 (422).
     ClassRequirementNotMet,
+    /// 전투 중이라 할 수 없는 행동 (422, 스탯 배분 등).
+    InBattle,
+    /// 배분할 미배분 스탯 포인트가 모자라거나 수량이 0 (422).
+    NoUnspentPoints,
 }
 
 impl ErrorCode {
@@ -107,7 +111,9 @@ impl ErrorCode {
             | ErrorCode::RoomNotAvailable
             | ErrorCode::StartingWeaponAlreadyChosen
             | ErrorCode::SkillRequirementNotMet
-            | ErrorCode::ClassRequirementNotMet => 422,
+            | ErrorCode::ClassRequirementNotMet
+            | ErrorCode::InBattle
+            | ErrorCode::NoUnspentPoints => 422,
         }
     }
 }

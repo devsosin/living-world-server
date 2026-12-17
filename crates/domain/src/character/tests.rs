@@ -4,7 +4,7 @@ use crate::EntityId;
 use crate::ids::{LocationId, SkillId};
 use crate::item::{Equipment, Inventory, WeaponType};
 use crate::quest::QuestLog;
-use crate::stats::derive;
+use crate::stats::{StatId, derive};
 use crate::time::Position;
 use crate::world::static_world;
 
@@ -41,6 +41,7 @@ fn hero(level: u32) -> Character {
         starting_weapon_chosen: false,
         allocated: Default::default(),
         trained: Default::default(),
+        unspent_points: 0,
         class_base: None,
         completed_events: Vec::new(),
         quests: QuestLog::default(),
@@ -322,4 +323,88 @@ fn skills_name_the_weapon_family_their_attack_scales_as() {
     assert_eq!(family("fireball"), Some(WeaponType::Staff));
     assert_eq!(family("aimed_shot"), Some(WeaponType::Bow));
     assert_eq!(family("power_strike"), Some(WeaponType::Sword));
+}
+
+#[test]
+fn the_level_999_curve_matches_the_design_table() {
+    let cases = [
+        (2, 50),
+        (10, 4_110),
+        (20, 18_621),
+        (50, 129_854),
+        (100, 570_908),
+        (300, 6_697_624),
+        (500, 22_804_341),
+        (700, 52_891_058),
+        (999, 132_634_532),
+    ];
+    for (level, start) in cases {
+        assert_eq!(exp_for_level(level), start, "Lv{level}");
+        assert_eq!(level_for_exp(start), level);
+        assert_eq!(level_for_exp(start - 1), level - 1);
+    }
+    assert_eq!(exp_for_level(999) - exp_for_level(998), 348_501);
+    assert_eq!(level_for_exp(u64::MAX), 999);
+    assert_eq!(MAX_LEVEL, 999);
+}
+
+#[test]
+fn each_level_gained_gives_one_point_even_when_several_rise_at_once() {
+    let mut character = hero(1);
+    let gain = character.gain_exp(exp_for_level(6));
+    assert_eq!((gain.levels_gained, gain.points_gained), (5, 5));
+    assert_eq!(character.unspent_points, 5);
+    let none = character.gain_exp(0);
+    assert_eq!(none.points_gained, 0);
+    assert_eq!(
+        character.unspent_points, 5,
+        "같은 경험치로 다시 주지 않는다"
+    );
+    let mut top = hero(1);
+    top.gain_exp(u64::MAX);
+    assert_eq!((top.level, top.unspent_points), (999, 998));
+}
+
+#[test]
+fn allocating_spends_points_raises_the_stat_and_refreshes_the_cache() {
+    let mut character = hero(3);
+    character.unspent_points = 5;
+    let before = character.stats;
+    character.allocate_stat(StatId::Vit, 3).unwrap();
+    assert_eq!(
+        (character.unspent_points, character.allocated.vitality),
+        (2, 3)
+    );
+    assert_eq!(character.stats.max_hp, before.max_hp + 18);
+    assert_eq!(character.stats, character.base_stats(3));
+    assert_eq!(
+        (character.hp, character.mp),
+        (10, 5),
+        "현재 HP/MP 는 그대로"
+    );
+}
+
+#[test]
+fn allocating_more_than_unspent_or_zero_changes_nothing() {
+    let mut character = hero(3);
+    character.unspent_points = 2;
+    let snapshot = character.clone();
+    assert_eq!(
+        character.allocate_stat(StatId::Str, 3),
+        Err(AllocateError::NoUnspentPoints)
+    );
+    assert_eq!(
+        character.allocate_stat(StatId::Str, 0),
+        Err(AllocateError::NoUnspentPoints)
+    );
+    assert_eq!(character, snapshot);
+}
+
+#[test]
+fn level_999_attributes_and_exp_fit_their_types() {
+    let mut character = hero(999);
+    character.unspent_points = 998;
+    character.allocate_stat(StatId::Vit, 998).unwrap();
+    assert!(character.stats.max_hp < 100_000);
+    assert!(exp_for_level(999) < u64::from(u32::MAX));
 }

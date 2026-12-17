@@ -1,5 +1,6 @@
 //! 장비를 반영한 능력치 (design/20 "효과 계산").
 
+use super::growth::JobGrowth;
 use super::types::Character;
 use crate::attributes::Attributes;
 use crate::item::{Item, WeaponType};
@@ -51,14 +52,18 @@ impl Character {
     /// 그 레벨의 스탯 합계 = 직업 기본 + 자동 성장 + 배분 + 수련 (design/33 "계산 순서" 1). 전직 직업은
     /// 고른 기본 직업의 표를 쓰고, 직업이 바뀌어도 배분·수련 포인트는 그대로 남는다.
     pub fn stat_totals(&self, level: u32) -> BaseStats {
-        let table = match (self.job, self.class_base) {
-            (job, Some(base)) if job.is_advanced() => base.growth(),
-            (job, _) => job.growth(),
-        };
-        table
+        self.growth_table()
             .at_level(level)
             .plus(self.allocated)
             .plus(self.trained)
+    }
+
+    /// 지금 쓰는 직업 성장 표 (전직 직업은 고른 기본 직업의 표).
+    pub fn growth_table(&self) -> JobGrowth {
+        match (self.job, self.class_base) {
+            (job, Some(base)) if job.is_advanced() => base.growth(),
+            (job, _) => job.growth(),
+        }
     }
 
     /// 그 레벨의 능력치 (장비·무기 전, 맨손 식). `stats` 캐시를 채우는 값이다.

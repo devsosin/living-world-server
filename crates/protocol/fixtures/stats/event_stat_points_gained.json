@@ -1,0 +1,7 @@
+{
+  "seq": 410,
+  "state_version": 1401,
+  "text": "레벨이 올랐다. 스탯 포인트 2개를 얻었다.",
+  "kind": "stat_points_gained",
+  "payload": { "points": 2, "unspent_points": 5 }
+}

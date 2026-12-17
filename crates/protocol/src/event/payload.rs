@@ -1,11 +1,12 @@
 //! 이벤트 본문: `kind` 와 `payload` 가 한 열거형으로 묶인다.
 
 use living_world_domain::EntityId;
-use living_world_domain::attributes::Attributes;
+use living_world_domain::attributes::{AttributeChange, Attributes};
 use living_world_domain::character::Stamina;
 use living_world_domain::ids::{FactionId, ItemId, LocationId, NpcId, RegionId, RouteId, SkillId};
 use living_world_domain::item::ItemStack;
 use living_world_domain::map::{Bearing, MapPoint};
+use living_world_domain::stats::StatId;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
 use serde::{Deserialize, Serialize};
@@ -249,6 +250,18 @@ pub enum EventBody {
     ClassAdvanced {
         from: CharacterJob,
         to: CharacterJob,
+    },
+    /// 레벨업으로 스탯 포인트를 얻었다. `unspent_points` 는 지급 뒤 미배분 총량이다.
+    StatPointsGained {
+        points: u32,
+        unspent_points: u32,
+    },
+    /// 스탯 포인트를 배분했다(되돌릴 수 없다). `changes` 는 바뀐 능력치의 전후 값이다.
+    StatAllocated {
+        stat: StatId,
+        amount: u32,
+        unspent_points: u32,
+        changes: Vec<AttributeChange>,
     },
     /// 흔적 단서가 늘었다.
     TrailProgressed {

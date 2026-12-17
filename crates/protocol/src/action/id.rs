@@ -76,6 +76,8 @@ pub enum ActionId {
     TalkNpc,
     /// `target_id` = 열린 대화의 `dialogue_id`, `choice_id` = 마지막 `dialogue_line.choices[].choice_id`. 선택지에 묶인 행동(`choose_class`·`advance_class`)은 평소와 같은 검증을 거친다. 모르는 대화·선택지는 `TARGET_NOT_FOUND`, 같은 선택의 되풀이는 첫 결과를 그대로 돌려준다(멱등).
     DialogueChoose,
+    /// `target_id` = 스탯 ID(`str`·`vit`·`agi`·`int`), `amount` = 배분할 포인트(생략하면 1). 미배분 포인트가 모자라면 `NO_UNSPENT_POINTS`, 전투 중이면 `IN_BATTLE`. **확정이고 되돌릴 수 없다**(재분배 없음, D-126 C).
+    AllocateStat,
     /// `target_id` = `dialogue_id`. 대화를 닫는다(`dialogue_ended`, `outcome` = `left`). 이미 닫힌 대화는 같은 응답을 돌려준다.
     DialogueEnd,
 }

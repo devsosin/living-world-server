@@ -14,7 +14,7 @@ use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
     army, bag, contribute, dialogue, dungeon, encounter, feed, formation, growth, investigate,
-    mode, moves, nearby, recovery, rest, resume, shop, stamina, tavern, travel_log, view,
+    mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern, travel_log, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -70,7 +70,12 @@ pub(super) fn apply(
         return Err(reject(
             state,
             Rejection::new(
-                ErrorCode::InvalidAction,
+                // 스탯 배분만 전용 코드를 쓴다 (design/33 `IN_BATTLE`).
+                if request.action_id == ActionId::AllocateStat {
+                    ErrorCode::InBattle
+                } else {
+                    ErrorCode::InvalidAction
+                },
                 "전투 중에는 월드 행동을 할 수 없다",
             ),
         ));
@@ -163,6 +168,7 @@ fn direct_apply(
         action if shop::handles(action) => Some(shop::apply(state, now, request)),
         action if tavern::handles(action) => Some(tavern::apply(state, now, request)),
         action if growth::handles(action) => Some(growth::apply(state, now, request)),
+        action if stats::handles(action) => Some(stats::apply(state, now, request)),
         action if dialogue::handles(action) => Some(dialogue::apply(state, now, request)),
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
         _ => None,

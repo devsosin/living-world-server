@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod army;
+pub mod attributes;
 pub mod battle;
 pub mod bond;
 pub mod capture;

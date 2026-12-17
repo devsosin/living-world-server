@@ -107,7 +107,7 @@ fn level_up_grows_stats_and_hp_by_the_max_hp_gain_only() {
 fn several_levels_can_rise_at_once() {
     let sp = species("forest_boar");
     let mut unit = tamed(&sp);
-    let gain = grant_xp(&mut unit, &sp, &[], 450, 10);
+    let gain = grant_xp(&mut unit, &sp, &[], 452, 10);
     assert_eq!((gain.level_from, gain.level_to), (1, 4));
     assert_eq!(unit.stats, sp.stats_at(4));
 }
@@ -134,11 +134,18 @@ fn xp_beyond_the_player_level_cap_is_lost() {
 fn max_level_stops_at_its_start_value() {
     let sp = species("wolf");
     let mut unit = tamed(&sp);
+    // 플레이어 레벨 10 이 상한이면 레벨 11 시작 직전에서 멈춘다.
     grant_xp(&mut unit, &sp, &[], 100_000, 10);
-    assert_eq!((unit.growth.level, unit.growth.xp), (Some(10), Some(4050)));
+    assert_eq!((unit.growth.level, unit.growth.xp), (Some(10), Some(5082)));
+    assert_eq!(
+        xp_ceiling(999),
+        132_634_532,
+        "최고 레벨은 그 레벨의 시작 값"
+    );
     assert_eq!(unit.stats, sp.stats_at(10));
     assert_eq!(level_cap(0), 1);
-    assert_eq!(level_cap(99), 10);
+    assert_eq!(level_cap(99), 99);
+    assert_eq!(level_cap(5_000), 999);
 }
 
 #[test]

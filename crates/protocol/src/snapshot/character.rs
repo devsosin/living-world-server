@@ -1,7 +1,7 @@
 //! 스냅샷 `character`: 도메인 `Character` 에 PHASE 2 값이 붙는다 (모두 선택).
 
 use living_world_domain::EntityId;
-use living_world_domain::attributes::Attributes;
+use living_world_domain::attributes::{AttributeEntry, Attributes, StatEntry};
 use living_world_domain::character::{Character, Stamina};
 use living_world_domain::ids::SkillId;
 use living_world_domain::time::Position;
@@ -51,6 +51,15 @@ pub struct CharacterView {
     /// 발견한 스킬의 숙련 진행.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skill_progress: Vec<SkillProgress>,
+    /// 스탯 4종의 합계와 구성(직업·성장·배분·수련). 서버 계산값이고 항상 4개다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub base_stats: Vec<StatEntry>,
+    /// 아직 배분하지 않은 스탯 포인트 (`allocate_stat`).
+    #[serde(default)]
+    pub unspent_points: u32,
+    /// 능력치 6종의 값과 구성 목록(`parts`). `value` 는 `effective_stats` 와 같다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attributes: Vec<AttributeEntry>,
 }
 
 impl From<&Character> for CharacterView {
@@ -79,6 +88,9 @@ impl From<&Character> for CharacterView {
             equipment: None,
             effective_stats: None,
             skill_progress: Vec::new(),
+            base_stats: Vec::new(),
+            unspent_points: character.unspent_points,
+            attributes: Vec::new(),
         }
     }
 }

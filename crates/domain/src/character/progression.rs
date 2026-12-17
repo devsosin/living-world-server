@@ -1,14 +1,23 @@
 //! 경험치 획득·상실과 스킬 이전.
 
+use super::constants::POINTS_PER_LEVEL;
 use super::dungeon_run::BossKills;
 use super::learn::LearnCounter;
 use super::level::{exp_for_level, level_for_exp};
 use super::mastery::{MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress};
 use super::types::{Character, ExpGain};
 use crate::ids::{DungeonId, SkillId};
+use crate::stats::StatId;
 
 /// 옛 `taming` 수치를 숙련 단계로 옮길 때의 조련 스킬 ID.
 const TAMING_SKILL: &str = "taming";
+
+/// 스탯 배분 거절 사유.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AllocateError {
+    /// 배분할 미배분 포인트가 모자라거나 수량이 0 이다 (`NO_UNSPENT_POINTS`).
+    NoUnspentPoints,
+}
 
 impl Character {
     /// 경험치를 얻고 레벨업을 반영한다. 레벨업 시 최대치만 늘고 현재 HP/MP 는 그대로다.
@@ -22,7 +31,27 @@ impl Character {
         let levels_gained = new_level - self.level;
         self.level = new_level;
         self.stats = self.base_stats(new_level);
-        ExpGain { levels_gained }
+        let points_gained = levels_gained.saturating_mul(POINTS_PER_LEVEL);
+        self.unspent_points = self.unspent_points.saturating_add(points_gained);
+        ExpGain {
+            levels_gained,
+            points_gained,
+        }
+    }
+
+    /// 미배분 포인트 `amount` 개를 한 스탯에 확정한다 (되돌릴 수 없다). 능력치 캐시를 다시 채우고
+    /// 현재 HP·MP 는 그대로 둔다 (최대치만 는다).
+    ///
+    /// # Errors
+    /// `amount` 가 0 이거나 미배분 포인트보다 크면 `NoUnspentPoints`.
+    pub fn allocate_stat(&mut self, stat: StatId, amount: u32) -> Result<(), AllocateError> {
+        if amount == 0 || amount > self.unspent_points {
+            return Err(AllocateError::NoUnspentPoints);
+        }
+        self.unspent_points -= amount;
+        self.allocated = self.allocated.with_added(stat, amount);
+        self.stats = self.base_stats(self.level);
+        Ok(())
     }
 
     /// 경험치를 잃는다. 현재 레벨의 시작 경험치 밑으로는 내려가지 않는다 (레벨 하락 없음, DOC-4).
