@@ -2,6 +2,7 @@ use super::*;
 use crate::EntityId;
 use crate::attributes::Attributes;
 use crate::ids::MonsterSpeciesId;
+use crate::stats::{BaseStats, StatId};
 
 fn unit(id: u64) -> Unit {
     Unit {
@@ -22,6 +23,7 @@ fn unit(id: u64) -> Unit {
         status: UnitStatus::Ready,
         growth: Default::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 
@@ -145,4 +147,178 @@ fn an_army_saved_beyond_eight_loads_and_old_units_default_to_morale_seventy() {
     );
     // 옛 저장본(사기 필드 없음)은 다시 써도 필드가 늘지 않는다.
     assert!(!json.contains("morale"));
+}
+
+fn stats4(strength: u32, vitality: u32, agility: u32, intellect: u32) -> BaseStats {
+    BaseStats {
+        strength,
+        vitality,
+        agility,
+        intellect,
+    }
+}
+
+fn sheet(rarity: UnitRarity) -> UnitStatSheet {
+    UnitStatSheet::new(rarity, stats4(6, 4, 3, 0), stats4(800, 600, 500, 0))
+}
+
+#[test]
+fn level_one_totals_are_the_base_for_every_rarity() {
+    for rarity in UnitRarity::ALL {
+        assert_eq!(sheet(rarity).totals(1), Some(stats4(6, 4, 3, 0)));
+    }
+}
+
+#[test]
+fn growth_follows_the_rarity_multiplier_with_one_floor() {
+    // 힘 800/1000 × (레벨 21 − 1): 일반 16, 희귀 ×1.25 = 20, 영웅 ×1.5 = 24, 전설 ×2 = 32 (상한 전의 성장분).
+    let growth = |rarity| sheet(rarity).entries(21).unwrap()[0].growth;
+    assert_eq!(growth(UnitRarity::Common), 16);
+    assert_eq!(growth(UnitRarity::Rare), 20);
+    assert_eq!(growth(UnitRarity::Epic), 24);
+    assert_eq!(growth(UnitRarity::Legendary), 32);
+}
+
+#[test]
+fn total_is_capped_by_the_rarity_ratio_of_the_recommended_total() {
+    // 레벨 21: 권장 총량(힘) = 6 + 16 + 20 = 42. 전설 성장 6+32 = 38 은 상한 42 안, 배분이 더해지면 상한에 막힌다.
+    let mut legendary = sheet(UnitRarity::Legendary);
+    legendary.allocated = stats4(20, 0, 0, 0);
+    let entry = legendary.entries(21).unwrap()[0];
+    assert_eq!((entry.cap, entry.total, entry.capped), (42, 42, true));
+    // 일반은 70%: floor(42 × 0.7) = 29.
+    let mut common = sheet(UnitRarity::Common);
+    common.allocated = stats4(20, 0, 0, 0);
+    let entry = common.entries(21).unwrap()[0];
+    assert_eq!((entry.cap, entry.total), (29, 29));
+}
+
+#[test]
+fn a_unit_never_exceeds_the_player_recommended_total() {
+    for rarity in UnitRarity::ALL {
+        let mut unit = sheet(rarity);
+        unit.allocated = stats4(999, 999, 999, 999);
+        for level in [1, 2, 10, 50, 999] {
+            let steps = level - 1;
+            // 힘: 기본 6 + 성장 0.8/레벨 + 포인트 1/레벨.
+            let recommended = 6 + steps * 800 / 1000 + steps;
+            assert!(
+                unit.totals(level).unwrap().strength <= recommended,
+                "{rarity:?} lv{level}"
+            );
+        }
+    }
+}
+
+#[test]
+fn earned_points_use_the_permille_rate_and_unspent_is_computed() {
+    // 레벨 5: 4 단계 → 일반 floor(0.5×4)=2, 희귀 3, 영웅 4, 전설 5.
+    let earned = |rarity| sheet(rarity).earned_points(5);
+    assert_eq!(earned(UnitRarity::Common), 2);
+    assert_eq!(earned(UnitRarity::Rare), 3);
+    assert_eq!(earned(UnitRarity::Epic), 4);
+    assert_eq!(earned(UnitRarity::Legendary), 5);
+    // 레벨 1 은 0, 레벨 3 의 일반은 floor(1.0) = 1.
+    assert_eq!(sheet(UnitRarity::Common).earned_points(1), 0);
+    assert_eq!(sheet(UnitRarity::Common).earned_points(3), 1);
+    let mut unit = sheet(UnitRarity::Epic);
+    assert_eq!(unit.unspent_points(5), 4);
+    unit.allocate(StatId::Vit, 5).unwrap();
+    assert_eq!(unit.unspent_points(5), 3);
+    assert_eq!(unit.allocated, stats4(0, 1, 0, 0));
+}
+
+#[test]
+fn allocating_without_points_is_rejected_and_changes_nothing() {
+    let mut unit = sheet(UnitRarity::Common);
+    assert_eq!(
+        unit.allocate(StatId::Str, 1),
+        Err(UnitAllocateError::NoUnspentPoints)
+    );
+    assert_eq!(unit.allocated, BaseStats::ZERO);
+}
+
+#[test]
+fn allocation_follows_the_earned_points_and_the_rising_cap() {
+    // 힘: 기본 0·성장 0. 레벨 3 권장 2 → 일반 상한 1.
+    let mut unit = UnitStatSheet::new(UnitRarity::Common, stats4(0, 0, 0, 0), BaseStats::ZERO);
+    // 레벨 5: 얻은 포인트 2, 상한 floor(0.7×4) = 2 → 두 번째까지 가능.
+    unit.allocate(StatId::Str, 5).unwrap();
+    unit.allocate(StatId::Str, 5).unwrap();
+    assert_eq!(unit.unspent_points(5), 0);
+    // 레벨 6 (얻은 2 → 2, 같음): 포인트 없음.
+    assert_eq!(
+        unit.allocate(StatId::Str, 6),
+        Err(UnitAllocateError::NoUnspentPoints)
+    );
+    // 레벨 7: 얻은 3, 힘 상한 floor(0.7 × 6) = 4 → 3번째 가능, 4번째는 포인트 없음.
+    unit.allocate(StatId::Str, 7).unwrap();
+    assert_eq!(unit.totals(7).unwrap().strength, 3);
+}
+
+#[test]
+fn points_stay_unspent_when_every_stat_is_capped() {
+    let mut unit = UnitStatSheet::new(UnitRarity::Common, stats4(10, 0, 0, 0), BaseStats::ZERO);
+    // 레벨 3: 힘 권장 12 → 상한 8 → 기본 10 이 밑으로 깎이지 않아 상한 = 10 (이미 닿음).
+    assert_eq!(unit.entries(3).unwrap()[0].cap, 10);
+    assert_eq!(
+        unit.allocate(StatId::Str, 3),
+        Err(UnitAllocateError::StatCapped)
+    );
+    assert_eq!(unit.unspent_points(3), 1);
+}
+
+#[test]
+fn a_legacy_unit_has_no_stat_system() {
+    let mut legacy = UnitStatSheet::default();
+    assert!(!legacy.is_active());
+    assert_eq!(legacy.totals(5), None);
+    assert_eq!(legacy.unspent_points(5), 0);
+    assert_eq!(
+        legacy.allocate(StatId::Str, 5),
+        Err(UnitAllocateError::NoStatSystem)
+    );
+}
+
+#[test]
+fn price_scaling_rounds_half_up() {
+    assert_eq!(UnitRarity::Common.scale_price(8), 8);
+    assert_eq!(UnitRarity::Rare.scale_price(60), 96);
+    assert_eq!(UnitRarity::Rare.scale_price(9), 14);
+    assert_eq!(UnitRarity::Epic.scale_price(9), 23);
+    assert_eq!(UnitRarity::Legendary.scale_price(80), 320);
+}
+
+#[test]
+fn the_sheet_is_deterministic_and_round_trips_through_json() {
+    let mut unit = sheet(UnitRarity::Rare);
+    unit.allocated = stats4(1, 2, 0, 0);
+    let json = serde_json::to_string(&unit).unwrap();
+    let back: UnitStatSheet = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, unit);
+    assert_eq!(back.totals(30), unit.totals(30));
+    assert_eq!(back.unspent_points(30), unit.unspent_points(30));
+}
+
+#[test]
+fn a_unit_without_the_new_fields_keeps_its_json() {
+    let plain = unit(1);
+    let json = serde_json::to_value(&plain).unwrap();
+    for key in ["rarity", "base_stats", "growth_milli", "allocated"] {
+        assert!(json.get(key).is_none(), "{key}");
+    }
+    let back: Unit = serde_json::from_value(json).unwrap();
+    assert!(!back.sheet.is_active());
+}
+
+#[test]
+fn a_unit_with_a_sheet_flattens_it_and_reads_back() {
+    let mut with_sheet = unit(2);
+    with_sheet.sheet = sheet(UnitRarity::Epic);
+    let json = serde_json::to_value(&with_sheet).unwrap();
+    assert_eq!(json["rarity"], "epic");
+    assert_eq!(json["base_stats"]["str"], 6);
+    assert_eq!(json["growth_milli"]["vit"], 600);
+    let back: Unit = serde_json::from_value(json).unwrap();
+    assert_eq!(back, with_sheet);
 }

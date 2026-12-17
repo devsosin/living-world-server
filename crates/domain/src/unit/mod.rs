@@ -8,6 +8,7 @@ mod growth;
 mod pending;
 mod skill;
 mod slots;
+mod stat_sheet;
 mod tactic;
 mod tavern;
 mod types;
@@ -16,7 +17,8 @@ mod upkeep;
 pub use army::Army;
 pub use constants::{
     ARMY_SLOT_LEVELS_PER_SLOT, ARMY_SLOT_LIMIT, ARMY_SLOT_MAX, DEFAULT_BOND, DEFAULT_MORALE,
-    MORALE_MAX, PENDING_LIMIT,
+    MORALE_MAX, PENDING_LIMIT, RARITY_CAP_PERCENT, RARITY_GROWTH_PERCENT, RARITY_POINT_PERMILLE,
+    RARITY_PRICE_PERCENT, RECRUIT_RARITY_PERMILLE,
 };
 pub use errors::ArmyError;
 pub use formation::{FormationCell, GridCell};
@@ -24,6 +26,7 @@ pub use growth::UnitGrowth;
 pub use pending::PendingTamed;
 pub use skill::{UNIT_SKILLS, UnitSkillDef, unit_skill_of, unlocked_skill_ids};
 pub use slots::slot_cap;
+pub use stat_sheet::{UnitAllocateError, UnitRarity, UnitStatEntry, UnitStatSheet};
 pub use tactic::Tactic;
 pub use tavern::{MercenaryPreset, Tavern};
 pub use types::{Unit, UnitKind, UnitStatus};

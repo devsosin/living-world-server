@@ -39,6 +39,7 @@ async fn setup(f: &Fixture, character_hp: u32, unit_hp: u32) {
                     status: UnitStatus::Injured,
                     growth: Default::default(),
                     upkeep: Default::default(),
+                    sheet: Default::default(),
                 })
                 .unwrap();
         })

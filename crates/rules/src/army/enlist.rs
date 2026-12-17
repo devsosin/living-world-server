@@ -87,6 +87,7 @@ pub fn recruit(
             wage: Some(preset.wage),
             hired_at: Some(hired_at),
         },
+        sheet: Default::default(),
     };
     let mut next = army.clone();
     next.try_add(unit.clone())

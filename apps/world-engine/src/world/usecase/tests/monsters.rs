@@ -31,6 +31,7 @@ pub(super) fn wolf(state: &WorldState) -> Unit {
         status: UnitStatus::Ready,
         growth: UnitGrowth::fresh(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 

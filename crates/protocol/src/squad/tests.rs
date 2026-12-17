@@ -23,6 +23,7 @@ fn unit() -> Unit {
         status: UnitStatus::Ready,
         growth: Default::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::attributes::Attributes;
 use crate::ids::{EncounterTableId, MonsterSpeciesId};
+use crate::stats::BaseStats;
 
 pub use growth::SpeciesGrowth;
 pub use variant::{
@@ -36,6 +37,12 @@ pub struct MonsterSpecies {
     /// 포획 몬스터 성장표. 포획 가능 종은 반드시 있다 (테스트가 검사).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub growth: Option<SpeciesGrowth>,
+    /// 포획 몬스터의 1레벨 기본 스탯 4종 (design/33). 있으면 포획 개체가 스탯 시스템을 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_stats: Option<BaseStats>,
+    /// 레벨당 자동 성장 (1/1000 단위, 희귀도 배율 전). `base_stats` 와 함께 있다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub growth_milli: Option<BaseStats>,
     /// 야생 무리 크기 (D-053). 없으면 늘 한 마리다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pack: Option<PackRange>,

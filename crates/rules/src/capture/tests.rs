@@ -31,6 +31,8 @@ fn species(capturable: bool) -> MonsterSpecies {
         exp_reward: 10,
         gold_reward: 1,
         growth: None,
+        base_stats: None,
+        growth_milli: None,
         pack: None,
         speed_percent: None,
         skills: Vec::new(),

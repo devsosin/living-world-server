@@ -24,6 +24,7 @@ fn tamed(species: &MonsterSpecies) -> Unit {
         status: UnitStatus::Ready,
         growth: UnitGrowth::fresh(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 

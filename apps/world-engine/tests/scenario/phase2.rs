@@ -87,6 +87,7 @@ fn prepare(state: &mut WorldState) {
                 wage: Some(WAGE),
                 hired_at: Some(0),
             },
+            sheet: Default::default(),
         })
         .unwrap();
     state.last_entity = state.last_entity.max(MERCENARY);

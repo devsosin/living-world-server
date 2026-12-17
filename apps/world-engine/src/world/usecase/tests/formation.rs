@@ -35,6 +35,7 @@ fn unit(id: u64, status: UnitStatus) -> Unit {
         status,
         growth: Default::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 

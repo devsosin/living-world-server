@@ -45,5 +45,6 @@ pub fn unit_from_tamed(
             ..UnitGrowth::fresh()
         },
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }

@@ -589,6 +589,7 @@ fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark()
             status: UnitStatus::Injured,
             growth: Default::default(),
             upkeep: Default::default(),
+            sheet: Default::default(),
         })
         .unwrap();
     let rest = RestState {
@@ -758,6 +759,7 @@ fn a_variant_unit_and_the_contact_survive_a_restart_and_old_saves_read_as_normal
                 ..UnitGrowth::fresh()
             },
             upkeep: Default::default(),
+            sheet: Default::default(),
         })
         .unwrap();
     state.contact = Some(RoamerId(4));

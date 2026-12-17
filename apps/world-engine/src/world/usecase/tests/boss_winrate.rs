@@ -64,6 +64,7 @@ fn boss_room(level: u32, mercenaries: usize) -> WorldState {
             status: UnitStatus::Ready,
             growth: Default::default(),
             upkeep: Default::default(),
+            sheet: Default::default(),
         };
         state.army.try_add(unit).unwrap();
     }

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::growth::UnitGrowth;
+use super::stat_sheet::UnitStatSheet;
 use super::upkeep::UnitUpkeep;
 use crate::EntityId;
 use crate::attributes::Attributes;
@@ -43,4 +44,7 @@ pub struct Unit {
     /// 사기·용병 일급 (design/24). 비어 있으면 사기 70.
     #[serde(flatten)]
     pub upkeep: UnitUpkeep,
+    /// 4종 스탯·희귀도·배분 (design/33). `base_stats` 가 없으면(옛 저장본) 비어 있고 `stats` 가 능력치의 전부다.
+    #[serde(flatten)]
+    pub sheet: UnitStatSheet,
 }
