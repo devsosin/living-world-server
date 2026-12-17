@@ -1296,3 +1296,36 @@ fn unit_sheets_and_unspent_points_give_the_same_values_after_a_restart() {
     assert_eq!(back.sheet.unspent_points(level), unspent);
     assert_eq!(back.sheet.derived(level), Some(back.stats));
 }
+
+#[test]
+fn a_promoted_unit_gives_the_same_job_and_values_after_a_restart() {
+    use living_world_domain::unit::{Unit, UnitKind, UnitRarity, UnitStatSheet, UnitStatus};
+    use living_world_domain::world::static_world;
+    use living_world_rules::army::promote_unit;
+
+    let jobs = static_world().unwrap().unit_jobs;
+    let sword = jobs.iter().find(|job| job.id == "sword_1").unwrap();
+    let sheet = UnitStatSheet::new(UnitRarity::Epic, sword.base, sword.growth).with_job("sword_1");
+    let mut unit = Unit {
+        id: EntityId(92),
+        name: "약탈병".into(),
+        kind: UnitKind::Mercenary,
+        stats: sheet.derived(150).unwrap(),
+        hp: 50,
+        status: UnitStatus::Ready,
+        growth: Default::default(),
+        upkeep: Default::default(),
+        sheet,
+    };
+    unit.growth.level = Some(150);
+    unit.growth.xp = Some(0);
+    let promoted = promote_unit(&unit, &jobs, 10_000, &[]).unwrap().unit;
+    let mut state = base();
+    state.army.try_add(promoted.clone()).unwrap();
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    let back = restored.army.get(EntityId(92)).unwrap();
+    assert_eq!(back, &promoted);
+    assert_eq!(back.sheet.job.as_deref(), Some("sword_2"));
+    assert_eq!(back.sheet.derived(150), Some(back.stats));
+}

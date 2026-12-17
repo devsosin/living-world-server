@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "INVALID_ACTION",
+  "message": "희귀도 때문에 2단계까지만 승급할 수 있다",
+  "state_version": 1500
+}

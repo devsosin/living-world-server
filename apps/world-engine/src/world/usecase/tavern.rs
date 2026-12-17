@@ -3,13 +3,16 @@
 //! 같은 요청의 재전송은 `act` 의 멱등 키가 막는다.
 
 use living_world_domain::EntityId;
+use living_world_domain::stats::derive;
 use living_world_domain::time::Position;
 use living_world_domain::unit::{MercenaryPreset, Tavern, UnitKind};
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, CandidateId, ErrorCode, EventBody,
-    MercenaryCandidate, RecruitBlock, TavernId, TavernView, UnitView,
+    JobSummary, MercenaryCandidate, RecruitBlock, TavernId, TavernView, UnitView,
 };
-use living_world_rules::army::{ArmyCommandError, Hire, check_recruit, dismiss, recruit};
+use living_world_rules::army::{
+    ArmyCommandError, Hire, HireQuote, check_recruit, dismiss, quote_hire, recruit,
+};
 
 use super::change::Rejection;
 use super::emit::emit;
@@ -75,6 +78,7 @@ fn recruit_mercenary(
         state.character.level,
         state.character.gold,
         candidate,
+        &state.catalog.unit_jobs,
         Hire {
             unit_id,
             hired_at: now.game_time.0,
@@ -145,13 +149,26 @@ fn tavern_here(state: &WorldState) -> Option<&Tavern> {
         .find(|tavern| &tavern.location == location)
 }
 
-/// 후보를 지금 모집할 수 없는 이유 (행동 거절과 같은 판정 함수).
-fn blocked(state: &WorldState, preset: &MercenaryPreset) -> Option<RecruitBlock> {
+/// 이 후보를 지금 고용할 때의 견적: 다음 유닛 ID 로 희귀도·가격이 정해진다 (고용과 같은 함수, 천장 없음).
+fn quote<'a>(state: &'a WorldState, preset: &MercenaryPreset, slot: usize) -> HireQuote<'a> {
+    let hire = Hire {
+        unit_id: EntityId(state.last_entity + 1),
+        hired_at: 0,
+        world_seed: state.world_seed,
+        slot,
+    };
+    quote_hire(preset, &state.catalog.unit_jobs, hire)
+}
+
+/// 후보를 지금 모집할 수 없는 이유 (행동 거절과 같은 판정 함수, 희귀도 배율을 곱한 계약금).
+fn blocked(state: &WorldState, preset: &MercenaryPreset, slot: usize) -> Option<RecruitBlock> {
+    let fee = quote(state, preset, slot).signing_fee;
     check_recruit(
         &state.army,
         state.character.level,
         state.character.gold,
         preset,
+        fee,
     )
     .err()
     .map(|error| RecruitBlock::from(&error))
@@ -165,17 +182,31 @@ pub(super) fn view(state: &WorldState) -> Option<TavernView> {
         candidates: tavern
             .candidates
             .iter()
-            .map(|preset| MercenaryCandidate {
-                id: CandidateId::new(preset.id.clone()),
-                name: preset.name.clone(),
-                stats: preset.stats,
-                wage: preset.wage,
-                signing_fee: preset.signing_fee,
-                required_level: preset.required_level,
-                blocked: blocked(state, preset),
-            })
+            .enumerate()
+            .map(|(slot, preset)| candidate_view(state, preset, slot))
             .collect(),
     })
+}
+
+/// 후보 한 칸의 화면: 직업이 있으면 희귀도·직업·배율 적용 가격·1레벨 스탯이 함께 나온다.
+fn candidate_view(state: &WorldState, preset: &MercenaryPreset, slot: usize) -> MercenaryCandidate {
+    let quote = quote(state, preset, slot);
+    let scaled = quote.rarity.is_some();
+    MercenaryCandidate {
+        id: CandidateId::new(preset.id.clone()),
+        name: preset.name.clone(),
+        stats: preset.stats,
+        wage: quote.wage,
+        signing_fee: quote.signing_fee,
+        required_level: preset.required_level,
+        blocked: blocked(state, preset, slot),
+        rarity: quote.rarity,
+        job: quote.job.map(JobSummary::from),
+        base_signing_fee: scaled.then_some(preset.signing_fee),
+        base_wage: scaled.then_some(preset.wage),
+        base_stats: quote.job.map(|job| job.base),
+        initial_stats: quote.job.map(|job| derive(job.base, None)),
+    }
 }
 
 /// 지금 요청할 수 있는 행동: 모집할 수 있는 후보가 있으면 `recruit_mercenary`, 용병이 있으면 `dismiss_unit`.
@@ -185,7 +216,8 @@ pub(super) fn available(state: &WorldState) -> Vec<ActionId> {
         tavern
             .candidates
             .iter()
-            .any(|preset| blocked(state, preset).is_none())
+            .enumerate()
+            .any(|(slot, preset)| blocked(state, preset, slot).is_none())
     }) {
         ids.push(ActionId::RecruitMercenary);
     }

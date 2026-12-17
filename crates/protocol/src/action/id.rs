@@ -84,4 +84,6 @@ pub enum ActionId {
     DialogueEnd,
     /// `target_id` = 부대 유닛의 개체 ID(문자열), `choice_id` = 스탯 ID(`str`·`vit`·`agi`·`int`, `target_id` 는 유닛이라 스탯은 요청의 `choice_id` 에 싣는다), `amount` 는 생략하거나 1(그 밖은 `INVALID_ACTION`). 스탯 시트가 있는 유닛(새로 고용한 용병·종 표가 있는 포획 몬스터)만, 전투·접근 중이면 `IN_BATTLE`, 던전 안이면 `INVALID_ACTION`, 모르는 유닛은 `TARGET_NOT_FOUND`, 시트가 없는 유닛과 그 스탯이 희귀도 상한에 닿았으면 `INVALID_ACTION`, 미배분 포인트가 없으면 `NO_UNSPENT_POINTS`. **확정이고 되돌릴 수 없다**. 성공하면 `unit_stat_allocated`. 같은 멱등 키의 재전송은 포인트를 다시 쓰지 않는다.
     AllocateUnitStat,
+    /// `target_id` = 부대 유닛의 개체 ID(문자열). 직업이 있는 용병·사병을 같은 라인의 다음 단계로 승급한다 (직업 변경은 없다): 유닛 레벨이 직업 행의 `min_level`(2단계 100, 3단계 400) 이상이어야 하고 골드를 낸다(`cost` × 희귀도 가격 배율, 스냅샷 `army.units[].job.next.cost` 가 그 값이다). 희귀도가 최종 단계를 정한다(일반 2, 그 밖은 3). 전투·접근 중이면 `IN_BATTLE`, 던전 안·직업 없음·라인의 끝·희귀도 상한은 `INVALID_ACTION`, 모르는 유닛은 `TARGET_NOT_FOUND`, 레벨이 모자라면 `LEVEL_TOO_LOW`, 골드가 모자라면 `NOT_ENOUGH_GOLD`. **되돌릴 수 없다**. 성공하면 `unit_promoted`. 같은 멱등 키의 재전송은 골드를 다시 내지 않는다.
+    PromoteUnit,
 }

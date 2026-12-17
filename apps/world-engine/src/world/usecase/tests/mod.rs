@@ -45,6 +45,7 @@ mod summary;
 mod tavern;
 mod training;
 mod travel;
+mod unit_jobs;
 mod unit_stats;
 mod upkeep;
 mod variant_scenario;

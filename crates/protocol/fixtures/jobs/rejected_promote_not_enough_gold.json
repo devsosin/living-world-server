@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "NOT_ENOUGH_GOLD",
+  "message": "승급 비용 960 골드가 모자란다 (보유 500)",
+  "state_version": 1500
+}

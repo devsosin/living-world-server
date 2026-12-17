@@ -6,6 +6,7 @@ use living_world_domain::unit::{Army, Unit, UnitKind, UnitStatEntry};
 use living_world_rules::army::battle_ready;
 use serde::{Deserialize, Serialize};
 
+use super::job::UnitJobView;
 use super::upkeep::UpkeepPreview;
 
 pub use living_world_domain::unit::DEFAULT_MORALE;
@@ -39,6 +40,9 @@ pub struct UnitView {
     /// 스탯 시트가 있는 유닛의 미배분 포인트 (`얻은 수 - 배분한 수` 로 계산한 값). 시트가 없으면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unspent_points: Option<u32>,
+    /// 직업이 있는 용병·사병의 직업·단계·다음 승급 (스냅샷이 채운다). 평평한 `job_id` 는 같은 행의 ID 다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<Box<UnitJobView>>,
 }
 
 impl From<&Unit> for UnitView {
@@ -63,6 +67,7 @@ impl From<&Unit> for UnitView {
                 .sheet
                 .is_active()
                 .then(|| unit.sheet.unspent_points(level)),
+            job: None,
         }
     }
 }

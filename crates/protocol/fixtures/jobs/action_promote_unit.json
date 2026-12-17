@@ -1,0 +1,6 @@
+{
+  "action_id": "promote_unit",
+  "target_id": "7",
+  "expected_state_version": 1500,
+  "idempotency_key": "promote_unit-1"
+}

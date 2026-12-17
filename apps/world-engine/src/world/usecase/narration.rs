@@ -145,6 +145,14 @@ pub(super) fn unit_recruited(name: &str, fee: u32) -> String {
     format!("{} 고용했다. 계약금 {fee} 금화.", attach(name, eul_reul))
 }
 
+pub(super) fn unit_promoted(name: &str, from: &str, to: &str, gold: u32) -> String {
+    format!(
+        "{name}{} {from}에서 {} 승급했다. 비용 {gold} 금화.",
+        i_ga(name),
+        attach(to, euro)
+    )
+}
+
 pub(super) fn unit_dismissed(name: &str) -> String {
     format!("{} 내보냈다.", attach(name, eul_reul))
 }

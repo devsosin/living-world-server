@@ -41,8 +41,7 @@ fn preset(id: &str, with_sheet: bool) -> MercenaryPreset {
         wage: 8,
         signing_fee: 10,
         required_level: 1,
-        base_stats: with_sheet.then(|| stats4(5, 11, 2, 0)),
-        growth_milli: with_sheet.then(|| stats4(500, 900, 200, 0)),
+        job: with_sheet.then(|| "shield_1".to_owned()),
     }
 }
 

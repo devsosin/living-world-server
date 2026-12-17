@@ -270,6 +270,15 @@ pub enum EventBody {
         unspent_points: u32,
         changes: Vec<AttributeChange>,
     },
+    /// 부대 유닛이 같은 라인의 다음 직업 단계로 승급했다 (`promote_unit`, 되돌릴 수 없다). `changes` 는 바뀐 능력치의 전후 값이다.
+    UnitPromoted {
+        unit_id: EntityId,
+        from_job: String,
+        to_job: String,
+        /// 낸 골드 (희귀도 배율 적용).
+        gold_spent: u32,
+        changes: Vec<AttributeChange>,
+    },
     /// 수련으로 스탯이 +1 올랐다 (design/33, 활동이 막대를 채웠다). `trained` 는 이 스탯의 수련 포인트 합계, `changes` 는 바뀐 능력치의 전후 값이다. 되돌릴 수 없다.
     StatTrained {
         stat: StatId,
