@@ -41,6 +41,7 @@ mod shop;
 mod skill_seen;
 mod skills;
 mod special;
+mod stage;
 mod stats;
 mod summary;
 mod tavern;

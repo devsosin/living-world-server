@@ -51,6 +51,7 @@ mod skill_text;
 mod skills;
 mod snapshot;
 mod special;
+mod stage;
 mod staging;
 mod stamina;
 mod stats;

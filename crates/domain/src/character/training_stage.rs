@@ -1,0 +1,33 @@
+//! 수련 단계 (design/35, G-3 단계 한정 수련): 특정 장소·레벨 구간에서만 열리는 수련 창의 정의. 시드 `catalog/seed/training_stages.json`.
+//!
+//! 창은 캐릭터가 단계 장소에 있고 레벨이 구간 안일 때 열려 있다 (D-153 A: 닫는 것은 레벨 구간뿐이다).
+
+use serde::{Deserialize, Serialize};
+
+/// 수련 단계 하나.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrainingStage {
+    pub id: String,
+    /// 창이 열리는 장소 ID (정착지).
+    pub locations: Vec<String>,
+    /// 레벨 구간 (양끝 포함).
+    pub level_min: u32,
+    pub level_max: u32,
+}
+
+impl TrainingStage {
+    /// 이 장소가 단계의 장소인가.
+    pub fn serves(&self, location: &str) -> bool {
+        self.locations.iter().any(|id| id == location)
+    }
+
+    /// 이 레벨이 구간 안인가.
+    pub fn contains_level(&self, level: u32) -> bool {
+        (self.level_min..=self.level_max).contains(&level)
+    }
+
+    /// 창이 열려 있는가: 단계 장소에 있고 레벨이 구간 안이다.
+    pub fn is_open(&self, location: &str, level: u32) -> bool {
+        self.serves(location) && self.contains_level(level)
+    }
+}
