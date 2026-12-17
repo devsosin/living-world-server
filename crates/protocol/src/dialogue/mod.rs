@@ -20,6 +20,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::growth::CharacterJob;
 
+/// 잠긴 항목의 이름.
+pub const LOCKED_CLASS_NAME: &str = "???";
+
 /// 대화 한 줄·제안 문구가 어디서 왔는지. PHASE 2 는 항상 `template`, `ai` 는 PHASE 3 이 같은 계약 위에 얹는다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -121,9 +124,6 @@ pub enum LockedClassKind {
     Basic,
     Advanced,
 }
-
-/// 잠긴 항목의 이름.
-pub const LOCKED_CLASS_NAME: &str = "???";
 
 #[cfg(test)]
 mod tests;
