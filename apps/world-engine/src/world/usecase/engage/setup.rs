@@ -173,14 +173,17 @@ fn terrain(state: &WorldState) -> Option<BattleTerrain> {
     battle_terrain(&state.map, point, in_dungeon)
 }
 
-/// 출전하는 포획 몬스터 아군의 레벨과 해금한 고유 스킬 (전투 시작 정보와 자동 발동에 쓴다).
+/// 출전하는 포획 몬스터와 스탯 시트가 있는 용병·사병의 레벨, 포획 몬스터가 해금한 고유 스킬 (전투 시작 정보와 자동 발동에 쓴다).
+/// 레벨은 표시용이다(전투 결과는 유닛 능력치로 정해진다): 규칙 버전은 그대로이고 옛 기록은 `level` 없이 재생된다.
 fn add_growth(state: &WorldState, setup: &mut BattleSetup) {
     for unit in state
         .army
         .units()
         .iter()
         .filter(|unit| battle_ready(unit))
-        .filter(|unit| matches!(unit.kind, UnitKind::CapturedMonster { .. }))
+        .filter(|unit| {
+            matches!(unit.kind, UnitKind::CapturedMonster { .. }) || unit.sheet.is_active()
+        })
     {
         setup
             .unit_levels

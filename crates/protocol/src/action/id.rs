@@ -76,7 +76,7 @@ pub enum ActionId {
     TalkNpc,
     /// `target_id` = 열린 대화의 `dialogue_id`, `choice_id` = 마지막 `dialogue_line.choices[].choice_id`. 선택지에 묶인 행동(`choose_class`·`advance_class`)은 평소와 같은 검증을 거친다. 모르는 대화·선택지는 `TARGET_NOT_FOUND`, 같은 선택의 되풀이는 첫 결과를 그대로 돌려준다(멱등).
     DialogueChoose,
-    /// `target_id` = 스탯 ID(`str`·`vit`·`agi`·`int`), `amount` = 배분할 포인트(생략하면 1). 미배분 포인트가 모자라면 `NO_UNSPENT_POINTS`, 전투 중이면 `IN_BATTLE`. **확정이고 되돌릴 수 없다**(재분배 없음, D-126 C).
+    /// `target_id` = 스탯 ID(`str`·`vit`·`agi`·`int`), `amount` 는 생략하거나 1(그 밖은 `INVALID_ACTION`, 배분은 1포인트씩). 미배분 포인트가 모자라면 `NO_UNSPENT_POINTS`, 전투 중이면 `IN_BATTLE`. **확정이고 되돌릴 수 없다**(재분배 없음, D-126 C).
     AllocateStat,
     /// 대상 없음. 정착지(`Settlement`)의 훈련장 허수아비를 한 번 친다: 스태미나 2 와 게임 6초, 근접(검·단검·맨손)은 힘, 지팡이는 지능의 수련 막대를 채운다(활은 거절). 정지해 있고 전투·던전 밖일 때만, 요청 간격이 너무 짧으면 `ON_COOLDOWN`, 스태미나가 모자라면 `INVALID_ACTION`. +1 이 나면 `stat_trained` 가 온다 (되돌릴 수 없다).
     TrainDummy,

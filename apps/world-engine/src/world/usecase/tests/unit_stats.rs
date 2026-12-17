@@ -494,3 +494,23 @@ async fn battle_setup_carries_attack_ranges_from_the_weapon_and_the_job_line() {
     assert!(range(shield.id).is_none());
     assert_eq!(setup.unit_ranges.len(), 2);
 }
+
+#[tokio::test]
+async fn battle_setup_carries_the_level_of_sheet_units_only() {
+    let fx = world().await;
+    let sheet = hire(&fx, "shield_soldier", "c1").await;
+    let legacy = hire(&fx, "old_raider", "c2").await;
+    level_to(&fx, sheet.id.0, 4).await;
+    let setup = fx
+        .store
+        .run(move |state| {
+            state.encounter = Some(super::outcome::world("orc_scout").encounter.unwrap());
+            prepare(state).map(|request| request.setup)
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let level = |id: EntityId| setup.unit_levels.iter().find(|(unit, _)| *unit == id);
+    assert_eq!(level(sheet.id).map(|(_, level)| *level), Some(4));
+    assert!(level(legacy.id).is_none(), "시트 없는 용병은 싣지 않는다");
+}
