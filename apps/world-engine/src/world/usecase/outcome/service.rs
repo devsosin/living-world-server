@@ -26,7 +26,8 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport, won: bool) {
         let log = UnitBattleLog {
             won_standing: victory && fighter.is_alive(),
             boss,
-            melee_hits: counters.attack_hits,
+            // 검 라인 주특기는 근접 적중이다: 강타 같은 스킬 적중도 일반 적중처럼 센다 (D-159).
+            melee_hits: counters.attack_hits + counters.skill_hits,
             hits_taken: counters.hits_taken,
             evades: counters.evades,
             mp_skill_uses,

@@ -23,6 +23,7 @@ fn request(key: &str, target: &str) -> ActionRequest {
         choice: None,
         filter: None,
         formation: None,
+        skills: None,
         choice_id: None,
         expected_state_version: StateVersion(1),
         idempotency_key: IdempotencyKey(key.into()),

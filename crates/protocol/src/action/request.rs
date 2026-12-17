@@ -53,6 +53,9 @@ pub struct ActionRequest {
     /// `set_formation` 만 쓴다: 진형 칸 전체.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formation: Option<FormationRequest>,
+    /// `set_unit_skill_order` 만 쓴다: 켜 둔 스킬 ID 를 사용 순서대로. 생략하면 기본 순서로 되돌린다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skills: Option<Vec<String>>,
     /// `dialogue_choose` 만 쓴다: 고른 선택지 ID (`dialogue_line.choices[].choice_id`). 자유 입력은 없다(D-106).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choice_id: Option<String>,

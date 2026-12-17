@@ -126,6 +126,9 @@ pub struct BattleSetup {
     /// 유닛별 도주 기질 (적, 20 부터). 없는 유닛은 기본값이고 옛 기록에는 없다.
     #[serde(default)]
     pub unit_temper: Vec<(EntityId, Temper)>,
+    /// 유닛별 스킬 사용 순서 (용병·병사, 23 부터, D-159). 앞에 있는 것부터 처음 쓸 수 있는 스킬을 쓴다. 없으면 스킬 없이 일반 공격이고 옛 기록에는 없다.
+    #[serde(default)]
+    pub unit_skill_orders: Vec<(EntityId, Vec<Ability>)>,
     /// 출전하는 부대 유닛의 평균 사기 (0~100, 22 부터 아군 도주 확률 보정). 없으면 기준값이라 보정이 1 이다.
     #[serde(default)]
     pub army_morale: Option<u32>,
@@ -159,6 +162,7 @@ impl BattleSetup {
             unit_traits: Vec::new(),
             unit_combat: Vec::new(),
             unit_temper: Vec::new(),
+            unit_skill_orders: Vec::new(),
             army_morale: None,
             leadership: None,
             formation: Vec::new(),

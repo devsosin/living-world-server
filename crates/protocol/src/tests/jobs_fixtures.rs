@@ -50,7 +50,7 @@ fn every_job_fixture_roundtrips_as_its_contract_type() {
         }
         names.push(name);
     }
-    assert_eq!(names.len(), 7, "{names:?}");
+    assert_eq!(names.len(), 8, "{names:?}");
 }
 
 #[test]
@@ -60,6 +60,9 @@ fn the_fixtures_name_the_action_event_and_codes() {
     let request: ActionRequest = serde_json::from_value(find("action_promote_unit")).unwrap();
     assert_eq!(request.action_id, ActionId::PromoteUnit);
     assert_eq!(request.target_id.as_deref(), Some("7"));
+    let order: ActionRequest = serde_json::from_value(find("action_set_unit_skill_order")).unwrap();
+    assert_eq!(order.action_id, ActionId::SetUnitSkillOrder);
+    assert_eq!(order.skills, Some(vec!["fireball".to_owned()]));
     let event: WorldEvent = serde_json::from_value(find("event_unit_promoted")).unwrap();
     assert_eq!(event.body.kind(), EventKind::UnitPromoted);
     for (file, code) in [

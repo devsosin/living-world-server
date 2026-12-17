@@ -52,6 +52,7 @@ mod training;
 mod travel;
 mod unit_jobs;
 mod unit_service;
+mod unit_skill_order;
 mod unit_stats;
 mod upkeep;
 mod variant_scenario;
