@@ -4,6 +4,7 @@ mod accepted;
 mod appearance;
 mod army;
 mod arrival;
+mod auto_training;
 mod bag;
 mod boss_winrate;
 mod checkpoints;

@@ -2,18 +2,18 @@
 //! 단련 카운터(#357)와 수련 막대(#364, 스탯 +1)를 **각각** 올리고, 단계·스탯이 오른 것을 이벤트로 돌려준다.
 //! 클라이언트·AI 는 카운터를 바꾸지 못한다. 부대 유닛의 행동은 이 길로 들어오지 않는다(플레이어 캐릭터의 활동만).
 //! 재시작 따라잡기 중(`catching_up`)에는 수련을 올리지 않는다.
+//! **접속 중의 활동만 센다** (design/34 D-144): 전투 활동은 접속 중에 끝난 전투만, 이동은 접속 구간과 겹친 시간만 센다.
+//! 허수아비 타격은 요청·자동 수련 틱이 접속을 이미 확인하고 부른다.
 
 use living_world_domain::attributes::{AttributeChange, AttributeEntry};
-use living_world_domain::character::{SECONDS_PER_DAY, TOUGHNESS_BATTLE_CAP};
+use living_world_domain::character::SECONDS_PER_DAY;
 use living_world_domain::item::WeaponType;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{EventBody, StateVersion};
 use living_world_rules::attributes::attribute_entries;
 use living_world_rules::passive::{self, PassiveUp};
 use living_world_rules::skill::proficiency_bonus;
-use living_world_rules::training::{
-    self, EVADE_BATTLE_CAP, MP_SKILL_BATTLE_CAP, Trained, TrainingSource,
-};
+use living_world_rules::training::{self, Trained, TrainingSource, training_def};
 
 use super::{skill_text, stats};
 use crate::world::types::WorldState;
@@ -46,6 +46,14 @@ pub(super) enum Activity {
 /// 활동을 단련 카운터와 수련 막대에 반영하고 단계·스탯이 오른 이벤트(서술, 본문)를 돌려준다. 상태 버전은 올리지 않는다.
 pub(super) fn apply(state: &mut WorldState, activity: Activity) -> Vec<(String, EventBody)> {
     let mut events = Vec::new();
+    // 접속이 끊긴 채 끝난 전투(자동 조종)의 활동은 수련·단련에 넣지 않는다.
+    if !matches!(
+        activity,
+        Activity::Walked { .. } | Activity::DummyStrike { .. }
+    ) && !state.signal.connected()
+    {
+        return events;
+    }
     match activity {
         Activity::Walked {
             at,
@@ -53,6 +61,7 @@ pub(super) fn apply(state: &mut WorldState, activity: Activity) -> Vec<(String, 
             run_seconds,
         } => {
             let day = at.0 / SECONDS_PER_DAY;
+            let (walk_seconds, run_seconds) = connected_part(state, at, walk_seconds, run_seconds);
             let (up, counted) =
                 passive::record_walk(&mut state.character, at, walk_seconds, run_seconds);
             events.extend(passive_up(up));
@@ -73,7 +82,7 @@ pub(super) fn apply(state: &mut WorldState, activity: Activity) -> Vec<(String, 
                 &mut state.character,
                 hits,
             )));
-            let counted = hits.min(TOUGHNESS_BATTLE_CAP);
+            let counted = hits.min(battle_cap(state, TrainingSource::HitTaken));
             let day = today(state);
             events.extend(train(
                 state,
@@ -107,12 +116,12 @@ pub(super) fn apply(state: &mut WorldState, activity: Activity) -> Vec<(String, 
         }
         Activity::Evades { count } => {
             let day = today(state);
-            let counted = count.min(EVADE_BATTLE_CAP);
+            let counted = count.min(battle_cap(state, TrainingSource::Evade));
             events.extend(train(state, day, TrainingSource::Evade, u64::from(counted)));
         }
         Activity::MpSkills { count } => {
             let day = today(state);
-            let counted = count.min(MP_SKILL_BATTLE_CAP);
+            let counted = count.min(battle_cap(state, TrainingSource::MpSkill));
             events.extend(train(
                 state,
                 day,
@@ -152,6 +161,32 @@ pub(super) fn walked(state: &mut WorldState, at: GameTime, walk_seconds: u64, ru
     }
 }
 
+/// 이동 시간 중 접속 구간과 겹친 몫만 남긴다 (이동이 시작해 끝난 구간 전체 대비 비율).
+fn connected_part(state: &WorldState, at: GameTime, walk: u64, run: u64) -> (u64, u64) {
+    let Some(travel) = &state.travel else {
+        return (walk, run);
+    };
+    let total = at.0.saturating_sub(travel.departed_at.0);
+    let connected = state
+        .signal
+        .connected_seconds(travel.departed_at, at)
+        .min(total);
+    let scale = |seconds: u64| {
+        seconds
+            .saturating_mul(connected)
+            .checked_div(total)
+            .unwrap_or(0)
+    };
+    (scale(walk), scale(run))
+}
+
+/// 활동표의 전투당 반영 상한 (행이 없거나 상한이 없으면 제한 없음).
+fn battle_cap(state: &WorldState, source: TrainingSource) -> u32 {
+    training_def(&state.catalog.training, source)
+        .and_then(|def| def.battle_cap)
+        .unwrap_or(u32::MAX)
+}
+
 /// 지금의 게임 날짜 (전투 정산처럼 시계를 받지 못하는 길은 전투 종료가 채운 `activity_time` 을 쓴다).
 fn today(state: &WorldState) -> u64 {
     state.activity_time.0 / SECONDS_PER_DAY
@@ -167,8 +202,9 @@ fn train(
     if state.catching_up {
         return None;
     }
+    let def = training_def(&state.catalog.training, source)?.clone();
     let before = attributes(state);
-    let Trained { stat, gained } = training::credit(&mut state.character, day, source, amount)?;
+    let Trained { stat, gained } = training::credit(&mut state.character, day, &def, amount)?;
     let after = attributes(state);
     let changes = before
         .iter()

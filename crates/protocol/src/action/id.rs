@@ -80,6 +80,10 @@ pub enum ActionId {
     AllocateStat,
     /// 대상 없음. 정착지(`Settlement`)의 훈련장 허수아비를 한 번 친다: 스태미나 2 와 게임 6초, 근접(검·단검·맨손)은 힘, 지팡이는 지능의 수련 막대를 채운다(활은 거절). 정지해 있고 전투·던전 밖일 때만, 요청 간격이 너무 짧으면 `ON_COOLDOWN`, 스태미나가 모자라면 `INVALID_ACTION`. +1 이 나면 `stat_trained` 가 온다 (되돌릴 수 없다).
     TrainDummy,
+    /// 대상 없음. 자동 수련을 켠다: 서버가 정착지 훈련장 허수아비를 쿨다운 간격으로 대신 친다(무기가 지팡이면 지능, 그 밖의 근접은 힘; 활은 `INVALID_ACTION`). `train_dummy` 와 같은 조건(정착지에 정지, 전투·던전 밖)이고 스태미나가 모자라거나 칠 스탯이 상한·일 상한이면 `INVALID_ACTION`이다. 이미 켜져 있으면 성공(멱등). 켜 있는 동안 `train_dummy` 는 `INVALID_ACTION`. 타격마다 이벤트는 없고 `state_version` 만 오르며, 10타·5초마다와 멈출 때 `training_progress` 가 온다. 스냅샷 `character.auto_training` 이 세션을 보인다. 멈춤: 스태미나 0, 정착지 이탈, 신호 30초 끊김, 상한, 전투·이동·휴식 시작.
+    StartTraining,
+    /// 대상 없음. 자동 수련을 끈다. 꺼져 있으면 성공(멱등, 이벤트 없음). 켜져 있었으면 `training_progress`(`stopped` = `manual`) 가 온다.
+    StopTraining,
     /// `target_id` = `dialogue_id`. 대화를 닫는다(`dialogue_ended`, `outcome` = `left`). 이미 닫힌 대화는 같은 응답을 돌려준다.
     DialogueEnd,
     /// `target_id` = 부대 유닛의 개체 ID(문자열), `choice_id` = 스탯 ID(`str`·`vit`·`agi`·`int`, `target_id` 는 유닛이라 스탯은 요청의 `choice_id` 에 싣는다), `amount` 는 생략하거나 1(그 밖은 `INVALID_ACTION`). 스탯 시트가 있는 유닛(새로 고용한 용병·종 표가 있는 포획 몬스터)만, 전투·접근 중이면 `IN_BATTLE`, 던전 안이면 `INVALID_ACTION`, 모르는 유닛은 `TARGET_NOT_FOUND`, 시트가 없는 유닛과 그 스탯이 희귀도 상한에 닿았으면 `INVALID_ACTION`, 미배분 포인트가 없으면 `NO_UNSPENT_POINTS`. **확정이고 되돌릴 수 없다**. 성공하면 `unit_stat_allocated`. 같은 멱등 키의 재전송은 포인트를 다시 쓰지 않는다.

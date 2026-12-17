@@ -31,3 +31,18 @@
 - 시드 주점은 직업이 보이지 않는 후보 둘(`wanderer` 떠돌이 용병·레벨 2, `veteran` 노련한 용병·레벨 4)이다. 프리셋의 새 필드 `rolled_job` 이 참이면 고용 때 1단계 직업(검·방패·척후·마법)을 굴리고 유닛 이름은 그 직업의 이름이 된다.
 - 고용 결과 이벤트 `unit_recruited.unit` 이 굴린 `rarity`(평평한 필드)와 `job`(직업 표시)을 싣는다.
 - 카탈로그 시드가 바뀌었다(`catalog/seed/taverns.json`). 보통은 refresh 로 적용된다. `RULE_VERSION` 은 그대로다.
+
+## 수련은 접속 중에만, 수련 활동표 시드화 (design/34 D-144·D-146, SRV-404·405) — 새 마이그레이션 0013
+
+- **마이그레이션 `0013_catalog_training.sql`**(새 카탈로그 표 `catalog.training`). 엔진이 시작할 때 마이그레이션 → 시드 적용 순서라 보통은 refresh 만으로 충분하다. `RULE_VERSION` 은 그대로이고 임계 값도 이전과 같다(허수아비 100타 = 힘 +1 등).
+- 수련 활동표(출처별 스탯·임계 `threshold`·전투 상한 `battle_cap`·장소 제한 `locations`)가 `catalog/seed/training.json` 8행으로 옮겨졌다. 단련(passive) 정의는 코드 상수로 남는다.
+- **접속 기준**: 월드 요청(스냅샷·행동·이벤트·미리보기)이나 WebSocket 프레임(pong 포함)이 올 때마다 신호가 남고, 마지막 신호가 120초 이내면 접속이다. 수련·단련은 접속 중의 활동만 센다. 접속 중에 끝난 전투(자동 조종 포함)는 100%, 접속이 끊긴 채 끝난 전투는 0이다. 이동은 신호가 덮은 시간과 겹친 구간만 센다. 휴식·대기는 원래 0이다.
+- 클라이언트 계약 변경은 없다.
+
+## 자동 수련 `start_training`·`stop_training` (design/34 C, D-145·D-149, SRV-405, 클라이언트 #303) — 호환되는 추가
+
+- 새 행동 `start_training`·`stop_training`(대상·본문 필드 없음). 서버가 정착지 훈련장 허수아비를 쿨다운 간격으로 대신 친다(지팡이는 지능, 그 밖의 근접은 힘; 활은 거절). 둘 다 상태에 대해 멱등이고 **`expected_state_version` 을 보지 않는다**(서버가 스스로 올리는 버전 때문에 409 가 나지 않게). 켜 있는 동안 `train_dummy` 는 `INVALID_ACTION`. `train_dummy`(한 번 치기)는 그대로 남는다.
+- 타격마다 이벤트·`state_version` 상승이 없다(자동 타격은 버전을 올리지 않는다). 대신 요약 이벤트 `training_progress`(`kind`·누적 `hits`·`gained`[+1 이 난 스탯]·`stopped`)가 **켤 때, 5타(6배속 실제 5초)·실제 5초마다, 멈출 때** 한 번씩 온다. 클라이언트는 이 이벤트가 오면 스냅샷을 다시 받아 막대를 갱신한다. +1 이 나면 `stat_trained` 도 평소처럼 온다.
+- 스냅샷 `character.auto_training`(`kind`·`hits`·`gained`)이 켜 있는 세션을 보이고(없으면 빠진다), `available_actions` 에 켜 있으면 `stop_training`, 꺼져 있고 훈련장이 있으면 `start_training` 이 든다.
+- `stopped` 이유: `manual`, `stamina_empty`, `left_settlement`, `disconnected`(신호 30초 끊김), `stat_capped`, `day_cap`, `battle_started`, `moving`, `resting`, `weapon_changed`. 스태미나 부족·상한·일 상한·전투·이동·쉬는 중에는 켜지 못한다(`INVALID_ACTION`·`IN_BATTLE`).
+- 세션은 저장하지 않는다: 서버가 다시 뜨면 꺼진다.

@@ -393,3 +393,27 @@ async fn the_event_job_can_be_taken_straight_from_adventurer() {
     assert_eq!(snap.character.job, CharacterJob::Sentinel);
     assert!(snap.class_offers.is_empty());
 }
+
+#[tokio::test]
+async fn unmet_classes_show_as_locked_question_marks_and_open_when_the_requirement_is_met() {
+    let fx = fixture();
+    let before = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    assert!(before.class_offers.is_empty());
+    assert!(!before.locked_class_offers.is_empty());
+    assert!(
+        before
+            .locked_class_offers
+            .iter()
+            .all(|locked| { locked.name == "???" && locked.offer_id.starts_with("locked_") })
+    );
+    // 이름·직업 ID 는 JSON 어디에도 없다.
+    let text = serde_json::to_string(&before.locked_class_offers).unwrap();
+    assert!(!text.contains("warrior") && !text.contains("class_id"));
+    unlock_warrior(&fx).await;
+    let after = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    assert_eq!(after.class_offers.len(), 1);
+    assert_eq!(
+        after.locked_class_offers.len(),
+        before.locked_class_offers.len() - 1
+    );
+}

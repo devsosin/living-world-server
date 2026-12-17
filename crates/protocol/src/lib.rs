@@ -50,8 +50,8 @@ pub use battle::{
 };
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
 pub use dialogue::{
-    ClassOffer, ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText, LineSource,
-    NpcHere, OpenDialogue,
+    ClassOffer, ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText,
+    LOCKED_CLASS_NAME, LineSource, LockedClassKind, LockedClassOffer, NpcHere, OpenDialogue,
 };
 pub use discovery::{ExplorationHint, ExplorationView, SpecialAction, SpecialActionKind};
 pub use error::{ApiError, ErrorCode};
@@ -66,8 +66,9 @@ pub use explore::{
 };
 pub use formation::{FormationGrid, FormationRequest, FormationView};
 pub use growth::{
-    CharacterJob, ClassOption, MasteryFill, PassiveView, SkillDef, SkillKind, SkillProgress,
-    StartingWeaponOption, StatKey, TrainingView, WeaponProficiency,
+    AutoTrainingKind, AutoTrainingView, CharacterJob, ClassOption, MasteryFill, PassiveView,
+    SkillDef, SkillKind, SkillProgress, StartingWeaponOption, StatKey, TrainingStopReason,
+    TrainingView, WeaponProficiency,
 };
 pub use ids::{CandidateId, DungeonId, PlaceId, RoomId, ShopId, TavernId, TrailId};
 pub use item::{

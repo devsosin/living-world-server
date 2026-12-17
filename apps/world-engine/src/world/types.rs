@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use living_world_ai_client::AiTelemetry;
-use living_world_domain::character::{Character, Codex};
+use living_world_domain::character::{Character, Codex, TrainingSource};
 use living_world_domain::ids::{LocationId, NpcId};
 use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
 use living_world_domain::roamer::{Roamer, RoamerId};
+use living_world_domain::stats::StatId;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
 use living_world_protocol::{
@@ -22,11 +23,30 @@ use living_world_rules::recovery::RestState;
 use tokio::sync::Notify;
 
 use super::faction::Politics;
-use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog};
+use super::repository::{
+    Catalog, ClientSignal, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog,
+};
 use super::scheduler::JobQueue;
 use super::usecase::{
     observe_codex, observe_quests, quest_trigger, reconcile_offers, reevaluates_offers,
 };
+
+/// 자동 수련 세션: 서버가 허수아비를 대신 치는 동안의 진행.
+#[derive(Debug, Clone)]
+pub struct AutoTraining {
+    /// 지금 치는 출처 (무기가 정한다).
+    pub source: TrainingSource,
+    /// 세션을 켠 때의 시간 배율 (타격 간격·요약 간격).
+    pub time_scale: f64,
+    /// 시작한 뒤 친 횟수.
+    pub hits: u32,
+    /// 시작한 뒤 +1 이 난 스탯.
+    pub gained: Vec<StatId>,
+    /// 마지막 요약에 실은 횟수.
+    pub reported_hits: u32,
+    /// 이 게임 시각이 지나면 요약을 낸다 (실제 5초).
+    pub next_report: GameTime,
+}
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
@@ -120,6 +140,10 @@ pub struct WorldState {
     pub ai: AiTelemetry,
     /// 평가한 AI 제안 장부 (중복 거부, 서버 전용 `proposal_decided` 기록). 저장하지 않는다.
     pub proposals: ProposalLedger,
+    /// 클라이언트 신호 (접속 판정, design/34 D-144). 저장하지 않는다.
+    pub signal: ClientSignal,
+    /// 켜진 자동 수련 세션 (design/34 C). 저장하지 않는다.
+    pub auto_training: Option<AutoTraining>,
 }
 
 impl WorldState {

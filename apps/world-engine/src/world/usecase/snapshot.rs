@@ -15,8 +15,9 @@ use living_world_rules::variant::describe;
 use super::settle::settle_due;
 use super::upkeep::SECONDS_PER_DAY;
 use super::{
-    dialogue, discover, dungeon, effective, explore, feed, formation, growth, nearby, npc, quest,
-    recovery, rest, resume, shop, skills, special, stats, tavern, unit_combat, upkeep, view,
+    auto_train, dialogue, discover, dungeon, effective, explore, feed, formation, growth, nearby,
+    npc, offers, quest, recovery, rest, resume, shop, skills, special, stats, tavern, unit_combat,
+    upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -97,6 +98,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         exploration: explore::view(state, now.game_time),
         npcs_here: npc::view(state),
         class_offers: state.offers.clone(),
+        locked_class_offers: offers::locked_view(state),
         quests: quest::views(state),
         dialogue: dialogue::open_view(state, now.game_time),
         ai: Some(state.ai.view()),
@@ -128,6 +130,7 @@ fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
     view.weapon_proficiency = skills::proficiency_view(&character);
     view.passives = skills::passives_view(&character);
     view.training = skills::training_view(&character, now.game_time);
+    view.auto_training = auto_train::session_view(state);
     view.starting_weapon_chosen = character.starting_weapon_chosen;
     view.starting_weapon_options = growth::weapon_options(state);
     view.class_options = growth::class_options(state);

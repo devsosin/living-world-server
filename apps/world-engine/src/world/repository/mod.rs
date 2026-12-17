@@ -6,6 +6,7 @@ mod idempotency;
 mod initial;
 mod nearby;
 mod proposals;
+mod signal;
 mod store;
 mod travel_log;
 
@@ -15,6 +16,7 @@ pub use idempotency::{IdempotencyLog, Lookup};
 pub use initial::{builtin_state, initial_state, playable_state, playable_state_from};
 pub use nearby::NearbyBus;
 pub use proposals::{ProposalLedger, ProposalLedgerDoc};
+pub use signal::ClientSignal;
 pub use store::WorldStore;
 pub use travel_log::TravelLog;
 

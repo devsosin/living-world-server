@@ -99,6 +99,7 @@ async fn serve(
     }
     let ending = pump(
         &outbound,
+        &store,
         &mut inbound,
         &mut shutdown,
         subscription.live,
@@ -167,6 +168,7 @@ async fn deliver_battle_snapshot(
 
 async fn pump(
     outbound: &Outbound,
+    store: &WorldStore,
     inbound: &mut SplitStream<WebSocket>,
     shutdown: &mut watch::Receiver<bool>,
     mut live: broadcast::Receiver<WorldEvent>,
@@ -199,6 +201,7 @@ async fn pump(
                 None | Some(Err(_) | Ok(Message::Close(_))) => return Ending::Gone,
                 Some(Ok(_)) => {
                     last_seen = Instant::now();
+                    store.touch();
                     Queued::Ok
                 }
             },

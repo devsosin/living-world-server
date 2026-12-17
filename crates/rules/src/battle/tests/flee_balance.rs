@@ -1,6 +1,7 @@
 //! 도주·보상 비율 점검: 시드 고정 전투를 여럿 돌려 도주율과 보상률을 낸다 (D-016 수치 조정용).
 //! 표 출력: `cargo test -p living-world-rules flee_balance -- --ignored --nocapture`.
 
+use living_world_domain::EntityId;
 use living_world_domain::attributes::Attributes;
 
 use super::fixtures::*;
@@ -21,6 +22,14 @@ const FOES: [(&str, Attributes, u32, u32); 3] = [
 ];
 
 const BATTLES: u64 = 200;
+
+/// 종별 겁 (`species.json`): 멧돼지 30, 늑대 40, 오크 정찰병 20. 겁 많은 약한 동물(80)은 가상 종이다.
+const TIMIDITY: [(&str, u32); 4] = [
+    ("forest_boar", 30),
+    ("wolf", 40),
+    ("orc_scout", 20),
+    ("timid_80", 80),
+];
 
 /// 한 조합의 집계: 이탈한 적·보상을 받은 승리·전체 승리·패배 횟수.
 #[derive(Debug, Default)]
@@ -107,4 +116,72 @@ fn a_single_phase0_foe_usually_ends_with_a_reward() {
             assert!(t.rewarded * 100 >= t.victories * 90, "{t:?}");
         }
     }
+}
+
+fn tally_v(player: Attributes, foe: (Attributes, u32, u32), timidity: u32, version: u32) -> Tally {
+    let mut out = Tally::default();
+    for seed in 0..BATTLES {
+        let mut p = duel(player, foe.0);
+        p[1].bounty.experience = foe.1;
+        p[1].bounty.gold = foe.2;
+        let mut setup = BattleSetup::new(BattleId(seed), seed, p);
+        setup.config.rule_version = version;
+        setup.unit_temper = vec![(
+            EntityId(2),
+            Temper {
+                timidity,
+                provoked: false,
+            },
+        )];
+        let (state, ticks) = run(setup);
+        out.fled += u64::from(ticks.last().unwrap().records[1].withdrawn);
+        match state.outcome {
+            Some(BattleOutcome::Victory(r)) => {
+                out.victories += 1;
+                out.rewarded += u64::from(r.experience + r.gold > 0);
+            }
+            Some(BattleOutcome::Defeat(_)) => out.defeats += 1,
+            Some(BattleOutcome::Fled) => out.player_fled += 1,
+            _ => {}
+        }
+    }
+    out
+}
+
+#[test]
+#[ignore = "밸런스 표 출력용"]
+fn print_v20_flee_rate_by_timidity() {
+    println!("player foe timidity v19_fled% v20_fled% v20_victory% v20_defeat%");
+    let mut hostile = (0.0, 0u32);
+    let mut timid = (0.0, 0u32);
+    for (player_name, player) in PLAYERS {
+        for (name, stats, exp, gold) in
+            FOES.iter()
+                .copied()
+                .chain([("timid_80", foe(40, 8, 3, 5, 5), 20, 0)])
+        {
+            let timidity = TIMIDITY.iter().find(|(n, _)| *n == name).unwrap().1;
+            let old = tally_v(player, (stats, exp, gold), timidity, 19);
+            let new = tally_v(player, (stats, exp, gold), timidity, 20);
+            println!(
+                "{player_name} {name} {timidity} {:.1} {:.1} {:.1} {:.1}",
+                pct(old.fled),
+                pct(new.fled),
+                pct(new.victories),
+                pct(new.defeats)
+            );
+            let bucket = if timidity >= 70 {
+                &mut timid
+            } else {
+                &mut hostile
+            };
+            bucket.0 += pct(new.fled);
+            bucket.1 += 1;
+        }
+    }
+    println!(
+        "avg hostile(<70) {:.1}%  avg timid(>=70) {:.1}%",
+        hostile.0 / f64::from(hostile.1),
+        timid.0 / f64::from(timid.1)
+    );
 }

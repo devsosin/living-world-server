@@ -4,8 +4,12 @@
 
 use living_world_domain::item::WeaponType;
 use living_world_domain::map::LocationKind;
+use living_world_domain::stats::StatId;
+use living_world_domain::time::GameTime;
 use living_world_domain::time::Position;
-use living_world_protocol::{ActionAccepted, ActionId, ActionJobId, ErrorCode, StateVersion};
+use living_world_protocol::{
+    ActionAccepted, ActionId, ActionJobId, ErrorCode, EventBody, StateVersion,
+};
 
 use super::activity;
 use super::change::Rejection;
@@ -15,7 +19,7 @@ use crate::clock::ClockReading;
 use crate::world::types::WorldState;
 
 /// 타격 한 번의 스태미나.
-const STRIKE_STAMINA: u32 = 2;
+pub(super) const STRIKE_STAMINA: u32 = 2;
 
 /// 타격 한 번의 게임 시간 (초). 다음 타격은 이만큼 뒤부터다.
 const STRIKE_GAME_SECONDS: u64 = 6;
@@ -46,6 +50,12 @@ pub(super) fn apply(
             "전투 중에는 훈련할 수 없다",
         ));
     }
+    if state.auto_training.is_some() {
+        return Err(Rejection::new(
+            ErrorCode::InvalidAction,
+            "자동 수련 중에는 직접 칠 수 없다",
+        ));
+    }
     if !here(state) {
         return Err(Rejection::new(
             ErrorCode::InvalidAction,
@@ -72,21 +82,7 @@ pub(super) fn apply(
             "스태미나가 모자라다 (쉬어서 회복한다)",
         ));
     }
-    // 확정: 스태미나 소모 → 다음 타격 시각 → 막대.
-    state.character.stamina = Some(current.drained(STRIKE_STAMINA));
-    state.stamina_mark = now.game_time;
-    state.character.training.dummy_ready_at = now
-        .game_time
-        .0
-        .saturating_add(strike_interval(now.time_scale));
-    let events = activity::dummy_strike(state, now.game_time, weapon);
-    if events.is_empty() {
-        // 막대만 움직였다: 이벤트 없이 상태 버전만 올려 스냅샷 `training` 을 다시 받게 한다.
-        state.state_version = StateVersion(state.state_version.0 + 1);
-    }
-    for (text, body) in events {
-        emit(state, text, body);
-    }
+    strike(state, now.game_time, now.time_scale, weapon, true);
     state.last_job += 1;
     Ok(ActionAccepted {
         action_job_id: ActionJobId(format!("job_{}", state.last_job)),
@@ -98,14 +94,41 @@ pub(super) fn apply(
     })
 }
 
+/// 타격 한 번을 확정한다 (호출자가 조건·쿨다운·스태미나를 이미 확인했다): 스태미나 소모 → 다음 타격 시각 → 막대.
+/// +1 이 난 스탯을 돌려준다. 막대만 움직였으면(`bump_version`) 이벤트 없이 상태 버전만 올려 스냅샷 `training` 을 다시 받게 한다.
+pub(super) fn strike(
+    state: &mut WorldState,
+    at: GameTime,
+    time_scale: f64,
+    weapon: Option<WeaponType>,
+    bump_version: bool,
+) -> Vec<StatId> {
+    let current = stamina::current(state, at);
+    state.character.stamina = Some(current.drained(STRIKE_STAMINA));
+    state.stamina_mark = at;
+    state.character.training.dummy_ready_at = at.0.saturating_add(strike_interval(time_scale));
+    let events = activity::dummy_strike(state, at, weapon);
+    if events.is_empty() && bump_version {
+        state.state_version = StateVersion(state.state_version.0 + 1);
+    }
+    let mut gained = Vec::new();
+    for (text, body) in events {
+        if let EventBody::StatTrained { stat, .. } = &body {
+            gained.push(*stat);
+        }
+        emit(state, text, body);
+    }
+    gained
+}
+
 /// 다음 타격까지의 게임 초: 게임 6초와 실제 0.5초(시간 배율만큼의 게임 초) 중 큰 쪽.
-fn strike_interval(time_scale: f64) -> u64 {
+pub(super) fn strike_interval(time_scale: f64) -> u64 {
     let real_floor = (time_scale * MIN_REAL_INTERVAL_FACTOR).ceil();
     STRIKE_GAME_SECONDS.max(real_floor as u64)
 }
 
 /// 훈련장이 있는 정착지에 정지해 있고 전투·던전 밖인가.
-fn here(state: &WorldState) -> bool {
+pub(super) fn here(state: &WorldState) -> bool {
     if state.travel.is_some() || state.character.dungeon_run.is_some() || state.battle.is_some() {
         return false;
     }

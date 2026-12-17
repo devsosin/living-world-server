@@ -8,7 +8,8 @@ use living_world_rules::movement::{Travel, TravelKind};
 
 use super::trip_stats::{self, TripEnd};
 use super::{
-    encounter, explore, mode, nearby, rest, special, stamina, text, travel_log, upkeep, view,
+    auto_train, encounter, explore, mode, nearby, rest, special, stamina, text, travel_log, upkeep,
+    view,
 };
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
@@ -46,6 +47,7 @@ pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Opt
             JobKind::EventStage => {}
             JobKind::UpkeepTick => upkeep::run(state, due),
             JobKind::ExplorationTick => explore::tick(state, due, now),
+            JobKind::AutoTrainTick => auto_train::tick(state, due, now),
         }
     }
     // 도착·정지·시간 경과로 달라진 특수 행동 후보를 알리고 사라진 것의 기록을 지운다 (D-099).

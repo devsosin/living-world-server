@@ -8,6 +8,7 @@ use tokio::sync::{Notify, broadcast, mpsc, oneshot};
 use crate::world::constants::{BATTLE_CHANNEL_CAPACITY, MAILBOX_CAPACITY};
 use crate::world::errors::WorldError;
 use crate::world::persist::Persister;
+use crate::world::repository::ClientSignal;
 use crate::world::types::WorldState;
 
 type Job = Box<dyn FnOnce(&mut WorldState) + Send>;
@@ -18,6 +19,7 @@ pub struct WorldStore {
     mailbox: mpsc::Sender<Job>,
     wake: Arc<Notify>,
     battle: broadcast::Sender<BattleMessage>,
+    signal: ClientSignal,
 }
 
 impl WorldStore {
@@ -28,6 +30,7 @@ impl WorldStore {
 
     /// `spawn` 에 영속 손잡이를 더한다: 작업 하나가 끝날 때마다 새 이벤트와 상태를 저장 대기열에 넣는다.
     pub fn spawn_with(mut state: WorldState, persister: Option<Persister>) -> WorldStore {
+        let signal = state.signal.clone();
         let (mailbox, mut inbox) = mpsc::channel::<Job>(MAILBOX_CAPACITY);
         tokio::spawn(async move {
             if let Some(persister) = &persister {
@@ -44,6 +47,7 @@ impl WorldStore {
             mailbox,
             wake: Arc::new(Notify::new()),
             battle: broadcast::channel(BATTLE_CHANNEL_CAPACITY).0,
+            signal,
         }
     }
 
@@ -56,6 +60,11 @@ impl WorldStore {
     /// 앞으로 나오는 전투 메시지의 구독.
     pub fn subscribe_battle(&self) -> broadcast::Receiver<BattleMessage> {
         self.battle.subscribe()
+    }
+
+    /// 클라이언트 신호를 남긴다 (요청·WebSocket 프레임이 올 때마다, design/34 D-144).
+    pub fn touch(&self) {
+        self.signal.touch();
     }
 
     /// 예약 작업이 바뀌었음을 스케줄러에 알린다 (알림은 하나까지 쌓인다).

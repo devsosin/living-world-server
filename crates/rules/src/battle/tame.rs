@@ -2,9 +2,10 @@
 
 use living_world_domain::EntityId;
 
+use super::constants::TIMIDITY_RULE_VERSION;
 use super::events::BattleEvent;
 use super::state::BattleState;
-use crate::capture::{TameProfile, TamedMonster, capture_chance};
+use crate::capture::{TameProfile, TamedMonster, capture_chance, timidity_capture_modifier};
 use crate::random::RandomSource;
 use crate::variant::capture_percent;
 
@@ -26,8 +27,14 @@ pub(super) fn attempt(
         .variant
         .as_ref()
         .and_then(|variant| variant.rarity);
+    // 20 부터 겁 많은 개체는 더 어렵다 (D-143). 보정은 하한·상한으로 자르기 전에 더한다.
+    let timid_shift = if state.rule_version >= TIMIDITY_RULE_VERSION {
+        timidity_capture_modifier(state.units[foe].timidity)
+    } else {
+        0.0
+    };
     let scaled = TameProfile {
-        base_rate: profile.base_rate * f64::from(capture_percent(rarity)) / 100.0,
+        base_rate: profile.base_rate * f64::from(capture_percent(rarity)) / 100.0 + timid_shift,
         ..profile.clone()
     };
     let chance = capture_chance(

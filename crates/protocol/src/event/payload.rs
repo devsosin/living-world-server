@@ -20,7 +20,7 @@ use crate::dialogue::{
 };
 use crate::discovery::SpecialAction;
 use crate::explore::{DiscoveredPlace, DungeonSummary, RoomResult, RoomView, TrailHint};
-use crate::growth::CharacterJob;
+use crate::growth::{AutoTrainingKind, CharacterJob, TrainingStopReason};
 use crate::ids::{DungeonId, RoomId, TrailId};
 use crate::item::{EquipSlot, ItemRarity, ItemSource, WeaponType};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
@@ -285,6 +285,14 @@ pub enum EventBody {
         stat: StatId,
         trained: u32,
         changes: Vec<AttributeChange>,
+    },
+    /// 자동 수련 요약 (design/34 C, D-149): 타격마다 이벤트를 남기지 않고 10타 또는 실제 5초마다, 멈출 때 한 번 낸다. `hits` 는 시작한 뒤 누적 타격, `gained` 는 그동안 +1 이 난 스탯이다. `stopped` 가 있으면 세션이 끝났다(멈춘 이유).
+    TrainingProgress {
+        kind: AutoTrainingKind,
+        hits: u32,
+        gained: Vec<StatId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stopped: Option<TrainingStopReason>,
     },
     /// 단련(걷기·맷집)의 단계가 올랐다 (design/33). `passive` 는 `walking`·`toughness`. 무기 숙련은 `weapon_proficiency_up` 이 그대로 알린다.
     PassiveLevelUp {

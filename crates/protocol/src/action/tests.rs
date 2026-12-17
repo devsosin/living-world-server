@@ -151,6 +151,8 @@ fn phase2_action_ids_have_snake_case_names() {
         (ActionId::DismissUnit, "dismiss_unit"),
         (ActionId::FeedUnit, "feed_unit"),
         (ActionId::TrainDummy, "train_dummy"),
+        (ActionId::StartTraining, "start_training"),
+        (ActionId::StopTraining, "stop_training"),
     ];
     for (id, name) in ids {
         assert_eq!(serde_json::to_value(id).unwrap(), Value::from(name));

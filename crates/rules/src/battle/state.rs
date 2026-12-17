@@ -1,6 +1,6 @@
 //! 전투 상태와 시작.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use living_world_domain::EntityId;
 use living_world_domain::attributes::Attributes;
@@ -10,7 +10,8 @@ use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
 use super::constants::{
-    GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION, UNIT_STAT_INPUT_RULE_VERSION,
+    GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
+    UNIT_STAT_INPUT_RULE_VERSION,
 };
 use super::counters::BattleCounters;
 use super::errors::BattleError;
@@ -25,7 +26,9 @@ use super::policy::AutoPolicy;
 use super::skills::Ability;
 use super::skills::Cooldowns;
 use super::spatial::SpatialIndex;
-use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick, UnitCombat};
+use super::types::{
+    BattleId, BattleParticipant, BattleSetup, Bounty, Side, Temper, Tick, UnitCombat,
+};
 use crate::capture::{TameProfile, TamedMonster};
 use crate::random::SeededRandom;
 use crate::variant::TraitEffects;
@@ -78,6 +81,10 @@ pub struct Combatant {
     pub morale: f64,
     /// 도주 중인지. 한 번 시작하면 가장자리로 이동하고 공격하지 않으며 표적은 된다.
     pub fleeing: bool,
+    /// 종 겁 (D-142, 서버 전용). 20 부터 적의 도주 확률 곱과 포획 보정에 쓴다.
+    pub timidity: u32,
+    /// 자극받은 중립 태도인가 (도주 임계 35%).
+    pub provoked: bool,
     /// 해금한 고유 스킬(자동 발동, design/26). 포획 몬스터 아군에게만 있다.
     pub unit_skills: Vec<Ability>,
     /// 포획 몬스터 아군의 레벨 (표시용, 규칙에 영향 없음).
@@ -253,6 +260,7 @@ struct PerUnit<'a> {
     unit_variants: &'a [(EntityId, Variant)],
     unit_traits: &'a [(EntityId, TraitEffects)],
     unit_combat: &'a [(EntityId, UnitCombat)],
+    unit_temper: &'a [(EntityId, Temper)],
     formation: &'a [FormationCell],
 }
 
@@ -271,6 +279,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_variants: &setup.unit_variants,
             unit_traits: &setup.unit_traits,
             unit_combat: &setup.unit_combat,
+            unit_temper: &setup.unit_temper,
             formation: &setup.formation,
         },
     )?;
@@ -327,22 +336,13 @@ fn place(
         unit_variants,
         unit_traits,
         unit_combat,
+        unit_temper,
         formation,
     } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
     let (mut next_allied, mut next_hostile) = (0usize, 0usize);
-    // 진형이 없으면 옛 자동 배치 그대로다 (결과가 같다).
-    let formation_positions = if formation.is_empty() {
-        None
-    } else {
-        let allied_ids: Vec<EntityId> = participants
-            .iter()
-            .filter(|p| p.side == Side::Allied)
-            .map(|p| p.id)
-            .collect();
-        Some(place_allied(config, &allied_ids, formation)?)
-    };
+    let formation_positions = allied_formation(config, &participants, formation)?;
     let units = participants
         .into_iter()
         .map(|p| {
@@ -363,6 +363,7 @@ fn place(
                 .and_then(|positions| positions.get(&p.id))
                 .map_or((x, y), |at| (at.x, at.y));
             let combat = combat_of(unit_combat, p.id, p.is_player_character, config);
+            let temper = temper_of(unit_temper, p.id, config);
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -396,6 +397,8 @@ fn place(
                 withdrawn_at: None,
                 morale: MORALE_MAX,
                 fleeing: false,
+                timidity: temper.timidity,
+                provoked: temper.provoked,
                 unit_skills: unit_skills
                     .iter()
                     .find(|(id, _)| *id == p.id)
@@ -449,6 +452,30 @@ fn combat_of(
         .map_or_else(UnitCombat::default, |(_, combat)| *combat)
 }
 
+/// 진형이 있으면 아군 시작 위치 표. 진형이 없으면 `None` 이고 옛 자동 배치 그대로다 (결과가 같다).
+fn allied_formation(
+    config: &BattleConfig,
+    participants: &[BattleParticipant],
+    formation: &[FormationCell],
+) -> Result<Option<HashMap<EntityId, Vec2>>, BattleError> {
+    if formation.is_empty() {
+        return Ok(None);
+    }
+    let allied_ids: Vec<EntityId> = participants
+        .iter()
+        .filter(|p| p.side == Side::Allied)
+        .map(|p| p.id)
+        .collect();
+    Ok(Some(place_allied(config, &allied_ids, formation)?))
+}
+/// 유닛의 도주 기질. 19 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
+fn temper_of(unit_temper: &[(EntityId, Temper)], id: EntityId, config: &BattleConfig) -> Temper {
+    unit_temper
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .filter(|_| config.rule_version >= TIMIDITY_RULE_VERSION)
+        .map_or_else(Temper::default, |(_, temper)| *temper)
+}
 /// 진영 안 `index` 번째(0 부터, 진영 전체 `total` 명) 유닛의 `(x, y)`.
 fn slot(config: &BattleConfig, edge: f64, inward: f64, index: usize, total: usize) -> (f64, f64) {
     let column = index / ROWS_PER_COLUMN;
