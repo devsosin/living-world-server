@@ -23,6 +23,14 @@ const FOES: [(&str, Attributes, u32, u32); 3] = [
 
 const BATTLES: u64 = 200;
 
+/// 종별 겁 (`species.json`): 멧돼지 30, 늑대 40, 오크 정찰병 20. 겁 많은 약한 동물(80)은 가상 종이다.
+const TIMIDITY: [(&str, u32); 4] = [
+    ("forest_boar", 30),
+    ("wolf", 40),
+    ("orc_scout", 20),
+    ("timid_80", 80),
+];
+
 /// 한 조합의 집계: 이탈한 적·보상을 받은 승리·전체 승리·패배 횟수.
 #[derive(Debug, Default)]
 struct Tally {
@@ -109,14 +117,6 @@ fn a_single_phase0_foe_usually_ends_with_a_reward() {
         }
     }
 }
-
-/// 종별 겁 (`species.json`): 멧돼지 30, 늑대 40, 오크 정찰병 20. 겁 많은 약한 동물(80)은 가상 종이다.
-const TIMIDITY: [(&str, u32); 4] = [
-    ("forest_boar", 30),
-    ("wolf", 40),
-    ("orc_scout", 20),
-    ("timid_80", 80),
-];
 
 fn tally_v(player: Attributes, foe: (Attributes, u32, u32), timidity: u32, version: u32) -> Tally {
     let mut out = Tally::default();

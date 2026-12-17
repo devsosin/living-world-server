@@ -18,6 +18,9 @@ pub use variant::{
 /// 이동 속도 % 의 기준값: 종 `speed_percent` 가 없을 때의 값이고 플레이어·용병·병사의 속도다 (D-056).
 pub const SPEED_PERCENT_BASE: u32 = 100;
 
+/// 종 `timidity` 가 없을 때의 겁 (D-142, 비포획 종 기본).
+pub const TIMIDITY_DEFAULT: u32 = 20;
+
 /// 몬스터 종 정의.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonsterSpecies {
@@ -59,9 +62,6 @@ pub struct MonsterSpecies {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub leader_skills: Vec<String>,
 }
-
-/// 종 `timidity` 가 없을 때의 겁 (D-142, 비포획 종 기본).
-pub const TIMIDITY_DEFAULT: u32 = 20;
 
 impl MonsterSpecies {
     /// 종 겁 (없으면 `TIMIDITY_DEFAULT`).
