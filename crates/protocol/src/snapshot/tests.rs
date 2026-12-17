@@ -258,3 +258,18 @@ fn snapshot_ai_is_optional_and_roundtrips() {
     assert_eq!(value["ai"], json!({ "mode": "replay", "degraded": true }));
     assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
 }
+
+#[test]
+fn character_view_carries_the_exp_bar_range_and_null_at_max_level() {
+    let mut character = static_world().unwrap().character;
+    character.level = 4;
+    let view = serde_json::to_value(CharacterView::from(&character)).unwrap();
+    assert_eq!(view["level_cap"], 999);
+    assert_eq!(view["exp_level_start"], 450);
+    assert_eq!(view["exp_next_level"], 800);
+
+    character.level = 999;
+    let view = serde_json::to_value(CharacterView::from(&character)).unwrap();
+    assert_eq!(view["exp_level_start"], 855_934_924u64);
+    assert!(view["exp_next_level"].is_null());
+}
