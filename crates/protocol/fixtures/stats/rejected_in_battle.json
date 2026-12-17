@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "IN_BATTLE",
+  "message": "전투 중에는 월드 행동을 할 수 없다",
+  "state_version": 1402
+}

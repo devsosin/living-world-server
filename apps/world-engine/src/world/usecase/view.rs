@@ -9,7 +9,7 @@ use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
 use super::{
-    bag, dialogue, dungeon, feed, growth, investigate, nearby, rest, resume, shop, tavern,
+    bag, dialogue, dungeon, feed, growth, investigate, nearby, rest, resume, shop, stats, tavern,
 };
 use crate::world::faction;
 use crate::world::types::WorldState;
@@ -27,6 +27,7 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     if dungeon::in_run(state) {
         let mut ids = dungeon::available(state, now);
         ids.extend(bag::available(state));
+        ids.extend(stats::available(state));
         ids.push(ActionId::SetTactic);
         ids.push(ActionId::SetFormation);
         return ids;
@@ -70,6 +71,8 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     }
     // 가방·장비: 낄 장비·벗을 장비·쓸 소모품·버릴 아이템·가져올 보류 전리품이 있을 때.
     ids.extend(bag::available(state));
+    // 스탯: 미배분 포인트가 있을 때.
+    ids.extend(stats::available(state));
     // 던전: 발견한 입구에 서 있으면 입장할 수 있다.
     ids.extend(dungeon::available(state, now));
     // 상점: 상점이 있는 정착지에 정지해 있을 때만.

@@ -98,6 +98,7 @@ pub fn character_at(location: &str) -> Character {
         starting_weapon_chosen: false,
         allocated: Default::default(),
         trained: Default::default(),
+        unspent_points: 0,
         class_base: None,
         completed_events: Vec::new(),
         quests: QuestLog::default(),

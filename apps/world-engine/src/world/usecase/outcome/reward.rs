@@ -4,7 +4,7 @@
 
 use living_world_domain::ids::ItemId;
 use living_world_domain::unit::UnitKind;
-use living_world_protocol::{BattleEndInfo, BattleResult, BattleSide};
+use living_world_protocol::{BattleEndInfo, BattleResult, BattleSide, EventBody};
 use living_world_rules::battle::BattleOutcome;
 use living_world_rules::growth::{boss_share, monster_xp_share, party_xp_share};
 
@@ -48,7 +48,17 @@ pub(super) fn claim(
         u64::from(reward.experience),
         u64::from(reward.boss_experience),
     );
-    state.character.gain_exp(share.player);
+    let gain = state.character.gain_exp(share.player);
+    if gain.points_gained > 0 {
+        let (points, unspent_points) = (gain.points_gained, state.character.unspent_points);
+        state.append_event(
+            format!("레벨이 올랐다. 스탯 포인트 {points}개를 얻었다."),
+            EventBody::StatPointsGained {
+                points,
+                unspent_points,
+            },
+        );
+    }
     if let Some(room) = dungeon::boss_room(state) {
         state.character.record_boss_kill(&room.dungeon);
     }

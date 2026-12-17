@@ -1172,3 +1172,21 @@ fn the_quest_log_survives_a_restart_and_an_old_save_has_none() {
             .is_empty()
     );
 }
+
+#[test]
+fn stat_points_and_allocations_give_the_same_values_after_a_restart() {
+    use living_world_domain::stats::StatId;
+    let mut state = base();
+    state.character.unspent_points = 7;
+    state.character.allocate_stat(StatId::Agi, 4).unwrap();
+    state.character.trained.vitality = 1;
+    state.character.stats = state.character.base_stats(state.character.level);
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, Vec::new()).unwrap();
+    assert_eq!(restored.character, state.character);
+    assert_eq!(restored.character.unspent_points, 3);
+    assert_eq!(
+        restored.character.stat_totals(restored.character.level),
+        state.character.stat_totals(state.character.level)
+    );
+}

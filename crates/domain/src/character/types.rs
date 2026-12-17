@@ -21,6 +21,8 @@ use crate::time::Position;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExpGain {
     pub levels_gained: u32,
+    /// 이번에 얻은 스탯 포인트.
+    pub points_gained: u32,
 }
 
 /// 플레이어 캐릭터.
@@ -44,6 +46,9 @@ pub struct Character {
     /// 수련으로 얻은 스탯 (#364, 서버 내부 카운터가 올린다). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "BaseStats::is_zero")]
     pub trained: BaseStats,
+    /// 아직 배분하지 않은 스탯 포인트 (레벨업마다 +1, 쌓아 둘 수 있다). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub unspent_points: u32,
     pub gold: u32,
     pub food: u32,
     /// 조련(테이밍) 스킬 수치. 포획 성공률 식의 `조련 스킬` 항이다.
@@ -106,6 +111,10 @@ pub struct Character {
 
 fn is_default(counters: &DiscoveryCounters) -> bool {
     *counters == DiscoveryCounters::default()
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 fn is_false(value: &bool) -> bool {

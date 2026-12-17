@@ -1,0 +1,204 @@
+{
+  "id": 1,
+  "name": "레온",
+  "job": "warrior",
+  "level": 5,
+  "exp": 1000,
+  "hp": 152,
+  "mp": 27,
+  "stats": {
+    "max_hp": 152,
+    "max_mp": 27,
+    "attack": 15,
+    "defense": 11,
+    "accuracy": 6,
+    "evasion": 4
+  },
+  "gold": 120,
+  "food": 24,
+  "taming": 3,
+  "position": {
+    "type": "at_node",
+    "location": "gate"
+  },
+  "skills": [
+    "taming",
+    "fireball"
+  ],
+  "inventory": {
+    "capacity": 24,
+    "stacks": [
+      {
+        "item": "health_potion",
+        "count": 3
+      }
+    ]
+  },
+  "stamina": {
+    "current": 100,
+    "max": 100
+  },
+  "starting_weapon_chosen": false,
+  "starting_weapon_options": [
+    {
+      "item": "worn_sword",
+      "weapon_type": "sword"
+    },
+    {
+      "item": "apprentice_staff",
+      "weapon_type": "staff"
+    },
+    {
+      "item": "dagger",
+      "weapon_type": "dagger"
+    },
+    {
+      "item": "hunting_bow",
+      "weapon_type": "bow"
+    }
+  ],
+  "equipment": {
+    "weapon": "worn_sword",
+    "armor": "chain_mail",
+    "accessory_1": null,
+    "accessory_2": null
+  },
+  "effective_stats": {
+    "max_hp": 167,
+    "max_mp": 27,
+    "attack": 17,
+    "defense": 15,
+    "accuracy": 6,
+    "evasion": 4
+  },
+  "skill_progress": [
+    {
+      "skill": "taming",
+      "mastery": 3,
+      "fill": 0.0
+    },
+    {
+      "skill": "fireball",
+      "mastery": 1,
+      "fill": 0.0
+    }
+  ],
+  "base_stats": [
+    {
+      "id": "str",
+      "total": 13,
+      "base": 7,
+      "growth": 4,
+      "allocated": 2,
+      "trained": 0
+    },
+    {
+      "id": "vit",
+      "total": 22,
+      "base": 11,
+      "growth": 8,
+      "allocated": 3,
+      "trained": 0
+    },
+    {
+      "id": "agi",
+      "total": 4,
+      "base": 2,
+      "growth": 2,
+      "allocated": 0,
+      "trained": 0
+    },
+    {
+      "id": "int",
+      "total": 7,
+      "base": 3,
+      "growth": 4,
+      "allocated": 0,
+      "trained": 0
+    }
+  ],
+  "unspent_points": 3,
+  "attributes": [
+    {
+      "id": "max_hp",
+      "value": 167,
+      "parts": [
+        {
+          "source": "stat",
+          "ref": "vit",
+          "value": 152
+        },
+        {
+          "source": "gear",
+          "ref": "chain_mail",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "max_mp",
+      "value": 27,
+      "parts": [
+        {
+          "source": "stat",
+          "ref": "int",
+          "value": 27
+        }
+      ]
+    },
+    {
+      "id": "attack",
+      "value": 17,
+      "parts": [
+        {
+          "source": "stat",
+          "ref": "str",
+          "value": 15
+        },
+        {
+          "source": "gear",
+          "ref": "worn_sword",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "defense",
+      "value": 15,
+      "parts": [
+        {
+          "source": "stat",
+          "ref": "str+vit",
+          "value": 11
+        },
+        {
+          "source": "gear",
+          "ref": "chain_mail",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "accuracy",
+      "value": 6,
+      "parts": [
+        {
+          "source": "stat",
+          "ref": "agi",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "evasion",
+      "value": 4,
+      "parts": [
+        {
+          "source": "stat",
+          "ref": "agi",
+          "value": 4
+        }
+      ]
+    }
+  ]
+}

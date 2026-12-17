@@ -1,0 +1,130 @@
+use living_world_domain::attributes::{AttributeId, Attributes, PartSource};
+use living_world_domain::character::{Character, ProficiencyBonus};
+use living_world_domain::ids::ItemId;
+use living_world_domain::item::Item;
+use living_world_domain::stats::StatId;
+use living_world_domain::world::static_world;
+
+use super::*;
+use crate::tests::character_at;
+
+fn catalog() -> Vec<Item> {
+    static_world().unwrap().items
+}
+
+fn geared() -> Character {
+    let mut hero = character_at("a");
+    hero.level = 5;
+    hero.allocated.vitality = 2;
+    hero.equipment.weapon = Some(ItemId::new("dagger"));
+    hero.equipment.armor = Some(ItemId::new("chain_mail"));
+    hero
+}
+
+fn field(attributes: Attributes, id: AttributeId) -> u32 {
+    match id {
+        AttributeId::MaxHp => attributes.max_hp,
+        AttributeId::MaxMp => attributes.max_mp,
+        AttributeId::Attack => attributes.attack,
+        AttributeId::Defense => attributes.defense,
+        AttributeId::Accuracy => attributes.accuracy,
+        AttributeId::Evasion => attributes.evasion,
+    }
+}
+
+#[test]
+fn parts_add_up_to_the_value_and_the_value_is_the_effective_stat() {
+    let hero = geared();
+    let proficiency = ProficiencyBonus {
+        attack_percent: 6,
+        accuracy_percent: 6,
+    };
+    let effective = hero.effective_stats(&catalog(), proficiency);
+    let entries = attribute_entries(&hero, &catalog(), proficiency);
+    assert_eq!(entries.len(), 6);
+    for entry in &entries {
+        let sum: i64 = entry.parts.iter().map(|part| part.value).sum();
+        assert_eq!(sum, i64::from(entry.value), "{:?}", entry.id);
+        assert_eq!(entry.value, field(effective, entry.id), "{:?}", entry.id);
+    }
+}
+
+#[test]
+fn each_source_names_where_the_points_came_from() {
+    let hero = geared();
+    let proficiency = ProficiencyBonus {
+        attack_percent: 30,
+        accuracy_percent: 0,
+    };
+    let entries = attribute_entries(&hero, &catalog(), proficiency);
+    let attack = entries
+        .iter()
+        .find(|e| e.id == AttributeId::Attack)
+        .unwrap();
+    let sources: Vec<_> = attack
+        .parts
+        .iter()
+        .map(|p| (p.source, p.reference.as_str()))
+        .collect();
+    assert_eq!(
+        sources,
+        [
+            (PartSource::Stat, "str+agi"),
+            (PartSource::Gear, "dagger"),
+            (PartSource::Mastery, "dagger")
+        ]
+    );
+    let defense = entries
+        .iter()
+        .find(|e| e.id == AttributeId::Defense)
+        .unwrap();
+    assert!(
+        defense
+            .parts
+            .iter()
+            .any(|p| p.source == PartSource::Gear && p.reference == "chain_mail" && p.value == 4)
+    );
+    assert!(
+        defense
+            .parts
+            .iter()
+            .all(|p| p.source != PartSource::Mastery)
+    );
+}
+
+#[test]
+fn stat_entries_split_total_into_base_growth_allocated_and_trained() {
+    let mut hero = geared();
+    hero.trained.agility = 1;
+    let entries = stat_entries(&hero);
+    assert_eq!(entries.len(), 4);
+    for entry in &entries {
+        assert_eq!(
+            entry.total,
+            entry.base + entry.growth + entry.allocated + entry.trained
+        );
+        assert_eq!(entry.total, hero.stat_totals(hero.level).get(entry.id));
+    }
+    let vit = entries.iter().find(|e| e.id == StatId::Vit).unwrap();
+    assert_eq!((vit.base, vit.growth, vit.allocated), (8, 3, 2));
+    let agi = entries.iter().find(|e| e.id == StatId::Agi).unwrap();
+    assert_eq!((agi.base, agi.growth, agi.trained), (3, 4, 1));
+}
+
+#[test]
+fn the_preview_matches_what_the_allocation_really_does() {
+    let mut hero = geared();
+    hero.unspent_points = 4;
+    let none = ProficiencyBonus::default();
+    let preview = preview_allocation(&hero, &catalog(), none, StatId::Str, 3);
+    let before = hero.effective_stats(&catalog(), none);
+    hero.allocate_stat(StatId::Str, 3).unwrap();
+    let after = hero.effective_stats(&catalog(), none);
+    for change in &preview {
+        assert_eq!(change.before, field(before, change.id));
+        assert_eq!(change.after, field(after, change.id));
+    }
+    let changed: Vec<_> = preview.iter().map(|c| c.id).collect();
+    assert_eq!(changed, [AttributeId::Attack, AttributeId::Defense]);
+    assert!(preview_allocation(&hero, &catalog(), none, StatId::Int, 0).is_empty());
+}

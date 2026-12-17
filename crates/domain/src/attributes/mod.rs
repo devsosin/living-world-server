@@ -3,7 +3,13 @@
 //! 용어: **스탯**은 캐릭터가 가진 기본값(후속 `BaseStats`), **능력치**(`Attributes`)는 스탯에서
 //! 식으로 나오는 파생값이다.
 
+mod breakdown;
+
 use serde::{Deserialize, Serialize};
+
+pub use breakdown::{
+    AttributeChange, AttributeEntry, AttributeId, AttributePart, PartSource, StatEntry,
+};
 
 /// 능력치 묶음. 명중·회피는 확률 보정 점수다 (식은 `rules` 가 쓴다).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

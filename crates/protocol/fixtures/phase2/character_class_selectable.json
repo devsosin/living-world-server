@@ -10,6 +10,7 @@
   "gold": 60,
   "food": 12,
   "taming": 0,
+  "unspent_points": 0,
   "position": { "type": "at_node", "location": "gate" },
   "skills": ["power_strike"],
   "inventory": { "capacity": 24, "stacks": [] },

@@ -66,13 +66,13 @@ fn kinds(state: &WorldState) -> Vec<&'static str> {
 
 #[test]
 fn victory_gives_each_surviving_monster_half_the_xp_and_levels_it_up_in_order() {
-    // 총 1452 × 파티 배수 62%(n=2) = 900 을 플레이어와 늑대 1마리가 나눈다(D-053·D-055): 플레이어 450(4레벨) → 몬스터 몫 225(50%) → 3레벨, 상한 4.
-    let mut state = with_wolf(1452);
+    // 총 1460 × 파티 배수 62%(n=2) = 905 를 플레이어와 늑대 1마리가 나눈다(D-053·D-055): 플레이어 452(4레벨) → 몬스터 몫 226(50%, 버림 차이 포함) → 3레벨, 상한 4.
+    let mut state = with_wolf(1460);
     let report = fight(&mut state, &[]);
     apply(&mut state, &report);
     let unit = state.army.get(EntityId(WOLF)).unwrap();
     assert_eq!(state.character.level, 4);
-    assert_eq!((unit.growth.xp, unit.growth.level), (Some(225), Some(3)));
+    assert_eq!((unit.growth.xp, unit.growth.level), (Some(226), Some(3)));
     assert_eq!(unit.growth.skills, vec!["pack_hunt".to_owned()]);
     assert_eq!(unit.growth.bond, Some(22));
     assert!(unit.hp > 0 && unit.stats.max_hp > 20);
@@ -91,7 +91,7 @@ fn victory_gives_each_surviving_monster_half_the_xp_and_levels_it_up_in_order() 
 
 #[test]
 fn the_same_battle_is_settled_once() {
-    let mut state = with_wolf(1452);
+    let mut state = with_wolf(1460);
     let report = fight(&mut state, &[]);
     apply(&mut state, &report);
     let after_first = state.army.get(EntityId(WOLF)).unwrap().clone();
