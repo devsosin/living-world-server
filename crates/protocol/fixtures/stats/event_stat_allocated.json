@@ -1,15 +1,13 @@
 {
   "seq": 411,
   "state_version": 1402,
-  "text": "힘 +3. 되돌릴 수 없다.",
+  "text": "힘 +1. 되돌릴 수 없다.",
   "kind": "stat_allocated",
   "payload": {
     "stat": "str",
-    "amount": 3,
-    "unspent_points": 2,
+    "unspent_points": 4,
     "changes": [
-      { "id": "attack", "before": 17, "after": 20 },
-      { "id": "defense", "before": 15, "after": 16 }
+      { "id": "attack", "before": 19, "after": 20 }
     ]
   }
 }

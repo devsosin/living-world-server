@@ -1,7 +1,6 @@
 {
   "action_id": "allocate_stat",
   "target_id": "str",
-  "amount": 3,
   "expected_state_version": 1400,
   "idempotency_key": "allocate_stat-1"
 }
