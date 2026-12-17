@@ -20,7 +20,7 @@ use living_world_rules::movement::resting_point;
 use living_world_rules::random::RandomSource;
 use living_world_rules::variant::{TraitEffects, resolve_effects, scaled_xp, variant_stats};
 
-use super::super::{dungeon, effective, formation, outcome, skills, unit_combat};
+use super::super::{dungeon, effective, formation, outcome, skills, unit_combat, unit_skill_order};
 use super::variants;
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
@@ -145,6 +145,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_speeds(state, &hostile, &mut setup);
     add_temper(&hostile, &mut setup);
     add_ally_temper(state, &mut setup);
+    add_unit_skill_orders(state, &mut setup);
     add_player_combat(state, &mut setup);
     add_unit_combat(state, &mut setup);
     setup.terrain = terrain(state);
@@ -204,6 +205,16 @@ fn add_temper(hostile: &[(EntityId, &MonsterSpecies)], setup: &mut BattleSetup) 
         ));
     }
 }
+/// 출전하는 용병·병사의 스킬 사용 순서를 싣는다 (D-159 A, 규칙 23 부터 쓴다). 순서가 빈 유닛은 싣지 않는다.
+fn add_unit_skill_orders(state: &WorldState, setup: &mut BattleSetup) {
+    for unit in ready_units(state) {
+        let order = unit_skill_order::abilities(state, unit);
+        if !order.is_empty() {
+            setup.unit_skill_orders.push((unit.id, order));
+        }
+    }
+}
+
 /// 출전하는 부대 유닛의 겁과 평균 사기를 싣는다 (D-158 A, 규칙 22 부터 아군 도주에 쓴다). 포획 몬스터는 종 겁, 용병·병사는 직업 라인 겁이다.
 fn add_ally_temper(state: &WorldState, setup: &mut BattleSetup) {
     let mut morale_sum = 0u32;

@@ -65,6 +65,7 @@ mod travel_triggers;
 mod trip_stats;
 mod unit_combat;
 mod unit_jobs;
+mod unit_skill_order;
 mod unit_stats;
 mod upkeep;
 mod view;

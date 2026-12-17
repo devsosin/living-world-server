@@ -26,7 +26,7 @@ pub use constants::{
 pub use errors::ArmyError;
 pub use formation::{FormationCell, GridCell};
 pub use growth::UnitGrowth;
-pub use job::{JobLine, UnitJobDef, unit_job};
+pub use job::{JobLine, SkillOrderError, UnitJobDef, unit_job};
 pub use pending::PendingTamed;
 pub use service::UnitService;
 pub use skill::{UNIT_SKILLS, UnitSkillDef, unit_skill_of, unlocked_skill_ids};

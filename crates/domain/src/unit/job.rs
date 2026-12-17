@@ -39,6 +39,16 @@ impl JobLine {
             JobLine::Magic => JOB_TIMIDITY_MAGIC,
         }
     }
+
+    /// 이 라인이 쓰는 카탈로그 스킬 ID (기본 사용 순서, D-159 A): 마법 화염구·검 강타·척후 조준 사격·방패 방어.
+    pub fn skills(self) -> &'static [&'static str] {
+        match self {
+            JobLine::Sword => &["power_strike"],
+            JobLine::Shield => &["guard"],
+            JobLine::Scout => &["aimed_shot"],
+            JobLine::Magic => &["fireball"],
+        }
+    }
 }
 
 /// 직업 표의 행 하나 (한 라인의 한 단계).
@@ -83,4 +93,55 @@ fn is_zero(value: &u32) -> bool {
 /// ID 로 직업 행을 찾는다.
 pub fn unit_job<'a>(jobs: &'a [UnitJobDef], id: &str) -> Option<&'a UnitJobDef> {
     jobs.iter().find(|job| job.id == id)
+}
+
+/// 스킬 순서 검증 오류 (D-159 A).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SkillOrderError {
+    /// 이 라인·단계가 허용하지 않는 스킬 ID.
+    NotAllowed(String),
+    /// 같은 스킬이 두 번 들어 있다.
+    Duplicate(String),
+    /// 슬롯(단계 수)을 넘는다.
+    TooMany { slots: u32 },
+}
+
+impl UnitJobDef {
+    /// 이 단계의 스킬 슬롯 수: 1단계 1칸, 2단계 2칸, 3단계 3칸 (D-159 A, 새 스킬은 콘텐츠 후속이라 칸이 남을 수 있다).
+    pub fn skill_slots(&self) -> u32 {
+        self.tier
+    }
+
+    /// 이 직업이 순서에 넣을 수 있는 스킬 (라인의 카탈로그 스킬 ID, 기본 순서).
+    pub fn skill_options(&self) -> &'static [&'static str] {
+        self.line.skills()
+    }
+
+    /// 플레이어가 정하지 않았을 때의 순서: 라인의 기본 목록을 슬롯 수만큼.
+    pub fn default_skill_order(&self) -> Vec<String> {
+        self.skill_options()
+            .iter()
+            .take(self.skill_slots() as usize)
+            .map(|id| (*id).to_owned())
+            .collect()
+    }
+
+    /// 순서 목록이 이 직업에 맞는지: 허용된 스킬만, 중복 없이, 슬롯 수 이하.
+    pub fn validate_skill_order(&self, skills: &[String]) -> Result<(), SkillOrderError> {
+        let options = self.skill_options();
+        for (index, id) in skills.iter().enumerate() {
+            if !options.contains(&id.as_str()) {
+                return Err(SkillOrderError::NotAllowed(id.clone()));
+            }
+            if skills[..index].contains(id) {
+                return Err(SkillOrderError::Duplicate(id.clone()));
+            }
+        }
+        if skills.len() > self.skill_slots() as usize {
+            return Err(SkillOrderError::TooMany {
+                slots: self.skill_slots(),
+            });
+        }
+        Ok(())
+    }
 }

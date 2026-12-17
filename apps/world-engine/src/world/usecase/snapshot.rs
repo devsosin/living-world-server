@@ -17,7 +17,7 @@ use super::upkeep::SECONDS_PER_DAY;
 use super::{
     auto_train, dialogue, discover, dungeon, effective, explore, feed, formation, growth, nearby,
     npc, offers, quest, recovery, rest, resume, shop, skills, special, stats, tavern, unit_combat,
-    upkeep, view,
+    unit_skill_order, upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -58,6 +58,15 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
             now.0 / SECONDS_PER_DAY,
         )
         .map(Box::new);
+        if let Some(job) = unit_skill_order::job_of(state, &unit.unit) {
+            unit.skill_order = Some(unit_skill_order::order_of(state, &unit.unit));
+            unit.skill_options = job
+                .skill_options()
+                .iter()
+                .map(|id| (*id).to_owned())
+                .collect();
+            unit.skill_slots = Some(job.skill_slots());
+        }
     }
     view.upkeep_preview = upkeep::preview(state);
     view

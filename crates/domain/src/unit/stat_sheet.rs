@@ -122,6 +122,9 @@ pub struct UnitStatSheet {
     /// 승급 조건이 읽는 복무 기록 (design/34 D). 옛 저장본은 비어 있다.
     #[serde(default, skip_serializing_if = "is_default_service")]
     pub service: UnitService,
+    /// 플레이어가 정한 스킬 사용 순서 (D-159 A, 켜 둔 스킬만 앞에서부터). 없으면 라인의 기본 순서다 (`UnitJobDef::default_skill_order`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_order: Option<Vec<String>>,
 }
 
 impl UnitStatSheet {
@@ -134,6 +137,7 @@ impl UnitStatSheet {
             job: None,
             allocated: BaseStats::ZERO,
             service: UnitService::default(),
+            skill_order: None,
         }
     }
 

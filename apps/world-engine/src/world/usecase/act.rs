@@ -15,7 +15,7 @@ use super::trip_stats::{self, TripEnd};
 use super::{
     army, auto_train, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation,
     growth, investigate, mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern,
-    travel_log, unit_jobs, unit_stats, view,
+    travel_log, unit_jobs, unit_skill_order, unit_stats, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -198,6 +198,9 @@ fn direct_apply(
         action if stats::handles(action) => Some(stats::apply(state, now, request)),
         action if unit_stats::handles(action) => Some(unit_stats::apply(state, now, request)),
         action if unit_jobs::handles(action) => Some(unit_jobs::apply(state, now, request)),
+        action if unit_skill_order::handles(action) => {
+            Some(unit_skill_order::apply(state, now, request))
+        }
         action if dialogue::handles(action) => Some(dialogue::apply(state, now, request)),
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
         action if dummy::handles(action) => Some(dummy::apply(state, now, request)),

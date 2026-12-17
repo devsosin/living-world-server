@@ -46,3 +46,12 @@
 - 스냅샷 `character.auto_training`(`kind`·`hits`·`gained`)이 켜 있는 세션을 보이고(없으면 빠진다), `available_actions` 에 켜 있으면 `stop_training`, 꺼져 있고 훈련장이 있으면 `start_training` 이 든다.
 - `stopped` 이유: `manual`, `stamina_empty`, `left_settlement`, `disconnected`(신호 30초 끊김), `stat_capped`, `day_cap`, `battle_started`, `moving`, `resting`, `weapon_changed`. 스태미나 부족·상한·일 상한·전투·이동·쉬는 중에는 켜지 못한다(`INVALID_ACTION`·`IN_BATTLE`).
 - 세션은 저장하지 않는다: 서버가 다시 뜨면 꺼진다.
+
+## 유닛 스킬 사용과 순서 (design/34 H-3, SRV-431, D-159 A, RULE_VERSION 23) — 전투 규칙 변경, 호환되는 계약 추가
+
+- 용병·병사(직업이 있는 유닛)가 전투에서 카탈로그 스킬을 쓴다: 마법 `fireball`·검 `power_strike`·척후 `aimed_shot`·방패 `guard`. 2·3단계는 칸만 늘고 새 스킬은 후속이다. 포획 몬스터의 고유 스킬은 지금처럼 자동이다.
+- 각 틱 순서 목록에서 처음 쓸 수 있는 스킬(MP·재사용 대기·적 스킬과 같은 조건)을 쓰고, 없으면 일반 공격이다. 유닛 MP 는 `6 + 3×지능`(전투마다 가득), 스킬 비용만큼 줄어든다. MP 를 쓴 스킬 사용은 마법 라인 주특기 카운터에 센다(전투당 15회, D-147 그대로). 검 주특기(근접 적중)는 스킬 적중도 일반 적중처럼 센다.
+- 행동 `set_unit_skill_order`: `target_id` = 유닛 ID, `skills` = 켜 둔 스킬 ID 를 쓸 순서대로. 생략하면 라인 기본 순서로 되돌리고 `[]` 는 모든 스킬을 끈다. 그 라인이 허용하지 않는 스킬·중복·칸 초과는 `INVALID_ACTION`, 모르는 유닛은 `TARGET_NOT_FOUND`, 직업이 없는 유닛(포획 몬스터 포함)은 `INVALID_ACTION`. 전투 중에는 못 쓴다(다음 전투부터 적용). 새 거절 코드는 없다.
+- 이벤트: `state_changed` 의 새 원인 `unit_skill_order_set { unit_id, skills }`.
+- 스냅샷 `army.units[]`: 직업이 있는 유닛에 `skill_order`(켜 둔 순서, 정하지 않았으면 기본), `skill_options`(넣을 수 있는 스킬), `skill_slots`(칸 수 = 단계)가 더해진다. 포획 몬스터는 없다.
+- `RULE_VERSION` 23: 22 이하 기록은 아군 스킬 입력을 무시해 그대로 재생한다. 22 는 아군 도주(SRV-428)이고, 병합 순서가 최종 번호를 정한다.

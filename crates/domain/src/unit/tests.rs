@@ -362,3 +362,41 @@ fn the_service_record_round_trips_and_the_lapse_window_is_seven_days() {
     assert!(!service.lapse_free(17, 7));
     assert!(service.lapse_free(18, 7));
 }
+
+fn mage_job(tier: u32) -> UnitJobDef {
+    UnitJobDef {
+        id: format!("magic_{tier}"),
+        line: JobLine::Magic,
+        tier,
+        name: "마법사".into(),
+        base: BaseStats::ZERO,
+        growth: BaseStats::ZERO,
+        promote_to: None,
+        min_level: 0,
+        min_wins: 0,
+        min_service_days: 0,
+        line_count: 0,
+        needs_boss: false,
+        cost: 0,
+    }
+}
+
+#[test]
+fn a_skill_order_allows_only_the_lines_skills_once_and_within_the_slots() {
+    let job = mage_job(1);
+    assert_eq!(job.default_skill_order(), ["fireball"]);
+    assert_eq!(job.validate_skill_order(&[]), Ok(()));
+    assert_eq!(job.validate_skill_order(&["fireball".to_owned()]), Ok(()));
+    assert_eq!(
+        job.validate_skill_order(&["guard".to_owned()]),
+        Err(SkillOrderError::NotAllowed("guard".to_owned()))
+    );
+    let twice = ["fireball".to_owned(), "fireball".to_owned()];
+    assert_eq!(
+        job.validate_skill_order(&twice),
+        Err(SkillOrderError::Duplicate("fireball".to_owned()))
+    );
+    // 2·3단계는 칸만 늘고 새 스킬은 없다 (콘텐츠 후속).
+    assert_eq!(mage_job(3).skill_slots(), 3);
+    assert_eq!(mage_job(3).default_skill_order(), ["fireball"]);
+}

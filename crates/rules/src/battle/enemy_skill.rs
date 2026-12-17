@@ -52,7 +52,7 @@ fn ready(unit: &Combatant, skill: Ability) -> bool {
 }
 
 /// 지금 상황에 이 스킬을 쓸 만한가.
-fn fits(state: &BattleState, index: usize, target: usize, skill: Ability) -> bool {
+pub(super) fn fits(state: &BattleState, index: usize, target: usize, skill: Ability) -> bool {
     let (unit, foe) = (&state.units[index], &state.units[target]);
     let distance = unit.position.distance(foe.position);
     let melee = state.config.melee_range + RANGE_EPSILON;
@@ -71,7 +71,7 @@ fn fits(state: &BattleState, index: usize, target: usize, skill: Ability) -> boo
     }
 }
 
-fn cast(
+pub(super) fn cast(
     state: &mut BattleState,
     index: usize,
     target: usize,

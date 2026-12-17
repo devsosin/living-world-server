@@ -518,6 +518,11 @@ pub enum StateChangeCause {
     FormationSet {
         cells: u32,
     },
+    /// 부대 유닛의 스킬 사용 순서를 저장했다(`set_unit_skill_order`). `skills` 는 저장 뒤의 순서이고, 기본으로 되돌렸으면 기본 순서다.
+    UnitSkillOrderSet {
+        unit_id: EntityId,
+        skills: Vec<String>,
+    },
 }
 
 fn is_false(value: &bool) -> bool {

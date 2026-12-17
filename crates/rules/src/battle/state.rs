@@ -10,8 +10,8 @@ use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
 use super::constants::{
-    ALLY_FLEE_RULE_VERSION, GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION,
-    TIMIDITY_RULE_VERSION, UNIT_STAT_INPUT_RULE_VERSION,
+    ALLY_FLEE_RULE_VERSION, ALLY_SKILL_RULE_VERSION, GUARD_DEFENSE_BONUS, MORALE_MAX,
+    STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION, UNIT_STAT_INPUT_RULE_VERSION,
 };
 use super::counters::BattleCounters;
 use super::errors::BattleError;
@@ -90,6 +90,8 @@ pub struct Combatant {
     pub flee_scale: f64,
     /// 해금한 고유 스킬(자동 발동, design/26). 포획 몬스터 아군에게만 있다.
     pub unit_skills: Vec<Ability>,
+    /// 용병·병사의 스킬 사용 순서 (23 부터). 비어 있으면 스킬 없이 일반 공격이다.
+    pub skill_order: Vec<Ability>,
     /// 포획 몬스터 아군의 레벨 (표시용, 규칙에 영향 없음).
     pub level: Option<u32>,
     /// 능력치에서 나온 치명타 확률 (1/100 %p). 특성의 치명타(`TraitEffects::crit_points`)와 더해 45% 로 자른다 (D-138).
@@ -264,6 +266,7 @@ struct PerUnit<'a> {
     unit_traits: &'a [(EntityId, TraitEffects)],
     unit_combat: &'a [(EntityId, UnitCombat)],
     unit_temper: &'a [(EntityId, Temper)],
+    unit_skill_orders: &'a [(EntityId, Vec<Ability>)],
     army_morale: Option<u32>,
     leadership: Option<u32>,
     formation: &'a [FormationCell],
@@ -285,6 +288,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_traits: &setup.unit_traits,
             unit_combat: &setup.unit_combat,
             unit_temper: &setup.unit_temper,
+            unit_skill_orders: &setup.unit_skill_orders,
             army_morale: setup.army_morale,
             leadership: setup.leadership,
             formation: &setup.formation,
@@ -344,6 +348,7 @@ fn place(
         unit_traits,
         unit_combat,
         unit_temper,
+        unit_skill_orders,
         army_morale,
         leadership,
         formation,
@@ -416,6 +421,7 @@ fn place(
                     .map(|(_, skills)| skills.clone())
                     .unwrap_or_default(),
                 charge_primed: false,
+                skill_order: skill_order_of(unit_skill_orders, p.id, config),
                 variant: unit_variants
                     .iter()
                     .find(|(id, _)| *id == p.id)
@@ -509,4 +515,18 @@ fn flee_scale_of(
         return 1.0;
     }
     army_morale_multiplier(army_morale) * leadership_multiplier(leadership)
+}
+
+/// 유닛의 스킬 사용 순서. 22 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
+fn skill_order_of(
+    orders: &[(EntityId, Vec<Ability>)],
+    id: EntityId,
+    config: &BattleConfig,
+) -> Vec<Ability> {
+    orders
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .filter(|_| config.rule_version >= ALLY_SKILL_RULE_VERSION)
+        .map(|(_, order)| order.clone())
+        .unwrap_or_default()
 }
