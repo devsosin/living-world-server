@@ -137,7 +137,6 @@ fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
     view.skill_progress = skills::progress_view(&character);
     view.weapon_proficiency = skills::proficiency_view(&character);
     view.passives = skills::passives_view(&character);
-    view.training = skills::training_view(&character, now.game_time);
     view.auto_training = auto_train::session_view(state);
     view.training_window = stage::view(state);
     view.starting_weapon_chosen = character.starting_weapon_chosen;

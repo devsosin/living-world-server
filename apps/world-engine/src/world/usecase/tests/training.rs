@@ -6,7 +6,7 @@ use living_world_domain::character::Stamina;
 use living_world_domain::ids::ItemId;
 use living_world_domain::stats::StatId;
 use living_world_domain::time::GameTime;
-use living_world_protocol::{ActionId, ErrorCode, EventBody, EventSeq};
+use living_world_protocol::{ActionId, ErrorCode, EventBody, EventSeq, SpecialActionKind};
 
 use super::fixture::{Fixture, fixture, go, request};
 use super::outcome::{fight, world};
@@ -79,19 +79,10 @@ async fn a_hundred_dummy_strikes_give_one_strength_once_a_day_and_never_past_the
         .await
         .unwrap();
     assert_eq!((progress, trained), (0, 1));
-    // 스냅샷은 막대·상한·남은 횟수를 정확히 보인다.
+    // 스냅샷에는 수련 카운터·임계·상한·남은 횟수가 없다 (D-160).
     let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
-    assert_eq!(snap.character.training.len(), 4);
-    let strength = snap
-        .character
-        .training
-        .iter()
-        .find(|t| t.stat == StatId::Str)
-        .unwrap();
-    assert_eq!(
-        (strength.gained, strength.cap, strength.daily_left),
-        (1, 1, 0)
-    );
+    let json = serde_json::to_value(&snap.character).unwrap();
+    assert!(json.get("training").is_none());
 }
 
 #[tokio::test]
@@ -120,6 +111,53 @@ async fn striking_too_fast_is_on_cooldown_and_automation_cannot_outrun_stamina()
         }
     }
     panic!("스태미나가 바닥나야 한다");
+}
+
+#[tokio::test]
+async fn training_ground_actions_are_special_actions_only_while_standing_at_the_ground() {
+    let f = fixture();
+    f.set_encounter(false).await;
+    refill_and_level(&f, 1).await;
+    let ids = |snap: &living_world_protocol::Snapshot| -> Vec<String> {
+        snap.special_actions
+            .iter()
+            .filter(|a| a.kind == SpecialActionKind::Training)
+            .map(|a| a.id.clone())
+            .collect()
+    };
+    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    assert_eq!(ids(&snap), ["sa_train_dummy", "sa_start_training"]);
+    // 알림 이벤트는 없다 (장소에 묶인 상시 행동).
+    let events = f.store.run(|s| s.events.since(EventSeq(0))).await.unwrap();
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e.body, EventBody::SpecialActionOffered { .. }))
+    );
+    f.act(request(
+        ActionId::StartTraining,
+        None,
+        snap.state_version.0,
+        "s",
+    ))
+    .await
+    .unwrap();
+    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    assert_eq!(ids(&snap), ["sa_stop_training"]);
+    f.act(request(
+        ActionId::StopTraining,
+        None,
+        snap.state_version.0,
+        "t",
+    ))
+    .await
+    .unwrap();
+    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    f.act(go("north_forest", snap.state_version.0, "m"))
+        .await
+        .unwrap();
+    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    assert!(ids(&snap).is_empty());
 }
 
 #[tokio::test]

@@ -38,14 +38,14 @@ async fn hits(f: &Fixture) -> Option<u32> {
         .unwrap()
 }
 
-async fn summaries(f: &Fixture) -> Vec<(u32, Option<TrainingStopReason>)> {
+async fn summaries(f: &Fixture) -> Vec<Option<TrainingStopReason>> {
     f.store
         .run(|s| s.events.since(EventSeq(0)))
         .await
         .unwrap()
         .iter()
         .filter_map(|event| match &event.body {
-            EventBody::TrainingProgress { hits, stopped, .. } => Some((*hits, *stopped)),
+            EventBody::TrainingProgress { stopped, .. } => Some(*stopped),
             _ => None,
         })
         .collect()
@@ -73,9 +73,9 @@ async fn the_server_strikes_on_its_own_and_reports_in_summaries_not_per_hit() {
     assert!((19..=21).contains(&count), "{count}");
     // 실제 5초(= 5타)마다 요약이 나가고 타격마다 이벤트는 없다 (시작 요약 + 네 번).
     let list = summaries(&f).await;
-    assert_eq!(list[0], (0, None));
+    assert_eq!(list[0], None);
     assert!((4..=6).contains(&list.len()), "{list:?}");
-    assert!(list.iter().all(|(_, stopped)| stopped.is_none()));
+    assert!(list.iter().all(Option::is_none));
     let total = f
         .store
         .run(|s| s.events.since(EventSeq(0)).len())
@@ -84,7 +84,12 @@ async fn the_server_strikes_on_its_own_and_reports_in_summaries_not_per_hit() {
     assert!(total < 12, "{total}");
     // 스냅샷은 세션을 보이고 켜 있는 동안 직접 치기는 거절한다.
     let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
-    assert_eq!(snap.character.auto_training.as_ref().unwrap().hits, count);
+    assert!(snap.character.auto_training.is_some());
+    assert!(
+        !serde_json::to_string(&snap.character)
+            .unwrap()
+            .contains("hits")
+    );
     assert!(snap.available_actions.contains(&ActionId::StopTraining));
     assert!(!snap.available_actions.contains(&ActionId::StartTraining));
     let code = rejected(send(&f, ActionId::TrainDummy, "d").await).await;
@@ -107,10 +112,8 @@ async fn start_and_stop_are_idempotent_and_stop_reports_why() {
     send(&f, ActionId::StopTraining, "d").await.unwrap();
     assert_eq!(hits(&f).await, None);
     let list = summaries(&f).await;
-    let (last_hits, stopped) = *list.last().unwrap();
-    assert_eq!(stopped, Some(TrainingStopReason::Manual));
-    assert!(last_hits >= 4, "{list:?}");
-    assert_eq!(list.iter().filter(|(_, s)| s.is_some()).count(), 1);
+    assert_eq!(*list.last().unwrap(), Some(TrainingStopReason::Manual));
+    assert_eq!(list.iter().filter(|s| s.is_some()).count(), 1);
 }
 
 #[tokio::test]
@@ -138,9 +141,8 @@ async fn it_stops_when_stamina_runs_out() {
         f.settle().await;
     }
     assert_eq!(hits(&f).await, None);
-    let (count, stopped) = *summaries(&f).await.last().unwrap();
+    let stopped = *summaries(&f).await.last().unwrap();
     assert_eq!(stopped, Some(TrainingStopReason::StaminaEmpty));
-    assert!((1..=6).contains(&count), "{count}");
     // 스태미나가 없으면 켜지도 못한다.
     let code = rejected(send(&f, ActionId::StartTraining, "b").await).await;
     assert_eq!(code, ErrorCode::InvalidAction);
@@ -170,7 +172,7 @@ async fn it_stops_when_the_client_has_been_silent_for_30_seconds() {
         f.settle().await;
     }
     assert_eq!(hits(&f).await, None);
-    let (_, stopped) = *summaries(&f).await.last().unwrap();
+    let stopped = *summaries(&f).await.last().unwrap();
     assert_eq!(stopped, Some(TrainingStopReason::Disconnected));
 }
 
@@ -183,7 +185,7 @@ async fn starting_a_trip_stops_it_at_once() {
     let version = f.version().await.0;
     f.act(go("north_forest", version, "m")).await.unwrap();
     assert_eq!(hits(&f).await, None);
-    let (_, stopped) = *summaries(&f).await.last().unwrap();
+    let stopped = *summaries(&f).await.last().unwrap();
     assert_eq!(stopped, Some(TrainingStopReason::Moving));
     // 이동 중에는 켤 수 없다.
     let code = rejected(send(&f, ActionId::StartTraining, "b").await).await;

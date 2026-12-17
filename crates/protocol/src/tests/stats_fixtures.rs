@@ -123,11 +123,5 @@ fn the_character_fixture_parts_add_up_and_stats_are_four() {
     }
     assert_eq!(view.unspent_points, 3);
     assert_eq!(view.passives.len(), 6);
-    assert_eq!(view.training.len(), 4);
-    assert!(
-        view.training
-            .iter()
-            .all(|t| t.progress < t.next_at && t.gained <= t.cap)
-    );
     assert!(view.passives.iter().all(|p| p.level >= 1 && p.level <= 5));
 }

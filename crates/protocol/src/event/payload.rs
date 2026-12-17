@@ -289,10 +289,9 @@ pub enum EventBody {
         trained: u32,
         changes: Vec<AttributeChange>,
     },
-    /// 자동 수련 요약 (design/34 C, D-149): 타격마다 이벤트를 남기지 않고 10타 또는 실제 5초마다, 멈출 때 한 번 낸다. `hits` 는 시작한 뒤 누적 타격, `gained` 는 그동안 +1 이 난 스탯이다. `stopped` 가 있으면 세션이 끝났다(멈춘 이유).
+    /// 자동 수련 요약 (design/34 C, D-149): 타격마다 이벤트를 남기지 않고 10타 또는 실제 5초마다, 멈출 때 한 번 낸다. 타격 횟수는 싣지 않는다 (D-160: 수련 수치는 서버만 안다). `gained` 는 그동안 +1 이 난 스탯이다. `stopped` 가 있으면 세션이 끝났다(멈춘 이유).
     TrainingProgress {
         kind: AutoTrainingKind,
-        hits: u32,
         gained: Vec<StatId>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stopped: Option<TrainingStopReason>,

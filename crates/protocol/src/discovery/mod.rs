@@ -21,6 +21,8 @@ pub enum SpecialActionKind {
     Npc,
     /// 사건이 연 선택.
     Event,
+    /// 훈련장 지점에 묶인 상시 행동 (허수아비 공격·자동 수련, D-160). 새 행동 ID 없이 기존 행동에 붙는 표지다.
+    Training,
     #[serde(other)]
     Unknown,
 }
