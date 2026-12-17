@@ -15,7 +15,7 @@ use super::thin::{THIN_STRIDES, thin_positions};
 /// 다시 돌려 본 결과.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
-    /// 기록한 규칙 버전(16·17)의 식으로 다시 돌린 기록이 저장본과 완전히 같다.
+    /// 기록한 규칙 버전(16·17·18)의 식으로 다시 돌린 기록이 저장본과 완전히 같다.
     Identical,
     /// 같은 규칙 버전인데 다르다: 비결정 요소나 저장 버그다.
     Diverged,

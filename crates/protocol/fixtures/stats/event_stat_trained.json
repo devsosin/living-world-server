@@ -1,0 +1,13 @@
+{
+  "seq": 530,
+  "state_version": 1520,
+  "text": "힘이(가) 수련으로 +1 올랐다. 되돌릴 수 없다.",
+  "kind": "stat_trained",
+  "payload": {
+    "stat": "str",
+    "trained": 1,
+    "changes": [
+      { "id": "attack", "before": 19, "after": 20 }
+    ]
+  }
+}

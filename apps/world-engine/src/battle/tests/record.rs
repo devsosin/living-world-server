@@ -11,7 +11,10 @@ use living_world_domain::EntityId;
 use living_world_protocol::{
     BattleFrame, BattleRecordList, BattleReplay, REPLAY_FORMAT_VERSION, REPLAY_KEYFRAME_INTERVAL,
 };
-use living_world_rules::battle::constants::RULE_VERSION;
+use living_world_rules::battle::constants::{LEGACY_RULE_VERSION, RULE_VERSION};
+
+/// 더는 다시 돌릴 수 없는 옛 규칙 버전 (`REPLAYABLE_RULE_VERSIONS` 밖).
+const UNSUPPORTED_RULE_VERSION: u32 = 15;
 use living_world_storage::{
     BattleRecord, BattleRecordMeta, BattleRecordStore, MemoryBattleRecords, RetentionLimits,
     StorageError,
@@ -229,8 +232,8 @@ async fn a_record_from_an_older_rule_version_says_so() {
     )
     .unwrap();
     // 옛 규칙 버전으로 찍힌 기록처럼 덮어쓴다.
-    meta.rule_version = RULE_VERSION - 2;
-    log.rule_version = RULE_VERSION - 2;
+    meta.rule_version = UNSUPPORTED_RULE_VERSION;
+    log.rule_version = UNSUPPORTED_RULE_VERSION;
     let old = BattleRecord {
         meta,
         payload: payload.clone(),
@@ -248,7 +251,7 @@ async fn a_record_from_an_older_rule_version_says_so() {
     assert_eq!(headers["x-rule-outdated"], "true");
     assert_eq!(
         headers["x-rule-version"],
-        (RULE_VERSION - 2).to_string().as_str()
+        (UNSUPPORTED_RULE_VERSION).to_string().as_str()
     );
     assert_eq!(
         headers["x-current-rule-version"],
@@ -261,7 +264,7 @@ async fn a_record_from_an_older_rule_version_says_so() {
     assert_eq!(
         verify(&old.seed_log, &payload).unwrap(),
         Verdict::RuleVersionChanged {
-            recorded: RULE_VERSION - 2,
+            recorded: UNSUPPORTED_RULE_VERSION,
             current: RULE_VERSION
         }
     );
@@ -445,8 +448,8 @@ async fn a_version_16_record_replays_with_its_own_formulas() {
     )
     .unwrap();
     // 16 판 전투를 그 버전으로 돌려 저장한 것처럼 만든다: 옛 식으로 다시 돌리면 같다.
-    log.rule_version = RULE_VERSION - 1;
-    log.setup.config.rule_version = RULE_VERSION - 1;
+    log.rule_version = LEGACY_RULE_VERSION;
+    log.setup.config.rule_version = LEGACY_RULE_VERSION;
     let payload = encode_replay(&resimulate(log.clone()).unwrap()).unwrap();
     assert_eq!(
         verify(&encode_seed_log(&log).unwrap(), &payload).unwrap(),
@@ -459,9 +462,33 @@ async fn a_version_16_record_replays_with_its_own_formulas() {
         .unwrap()
         .remove("rule_version");
     let legacy: SeedLog = serde_json::from_value(value).unwrap();
-    assert_eq!(legacy.setup.config.rule_version, RULE_VERSION - 1);
+    assert_eq!(legacy.setup.config.rule_version, LEGACY_RULE_VERSION);
     assert_eq!(
         verify(&encode_seed_log(&legacy).unwrap(), &payload).unwrap(),
+        Verdict::Identical
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_version_17_record_replays_with_its_own_rules() {
+    let mut rig = rig();
+    let (_, report, _) = play(&mut rig, 9).await;
+    let id = report.end.battle_id.0;
+    let mut log: SeedLog = decode_seed_log(
+        &rig.app
+            .records()
+            .battle_seed_log(DEV_WORLD_ID, id)
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    // 17 판은 능력치 전투 입력(`UnitCombat`)을 몰랐으므로, 있어도 무시하고 17 의 식으로 돌린다.
+    log.rule_version = 17;
+    log.setup.config.rule_version = 17;
+    let payload = encode_replay(&resimulate(log.clone()).unwrap()).unwrap();
+    assert_eq!(
+        verify(&encode_seed_log(&log).unwrap(), &payload).unwrap(),
         Verdict::Identical
     );
 }

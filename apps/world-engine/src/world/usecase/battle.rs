@@ -109,6 +109,7 @@ where
         .as_ref()
         .map_or(UNKNOWN_FOE, |encounter| encounter.name.as_str());
     let in_dungeon = dungeon::foes(state).is_some();
+    state.activity_time = now;
     let share = outcome::player_share(state, &end);
     let text = narration::battle_ended(&end, foe, share.as_ref());
     emit(state, text, EventBody::BattleEnded(end));

@@ -18,6 +18,7 @@ mod progression;
 mod skill;
 mod stamina;
 mod trail;
+mod training;
 mod types;
 
 pub use classes::{ClassDef, ClassKind, ClassRequirement, class_def};
@@ -43,6 +44,7 @@ pub use progression::AllocateError;
 pub use skill::{Skill, SkillKind, SkillTier, StatKind, StatRequirement};
 pub use stamina::Stamina;
 pub use trail::TrailProgress;
+pub use training::{StatTraining, Training};
 pub use types::{Character, ExpGain};
 
 #[cfg(test)]

@@ -11,6 +11,8 @@ pub struct BattleCounters {
     pub skill_hits: u32,
     /// 받은 공격 횟수 (적중당 1).
     pub hits_taken: u32,
+    /// 받은 일반 공격이 빗나간 횟수 (수련의 민첩이 읽는다).
+    pub evades: u32,
     /// 스킬을 쓴 횟수 (`Ability::ALL` 순서, 효과가 있었던 사용만).
     pub uses: [u32; Ability::ALL.len()],
     /// 테이밍을 시도한 횟수.

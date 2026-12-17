@@ -27,6 +27,7 @@ pub mod stamina;
 pub mod state;
 pub mod trade;
 pub mod trail;
+pub mod training;
 pub mod variant;
 pub mod war;
 

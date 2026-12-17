@@ -13,8 +13,9 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, bag, contribute, dialogue, dungeon, encounter, feed, formation, growth, investigate,
-    mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern, travel_log, view,
+    army, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation, growth,
+    investigate, mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern,
+    travel_log, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -171,6 +172,7 @@ fn direct_apply(
         action if stats::handles(action) => Some(stats::apply(state, now, request)),
         action if dialogue::handles(action) => Some(dialogue::apply(state, now, request)),
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
+        action if dummy::handles(action) => Some(dummy::apply(state, now, request)),
         _ => None,
     }
 }

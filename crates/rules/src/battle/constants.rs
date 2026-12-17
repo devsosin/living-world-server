@@ -1,18 +1,22 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-/// 17: 스탯 체계(design/33): 치명타 확률(민첩, 상한 45%)·전투 이동 속도(민첩, 상한 125%)가 능력치 입력이 되고(`UnitCombat`·`unit_speeds`, 16 이하 기록은 무시),  명중 확률이 비율식(`HIT_CHANCE_SPREAD`·`HIT_CHANCE_SOFTENER`), 피해 하한이 공격(스킬은 위력 반영 값)의 `DAMAGE_FLOOR_PERCENT`%(D-138).
+/// 18: 능력치 전투 입력(`UnitCombat`): 치명타 확률(민첩, 상한 45%)·일반 공격 속도(민첩·무기 숙련, 상한 125%)·전투 이동 속도(`unit_speeds`, 민첩, 상한 125%). 17 이하 기록은 `UnitCombat` 을 무시한다 (`STAT_INPUT_RULE_VERSION`).
+/// 17: 스탯 체계(design/33): 명중 확률이 비율식(`HIT_CHANCE_SPREAD`·`HIT_CHANCE_SOFTENER`), 피해 하한이 공격(스킬은 위력 반영 값)의 `DAMAGE_FLOOR_PERCENT`%(D-138).
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 17;
+pub const RULE_VERSION: u32 = 18;
 
 /// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
 /// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
 pub const LEGACY_RULE_VERSION: u32 = 16;
 
 /// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
-pub const REPLAYABLE_RULE_VERSIONS: [u32; 2] = [16, 17];
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 3] = [16, 17, 18];
+
+/// 능력치 전투 입력(`UnitCombat`: 치명타·공격 속도)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력이 있어도 무시해 옛 결과 그대로 재생한다.
+pub const STAT_INPUT_RULE_VERSION: u32 = 18;
 
 /// v17 명중 확률 `clamp(기본 + SPREAD × (명중 − 회피) ÷ (명중 + 회피 + SOFTENER), 5%, 95%)`의 폭과 완충 (D-138).
 pub const HIT_CHANCE_SPREAD: f64 = 0.5;

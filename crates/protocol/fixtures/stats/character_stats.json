@@ -60,6 +60,12 @@
       "weapon_type": "bow"
     }
   ],
+  "training": [
+    { "stat": "str", "progress": 90000, "next_at": 360000, "gained": 0, "cap": 3, "daily_left": 1 },
+    { "stat": "vit", "progress": 9000, "next_at": 450000, "gained": 1, "cap": 3, "daily_left": 0 },
+    { "stat": "agi", "progress": 0, "next_at": 360000, "gained": 0, "cap": 3, "daily_left": 1 },
+    { "stat": "int", "progress": 0, "next_at": 360000, "gained": 0, "cap": 3, "daily_left": 1 }
+  ],
   "passives": [
     { "id": "walking", "level": 2, "progress": 640, "next_at": 1800 },
     { "id": "toughness", "level": 1, "progress": 12, "next_at": 40 },

@@ -2,13 +2,14 @@
 //! (클라이언트·AI 는 발견을 일으킬 수 없다), 같은 입력이면 같은 결과다. 발견 조건은 어떤 이벤트·응답에도 싣지 않는다.
 
 use living_world_domain::character::{
-    Character, Skill, SkillKind as DomainKind, StatKind, codex_table,
+    Character, SECONDS_PER_DAY, Skill, SkillKind as DomainKind, StatKind, codex_table,
 };
 use living_world_domain::ids::SkillId;
 use living_world_domain::item::WeaponType;
+use living_world_domain::time::GameTime;
 use living_world_protocol::{
     EventBody, MasteryFill, PassiveView, SkillDef, SkillKind, SkillProgress, SkillSeenSource,
-    StatKey, StateVersion, WeaponProficiency,
+    StatKey, StateVersion, TrainingView, WeaponProficiency,
 };
 use living_world_rules::battle::{
     Ability, AbilityGrant, BattleOutcome, Combatant, Side, SkillLoadout,
@@ -19,6 +20,7 @@ use living_world_rules::skill::{
     LearnContext, SkillEvent, apply_event, check_requirements, learn_met, mastery_fill,
     proficiency_progress, train_skill,
 };
+use living_world_rules::training::training_rows;
 
 use super::activity::{self, Activity};
 use super::effective;
@@ -271,6 +273,26 @@ pub(super) fn after_battle(state: &mut WorldState, report: &BattleReport) {
             hits: counters.hits_taken,
         },
     );
+    changes.activity(
+        state,
+        Activity::BasicHits {
+            weapon,
+            hits: counters.attack_hits,
+        },
+    );
+    changes.activity(
+        state,
+        Activity::Evades {
+            count: counters.evades,
+        },
+    );
+    let mp_uses = Ability::ALL
+        .into_iter()
+        .filter(|ability| *ability != Ability::Tame)
+        .filter(|ability| ability.spec_at(&report.state.config, 1).mp_cost > 0)
+        .map(|ability| counters.used(ability))
+        .sum();
+    changes.activity(state, Activity::MpSkills { count: mp_uses });
     let event = SkillEvent::BattleEnded {
         won: matches!(report.state.outcome, Some(BattleOutcome::Victory(_))),
         lowest_hp_percent: lowest_hp_percent(player),
@@ -411,6 +433,21 @@ pub(super) fn passives_view(character: &Character) -> Vec<PassiveView> {
             level: row.level,
             progress: row.progress,
             next_at: row.next_at,
+        })
+        .collect()
+}
+
+/// 스냅샷 `character.training`: 스탯 4개의 수련 진행 (design/33 수련). `now` 는 오늘 남은 횟수를 정한다.
+pub(super) fn training_view(character: &Character, now: GameTime) -> Vec<TrainingView> {
+    training_rows(character, now.0 / SECONDS_PER_DAY)
+        .into_iter()
+        .map(|row| TrainingView {
+            stat: row.stat,
+            progress: row.progress,
+            next_at: row.next_at,
+            gained: row.gained,
+            cap: row.cap,
+            daily_left: row.daily_left,
         })
         .collect()
 }

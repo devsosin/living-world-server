@@ -50,7 +50,8 @@ fn recording_weapon_hits_reports_each_level_once() {
 fn walking_raises_the_level_and_the_stamina_effect() {
     let mut character = hero();
     // 600 게임 분 = 36,000초를 걸으면 2 단계.
-    let up = record_walk(&mut character, GameTime(36_000), 36_000, 0);
+    let (up, counted) = record_walk(&mut character, GameTime(36_000), 36_000, 0);
+    assert_eq!(counted, 36_000);
     assert_eq!(
         up,
         Some(PassiveUp {

@@ -14,16 +14,20 @@ pub struct PassiveUp {
 }
 
 /// 걷기·달리기 게임 초를 `at` 시각(이동이 끝난 때)의 게임 날짜 일 상한 안에서 걷기 카운터에 올린다.
+/// 단계가 올랐으면 `PassiveUp`, 그리고 일 상한 안에서 실제로 센 가중 게임 초(수련의 체력 막대가 같은 값을 쓴다)를 돌려준다.
 pub fn record_walk(
     character: &mut Character,
     at: GameTime,
     walk_seconds: u64,
     run_seconds: u64,
-) -> Option<PassiveUp> {
-    raised(character, PassiveKind::Walking, |c| {
-        c.passives
+) -> (Option<PassiveUp>, u64) {
+    let mut counted = 0;
+    let up = raised(character, PassiveKind::Walking, |c| {
+        counted = c
+            .passives
             .add_walking(at.0 / SECONDS_PER_DAY, walk_seconds, run_seconds);
-    })
+    });
+    (up, counted)
 }
 
 /// 한 전투에서 실제 피해를 입은 횟수를 맷집 카운터에 올린다 (전투당 상한).

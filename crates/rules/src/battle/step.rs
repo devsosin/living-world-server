@@ -138,6 +138,8 @@ fn attack(
     if hit {
         state.units[index].counters.attack_hits += 1;
         state.units[target].counters.hits_taken += 1;
+    } else {
+        state.units[target].counters.evades += 1;
     }
     state.units[index].attack_cooldown = state.config.attack_interval_ticks;
     events.push(BattleEvent::Attacked {

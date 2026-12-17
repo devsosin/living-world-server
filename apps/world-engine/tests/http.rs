@@ -102,6 +102,7 @@ async fn snapshot_shows_initial_state() {
             "buy_item",
             "sell_item",
             "recruit_mercenary",
+            "train_dummy",
             "choose_starting_weapon",
             "talk_npc",
             "set_tactic",
