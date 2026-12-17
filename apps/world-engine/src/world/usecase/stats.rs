@@ -7,7 +7,9 @@ use living_world_domain::stats::StatId;
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ErrorCode, EventBody,
 };
-use living_world_rules::attributes::{attribute_entries, preview_allocation, stat_entries};
+use living_world_rules::attributes::{
+    attribute_entries, combat_entries, preview_allocation, stat_entries,
+};
 use living_world_rules::skill::proficiency_bonus;
 use serde_json::Value;
 
@@ -87,11 +89,13 @@ pub(super) fn stat_view(state: &WorldState) -> Vec<StatEntry> {
 /// 스냅샷 `attributes`: 능력치 6종의 값과 구성 목록.
 pub(super) fn attribute_view(state: &WorldState) -> Vec<AttributeEntry> {
     let weapon = state.character.weapon_type(&state.catalog.items);
-    attribute_entries(
+    let mut entries = attribute_entries(
         &state.character,
         &state.catalog.items,
         proficiency_bonus(&state.character, weapon),
-    )
+    );
+    entries.extend(combat_entries(&state.character, &state.catalog.items));
+    entries
 }
 
 fn parse_stat(target: Option<&str>) -> Result<StatId, Rejection> {

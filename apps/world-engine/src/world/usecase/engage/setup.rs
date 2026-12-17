@@ -9,8 +9,9 @@ use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE, Variant};
 use living_world_domain::unit::{Tactic, Unit, UnitKind};
 use living_world_protocol::Encounter;
 use living_world_rules::army::{battle_ready, morale_stats};
+use living_world_rules::attributes::combat_derived;
 use living_world_rules::battle::{
-    Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitLook,
+    Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, UnitCombat, UnitLook,
 };
 use living_world_rules::capture::TameProfile;
 use living_world_rules::encounter::{DepthTier, battle_terrain, leader_stats, scaled_reward};
@@ -142,6 +143,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_growth(state, &mut setup);
     add_variants(state, &hostile, &foe_variants, &mut setup);
     add_speeds(state, &hostile, &mut setup);
+    add_player_combat(state, &mut setup);
     setup.terrain = terrain(state);
     // 진형: 이번에 나가는 아군(플레이어 + 준비된 부대 유닛)의 칸만. 못 나가는 유닛의 칸은 건너뛴다 (D-086).
     let allied: Vec<EntityId> = setup
@@ -214,6 +216,22 @@ fn add_speeds(
         if speed != SPEED_PERCENT_BASE {
             setup.unit_speeds.push((participant.id, speed));
         }
+    }
+}
+
+/// 플레이어 캐릭터의 능력치 기반 치명타·이동 속도를 싣는다 (design/33, D-138). 이동 속도가 기준이면 싣지 않는다.
+fn add_player_combat(state: &WorldState, setup: &mut BattleSetup) {
+    let derived = combat_derived(&state.character, &state.catalog.items);
+    let id = state.character.id;
+    setup.unit_combat.push((
+        id,
+        UnitCombat {
+            crit_basis_points: derived.crit_basis_points,
+            attack_speed_percent: derived.attack_speed_percent,
+        },
+    ));
+    if derived.move_speed_percent != SPEED_PERCENT_BASE {
+        setup.unit_speeds.push((id, derived.move_speed_percent));
     }
 }
 

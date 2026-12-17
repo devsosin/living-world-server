@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 
 pub use derive::{
     MAX_ATTACK_SPEED, MAX_CRIT_BASIS_POINTS, MAX_MOVE_SPEED, attack_speed_agi_part,
-    attack_speed_percent, crit_basis_points, derive, main_stat, move_speed_percent, stamina_max,
+    attack_speed_mastery_part, attack_speed_percent, crit_basis_points, derive, main_stat,
+    move_speed_percent, stamina_max,
 };
 
 /// 스탯 종류 목록 (표시·순회 순서: 힘/체력/민첩/지능).

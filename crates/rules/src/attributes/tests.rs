@@ -1,8 +1,8 @@
 use living_world_domain::attributes::{AttributeId, Attributes, PartSource};
-use living_world_domain::character::{Character, ProficiencyBonus};
+use living_world_domain::character::{Character, ProficiencyBonus, WeaponProficiency};
 use living_world_domain::ids::ItemId;
-use living_world_domain::item::Item;
-use living_world_domain::stats::StatId;
+use living_world_domain::item::{Item, WeaponType};
+use living_world_domain::stats::{StatId, crit_basis_points, move_speed_percent};
 use living_world_domain::world::static_world;
 
 use super::*;
@@ -29,6 +29,7 @@ fn field(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Defense => attributes.defense,
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
+        AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => 0,
     }
 }
 
@@ -154,4 +155,62 @@ fn passive_parts_name_the_passives_and_still_add_up() {
             assert_eq!(passive, expects, "{:?}", entry.id);
         }
     }
+}
+
+#[test]
+fn combat_entries_parts_add_up_and_follow_the_formulas() {
+    let mut hero = geared();
+    hero.allocated.agility = 20;
+    let entries = combat_entries(&hero, &catalog());
+    assert_eq!(entries.len(), 3);
+    for entry in &entries {
+        let sum: i64 = entry.parts.iter().map(|part| part.value).sum();
+        assert_eq!(sum, i64::from(entry.value), "{:?}", entry.id);
+    }
+    let derived = combat_derived(&hero, &catalog());
+    let agility = hero.stat_totals(hero.level).agility;
+    assert_eq!(derived.crit_basis_points, crit_basis_points(agility));
+    assert_eq!(derived.move_speed_percent, move_speed_percent(agility));
+    assert!(derived.move_speed_percent <= 125);
+}
+
+#[test]
+fn attack_speed_mastery_part_uses_the_weapon_family_and_shares_the_cap() {
+    let mut hero = geared();
+    hero.allocated.agility = 300;
+    hero.weapon_proficiency = vec![WeaponProficiency {
+        weapon_type: WeaponType::Dagger,
+        counter: u32::MAX,
+    }];
+    let attack_speed = |hero: &Character| {
+        combat_entries(hero, &catalog())
+            .into_iter()
+            .find(|e| e.id == AttributeId::AttackSpeed)
+            .unwrap()
+    };
+    let capped = attack_speed(&hero);
+    assert_eq!(capped.value, 125, "민첩 300 + 단검 숙련은 공유 상한");
+    let sum: i64 = capped.parts.iter().map(|p| p.value).sum();
+    assert_eq!(sum, 125, "상한으로 잘린 만큼 항목에서 빠진다");
+    // 상한 아래(민첩 배분 0, 단검 5단계)에서는 두 부분이 따로 보인다.
+    hero.allocated.agility = 0;
+    hero.level = 1;
+    hero.weapon_proficiency[0].counter = 0;
+    let none = attack_speed(&hero);
+    assert!(
+        none.parts.iter().all(|p| p.source != PartSource::Mastery),
+        "숙련 기록이 없으면 숙련 항목이 없다"
+    );
+    hero.weapon_proficiency[0].counter = u32::MAX;
+    let level = hero.weapon_proficiency[0].level();
+    let split = attack_speed(&hero);
+    let mastery: Vec<_> = split
+        .parts
+        .iter()
+        .filter(|p| p.source == PartSource::Mastery)
+        .collect();
+    assert_eq!(mastery.len(), 1);
+    assert_eq!(mastery[0].reference, "dagger");
+    assert_eq!(mastery[0].value, i64::from(3 * (level - 1)));
+    assert_eq!(split.value, none.value + 3 * (level - 1));
 }
