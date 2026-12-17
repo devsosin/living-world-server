@@ -10,10 +10,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::stats::BaseStats;
 use super::constants::{
     JOB_TIMIDITY_MAGIC, JOB_TIMIDITY_SCOUT, JOB_TIMIDITY_SHIELD, JOB_TIMIDITY_SWORD,
 };
+use crate::stats::BaseStats;
 
 /// 직업 라인 (D-139 B 의 첫 4개).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
