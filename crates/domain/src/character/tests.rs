@@ -370,7 +370,9 @@ fn allocating_spends_points_raises_the_stat_and_refreshes_the_cache() {
     let mut character = hero(3);
     character.unspent_points = 5;
     let before = character.stats;
-    character.allocate_stat(StatId::Vit, 3).unwrap();
+    for _ in 0..3 {
+        character.allocate_stat(StatId::Vit).unwrap();
+    }
     assert_eq!(
         (character.unspent_points, character.allocated.vitality),
         (2, 3)
@@ -385,16 +387,12 @@ fn allocating_spends_points_raises_the_stat_and_refreshes_the_cache() {
 }
 
 #[test]
-fn allocating_more_than_unspent_or_zero_changes_nothing() {
+fn allocating_with_no_unspent_points_changes_nothing() {
     let mut character = hero(3);
-    character.unspent_points = 2;
+    character.unspent_points = 0;
     let snapshot = character.clone();
     assert_eq!(
-        character.allocate_stat(StatId::Str, 3),
-        Err(AllocateError::NoUnspentPoints)
-    );
-    assert_eq!(
-        character.allocate_stat(StatId::Str, 0),
+        character.allocate_stat(StatId::Str),
         Err(AllocateError::NoUnspentPoints)
     );
     assert_eq!(character, snapshot);
@@ -404,7 +402,9 @@ fn allocating_more_than_unspent_or_zero_changes_nothing() {
 fn level_999_attributes_and_exp_fit_their_types() {
     let mut character = hero(999);
     character.unspent_points = 998;
-    character.allocate_stat(StatId::Vit, 998).unwrap();
+    for _ in 0..998 {
+        character.allocate_stat(StatId::Vit).unwrap();
+    }
     assert!(character.stats.max_hp < 100_000);
     assert!(exp_for_level(999) < u64::from(u32::MAX));
 }

@@ -57,7 +57,7 @@ fn the_fixtures_name_the_new_action_events_and_codes() {
     let find = |name: &str| all.iter().find(|(n, _)| n == name).unwrap().1.clone();
     let request: ActionRequest = serde_json::from_value(find("action_allocate_stat")).unwrap();
     assert_eq!(request.action_id, ActionId::AllocateStat);
-    assert_eq!(request.amount, Some(3));
+    assert_eq!(request.amount, None, "배분은 1포인트씩이라 amount 가 없다");
     for (file, kind) in [
         ("event_stat_points_gained", EventKind::StatPointsGained),
         ("event_stat_allocated", EventKind::StatAllocated),
