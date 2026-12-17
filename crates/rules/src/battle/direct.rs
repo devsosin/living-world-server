@@ -7,7 +7,7 @@ use super::events::BattleEvent;
 use super::input::Accepted;
 use super::policy::{Action, nearest_enemy};
 use super::record::record_damage;
-use super::skills::{Ability, strike_damage};
+use super::skills::{Ability, strike_damage_at};
 use super::state::BattleState;
 use super::tame;
 
@@ -110,7 +110,8 @@ pub(super) fn strike(
     skill: Ability,
     mastery: u32,
 ) -> u32 {
-    let dealt = strike_damage(
+    let dealt = strike_damage_at(
+        state.rule_version,
         &state.units[player].stats,
         &state.units[foe].effective_stats(),
         skill.power_percent(mastery),

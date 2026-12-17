@@ -1190,3 +1190,53 @@ fn stat_points_and_allocations_give_the_same_values_after_a_restart() {
         state.character.stat_totals(state.character.level)
     );
 }
+
+/// 옛 스탯 체계(저장본에 `stats_schema` 없음)로 만든다.
+fn before_the_stat_system(state: &WorldState) -> living_world_storage::PersistedWorld {
+    let mut saved = capture(state, NOW).unwrap();
+    saved.state.as_object_mut().unwrap().remove("stats_schema");
+    saved
+}
+
+#[test]
+fn a_save_from_the_old_stat_system_is_refused_not_migrated() {
+    use super::errors::{PersistError, STATS_SCHEMA};
+    let saved = before_the_stat_system(&base());
+    let error = restore(base(), &saved, Vec::new()).unwrap_err();
+    assert!(
+        matches!(error, PersistError::LegacyCharacter { found: 0, required } if required == STATS_SCHEMA),
+        "{error}"
+    );
+    let message = error.to_string();
+    assert!(
+        message.contains("초기화") && message.contains("reset.sh"),
+        "{message}"
+    );
+    // 지금 버전으로 저장한 것은 그대로 열린다.
+    let current = capture(&base(), NOW).unwrap();
+    assert!(restore(base(), &current, Vec::new()).is_ok());
+}
+
+#[tokio::test]
+async fn starting_on_an_old_save_stops_and_leaves_the_stored_world_untouched() {
+    use std::sync::Arc;
+
+    use living_world_storage::{MemoryStorage, WorldStorage};
+
+    use crate::boot::persisted;
+    use crate::clock::ManualTime;
+    use crate::world::DEV_WORLD_ID;
+
+    let saved = before_the_stat_system(&base());
+    let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
+    storage.commit(DEV_WORLD_ID, &[], &saved).await.unwrap();
+    let time = Arc::new(ManualTime::new());
+    let error = persisted(Arc::clone(&storage), time, 6.0, Some(7))
+        .await
+        .map(drop)
+        .unwrap_err();
+    assert!(error.to_string().contains("옛 스탯 체계"), "{error}");
+    // 자동으로 지우지 않는다: 저장본은 그대로 있다.
+    let kept = storage.load(DEV_WORLD_ID).await.unwrap().unwrap();
+    assert_eq!(kept.state, saved.state);
+}

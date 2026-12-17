@@ -23,7 +23,7 @@ use living_world_rules::trail::EXPLORE_TICK_MINUTES;
 use living_world_storage::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
 use serde::{Deserialize, Serialize};
 
-use super::errors::PersistError;
+use super::errors::{PersistError, STATS_SCHEMA};
 use super::relocate::{MAP_REVISION, relocate};
 use crate::clock::ClockReading;
 use crate::world::faction::TICK_SECONDS;
@@ -36,6 +36,9 @@ use crate::world::war::ActiveWar;
 /// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
 #[derive(Debug, Serialize, Deserialize)]
 struct StateDoc {
+    /// 스탯 체계 버전 (design/33, D-140). 옛 저장본에는 없어 0 이고, 지금 버전보다 낮으면 불러오지 않는다(초기화).
+    #[serde(default)]
+    stats_schema: u32,
     /// 지도 개정 번호 (D-075). 옛 저장본에는 없어 0 이고, 읽을 때 한 번 위치를 옮긴다.
     #[serde(default)]
     map_revision: u32,
@@ -120,6 +123,7 @@ pub(super) fn capture(
 ) -> Result<PersistedWorld, PersistError> {
     let interrupted = state.battle.is_some() || state.engaging;
     let doc = StateDoc {
+        stats_schema: STATS_SCHEMA,
         map_revision: MAP_REVISION,
         character: state.character.clone(),
         army: state.army.clone(),
@@ -231,6 +235,19 @@ fn undocs<T: for<'de> Deserialize<'de>>(records: &[DocRecord]) -> Result<Vec<T>,
         .collect()
 }
 
+/// 저장본 문서를 읽는다. 옛 스탯 체계의 저장본은 이행하지 않고 거부한다 (D-140: 저장된 캐릭터는 초기화).
+fn read_doc(saved: &PersistedWorld) -> Result<StateDoc, PersistError> {
+    let doc: StateDoc = serde_json::from_value(saved.state.clone())
+        .map_err(|error| PersistError::Corrupt(error.to_string()))?;
+    if doc.stats_schema < STATS_SCHEMA {
+        return Err(PersistError::LegacyCharacter {
+            found: doc.stats_schema,
+            required: STATS_SCHEMA,
+        });
+    }
+    Ok(doc)
+}
+
 /// 저장본에서 상태를 되살린다. `base` 는 같은 정적 월드로 새로 만든 상태(지도·카탈로그·알림 채널)이고
 /// `events` 는 저장소의 최근 이벤트(순번 순)다.
 ///
@@ -241,8 +258,7 @@ pub(super) fn restore(
     saved: &PersistedWorld,
     events: Vec<WorldEvent>,
 ) -> Result<WorldState, PersistError> {
-    let doc: StateDoc = serde_json::from_value(saved.state.clone())
-        .map_err(|error| PersistError::Corrupt(error.to_string()))?;
+    let doc = read_doc(saved)?;
     let mut entries = Vec::with_capacity(saved.jobs.len());
     for job in &saved.jobs {
         let kind = JobKind::parse(&job.kind)

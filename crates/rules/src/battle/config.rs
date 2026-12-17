@@ -2,8 +2,8 @@
 
 use super::constants::{
     ATTACK_INTERVAL_TICKS, BASE_HIT_CHANCE, FIREBALL_RANGE, FLEE_SPEED_FACTOR, FLEE_ZONE_WIDTH,
-    MAP_HEIGHT, MAP_WIDTH, MAX_TICKS, MELEE_RANGE, MOVE_SPEED, SPAWN_MARGIN, TAMING_RANGE,
-    TICKS_PER_SECOND,
+    LEGACY_RULE_VERSION, MAP_HEIGHT, MAP_WIDTH, MAX_TICKS, MELEE_RANGE, MOVE_SPEED, RULE_VERSION,
+    SPAWN_MARGIN, TAMING_RANGE, TICKS_PER_SECOND,
 };
 
 /// 전투 한 판의 수치 묶음.
@@ -23,6 +23,9 @@ pub struct BattleConfig {
     pub fireball_range: f64,
     /// 도주 중 이동 속도 배율.
     pub flee_speed_factor: f64,
+    /// 이 전투가 따르는 규칙 버전. 옛 기록(필드 없음)은 16 으로 읽어 옛 식으로 다시 돌린다.
+    #[serde(default = "legacy_rule_version")]
+    pub rule_version: u32,
 }
 
 impl BattleConfig {
@@ -53,6 +56,11 @@ impl Default for BattleConfig {
             taming_range: TAMING_RANGE,
             fireball_range: FIREBALL_RANGE,
             flee_speed_factor: FLEE_SPEED_FACTOR,
+            rule_version: RULE_VERSION,
         }
     }
+}
+
+fn legacy_rule_version() -> u32 {
+    LEGACY_RULE_VERSION
 }

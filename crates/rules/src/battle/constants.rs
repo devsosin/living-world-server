@@ -1,9 +1,25 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 17: 스탯 체계(design/33): 명중 확률이 비율식(`HIT_CHANCE_SPREAD`·`HIT_CHANCE_SOFTENER`), 피해 하한이 공격(스킬은 위력 반영 값)의 `DAMAGE_FLOOR_PERCENT`%(D-138).
+///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 16;
+pub const RULE_VERSION: u32 = 17;
+
+/// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
+/// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
+pub const LEGACY_RULE_VERSION: u32 = 16;
+
+/// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 2] = [16, 17];
+
+/// v17 명중 확률 `clamp(기본 + SPREAD × (명중 − 회피) ÷ (명중 + 회피 + SOFTENER), 5%, 95%)`의 폭과 완충 (D-138).
+pub const HIT_CHANCE_SPREAD: f64 = 0.5;
+pub const HIT_CHANCE_SOFTENER: f64 = 20.0;
+
+/// v17 피해 하한: 공격이 아무리 막혀도 들어가는 비율 (%, D-138).
+pub const DAMAGE_FLOOR_PERCENT: u64 = 20;
 
 /// 진형 격자 열·행 수와 한 칸의 한 변 (단위, design/28). 칸 `(col, row)` 의 중심은 `(4·col+2, 4·row+2)`.
 pub const FORMATION_COLS: u32 = 12;
