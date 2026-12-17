@@ -50,7 +50,7 @@ fn every_stats_fixture_roundtrips_as_its_contract_type() {
         }
         names.push(name);
     }
-    assert_eq!(names.len(), 7, "{names:?}");
+    assert_eq!(names.len(), 8, "{names:?}");
 }
 
 #[test]
