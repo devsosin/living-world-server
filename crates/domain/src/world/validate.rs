@@ -32,6 +32,7 @@ impl StaticWorld {
         self.validate_shops()?;
         self.validate_unit_jobs()?;
         self.validate_training()?;
+        self.validate_training_stages()?;
         self.validate_taverns()?;
         self.validate_politics()?;
         self.validate_npcs()?;
@@ -248,6 +249,52 @@ impl StaticWorld {
                     .any(|location| location.id.0 == **place)
             }) {
                 return Err(bad(&id, &format!("지도에 없는 장소 {place}")));
+            }
+        }
+        Ok(())
+    }
+
+    /// 수련 단계: ID 중복 없음, 장소는 지도의 정착지, 레벨 구간은 1~최고 레벨 안의 비지 않은 구간이다.
+    fn validate_training_stages(&self) -> Result<(), WorldError> {
+        let bad = |id: &str, reason: &str| WorldError::InvalidTraining(format!("{id}: {reason}"));
+        ensure_unique(
+            "수련 단계",
+            self.training_stages.iter().map(|stage| &stage.id),
+        )?;
+        for stage in &self.training_stages {
+            if stage.locations.is_empty()
+                || stage.level_min == 0
+                || stage.level_min > stage.level_max
+                || stage.level_max > MAX_LEVEL
+                || stage.point_cap == 0
+                || stage.daily_cap == 0
+                || stage.hits_per_point == 0
+            {
+                return Err(bad(
+                    &stage.id,
+                    "장소가 있고, 레벨 구간은 1~최고 레벨 안의 비지 않은 구간이고, 상한·일 상한·점수당 타수는 1 이상이어야 한다",
+                ));
+            }
+            let unknown = stage.locations.iter().find(|place| {
+                !self.map.locations.iter().any(|location| {
+                    location.id.0 == **place && location.kind == LocationKind::Settlement
+                })
+            });
+            if !self.npcs.iter().any(|npc| npc.id.0 == stage.affinity.npc)
+                || stage.affinity.hits_per_point == 0
+                || stage.affinity.hit_day_cap == 0
+                || stage.affinity.job_day_cap < stage.affinity.job_gain
+            {
+                return Err(bad(
+                    &stage.id,
+                    "호감도 NPC 가 없거나 호감도 규칙의 수치가 맞지 않는다",
+                ));
+            }
+            if let Some(place) = unknown {
+                return Err(bad(
+                    &stage.id,
+                    &format!("지도에 없거나 정착지가 아닌 장소 {place}"),
+                ));
             }
         }
         Ok(())

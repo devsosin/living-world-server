@@ -9,6 +9,7 @@ mod dungeon_run;
 mod effective;
 mod exploration;
 mod growth;
+mod hidden;
 mod job;
 mod learn;
 mod level;
@@ -20,6 +21,7 @@ mod stamina;
 mod trail;
 mod training;
 mod training_def;
+mod training_stage;
 mod types;
 
 pub use classes::{ClassDef, ClassKind, ClassRequirement, class_def};
@@ -30,6 +32,7 @@ pub use dungeon_run::{BossKills, DungeonCooldown, DungeonRun, RunStatus};
 pub use effective::ProficiencyBonus;
 pub use exploration::{ChainGauge, Exploration, SpecialOffer};
 pub use growth::JobGrowth;
+pub use hidden::{HIDDEN_POINTS_PER_STAT, HiddenProgress};
 pub use job::Job;
 pub use learn::{LearnCondition, LearnCounter, SkillLearn};
 pub use level::{exp_for_level, level_for_exp};
@@ -47,6 +50,7 @@ pub use stamina::Stamina;
 pub use trail::TrailProgress;
 pub use training::{StatTraining, Training};
 pub use training_def::{PROGRESS_SCALE, TrainingDef, TrainingSource, training_def};
+pub use training_stage::{StageAffinity, TrainingStage};
 pub use types::{Character, ExpGain};
 
 #[cfg(test)]

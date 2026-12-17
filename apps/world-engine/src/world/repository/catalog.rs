@@ -1,6 +1,6 @@
 //! 월드 규칙이 읽는 정적 목록: 몬스터 종과 조우 테이블.
 
-use living_world_domain::character::{ClassDef, Skill, TrainingDef};
+use living_world_domain::character::{ClassDef, Skill, TrainingDef, TrainingStage};
 use living_world_domain::ids::{EncounterTableId, LocationId, MonsterSpeciesId, NpcId};
 use living_world_domain::item::{DropTable, Item, Shop};
 use living_world_domain::monster::{
@@ -46,6 +46,8 @@ pub struct Catalog {
     pub unit_jobs: Vec<UnitJobDef>,
     /// 수련 활동표 (design/33, 시드 `training.json`).
     pub training: Vec<TrainingDef>,
+    /// 수련 단계 (design/35, 시드 `training_stages.json`).
+    pub training_stages: Vec<TrainingStage>,
 }
 
 impl Catalog {

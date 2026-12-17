@@ -12,11 +12,12 @@ use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, AutoTrainingKind, AutoTrainingView, ErrorCode,
     EventBody, TrainingStopReason,
 };
-use living_world_rules::training::{TrainingSource, level_cap, training_def};
+use living_world_rules::training::{TrainingSource, hidden_open, level_cap, training_def};
 
 use super::change::Rejection;
 use super::dummy::{self, STRIKE_STAMINA};
 use super::emit::emit;
+use super::stage;
 use super::{stamina, view};
 use crate::clock::ClockReading;
 use crate::world::scheduler::JobKind;
@@ -187,6 +188,8 @@ pub(super) fn enforce(state: &mut WorldState, now: GameTime) -> bool {
         TrainingStopReason::StaminaEmpty
             | TrainingStopReason::StatCapped
             | TrainingStopReason::DayCap
+            | TrainingStopReason::WindowClosed
+            | TrainingStopReason::HiddenCapped
     ) {
         return false;
     }
@@ -226,20 +229,58 @@ fn blocked(
     if state.signal.silent_seconds() >= DISCONNECT_STOP_SECONDS {
         return Some(TrainingStopReason::Disconnected);
     }
-    if let Some(def) = training_def(&state.catalog.training, source) {
-        let trained = state.character.trained.get(def.stat);
-        if trained >= level_cap(state.character.level) {
-            return Some(TrainingStopReason::StatCapped);
-        }
-        let today = now.0 / SECONDS_PER_DAY;
-        if state.character.training.get(def.stat).last_gain_day == Some(today) {
-            return Some(TrainingStopReason::DayCap);
+    if let Some(visible) = visible_block(state, now, source) {
+        // 보이는 수련이 막혀도 숨은 점수가 아직 오를 수 있으면 계속 친다 (design/35 §2).
+        if let Some(reason) = hidden_stop(state, now, source, visible) {
+            return Some(reason);
         }
     }
     if stamina::current(state, now).current < STRIKE_STAMINA {
         return Some(TrainingStopReason::StaminaEmpty);
     }
     None
+}
+
+/// 보이는 수련의 막힘(`visible`)이 있을 때 세션이 멈춰야 하는 이유. 단계 장소에서 근접으로 치고 창이 열려 있고 숨은 점수가 남았으면 `None`.
+/// 단계 장소에서 창이 닫혔거나 숨은 점수가 상한이면 그 이유(`window_closed`·`hidden_capped`), 단계 장소가 아니면 `visible` 그대로다.
+fn hidden_stop(
+    state: &WorldState,
+    now: GameTime,
+    source: TrainingSource,
+    visible: TrainingStopReason,
+) -> Option<TrainingStopReason> {
+    let stage = stage::location(state)
+        .filter(|_| source == TrainingSource::DummyMelee)
+        .and_then(|place| {
+            state
+                .catalog
+                .training_stages
+                .iter()
+                .find(|stage| stage.serves(place))
+        });
+    let Some(stage) = stage else {
+        return Some(visible);
+    };
+    if !stage.contains_level(state.character.level) {
+        return Some(TrainingStopReason::WindowClosed);
+    }
+    let today = now.0 / SECONDS_PER_DAY;
+    (!hidden_open(&state.character, stage, today)).then_some(TrainingStopReason::HiddenCapped)
+}
+
+/// 보이는 수련이 막힌 이유 (레벨별 수련 상한, 오늘 이미 +1). 막히지 않았으면 `None`.
+fn visible_block(
+    state: &WorldState,
+    now: GameTime,
+    source: TrainingSource,
+) -> Option<TrainingStopReason> {
+    let def = training_def(&state.catalog.training, source)?;
+    if state.character.trained.get(def.stat) >= level_cap(state.character.level) {
+        return Some(TrainingStopReason::StatCapped);
+    }
+    let today = now.0 / SECONDS_PER_DAY;
+    (state.character.training.get(def.stat).last_gain_day == Some(today))
+        .then_some(TrainingStopReason::DayCap)
 }
 
 /// 요약 이벤트를 낸다 (세션 누적 값).
@@ -301,6 +342,10 @@ fn stop_text(reason: TrainingStopReason) -> &'static str {
         TrainingStopReason::Moving => "이동을 시작했다",
         TrainingStopReason::Resting => "쉬기 시작했다",
         TrainingStopReason::WeaponChanged => "허수아비를 칠 수 없는 무기다",
+        TrainingStopReason::WindowClosed => "수련 창이 닫혔고 이 스탯의 수련도 더 오르지 않는다",
+        TrainingStopReason::HiddenCapped => {
+            "숨은 단련이 오늘 또는 단계 상한에 닿았고 이 스탯의 수련도 더 오르지 않는다"
+        }
     }
 }
 
@@ -308,6 +353,10 @@ fn start_refusal(reason: TrainingStopReason) -> &'static str {
     match reason {
         TrainingStopReason::StaminaEmpty => "스태미나가 모자라다 (쉬어서 회복한다)",
         TrainingStopReason::StatCapped => "이 스탯은 지금 레벨의 수련 상한에 닿았다",
+        TrainingStopReason::WindowClosed => "수련 창이 닫혔고 이 스탯의 수련도 더 오르지 않는다",
+        TrainingStopReason::HiddenCapped => {
+            "숨은 단련이 한도에 닿았고 이 스탯의 수련도 더 오르지 않는다"
+        }
         TrainingStopReason::DayCap => "이 스탯은 오늘 이미 올랐다",
         _ => "지금은 자동 수련을 시작할 수 없다",
     }

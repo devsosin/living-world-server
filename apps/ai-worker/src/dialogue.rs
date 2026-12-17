@@ -50,6 +50,7 @@ impl DialogueMemory {
             dialogue_id,
             npc_id,
             line,
+            tone,
             ..
         } = &first.body
         else {
@@ -86,7 +87,13 @@ impl DialogueMemory {
         let brief = DialogueBrief {
             speaker: npc.name.clone(),
             role: role_code(npc),
-            traits: npc.traits.clone(),
+            // 호감도 구간의 말투 힌트는 성격 키워드 뒤에 한 줄로 붙는다 (값은 없고 거리감만, design/35 D-155 B).
+            traits: npc
+                .traits
+                .iter()
+                .cloned()
+                .chain(tone.map(|band| band.tone_hint().to_owned()))
+                .collect(),
             memory: trim_memory(memory.unwrap_or_default()),
             lines,
         };

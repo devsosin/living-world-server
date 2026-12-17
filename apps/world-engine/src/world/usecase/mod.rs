@@ -2,6 +2,7 @@
 
 mod act;
 mod activity;
+mod affinity;
 mod allocation_preview;
 mod army;
 mod auto_train;
@@ -51,6 +52,7 @@ mod skill_text;
 mod skills;
 mod snapshot;
 mod special;
+mod stage;
 mod staging;
 mod stamina;
 mod stats;

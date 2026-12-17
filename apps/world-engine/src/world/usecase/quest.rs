@@ -4,18 +4,25 @@
 //! 수락·완료는 평소 행동처럼 `state_version` 을 올리고, 보상은 골드뿐이며 완료 이벤트와 함께 들어간다.
 
 use living_world_ai_client::check_staging;
+use living_world_domain::ids::ItemId;
+use living_world_domain::item::ItemStack;
 use living_world_domain::npc::NpcDef;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{
-    AiLayer, BattleResult, ErrorCode, EventBody, LineSource, QuestOfferProposal, QuestView,
+    AiLayer, BattleResult, ErrorCode, EventBody, ItemSource, LineSource, QuestOfferProposal,
+    QuestView, StateVersion,
 };
+use living_world_rules::affinity::stage_of;
 use living_world_rules::quest::{
-    COOLDOWN_SECONDS, QuestEvent, QuestTemplate, counts, eligible, offer_text_ok, template,
+    COOLDOWN_SECONDS, Conditions, QuestEvent, QuestKind, QuestTemplate, counts, day_of, eligible,
+    offer_text_ok, part_time_gold, template,
 };
+use living_world_rules::training::{grant_hidden, open_stage};
 use thiserror::Error;
 
 use super::change::Rejection;
 use super::emit::emit;
+use super::{affinity, loot, stage};
 use crate::world::errors::WorldError;
 use crate::world::repository::WorldStore;
 use crate::world::types::{QuestHint, WorldState};
@@ -31,6 +38,9 @@ pub(super) const DECLINE_LABEL: &str = "지금은 어렵다.";
 pub(super) const OFFER_NODE: &str = "quest_offer";
 const ACCEPTED_LINE: &str = "좋다. 부탁한다.";
 const DECLINED_LINE: &str = "알겠다. 마음이 서면 다시 찾아와라.";
+
+/// 허수아비 진행 문구를 내는 간격 (타): 타격마다 이벤트를 내지 않는다.
+const DUMMY_PROGRESS_STEP: u32 = 25;
 
 /// 힌트를 받아들이지 않은 이유. 상태는 그대로다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -58,18 +68,29 @@ pub(super) struct Offer {
 pub(in crate::world) enum Trigger {
     BattleWon,
     Arrived(String),
-    DungeonCleared,
+    /// 던전 정복 (던전 ID).
+    DungeonCleared(String),
+    /// 접속 중 허수아비 타격 한 번.
+    DummyHit,
 }
 
 /// 그 NPC 가 지금 제안할 수 있는 템플릿 (조건 통과분, 표 순서).
 fn candidates(state: &WorldState, npc: &NpcDef, now: GameTime) -> Vec<&'static QuestTemplate> {
-    eligible(
-        &npc.id,
-        npc.role,
-        state.character.level,
-        &state.character.quests,
-        now,
+    let character = &state.character;
+    let window_open = open_stage(
+        &state.catalog.training_stages,
+        stage::location(state),
+        character.level,
     )
+    .is_some();
+    let conditions = Conditions {
+        level: character.level,
+        log: &character.quests,
+        now,
+        window_open,
+        affinity: &character.affinity,
+    };
+    eligible(&npc.id, npc.role, &conditions)
 }
 
 /// 시작 노드에 `quest_ask` 를 보일 것인가 (AI 와 무관하게 서버 조건만 본다).
@@ -176,9 +197,16 @@ pub(in crate::world) fn trigger(body: &EventBody) -> Option<Trigger> {
             location: Some(location),
             ..
         } => Some(Trigger::Arrived(location.0.clone())),
-        EventBody::DungeonCleared { .. } => Some(Trigger::DungeonCleared),
+        EventBody::DungeonCleared { dungeon_id, .. } => {
+            Some(Trigger::DungeonCleared(dungeon_id.0.clone()))
+        }
         _ => None,
     }
+}
+
+/// 접속 중 허수아비 타격 한 번이 `dummy_hits` 의뢰를 올린다 (활동 처리가 접속·따라잡기를 확인하고 부른다).
+pub(super) fn dummy_hit(state: &mut WorldState) {
+    observe(state, Some(Trigger::DummyHit));
 }
 
 /// 확정된 사건이 진행 중 의뢰를 한 칸 올리면 `quest_progressed` 를, 끝나면 보상과 `quest_completed` 를 낸다.
@@ -192,40 +220,114 @@ pub(in crate::world) fn observe(state: &mut WorldState, trigger: Option<Trigger>
     let event = match &trigger {
         Trigger::BattleWon => QuestEvent::BattleWon,
         Trigger::Arrived(place) => QuestEvent::Arrived(place),
-        Trigger::DungeonCleared => QuestEvent::DungeonCleared,
+        Trigger::DungeonCleared(dungeon) => QuestEvent::DungeonCleared(dungeon),
+        Trigger::DummyHit => QuestEvent::DummyHit,
     };
-    let moved = state.character.quests.advance(|active| {
-        template(&active.template).is_some_and(|template| counts(template.kind, event))
-    });
+    let givers: Vec<_> = state
+        .character
+        .quests
+        .active
+        .iter()
+        .map(|active| (active.template.clone(), active.npc.clone()))
+        .collect();
+    let moved = state.character.quests.advance(
+        |active| template(&active.template).is_some_and(|template| counts(template.kind, event)),
+        |id| template(id).is_some_and(|template| template.part_time),
+    );
     for (quest_id, progress, goal, finished) in moved {
         let Some(template) = template(&quest_id) else {
             continue;
         };
         if !finished {
-            emit(
-                state,
-                format!("{}: {progress}/{goal}", template.title),
-                EventBody::QuestProgressed {
-                    quest_id,
-                    progress,
-                    goal,
-                },
-            );
+            progressed(state, template, quest_id, progress, goal);
             continue;
         }
-        state.character.gold = state.character.gold.saturating_add(template.reward_gold);
-        emit(
-            state,
-            format!(
-                "{}을(를) 마쳤다. {}골드를 받았다.",
-                template.title, template.reward_gold
-            ),
-            EventBody::QuestCompleted {
-                quest_id,
-                title: template.title.to_owned(),
-                reward_gold: template.reward_gold,
-            },
-        );
+        let giver = givers
+            .iter()
+            .find(|(id, _)| *id == quest_id)
+            .map(|(_, npc)| npc.0.clone());
+        complete(state, template, giver.as_deref());
+    }
+}
+
+/// 진행 한 칸: 허수아비 의뢰는 25타마다만 이벤트를 내고 그 사이에는 상태 버전만 올린다.
+fn progressed(
+    state: &mut WorldState,
+    template: &QuestTemplate,
+    quest_id: String,
+    progress: u32,
+    goal: u32,
+) {
+    if matches!(template.kind, QuestKind::DummyHits)
+        && !progress.is_multiple_of(DUMMY_PROGRESS_STEP)
+    {
+        state.state_version = StateVersion(state.state_version.0 + 1);
+        return;
+    }
+    emit(
+        state,
+        format!("{}: {progress}/{goal}", template.title),
+        EventBody::QuestProgressed {
+            quest_id,
+            progress,
+            goal,
+        },
+    );
+}
+
+/// 의뢰 완료: 골드(아르바이트는 하루 한도까지)·아이템·숨은 점수·호감도를 주고 `quest_completed` 를 낸다.
+/// 숨은 점수는 이벤트·문장에 나오지 않는다.
+fn complete(state: &mut WorldState, template: &QuestTemplate, giver: Option<&str>) {
+    let now = state.activity_time;
+    let gold = if template.part_time {
+        part_time_gold(&state.character.quests, now, template.reward_gold)
+    } else {
+        template.reward_gold
+    };
+    if template.part_time {
+        state.character.quests.record_part_time(day_of(now), gold);
+    }
+    state.character.gold = state.character.gold.saturating_add(gold);
+    let items: Vec<(ItemId, u32)> = template
+        .reward_items
+        .iter()
+        .map(|(id, count)| (ItemId::new(*id), *count))
+        .collect();
+    let stage_npc = template.unlock.map(|unlock| unlock.npc).or(giver);
+    if template.reward_hidden > 0
+        && let Some(stage) = stage_npc
+            .and_then(|npc| stage_of(&state.catalog.training_stages, npc))
+            .cloned()
+    {
+        grant_hidden(&mut state.character, &stage, template.reward_hidden);
+    }
+    let bond_event = (template.grants_affinity)
+        .then(|| affinity::job(state, giver, day_of(now)))
+        .flatten();
+    let mut text = format!("{}을(를) 마쳤다. {gold}골드를 받았다.", template.title);
+    if !template.reward_note.is_empty() {
+        text.push(' ');
+        text.push_str(template.reward_note);
+    }
+    emit(
+        state,
+        text,
+        EventBody::QuestCompleted {
+            quest_id: template.id.to_owned(),
+            title: template.title.to_owned(),
+            reward_gold: gold,
+            reward_items: items
+                .iter()
+                .map(|(item, count)| ItemStack {
+                    item: item.clone(),
+                    count: *count,
+                })
+                .collect(),
+        },
+    );
+    loot::settle_drops(state, &items, ItemSource::Quest);
+    if let Some((text, body)) = bond_event {
+        state.append_event(text, body);
     }
 }
 

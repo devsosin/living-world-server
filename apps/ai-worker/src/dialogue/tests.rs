@@ -1,3 +1,6 @@
+use std::slice::from_ref;
+
+use living_world_domain::npc::AffinityBand;
 use living_world_domain::world::static_world;
 use living_world_protocol::EventSeq;
 use living_world_protocol::{DialogueText, StateVersion};
@@ -23,6 +26,7 @@ fn line(seq: u64, dialogue: &str, npc: &str, source: LineSource) -> WorldEvent {
             },
             choices: vec![],
             ends: false,
+            tone: None,
         },
     }
 }
@@ -39,6 +43,28 @@ fn a_first_meeting_has_no_memory_and_the_brief_carries_persona_and_the_template(
     assert!(brief.traits.contains(&"과묵함".to_owned()));
     assert!(brief.memory.is_empty());
     assert_eq!(brief.lines, vec!["성문은 내가 지킨다."]);
+}
+
+#[test]
+fn the_bond_band_adds_one_tone_hint_to_the_traits_and_never_a_number() {
+    let memory = memory();
+    let mut event = line(1, "dlg_1", "class_instructor", LineSource::Template);
+    let plain = memory.batch(from_ref(&event)).map(|(b, _)| b).unwrap();
+    if let EventBody::DialogueLine { tone, .. } = &mut event.body {
+        *tone = Some(AffinityBand::Trusted);
+    }
+    let tuned = memory.batch(&[event]).map(|(b, _)| b).unwrap();
+    assert_eq!(tuned.traits.len(), plain.traits.len() + 1);
+    assert_eq!(
+        tuned.traits.last().map(String::as_str),
+        Some(AffinityBand::Trusted.tone_hint())
+    );
+    assert!(
+        tuned
+            .traits
+            .iter()
+            .all(|t| !t.chars().any(|c| c.is_ascii_digit()))
+    );
 }
 
 #[test]

@@ -39,6 +39,9 @@ struct Changes {
 
 impl Changes {
     fn discover(&mut self, state: &mut WorldState, event: SkillEvent) {
+        if !counts(state) {
+            return;
+        }
         for skill in apply_event(&mut state.character, &event) {
             self.events.push((
                 skill_text::discovered(&skill),
@@ -140,7 +143,7 @@ impl Changes {
     }
 
     fn train(&mut self, state: &mut WorldState, skill: &str, times: u32) {
-        if times == 0 {
+        if times == 0 || !counts(state) {
             return;
         }
         let id = SkillId::new(skill);
@@ -169,6 +172,11 @@ impl Changes {
             state.append_event(text, body);
         }
     }
+}
+
+/// 스킬 숙련·발견이 쌓이는 때인가: 수련과 같은 규칙으로, 따라잡기 중이 아니고 접속 중일 때만이다 (#433).
+fn counts(state: &WorldState) -> bool {
+    !state.catching_up && state.signal.connected()
 }
 
 /// 포획 식의 조련 항: 조련 스킬의 숙련 단계 (발견 전이면 0).

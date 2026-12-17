@@ -357,7 +357,7 @@ async fn a_new_talk_with_a_quest_giver_also_asks_the_ai_for_a_quest_hint() {
 
 #[tokio::test]
 async fn npcs_without_templates_and_failing_ai_submit_no_quest_hint() {
-    let storage = stored(&[npc_line(1, "dlg_1", "class_instructor")]).await;
+    let storage = stored(&[npc_line(1, "dlg_1", "redfang_scout_chief")]).await;
     let gw = gateway(MockBehavior::Valid);
     stage_new_events(
         &gw,
@@ -412,7 +412,7 @@ fn counted_gateway() -> (AiGateway, MockLlm) {
 async fn lines_of_one_dialogue_share_one_call_and_lines_past_the_cap_stay_template() {
     // 한 대화의 6줄: 한 번의 호출로 앞 4줄만 다시 말하고, 나머지 2줄은 템플릿 대사로 둔다 (SRV-348).
     let events: Vec<WorldEvent> = (1..=6)
-        .map(|seq| npc_line(seq, "dlg_1", "class_instructor"))
+        .map(|seq| npc_line(seq, "dlg_1", "redfang_scout_chief"))
         .collect();
     let storage = stored(&events).await;
     let (gw, llm) = counted_gateway();
@@ -429,7 +429,7 @@ async fn lines_of_one_dialogue_share_one_call_and_lines_past_the_cap_stay_templa
         .collect();
     assert_eq!(seqs, vec![1, 2, 3, 4]);
     // 같은 대화의 나중 줄도 상한이 찼으면 부르지 않는다.
-    let later = stored(&[npc_line(7, "dlg_1", "class_instructor")]).await;
+    let later = stored(&[npc_line(7, "dlg_1", "redfang_scout_chief")]).await;
     let pass = stage_new_events(&gw, &later, &later, "dev", EventSeq(0), &mut memory, 0)
         .await
         .unwrap();
@@ -440,9 +440,9 @@ async fn lines_of_one_dialogue_share_one_call_and_lines_past_the_cap_stay_templa
 #[tokio::test]
 async fn different_dialogues_are_separate_calls() {
     let events = [
-        npc_line(1, "dlg_1", "class_instructor"),
-        npc_line(2, "dlg_1", "class_instructor"),
-        npc_line(3, "dlg_2", "class_instructor"),
+        npc_line(1, "dlg_1", "redfang_scout_chief"),
+        npc_line(2, "dlg_1", "redfang_scout_chief"),
+        npc_line(3, "dlg_2", "redfang_scout_chief"),
     ];
     let storage = stored(&events).await;
     let (gw, llm) = counted_gateway();

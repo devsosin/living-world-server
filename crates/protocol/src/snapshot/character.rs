@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::growth::{
     AutoTrainingView, CharacterJob, ClassOption, PassiveView, SkillProgress, StartingWeaponOption,
-    TrainingView, WeaponProficiency,
+    TrainingView, TrainingWindowView, WeaponProficiency,
 };
 use crate::item::{EquipmentView, InventoryView};
 
@@ -62,6 +62,9 @@ pub struct CharacterView {
     /// 켜져 있는 자동 수련 세션 (design/34 C). 없으면 빠진다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_training: Option<AutoTrainingView>,
+    /// 단계 한정 수련의 창 (design/35). 단계가 없으면 빠진다. 숨은 점수·호감도 값은 없고 거친 단계만 있다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub training_window: Option<TrainingWindowView>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equipment: Option<EquipmentView>,
     /// 장비·무기 숙련을 반영한 능력치 (서버 계산값).
@@ -111,6 +114,7 @@ impl From<&Character> for CharacterView {
             passives: Vec::new(),
             training: Vec::new(),
             auto_training: None,
+            training_window: None,
             equipment: None,
             effective_stats: None,
             skill_progress: Vec::new(),
