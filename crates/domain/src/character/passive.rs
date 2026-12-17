@@ -22,29 +22,6 @@ pub const RUN_WALKING_PERCENT: u64 = 150;
 /// 게임 하루의 초.
 pub const SECONDS_PER_DAY: u64 = HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE;
 
-/// 단련 종류.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PassiveKind {
-    Walking,
-    Toughness,
-    Weapon(WeaponType),
-    /// 행동이 생길 때 켠다 (PHASE 5).
-    Gathering,
-    /// 행동이 생길 때 켠다 (PHASE 5, SRV-82).
-    Crafting,
-}
-
-/// 단련 정의 한 행.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PassiveDef {
-    pub id: &'static str,
-    pub kind: PassiveKind,
-    /// 2~5 단계가 되는 카운터 값 (걷기는 분, 맷집은 피격 횟수, 무기는 적중 횟수).
-    pub thresholds: [u32; 4],
-    /// 카운터를 올리는 행동이 있는가. 꺼진 행은 정의만 있다.
-    pub enabled: bool,
-}
-
 /// 단련 정의표.
 pub const PASSIVES: [PassiveDef; 8] = [
     PassiveDef {
@@ -96,6 +73,29 @@ pub const PASSIVES: [PassiveDef; 8] = [
         enabled: false,
     },
 ];
+
+/// 단련 종류.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PassiveKind {
+    Walking,
+    Toughness,
+    Weapon(WeaponType),
+    /// 행동이 생길 때 켠다 (PHASE 5).
+    Gathering,
+    /// 행동이 생길 때 켠다 (PHASE 5, SRV-82).
+    Crafting,
+}
+
+/// 단련 정의 한 행.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PassiveDef {
+    pub id: &'static str,
+    pub kind: PassiveKind,
+    /// 2~5 단계가 되는 카운터 값 (걷기는 분, 맷집은 피격 횟수, 무기는 적중 횟수).
+    pub thresholds: [u32; 4],
+    /// 카운터를 올리는 행동이 있는가. 꺼진 행은 정의만 있다.
+    pub enabled: bool,
+}
 
 impl PassiveDef {
     /// 종류의 정의 행.
