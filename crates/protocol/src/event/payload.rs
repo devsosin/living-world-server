@@ -6,6 +6,7 @@ use living_world_domain::character::Stamina;
 use living_world_domain::ids::{FactionId, ItemId, LocationId, NpcId, RegionId, RouteId, SkillId};
 use living_world_domain::item::ItemStack;
 use living_world_domain::map::{Bearing, MapPoint};
+use living_world_domain::npc::AffinityBand;
 use living_world_domain::stats::StatId;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
@@ -435,6 +436,14 @@ pub enum EventBody {
         /// 이 줄이 마지막이다 (선택지가 없거나 선택해도 이어지지 않는다).
         #[serde(default, skip_serializing_if = "is_false")]
         ends: bool,
+        /// 이 NPC 의 말투 구간 (호감도를 쌓는 NPC 만, 값 없이 구간 ID). AI 대사의 말투 힌트이고 사실이 아니다.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tone: Option<AffinityBand>,
+    },
+    /// NPC 가 플레이어를 대하는 구간이 바뀌었다 (design/35 D-155 B): 호감도 값은 없고 새 구간 ID 만 있다. 인사 대사의 말투가 이 구간을 따른다.
+    NpcBondChanged {
+        npc_id: NpcId,
+        band: AffinityBand,
     },
     /// 대화가 닫혔다.
     DialogueEnded {

@@ -28,6 +28,15 @@ impl NpcDef {
                 ));
             }
         }
+        let mut bands = HashSet::new();
+        for greeting in &self.greetings {
+            if greeting.text.trim().is_empty() || !bands.insert(greeting.band) {
+                return Err(format!(
+                    "{}: 인사 대사가 비었거나 구간이 겹친다 ({:?})",
+                    self.id.0, greeting.band
+                ));
+            }
+        }
         for node in &self.dialogue {
             let mut choice_ids = HashSet::new();
             for choice in &node.choices {

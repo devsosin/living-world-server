@@ -1,3 +1,3 @@
 [
-{"id":"kingdom","daily_cap":20,"hidden_stat":"str","hits_per_point":25,"level_max":20,"level_min":1,"locations":["gate"],"point_cap":40}
+{"id":"kingdom","affinity":{"first_talk":1,"hit_day_cap":3,"hits_per_point":50,"job_day_cap":10,"job_gain":5,"npc":"class_instructor"},"daily_cap":20,"hidden_stat":"str","hits_per_point":25,"level_max":20,"level_min":1,"locations":["gate"],"point_cap":40}
 ]

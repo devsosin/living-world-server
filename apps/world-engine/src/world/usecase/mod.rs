@@ -2,6 +2,7 @@
 
 mod act;
 mod activity;
+mod affinity;
 mod allocation_preview;
 mod army;
 mod auto_train;

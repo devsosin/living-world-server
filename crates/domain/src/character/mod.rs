@@ -50,7 +50,7 @@ pub use stamina::Stamina;
 pub use trail::TrailProgress;
 pub use training::{StatTraining, Training};
 pub use training_def::{PROGRESS_SCALE, TrainingDef, TrainingSource, training_def};
-pub use training_stage::TrainingStage;
+pub use training_stage::{StageAffinity, TrainingStage};
 pub use types::{Character, ExpGain};
 
 #[cfg(test)]

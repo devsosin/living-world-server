@@ -280,6 +280,16 @@ impl StaticWorld {
                     location.id.0 == **place && location.kind == LocationKind::Settlement
                 })
             });
+            if !self.npcs.iter().any(|npc| npc.id.0 == stage.affinity.npc)
+                || stage.affinity.hits_per_point == 0
+                || stage.affinity.hit_day_cap == 0
+                || stage.affinity.job_day_cap < stage.affinity.job_gain
+            {
+                return Err(bad(
+                    &stage.id,
+                    "호감도 NPC 가 없거나 호감도 규칙의 수치가 맞지 않는다",
+                ));
+            }
             if let Some(place) = unknown {
                 return Err(bad(
                     &stage.id,

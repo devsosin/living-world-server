@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::affinity::{AffinityBand, BondGreeting};
 use crate::character::Job;
 use crate::ids::{FactionId, LocationId, NpcId};
 
@@ -24,9 +25,21 @@ pub struct NpcDef {
     pub traits: Vec<String>,
     /// 템플릿 대화 트리. `START_NODE` 노드가 반드시 있다.
     pub dialogue: Vec<DialogueNode>,
+    /// 호감도 구간별 인사 대사 (낯선 사이는 시작 노드 그대로). 호감도를 쌓는 NPC 만 가진다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub greetings: Vec<BondGreeting>,
 }
 
 impl NpcDef {
+    /// 구간에 맞는 인사 대사: 그 구간 이하에서 가장 높은 구간의 것 (없으면 시작 노드 그대로).
+    pub fn greeting(&self, band: AffinityBand) -> Option<&str> {
+        self.greetings
+            .iter()
+            .filter(|greeting| greeting.band <= band)
+            .max_by_key(|greeting| greeting.band)
+            .map(|greeting| greeting.text.as_str())
+    }
+
     /// 노드를 ID 로 찾는다.
     pub fn node(&self, id: &str) -> Option<&DialogueNode> {
         self.dialogue.iter().find(|node| node.id == id)

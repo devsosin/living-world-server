@@ -17,7 +17,7 @@ use living_world_rules::training::{
     self, Trained, TrainingSource, credit_hidden, open_stage, training_def,
 };
 
-use super::{skill_text, stage, stats};
+use super::{affinity, skill_text, stage, stats};
 use crate::world::types::WorldState;
 /// 서버가 확정한 활동 하나.
 #[derive(Debug, Clone, Copy)]
@@ -142,6 +142,7 @@ pub(super) fn apply(state: &mut WorldState, activity: Activity) -> Vec<(String, 
             if source == TrainingSource::DummyMelee {
                 hidden_strike(state, day);
             }
+            events.extend(affinity::strike(state, day));
         }
     }
     events
