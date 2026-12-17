@@ -28,6 +28,17 @@ pub struct Hire {
     pub slot: usize,
 }
 
+/// 고용 전 견적: 서버가 이 입력으로 정할 희귀도와 그 배율을 곱한 계약금·일급, 직업 행. 고용(`recruit`)과 같은 함수로
+/// 계산하므로 주점 화면의 값과 실제 고용 결과가 늘 같다 (천장 없음).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HireQuote<'a> {
+    /// 스탯 시트가 있는 프리셋만 있다 (직업 행이 있어야 한다). 없으면 옛 경로라 배율이 없다.
+    pub rarity: Option<UnitRarity>,
+    pub job: Option<&'a UnitJobDef>,
+    pub signing_fee: u32,
+    pub wage: u32,
+}
+
 /// 유닛을 부대에 편입한 새 부대를 돌려준다. 슬롯은 유닛당 1칸, 상한은 `Army::capacity()`.
 ///
 /// # Errors
@@ -42,17 +53,6 @@ pub fn enlist(army: &Army, unit: Unit) -> Result<Army, ArmyCommandError> {
             candidates: ReplaceCandidate::all(army),
         }),
     }
-}
-
-/// 고용 전 견적: 서버가 이 입력으로 정할 희귀도와 그 배율을 곱한 계약금·일급, 직업 행. 고용(`recruit`)과 같은 함수로
-/// 계산하므로 주점 화면의 값과 실제 고용 결과가 늘 같다 (천장 없음).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HireQuote<'a> {
-    /// 스탯 시트가 있는 프리셋만 있다 (직업 행이 있어야 한다). 없으면 옛 경로라 배율이 없다.
-    pub rarity: Option<UnitRarity>,
-    pub job: Option<&'a UnitJobDef>,
-    pub signing_fee: u32,
-    pub wage: u32,
 }
 
 /// 고용 견적을 낸다 (순수). `hire.unit_id` 는 **고용했을 때 붙을** 다음 유닛 ID 다.
