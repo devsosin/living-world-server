@@ -1,0 +1,141 @@
+//! 능력치 입력(치명타·이동 속도, D-138) 전후 비교: 같은 캐릭터가 같은 상대와 싸운 승률·전투 길이·남은 HP.
+//! 표 출력: `cargo test -p living-world-rules stat_balance -- --ignored --nocapture`.
+//! "전 = 입력 없음(치명타 0·이동 100)", "후 = 능력치에서 나온 값".
+
+use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
+use living_world_domain::character::{Character, ProficiencyBonus};
+use living_world_domain::ids::ItemId;
+use living_world_domain::stats::BaseStats;
+use living_world_domain::world::static_world;
+
+use super::fixtures::*;
+use crate::attributes::combat_derived;
+use crate::battle::*;
+use crate::tests::character_at;
+
+const BATTLES: u64 = 200;
+const LEVELS: [u32; 5] = [5, 20, 50, 100, 300];
+
+/// 배분 방식: 권장(고르게), 민첩 극단, 힘 극단.
+#[derive(Clone, Copy)]
+enum Build {
+    Even,
+    AgilityHeavy,
+    StrengthHeavy,
+}
+
+#[derive(Default)]
+struct Row {
+    wins: u64,
+    defeats: u64,
+    fled: u64,
+    ticks: u64,
+    hp_left: f64,
+}
+
+fn hero(level: u32, build: Build) -> Character {
+    let mut hero = character_at("a");
+    hero.level = level;
+    hero.equipment.weapon = Some(ItemId::new("dagger"));
+    let points = level - 1;
+    hero.allocated = match build {
+        Build::Even => BaseStats {
+            strength: points / 4,
+            vitality: points / 4,
+            agility: points / 4,
+            intellect: points / 4,
+        },
+        Build::AgilityHeavy => BaseStats {
+            agility: points,
+            ..BaseStats::default()
+        },
+        Build::StrengthHeavy => BaseStats {
+            strength: points,
+            ..BaseStats::default()
+        },
+    };
+    hero
+}
+
+/// 같은 레벨 대등한 적: 플레이어 직업 표 값의 70~90% 선의 단순 몬스터.
+fn foe(level: u32) -> Attributes {
+    let up = level - 1;
+    Attributes {
+        max_hp: 60 + 10 * up,
+        max_mp: 0,
+        attack: 8 + 2 * up,
+        defense: 3 + up / 2,
+        accuracy: 5 + up,
+        evasion: 4 + up,
+    }
+}
+
+fn fight(hero: &Character, with_inputs: bool, foes: u64) -> Row {
+    let items = static_world().unwrap().items;
+    let stats = hero.effective_stats(&items, ProficiencyBonus::default());
+    let derived = combat_derived(hero);
+    let mut row = Row::default();
+    for seed in 0..BATTLES {
+        let mut parts = vec![participant(1, Side::Allied, true, stats)];
+        for i in 0..foes {
+            parts.push(participant(100 + i, Side::Hostile, false, foe(hero.level)));
+        }
+        let mut setup = BattleSetup::new(BattleId(seed), seed, parts);
+        if with_inputs {
+            setup.unit_combat = vec![(
+                EntityId(1),
+                UnitCombat {
+                    crit_basis_points: derived.crit_basis_points,
+                },
+            )];
+            setup.unit_speeds = vec![(EntityId(1), derived.move_speed_percent)];
+        }
+        let (state, _) = run(setup);
+        row.ticks += u64::from(state.tick);
+        row.wins += u64::from(matches!(state.outcome, Some(BattleOutcome::Victory(_))));
+        row.defeats += u64::from(matches!(state.outcome, Some(BattleOutcome::Defeat(_))));
+        row.fled += u64::from(matches!(state.outcome, Some(BattleOutcome::Fled)));
+        row.hp_left += state.units[0].hp_ratio();
+    }
+    row
+}
+
+#[test]
+#[ignore = "수치 표 출력용"]
+fn stat_balance_table() {
+    println!(
+        "빌드|레벨|입력(치명%/이동%)|적수|전 승/패/이탈 %/틱/HP잔량|후 승/패/이탈 %/틱/HP잔량"
+    );
+    for (name, build) in [
+        ("권장", Build::Even),
+        ("민첩극단", Build::AgilityHeavy),
+        ("힘극단", Build::StrengthHeavy),
+    ] {
+        for level in LEVELS {
+            let h = hero(level, build);
+            let d = combat_derived(&h);
+            for foes in [1, 2] {
+                let (a, b) = (fight(&h, false, foes), fight(&h, true, foes));
+                let n = BATTLES as f64;
+                let cell = |r: &Row| {
+                    format!(
+                        "{:.0}%/{:.0}%/{:.0}%/{:.0}/{:.2}",
+                        100.0 * r.wins as f64 / n,
+                        100.0 * r.defeats as f64 / n,
+                        100.0 * r.fled as f64 / n,
+                        r.ticks as f64 / n,
+                        r.hp_left / n
+                    )
+                };
+                println!(
+                    "{name}|{level}|{:.1}/{}|{foes}|{}|{}",
+                    f64::from(d.crit_basis_points) / 100.0,
+                    d.move_speed_percent,
+                    cell(&a),
+                    cell(&b)
+                );
+            }
+        }
+    }
+}

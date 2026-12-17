@@ -4,6 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::unit::{Tactic, UnitGrowth, UnitStatus};
 use living_world_protocol::{BattleResult, Encounter};
+use living_world_rules::attributes::combat_derived;
 use living_world_rules::battle::Side;
 use living_world_rules::encounter::{ABSOLUTE_GROUP_CAP, DepthTier, PackPick, power};
 
@@ -220,8 +221,8 @@ fn leaders_are_stronger_and_every_foe_pays_the_tier_reward() {
 }
 
 #[test]
-fn species_speed_reaches_foes_and_tamed_allies_but_not_the_player() {
-    // 적(오크 정찰병 90), 출전한 포획 늑대(120) 의 속도가 전투 시작 입력에 실리고 플레이어·기준 속도는 비어 있다 (D-056).
+fn species_speed_reaches_foes_and_tamed_allies_and_the_player_gets_the_agility_speed() {
+    // 적(오크 정찰병 90), 출전한 포획 늑대(120) 의 속도가 전투 시작 입력에 실리고 플레이어는 민첩 속도, 기준 속도는 비어 있다 (D-056).
     let mut state = world("orc_scout");
     army_of(&mut state, 1, 3);
     let request = prepare(&mut state).unwrap();
@@ -245,5 +246,7 @@ fn species_speed_reaches_foes_and_tamed_allies_but_not_the_player() {
         .iter()
         .find(|p| p.is_player_character)
         .unwrap();
-    assert_eq!(speed_of(player.id), None);
+    // 플레이어는 종 속도가 아니라 민첩에서 나온 속도를 싣는다 (D-138).
+    let derived = combat_derived(&state.character).move_speed_percent;
+    assert_eq!(speed_of(player.id), Some(derived).filter(|p| *p != 100));
 }

@@ -1,7 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
-/// 17: 스탯 체계(design/33): 명중 확률이 비율식(`HIT_CHANCE_SPREAD`·`HIT_CHANCE_SOFTENER`), 피해 하한이 공격(스킬은 위력 반영 값)의 `DAMAGE_FLOOR_PERCENT`%(D-138).
+/// 17: 스탯 체계(design/33): 치명타 확률(민첩, 상한 45%)·전투 이동 속도(민첩, 상한 125%)가 능력치 입력이 되고(`UnitCombat`·`unit_speeds`, 16 이하 기록은 무시),  명중 확률이 비율식(`HIT_CHANCE_SPREAD`·`HIT_CHANCE_SOFTENER`), 피해 하한이 공격(스킬은 위력 반영 값)의 `DAMAGE_FLOOR_PERCENT`%(D-138).
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
@@ -137,7 +137,9 @@ pub const MASTERY_RANGE_BONUS: f64 = 0.25;
 /// 적이 쓰는 방패 방어의 방어 가산 (D-081, 가설). 플레이어(`GUARD_DEFENSE_BONUS`)보다 작다: 무리 전체가 쓰면 전투가 너무 늘어진다.
 pub const ENEMY_GUARD_DEFENSE_BONUS: u32 = 3;
 
-/// 치명타 피해 배율 (%). 치명타 확률은 개체 특성(`TraitEffects::crit_points`)만 올리고 기본은 0 이다 (V2-A).
+/// 치명타 피해 배율 (%). 치명타 확률은 개체 특성(`TraitEffects::crit_points`)과 능력치(`UnitCombat::crit_basis_points`)가 더해진다 (V2-A, D-138).
 pub const CRITICAL_DAMAGE_PERCENT: u64 = 150;
 /// 재사용 대기 감소 상한 (%): 특성을 아무리 쌓아도 이 값을 넘지 않는다.
 pub const MAX_COOLDOWN_CUT_PERCENT: u32 = 80;
+/// 확률 1(100%) 의 1/100 %p 값. 치명타 합산의 상한이다.
+pub const CERTAIN_BASIS_POINTS: u32 = 10_000;
