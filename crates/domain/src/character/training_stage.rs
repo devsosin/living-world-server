@@ -27,18 +27,6 @@ pub struct TrainingStage {
     pub affinity: StageAffinity,
 }
 
-/// 단계의 NPC 호감도 규칙 (가설): 타격 `hits_per_point`타마다 +1(하루 `hit_day_cap`까지), 아르바이트 +`job_gain`(하루 `job_day_cap`까지), 첫 대화 +`first_talk`(한 번).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StageAffinity {
-    /// 호감도를 쌓는 NPC ID (교관 하이델).
-    pub npc: String,
-    pub hits_per_point: u32,
-    pub hit_day_cap: u32,
-    pub job_gain: u32,
-    pub job_day_cap: u32,
-    pub first_talk: u32,
-}
-
 impl TrainingStage {
     /// 이 장소가 단계의 장소인가.
     pub fn serves(&self, location: &str) -> bool {
@@ -54,4 +42,16 @@ impl TrainingStage {
     pub fn is_open(&self, location: &str, level: u32) -> bool {
         self.serves(location) && self.contains_level(level)
     }
+}
+
+/// 단계의 NPC 호감도 규칙 (가설): 타격 `hits_per_point`타마다 +1(하루 `hit_day_cap`까지), 아르바이트 +`job_gain`(하루 `job_day_cap`까지), 첫 대화 +`first_talk`(한 번).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StageAffinity {
+    /// 호감도를 쌓는 NPC ID (교관 하이델).
+    pub npc: String,
+    pub hits_per_point: u32,
+    pub hit_day_cap: u32,
+    pub job_gain: u32,
+    pub job_day_cap: u32,
+    pub first_talk: u32,
 }

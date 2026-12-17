@@ -39,6 +39,9 @@ pub(super) const OFFER_NODE: &str = "quest_offer";
 const ACCEPTED_LINE: &str = "좋다. 부탁한다.";
 const DECLINED_LINE: &str = "알겠다. 마음이 서면 다시 찾아와라.";
 
+/// 허수아비 진행 문구를 내는 간격 (타): 타격마다 이벤트를 내지 않는다.
+const DUMMY_PROGRESS_STEP: u32 = 25;
+
 /// 힌트를 받아들이지 않은 이유. 상태는 그대로다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum QuestReject {
@@ -200,9 +203,6 @@ pub(in crate::world) fn trigger(body: &EventBody) -> Option<Trigger> {
         _ => None,
     }
 }
-
-/// 허수아비 진행 문구를 내는 간격 (타): 타격마다 이벤트를 내지 않는다.
-const DUMMY_PROGRESS_STEP: u32 = 25;
 
 /// 접속 중 허수아비 타격 한 번이 `dummy_hits` 의뢰를 올린다 (활동 처리가 접속·따라잡기를 확인하고 부른다).
 pub(super) fn dummy_hit(state: &mut WorldState) {

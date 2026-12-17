@@ -47,10 +47,6 @@ pub struct QuestLog {
     pub part_time: PartTimeDay,
 }
 
-fn is_default_day(day: &PartTimeDay) -> bool {
-    *day == PartTimeDay::default()
-}
-
 impl QuestLog {
     pub fn is_empty(&self) -> bool {
         *self == QuestLog::default()
@@ -132,6 +128,10 @@ impl QuestLog {
         }
         moved
     }
+}
+
+fn is_default_day(day: &PartTimeDay) -> bool {
+    *day == PartTimeDay::default()
 }
 
 #[cfg(test)]

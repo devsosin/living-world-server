@@ -230,11 +230,6 @@ pub enum QuestEvent<'a> {
     DummyHit,
 }
 
-/// 템플릿 ID 로 찾는다.
-pub fn template(id: &str) -> Option<&'static QuestTemplate> {
-    TEMPLATES.iter().find(|template| template.id == id)
-}
-
 /// 제안 조건이 읽는 지금의 사정.
 #[derive(Debug, Clone, Copy)]
 pub struct Conditions<'a> {
@@ -245,6 +240,11 @@ pub struct Conditions<'a> {
     pub window_open: bool,
     /// 캐릭터의 NPC 호감도 기록 (해금 판정에만 읽고 밖으로 나가지 않는다).
     pub affinity: &'a [NpcAffinity],
+}
+
+/// 템플릿 ID 로 찾는다.
+pub fn template(id: &str) -> Option<&'static QuestTemplate> {
+    TEMPLATES.iter().find(|template| template.id == id)
 }
 
 /// 그 NPC(역할)가 지금 제안할 수 있는 템플릿: 표 순서대로. 역할·레벨이 맞고, 끝내지 않았고(아르바이트는 반복 가능), 진행 중인 의뢰가 한도 안이고,
