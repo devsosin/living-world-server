@@ -82,6 +82,10 @@ pub struct Combatant {
     pub level: Option<u32>,
     /// 능력치에서 나온 치명타 확률 (1/100 %p). 특성의 치명타(`TraitEffects::crit_points`)와 더해 45% 로 자른다 (D-138).
     pub crit_basis_points: u32,
+    /// 일반 공격 속도 (기준 100 의 %, 상한 125). 틱마다 `attack_progress` 에 쌓여 100 이 찰 때마다 대기가 1틱 준다.
+    pub attack_speed_percent: u32,
+    /// 일반 공격 대기에 쌓인 진행량 (0..100). 속도 100% 에서는 늘 0 이라 옛 동작과 같다.
+    pub attack_progress: u32,
     /// 이동 속도 (기준 100 의 %). 이동·도주·돌진 거리에 곱한다 (D-056).
     pub speed_percent: u32,
     /// 개체 변이 (D-045). 적 몬스터와 포획 몬스터 아군에게 있고 일반 개체(옛 입력)는 `None`.
@@ -94,6 +98,17 @@ pub struct Combatant {
 }
 
 impl Combatant {
+    /// 일반 공격 대기를 한 틱 줄인다. 공격 속도가 100% 보다 빠르면 누적 진행량이 100 을 넘을 때 한 틱 더 준다 (정수 누적, 결정론).
+    pub fn tick_attack_cooldown(&mut self) {
+        if self.attack_cooldown == 0 {
+            return;
+        }
+        self.attack_progress += self.attack_speed_percent.max(1);
+        let ticks = self.attack_progress / SPEED_PERCENT_BASE;
+        self.attack_progress %= SPEED_PERCENT_BASE;
+        self.attack_cooldown = self.attack_cooldown.saturating_sub(ticks);
+    }
+
     /// 방패 방어 같은 지속 효과를 반영한 능력치.
     pub fn effective_stats(&self) -> Attributes {
         let mut stats = self.stats;
@@ -358,6 +373,8 @@ fn place(
                 position: Vec2::new(x, y),
                 attack_cooldown: 0,
                 crit_basis_points: combat.crit_basis_points,
+                attack_speed_percent: combat.attack_speed_percent,
+                attack_progress: 0,
                 cooldowns: Cooldowns::default(),
                 guard_ticks: 0,
                 guard_defense: GUARD_DEFENSE_BONUS,
@@ -395,14 +412,19 @@ fn place(
                     .iter()
                     .find(|(id, _)| *id == p.id)
                     .map(|(_, level)| *level),
-                speed_percent: unit_speeds
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent),
+                speed_percent: speed_of(unit_speeds, p.id),
             }
         })
         .collect();
     Ok(units)
+}
+
+/// 유닛의 이동 속도 (없으면 기준값).
+fn speed_of(unit_speeds: &[(EntityId, u32)], id: EntityId) -> u32 {
+    unit_speeds
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent)
 }
 
 /// 유닛의 능력치 전투 입력. 16 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).

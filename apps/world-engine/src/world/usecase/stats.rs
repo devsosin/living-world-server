@@ -94,7 +94,7 @@ pub(super) fn attribute_view(state: &WorldState) -> Vec<AttributeEntry> {
         &state.catalog.items,
         proficiency_bonus(&state.character, weapon),
     );
-    entries.extend(combat_entries(&state.character));
+    entries.extend(combat_entries(&state.character, &state.catalog.items));
     entries
 }
 

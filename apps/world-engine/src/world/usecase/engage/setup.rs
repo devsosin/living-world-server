@@ -221,12 +221,13 @@ fn add_speeds(
 
 /// 플레이어 캐릭터의 능력치 기반 치명타·이동 속도를 싣는다 (design/33, D-138). 이동 속도가 기준이면 싣지 않는다.
 fn add_player_combat(state: &WorldState, setup: &mut BattleSetup) {
-    let derived = combat_derived(&state.character);
+    let derived = combat_derived(&state.character, &state.catalog.items);
     let id = state.character.id;
     setup.unit_combat.push((
         id,
         UnitCombat {
             crit_basis_points: derived.crit_basis_points,
+            attack_speed_percent: derived.attack_speed_percent,
         },
     ));
     if derived.move_speed_percent != SPEED_PERCENT_BASE {

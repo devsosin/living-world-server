@@ -4,8 +4,9 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::attributes::Attributes;
-use living_world_domain::character::{Character, ProficiencyBonus};
+use living_world_domain::character::{Character, ProficiencyBonus, WeaponProficiency};
 use living_world_domain::ids::ItemId;
+use living_world_domain::item::WeaponType;
 use living_world_domain::stats::BaseStats;
 use living_world_domain::world::static_world;
 
@@ -34,10 +35,14 @@ struct Row {
     hp_left: f64,
 }
 
-fn hero(level: u32, build: Build) -> Character {
+fn hero(level: u32, build: Build, mastery: u32) -> Character {
     let mut hero = character_at("a");
     hero.level = level;
     hero.equipment.weapon = Some(ItemId::new("dagger"));
+    hero.weapon_proficiency = vec![WeaponProficiency {
+        weapon_type: WeaponType::Dagger,
+        counter: mastery,
+    }];
     let points = level - 1;
     hero.allocated = match build {
         Build::Even => BaseStats {
@@ -74,7 +79,7 @@ fn foe(level: u32) -> Attributes {
 fn fight(hero: &Character, with_inputs: bool, foes: u64) -> Row {
     let items = static_world().unwrap().items;
     let stats = hero.effective_stats(&items, ProficiencyBonus::default());
-    let derived = combat_derived(hero);
+    let derived = combat_derived(hero, &items);
     let mut row = Row::default();
     for seed in 0..BATTLES {
         let mut parts = vec![participant(1, Side::Allied, true, stats)];
@@ -87,6 +92,7 @@ fn fight(hero: &Character, with_inputs: bool, foes: u64) -> Row {
                 EntityId(1),
                 UnitCombat {
                     crit_basis_points: derived.crit_basis_points,
+                    attack_speed_percent: derived.attack_speed_percent,
                 },
             )];
             setup.unit_speeds = vec![(EntityId(1), derived.move_speed_percent)];
@@ -105,17 +111,21 @@ fn fight(hero: &Character, with_inputs: bool, foes: u64) -> Row {
 #[ignore = "수치 표 출력용"]
 fn stat_balance_table() {
     println!(
-        "빌드|레벨|입력(치명%/이동%)|적수|전 승/패/이탈 %/틱/HP잔량|후 승/패/이탈 %/틱/HP잔량"
+        "빌드|레벨|숙련|입력(치명%/이동%/공속%)|적수|전 승/패/이탈 %/틱/HP잔량|후 승/패/이탈 %/틱/HP잔량"
     );
     for (name, build) in [
         ("권장", Build::Even),
         ("민첩극단", Build::AgilityHeavy),
         ("힘극단", Build::StrengthHeavy),
     ] {
-        for level in LEVELS {
-            let h = hero(level, build);
-            let d = combat_derived(&h);
-            for foes in [1, 2] {
+        for (level, mastery) in LEVELS
+            .into_iter()
+            .flat_map(|level| [(level, 0), (level, 400)])
+        {
+            let h = hero(level, build, mastery);
+            let d = combat_derived(&h, &static_world().unwrap().items);
+            {
+                let foes = 1;
                 let (a, b) = (fight(&h, false, foes), fight(&h, true, foes));
                 let n = BATTLES as f64;
                 let cell = |r: &Row| {
@@ -129,9 +139,10 @@ fn stat_balance_table() {
                     )
                 };
                 println!(
-                    "{name}|{level}|{:.1}/{}|{foes}|{}|{}",
+                    "{name}|{level}|{mastery}|{:.1}/{}/{}|{foes}|{}|{}",
                     f64::from(d.crit_basis_points) / 100.0,
                     d.move_speed_percent,
+                    d.attack_speed_percent,
                     cell(&a),
                     cell(&b)
                 );

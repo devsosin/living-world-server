@@ -147,7 +147,7 @@ fn pick(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
         // 파생 3종은 `Attributes` 에 없다 (`combat` 모듈이 만든다). 배분 미리보기는 6종만 돈다.
-        AttributeId::CritChance | AttributeId::MoveSpeed => 0,
+        AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => 0,
     }
 }
 
@@ -158,7 +158,7 @@ fn stat_reference(id: AttributeId, weapon: Option<WeaponType>) -> &'static str {
         AttributeId::MaxMp => "int",
         AttributeId::Defense => "str+vit",
         AttributeId::Accuracy | AttributeId::Evasion => "agi",
-        AttributeId::CritChance | AttributeId::MoveSpeed => "agi",
+        AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => "agi",
         AttributeId::Attack => match weapon {
             Some(WeaponType::Dagger | WeaponType::Bow) => "str+agi",
             Some(WeaponType::Staff) => "int",

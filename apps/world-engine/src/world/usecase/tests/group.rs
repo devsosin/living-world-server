@@ -247,6 +247,6 @@ fn species_speed_reaches_foes_and_tamed_allies_and_the_player_gets_the_agility_s
         .find(|p| p.is_player_character)
         .unwrap();
     // 플레이어는 종 속도가 아니라 민첩에서 나온 속도를 싣는다 (D-138).
-    let derived = combat_derived(&state.character).move_speed_percent;
+    let derived = combat_derived(&state.character, &state.catalog.items).move_speed_percent;
     assert_eq!(speed_of(player.id), Some(derived).filter(|p| *p != 100));
 }
