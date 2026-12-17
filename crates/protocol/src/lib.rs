@@ -9,6 +9,7 @@
 
 pub mod action;
 pub mod ai;
+mod allocation_preview;
 pub mod battle;
 pub mod codex;
 pub mod dialogue;
@@ -39,6 +40,7 @@ pub use ai::{
     DecisionSource, EventStaging, LayerStats, ProposalBody, ProposalDecided, ProposalEnvelope,
     RejectReason, StagingProposal, UsageTotals, WORKER_STALE_MS, WorkerReport,
 };
+pub use allocation_preview::{AllocationPreview, StatAllocationPreview};
 pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,
     BattleFrame, BattleId, BattleInput, BattleMessage, BattlePlace, BattleRecordList,

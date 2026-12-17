@@ -1,0 +1,50 @@
+{
+  "unspent_points": 3,
+  "state_version": 1400,
+  "stats": [
+    {
+      "stat": "str",
+      "attributes": [
+        { "id": "max_hp", "before": 98, "after": 98 },
+        { "id": "max_mp", "before": 30, "after": 30 },
+        { "id": "attack", "before": 19, "after": 20 },
+        { "id": "defense", "before": 15, "after": 16 },
+        { "id": "accuracy", "before": 12, "after": 12 },
+        { "id": "evasion", "before": 12, "after": 12 }
+      ]
+    },
+    {
+      "stat": "vit",
+      "attributes": [
+        { "id": "max_hp", "before": 98, "after": 104 },
+        { "id": "max_mp", "before": 30, "after": 30 },
+        { "id": "attack", "before": 19, "after": 19 },
+        { "id": "defense", "before": 15, "after": 16 },
+        { "id": "accuracy", "before": 12, "after": 12 },
+        { "id": "evasion", "before": 12, "after": 12 }
+      ]
+    },
+    {
+      "stat": "agi",
+      "attributes": [
+        { "id": "max_hp", "before": 98, "after": 98 },
+        { "id": "max_mp", "before": 30, "after": 30 },
+        { "id": "attack", "before": 19, "after": 19 },
+        { "id": "defense", "before": 15, "after": 15 },
+        { "id": "accuracy", "before": 12, "after": 13 },
+        { "id": "evasion", "before": 12, "after": 13 }
+      ]
+    },
+    {
+      "stat": "int",
+      "attributes": [
+        { "id": "max_hp", "before": 98, "after": 98 },
+        { "id": "max_mp", "before": 30, "after": 36 },
+        { "id": "attack", "before": 19, "after": 19 },
+        { "id": "defense", "before": 15, "after": 15 },
+        { "id": "accuracy", "before": 12, "after": 12 },
+        { "id": "evasion", "before": 12, "after": 12 }
+      ]
+    }
+  ]
+}

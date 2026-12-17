@@ -184,3 +184,40 @@ async fn a_level_up_victory_grants_one_point_per_level_and_says_so() {
         .collect();
     assert_eq!(points, [(gained, state.character.unspent_points)]);
 }
+
+#[tokio::test]
+async fn the_allocation_preview_matches_the_real_allocation_and_changes_nothing() {
+    use crate::world::usecase::allocation_preview;
+    let f = fixture();
+    give_points(&f, 4).await;
+    for (index, name) in ["str", "vit", "agi", "int"].into_iter().enumerate() {
+        let version = f.version().await;
+        let preview = allocation_preview(&f.store).await.unwrap();
+        assert_eq!(f.version().await, version, "조회는 상태를 바꾸지 않는다");
+        assert_eq!(preview.state_version, version);
+        assert_eq!(preview.stats.len(), 4);
+        assert!(preview.stats.iter().all(|s| s.attributes.len() == 6));
+        let predicted: Vec<_> = preview
+            .stats
+            .iter()
+            .find(|s| serde_json::to_value(s.stat).unwrap() == name)
+            .unwrap()
+            .attributes
+            .iter()
+            .filter(|c| c.before != c.after)
+            .cloned()
+            .collect();
+        f.act(allocate(name, None, version.0, name)).await.unwrap();
+        let events = f.store.run(|s| s.events.since(EventSeq(0))).await.unwrap();
+        let changes = events
+            .iter()
+            .rev()
+            .find_map(|e| match &e.body {
+                EventBody::StatAllocated { changes, .. } => Some(changes.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(predicted, changes, "{name}");
+        assert_eq!(preview.unspent_points, 4 - index as u32);
+    }
+}

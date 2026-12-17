@@ -399,3 +399,15 @@ async fn run_over_http_previews_moves_toggles_and_reports_stamina() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(rejected["code"], "INVALID_ACTION");
 }
+
+#[tokio::test]
+async fn the_allocation_preview_route_lists_four_stats_and_changes_nothing() {
+    let w = world(6.0, |_| {});
+    let before = snapshot(&w.app).await;
+    let (status, body) = get(&w.app, "/worlds/dev/allocation_preview").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["stats"].as_array().unwrap().len(), 4);
+    assert_eq!(body["stats"][0]["attributes"].as_array().unwrap().len(), 6);
+    assert_eq!(body["state_version"], before["state_version"]);
+    assert_eq!(snapshot(&w.app).await, before);
+}
