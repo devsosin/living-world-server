@@ -73,13 +73,13 @@ pub fn credit_first_talk(
     raise(record, rule.first_talk)
 }
 
-/// 숨은 의뢰의 해금 조건: 호감도가 `at_least` 이상인가. 값은 밖으로 나가지 않고 판정만 한다.
-pub fn at_least(character: &Character, npc: &str, at_least: u32) -> bool {
+/// 서버 안의 판정용 값 (해금 조건 비교에만 쓰고 밖으로 내보내지 않는다).
+pub fn value(character: &Character, npc: &str) -> u32 {
     character
         .affinity
         .iter()
         .find(|record| record.npc == npc)
-        .is_some_and(|record| record.value >= at_least)
+        .map_or(0, |record| record.value)
 }
 
 fn record_mut<'a>(character: &'a mut Character, npc: &str, day: u64) -> &'a mut NpcAffinity {

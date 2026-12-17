@@ -75,7 +75,6 @@ fn crossing_a_band_edge_is_reported_once() {
         })
     );
     assert_eq!(credit_job(&mut hero, &stage, 3), None);
-    assert!(at_least(&hero, "class_instructor", 20));
-    assert!(!at_least(&hero, "class_instructor", 50));
-    assert!(!at_least(&hero, "nobody", 0));
+    assert_eq!(super::value(&hero, "class_instructor"), 25);
+    assert_eq!(super::value(&hero, "nobody"), 0);
 }

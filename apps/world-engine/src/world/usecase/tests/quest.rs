@@ -94,7 +94,18 @@ async fn the_ask_choice_shows_only_for_npcs_with_a_template_and_sits_before_the_
             "bye"
         ]
     );
+    // 하이델은 창이 열린 동안 아르바이트(훈련장 보조)가 있어 묻는 선택지가 있다. 창이 닫히면(Lv21) 사라진다.
     act(&fx, talk("class_instructor", "t2")).await.unwrap();
+    let (_, _, _, choices) = last_line(&fx).await;
+    assert!(choices.contains(&"quest_ask".to_owned()));
+    fx.store
+        .run(|state| {
+            state.character.level = 21;
+            state.dialogue.active = None;
+        })
+        .await
+        .unwrap();
+    act(&fx, talk("class_instructor", "t3")).await.unwrap();
     let (_, _, _, choices) = last_line(&fx).await;
     assert!(!choices.contains(&"quest_ask".to_owned()));
 }
@@ -281,7 +292,7 @@ async fn only_matching_events_move_the_quest_and_unrelated_ones_do_not() {
     // 다른 장소 도착이나 던전 정복은 세지 않는다.
     for trigger in [
         Trigger::BattleWon,
-        Trigger::DungeonCleared,
+        Trigger::DungeonCleared("abandoned_mine".to_owned()),
         Trigger::Arrived("gate".into()),
     ] {
         fx.store

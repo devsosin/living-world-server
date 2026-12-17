@@ -31,6 +31,26 @@ pub(super) fn strike(state: &mut WorldState, day: u64) -> Option<(String, EventB
     Some(changed(&stage.affinity.npc, change))
 }
 
+/// 아르바이트 완료 (창이 열린 단계 장소에서 끝낸 것만 센다). 구간이 바뀌면 이벤트를 돌려준다.
+pub(super) fn job(
+    state: &mut WorldState,
+    giver: Option<&str>,
+    day: u64,
+) -> Option<(String, EventBody)> {
+    let npc = giver?;
+    stage::location(state).filter(|place| {
+        open_stage(
+            &state.catalog.training_stages,
+            Some(place),
+            state.character.level,
+        )
+        .is_some()
+    })?;
+    let stage = stage_of(&state.catalog.training_stages, npc)?.clone();
+    let change = affinity::credit_job(&mut state.character, &stage, day)?;
+    Some(changed(npc, change))
+}
+
 /// 첫 대화 (한 번). 구간이 바뀌면 이벤트를 남긴다.
 pub(super) fn first_talk(state: &mut WorldState, npc: &NpcId, day: u64) {
     let Some(stage) = stage_of(&state.catalog.training_stages, &npc.0).cloned() else {
