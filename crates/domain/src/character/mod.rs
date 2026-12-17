@@ -13,6 +13,7 @@ mod job;
 mod learn;
 mod level;
 mod mastery;
+mod passive;
 mod progression;
 mod skill;
 mod stamina;
@@ -33,6 +34,10 @@ pub use level::{exp_for_level, level_for_exp};
 pub use mastery::{
     DiscoveryCounters, MASTERY_THRESHOLDS, MAX_MASTERY, SkillProgress, WeaponProficiency,
     level_for_counter,
+};
+pub use passive::{
+    PASSIVES, PassiveCounters, PassiveDef, PassiveKind, RUN_WALKING_PERCENT, SECONDS_PER_DAY,
+    TOUGHNESS_BATTLE_CAP, WALKING_DAILY_CAP_MINUTES,
 };
 pub use progression::AllocateError;
 pub use skill::{Skill, SkillKind, SkillTier, StatKind, StatRequirement};

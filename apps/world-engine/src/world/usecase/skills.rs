@@ -7,18 +7,20 @@ use living_world_domain::character::{
 use living_world_domain::ids::SkillId;
 use living_world_domain::item::WeaponType;
 use living_world_protocol::{
-    EventBody, MasteryFill, SkillDef, SkillKind, SkillProgress, SkillSeenSource, StatKey,
-    StateVersion, WeaponProficiency,
+    EventBody, MasteryFill, PassiveView, SkillDef, SkillKind, SkillProgress, SkillSeenSource,
+    StatKey, StateVersion, WeaponProficiency,
 };
 use living_world_rules::battle::{
     Ability, AbilityGrant, BattleOutcome, Combatant, Side, SkillLoadout,
 };
 use living_world_rules::movement::resting_point;
+use living_world_rules::passive::passive_progress;
 use living_world_rules::skill::{
     LearnContext, SkillEvent, apply_event, check_requirements, learn_met, mastery_fill,
-    proficiency_progress, record_weapon_hits, train_skill,
+    proficiency_progress, train_skill,
 };
 
+use super::activity::{self, Activity};
 use super::effective;
 use super::skill_text;
 use crate::battle::BattleReport;
@@ -151,19 +153,9 @@ impl Changes {
         }
     }
 
-    fn weapon(&mut self, state: &mut WorldState, weapon: WeaponType, hits: u32) {
-        if hits == 0 {
-            return;
-        }
-        if let Some(level) = record_weapon_hits(&mut state.character, weapon, hits) {
-            self.events.push((
-                skill_text::weapon_up(weapon, level),
-                EventBody::WeaponProficiencyUp {
-                    weapon_type: weapon.into(),
-                    level,
-                },
-            ));
-        }
+    /// 활동 이벤트(무기 적중·피격)를 단련 카운터에 반영한다 (활동 처리 한 곳: `activity`).
+    fn activity(&mut self, state: &mut WorldState, activity: Activity) {
+        self.events.extend(activity::apply(state, activity));
     }
 
     fn commit(self, state: &mut WorldState) {
@@ -265,12 +257,20 @@ pub(super) fn after_battle(state: &mut WorldState, report: &BattleReport) {
     let weapon = equipped_weapon(state);
     let weapon_hits = weapon.map(|weapon| (weapon, counters.attack_hits));
     if let Some(weapon) = weapon {
-        changes.weapon(
+        changes.activity(
             state,
-            weapon,
-            counters.attack_hits.saturating_add(counters.skill_hits),
+            Activity::WeaponHits {
+                weapon,
+                hits: counters.attack_hits.saturating_add(counters.skill_hits),
+            },
         );
     }
+    changes.activity(
+        state,
+        Activity::HitsTaken {
+            hits: counters.hits_taken,
+        },
+    );
     let event = SkillEvent::BattleEnded {
         won: matches!(report.state.outcome, Some(BattleOutcome::Victory(_))),
         lowest_hp_percent: lowest_hp_percent(player),
@@ -400,4 +400,17 @@ fn stat_key(stat: StatKind) -> StatKey {
         StatKind::Accuracy => StatKey::Accuracy,
         StatKind::Evasion => StatKey::Evasion,
     }
+}
+
+/// 스냅샷 `character.passives`: 걷기·맷집·무기 숙련의 단계와 정확한 진행 (design/33).
+pub(super) fn passives_view(character: &Character) -> Vec<PassiveView> {
+    passive_progress(character)
+        .into_iter()
+        .map(|row| PassiveView {
+            id: row.id.to_owned(),
+            level: row.level,
+            progress: row.progress,
+            next_at: row.next_at,
+        })
+        .collect()
 }

@@ -48,7 +48,7 @@ fn every_stats_fixture_roundtrips_as_its_contract_type() {
         }
         names.push(name);
     }
-    assert_eq!(names.len(), 6, "{names:?}");
+    assert_eq!(names.len(), 7, "{names:?}");
 }
 
 #[test]
@@ -61,6 +61,7 @@ fn the_fixtures_name_the_new_action_events_and_codes() {
     for (file, kind) in [
         ("event_stat_points_gained", EventKind::StatPointsGained),
         ("event_stat_allocated", EventKind::StatAllocated),
+        ("event_passive_level_up", EventKind::PassiveLevelUp),
     ] {
         let event: WorldEvent = serde_json::from_value(find(file)).unwrap();
         assert_eq!(event.body.kind(), kind);
@@ -100,4 +101,6 @@ fn the_character_fixture_parts_add_up_and_stats_are_four() {
         assert_eq!(sum, i64::from(attribute.value), "{:?}", attribute.id);
     }
     assert_eq!(view.unspent_points, 3);
+    assert_eq!(view.passives.len(), 6);
+    assert!(view.passives.iter().all(|p| p.level >= 1 && p.level <= 5));
 }

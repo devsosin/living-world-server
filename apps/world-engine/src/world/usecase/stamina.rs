@@ -5,6 +5,7 @@ use living_world_domain::character::{Character, Stamina};
 use living_world_domain::time::GameTime;
 use living_world_rules::stamina::{Pace, stamina_after};
 
+use super::activity;
 use crate::world::types::WorldState;
 
 /// `now` 의 스태미나: 이동 중이면 이동 시간표, 아니면 확정값에서 쉰 만큼 회복한 값.
@@ -25,8 +26,10 @@ pub(in crate::world) fn character_at(state: &WorldState, now: GameTime) -> Chara
 /// 이동이 `at` 에 끝난 순간의 스태미나를 확정한다 (이동 중일 때만 부른다. 이동을 지우기 전에).
 pub(in crate::world) fn settle(state: &mut WorldState, at: GameTime) {
     if let Some(travel) = &state.travel {
+        let (walk, run) = travel.pace_seconds_at(at);
         state.character.stamina = Some(travel.stamina_at(at));
         state.stamina_mark = at;
+        activity::walked(state, at, walk, run);
     }
 }
 

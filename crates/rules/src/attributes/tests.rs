@@ -38,6 +38,7 @@ fn parts_add_up_to_the_value_and_the_value_is_the_effective_stat() {
     let proficiency = ProficiencyBonus {
         attack_percent: 6,
         accuracy_percent: 6,
+        ..Default::default()
     };
     let effective = hero.effective_stats(&catalog(), proficiency);
     let entries = attribute_entries(&hero, &catalog(), proficiency);
@@ -55,6 +56,7 @@ fn each_source_names_where_the_points_came_from() {
     let proficiency = ProficiencyBonus {
         attack_percent: 30,
         accuracy_percent: 0,
+        ..Default::default()
     };
     let entries = attribute_entries(&hero, &catalog(), proficiency);
     let attack = entries
@@ -129,4 +131,27 @@ fn the_preview_matches_what_the_allocation_really_does() {
     let changed: Vec<_> = preview.iter().map(|c| c.id).collect();
     assert_eq!(changed, [AttributeId::Attack, AttributeId::Defense]);
     assert!(preview_allocation(&hero, &catalog(), none, StatId::Int, 0).is_empty());
+}
+
+#[test]
+fn passive_parts_name_the_passives_and_still_add_up() {
+    let hero = geared();
+    let proficiency = ProficiencyBonus {
+        attack_percent: 3,
+        max_hp_percent: 8,
+        max_mp_percent: 6,
+        defense_flat: 2,
+        ..Default::default()
+    };
+    let effective = hero.effective_stats(&catalog(), proficiency);
+    for entry in attribute_entries(&hero, &catalog(), proficiency) {
+        let sum: i64 = entry.parts.iter().map(|part| part.value).sum();
+        assert_eq!(sum, i64::from(entry.value), "{:?}", entry.id);
+        assert_eq!(entry.value, field(effective, entry.id), "{:?}", entry.id);
+        let passive = entry.parts.iter().any(|p| p.source == PartSource::Passive);
+        let expects = matches!(entry.id, AttributeId::MaxHp | AttributeId::Defense);
+        if entry.id != AttributeId::MaxMp {
+            assert_eq!(passive, expects, "{:?}", entry.id);
+        }
+    }
 }

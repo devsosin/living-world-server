@@ -1,0 +1,10 @@
+{
+  "seq": 520,
+  "state_version": 1500,
+  "text": "걷기 단련이 올랐다. (2단계)",
+  "kind": "passive_level_up",
+  "payload": {
+    "passive": "walking",
+    "level": 2
+  }
+}

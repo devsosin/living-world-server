@@ -6,7 +6,7 @@ use crate::attributes::Attributes;
 use crate::item::{Item, WeaponType};
 use crate::stats::{BaseStats, derive};
 
-/// 무기 숙련 보정 자리 (D-038: 단계당 공격·명중 +3%, 버림). 숙련 규칙(SRV-89)이 값을 채운다.
+/// 무기 숙련·단련 보정 자리 (D-038: 단계당 공격·명중 +3%, 버림. design/33 단련의 HP·MP 퍼센트와 방어 평면). `rules::passive` 가 값을 채운다.
 /// 기본값은 보정 없음이다.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ProficiencyBonus {
@@ -14,14 +14,23 @@ pub struct ProficiencyBonus {
     pub attack_percent: u32,
     /// 명중에 더할 퍼센트.
     pub accuracy_percent: u32,
+    /// 최대 HP 에 더할 퍼센트 (맷집 단련).
+    pub max_hp_percent: u32,
+    /// 최대 MP 에 더할 퍼센트 (지팡이 숙련).
+    pub max_mp_percent: u32,
+    /// 방어에 더할 평면 값 (맷집·검 숙련).
+    pub defense_flat: u32,
 }
 
 impl ProficiencyBonus {
-    /// 공격·명중에 보정을 적용한다 (`값 + 값 * 퍼센트 / 100`, 소수점 버림).
+    /// 보정을 적용한다: 방어는 평면 가산, 나머지는 `값 + 값 * 퍼센트 / 100` (소수점 버림).
     pub fn apply(self, stats: Attributes) -> Attributes {
         Attributes {
             attack: stats.attack + stats.attack * self.attack_percent / 100,
             accuracy: stats.accuracy + stats.accuracy * self.accuracy_percent / 100,
+            max_hp: stats.max_hp + stats.max_hp * self.max_hp_percent / 100,
+            max_mp: stats.max_mp + stats.max_mp * self.max_mp_percent / 100,
+            defense: stats.defense + self.defense_flat,
             ..stats
         }
     }

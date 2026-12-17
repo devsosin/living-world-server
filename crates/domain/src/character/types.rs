@@ -7,6 +7,7 @@ use super::exploration::{Exploration, SpecialOffer};
 use super::job::Job;
 use super::learn::LearnCounter;
 use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
+use super::passive::PassiveCounters;
 use super::stamina::Stamina;
 use super::trail::TrailProgress;
 use crate::EntityId;
@@ -62,6 +63,9 @@ pub struct Character {
     /// 무기 계열 숙련 (D-038).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weapon_proficiency: Vec<WeaponProficiency>,
+    /// 걷기·맷집 단련 카운터 (design/33 단련, 서버 내부). 옛 저장본에는 없고 0 에서 시작한다.
+    #[serde(default, skip_serializing_if = "is_default_passives")]
+    pub passives: PassiveCounters,
     /// 발견만 한 스킬의 익힘 조건 카운터 (D-080, 서버 내부, 클라이언트에는 보내지 않는다).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub learn_counters: Vec<LearnCounter>,
@@ -111,6 +115,10 @@ pub struct Character {
 
 fn is_default(counters: &DiscoveryCounters) -> bool {
     *counters == DiscoveryCounters::default()
+}
+
+fn is_default_passives(counters: &PassiveCounters) -> bool {
+    *counters == PassiveCounters::default()
 }
 
 fn is_zero(value: &u32) -> bool {

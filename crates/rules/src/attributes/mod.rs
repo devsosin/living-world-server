@@ -82,9 +82,16 @@ pub fn attribute_entries(
             }
             let mastery = i64::from(pick(finished, id)) - i64::from(pick(before_mastery, id));
             if mastery != 0 {
+                // 공격·명중의 퍼센트는 무기 숙련, HP·MP·방어는 단련(맷집·무기 보조 효과)이다.
+                let (source, reference) = match id {
+                    AttributeId::Attack | AttributeId::Accuracy => {
+                        (PartSource::Mastery, weapon_name(weapon))
+                    }
+                    _ => (PartSource::Passive, "passives"),
+                };
                 parts.push(AttributePart {
-                    source: PartSource::Mastery,
-                    reference: weapon_name(weapon).to_owned(),
+                    source,
+                    reference: reference.to_owned(),
                     value: mastery,
                 });
             }

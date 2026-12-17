@@ -36,6 +36,17 @@ impl Travel {
         self.stamina_at_elapsed(now.seconds_since(self.departed_at))
     }
 
+    /// `now` 까지 출발 뒤 걸은 시간과 달린 시간 (게임 초). 단련(걷기)·수련이 서버가 계산한 이동 시간으로만 오르게 한다.
+    pub fn pace_seconds_at(&self, now: GameTime) -> (u64, u64) {
+        let elapsed = now.seconds_since(self.departed_at);
+        self.stamina_spans(elapsed)
+            .into_iter()
+            .fold((0, 0), |(walk, run), (pace, seconds)| match pace {
+                Pace::Run => (walk, run + seconds),
+                Pace::Walk | Pace::Idle => (walk + seconds, run),
+            })
+    }
+
     /// `now` 이후 처음 오는 이동 수단 전환 (시각, 새 수단). 스태미나 바닥 전환도 포함한다.
     /// 도착 뒤의 전환은 없는 것으로 친다.
     pub fn next_mode_switch(&self, now: GameTime) -> Option<(GameTime, MovementMode)> {

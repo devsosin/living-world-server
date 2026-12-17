@@ -127,3 +127,13 @@ fn name(skill: &SkillId) -> String {
     }
     .to_owned()
 }
+
+/// 단련(걷기·맷집) 단계가 올랐다는 서술.
+pub(super) fn passive_up(passive: &str, level: u32) -> String {
+    let name = match passive {
+        "walking" => "걷기",
+        "toughness" => "맷집",
+        other => other,
+    };
+    format!("{name} 단련이 올랐다. ({level}단계)")
+}
