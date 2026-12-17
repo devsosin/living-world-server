@@ -26,6 +26,13 @@ struct Pace {
     xp: u64,
 }
 
+#[derive(Clone, Copy)]
+enum Build {
+    Recommended(StatId),
+    Spread,
+    Only(StatId),
+}
+
 fn main() {
     pacing();
     growth();
@@ -142,13 +149,6 @@ fn growth() {
     println!(
         "- 명중식은 `0.75 + 0.5×(명중−회피)/(명중+회피+20)` 이라 회피가 아무리 커도 피격 확률은 25% 에서 멈춘다 (하한 5% 에 닿지 않는다). 반대로 명중이 몬스터 회피(최대 7)를 크게 넘으면 95% 상한이다."
     );
-}
-
-#[derive(Clone, Copy)]
-enum Build {
-    Recommended(StatId),
-    Spread,
-    Only(StatId),
 }
 
 fn totals(base: BaseStats, growth: BaseStats, level: u32, build: Build) -> BaseStats {
