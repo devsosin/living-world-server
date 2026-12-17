@@ -1,8 +1,8 @@
 //! 특성 효과 핸들러: 효과 유형마다 하나. 유형을 더하면 아래 `match` 가 컴파일 오류로 알려 준다.
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::StatKind;
 use living_world_domain::monster::{MonsterSpecies, Rarity, TraitEffect, Variant, VariantTraitDef};
-use living_world_domain::stats::Stats;
 
 use super::constants::{CAPTURE_PERCENT, EFFECT_PERCENT, VALUE_PLACEHOLDER, XP_PERCENT};
 use super::roll::rarity_index;
@@ -77,7 +77,7 @@ pub fn variant_stats(
     level: u32,
     variant: Option<&Variant>,
     traits: &[VariantTraitDef],
-) -> Stats {
+) -> Attributes {
     let base = variant
         .and_then(|variant| variant.stat_rolls)
         .map_or(species.stats, |rolls| rolls.apply(species.stats));
@@ -116,7 +116,7 @@ fn stat_effects(variant: &Variant, traits: &[VariantTraitDef]) -> Vec<(StatKind,
     found
 }
 
-fn bump(mut stats: Stats, stat: StatKind, percent: u32) -> Stats {
+fn bump(mut stats: Attributes, stat: StatKind, percent: u32) -> Attributes {
     let apply = |value: u32| {
         u32::try_from((u64::from(value) * u64::from(100 + percent) + 50) / 100).unwrap_or(u32::MAX)
     };

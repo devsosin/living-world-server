@@ -1,7 +1,7 @@
 //! 전투 중 후보: 버튼 활성 조건과 비활성 사유.
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, PendingTamed, Tactic};
 
@@ -24,7 +24,7 @@ enum Role {
 }
 
 fn participant(id: u64, side: Side, role: Role) -> BattleParticipant {
-    let stats = Stats {
+    let stats = Attributes {
         max_hp: 100,
         max_mp: 30,
         attack: 10,

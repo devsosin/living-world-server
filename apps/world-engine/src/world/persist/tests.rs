@@ -561,7 +561,7 @@ fn a_paused_move_survives_a_restart_and_old_saves_load_without_it() {
 #[test]
 fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark() {
     use living_world_domain::EntityId;
-    use living_world_domain::stats::Stats;
+    use living_world_domain::attributes::Attributes;
     use living_world_domain::unit::{Unit, UnitKind, UnitStatus};
     use living_world_rules::recovery::{RestPlace, RestState, unit_vitals, vitals_after};
 
@@ -572,7 +572,7 @@ fn unit_hp_during_a_rest_survives_a_restart_and_keeps_recovering_from_the_mark()
             id: EntityId(1),
             name: "늑대".to_owned(),
             kind: UnitKind::Mercenary,
-            stats: Stats {
+            stats: Attributes {
                 max_hp: 30,
                 max_mp: 0,
                 attack: 1,

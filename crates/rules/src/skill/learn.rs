@@ -1,9 +1,9 @@
 //! 발견만 한 스킬의 익힘 판정 (D-074·D-080). 조건 유형마다 핸들러 하나가 `condition_met` 의 `match` 에 있다
 //! (새 유형을 빠뜨리면 컴파일 오류). 순수 계산이며 난수를 쓰지 않는다.
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::{Character, LearnCondition, Skill, StatKind};
 use living_world_domain::ids::RegionId;
-use living_world_domain::stats::Stats;
 
 /// 전투 하나가 끝난 뒤의 판정 재료. 서버가 확정한 값만 담는다.
 #[derive(Debug, Clone)]
@@ -21,7 +21,7 @@ pub struct LearnContext<'a> {
     /// 전투가 끝난 곳의 지역.
     pub region: Option<&'a RegionId>,
     /// 장비를 반영한 능력치.
-    pub stats: Stats,
+    pub stats: Attributes,
 }
 
 /// 조건을 모두 평가해 카운터를 쌓고, 하나라도 채웠으면 `true` (any-of, D-080 A).
@@ -87,7 +87,7 @@ fn counted(character: &mut Character, skill: &Skill, index: u32, add: u32, times
     count >= times
 }
 
-fn stat_value(stats: &Stats, stat: StatKind) -> u32 {
+fn stat_value(stats: &Attributes, stat: StatKind) -> u32 {
     match stat {
         StatKind::MaxHp => stats.max_hp,
         StatKind::MaxMp => stats.max_mp,

@@ -1,6 +1,7 @@
 //! 규칙 테스트가 같이 쓰는 작은 지도·캐릭터 (a - b - c 일직선, b-c 는 차단 가능).
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::{Character, Job};
 use living_world_domain::ids::{EncounterTableId, LocationId, RegionId, RouteId};
 use living_world_domain::item::{Equipment, Inventory};
@@ -8,7 +9,6 @@ use living_world_domain::map::{
     GameMap, Location, LocationKind, MapPoint, Region, Route, TerrainGrid,
 };
 use living_world_domain::quest::QuestLog;
-use living_world_domain::stats::Stats;
 use living_world_domain::time::Position;
 
 pub fn loc(id: &str) -> LocationId {
@@ -67,7 +67,7 @@ pub fn character_at(location: &str) -> Character {
         exp: 0,
         hp: 50,
         mp: 10,
-        stats: Stats {
+        stats: Attributes {
             max_hp: 70,
             max_mp: 22,
             attack: 8,

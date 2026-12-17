@@ -1,7 +1,7 @@
 //! 시나리오: `AvB` 이름, 고정 스탯의 참가자, 큰 전투용 블록 배치.
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::Tactic;
 use living_world_rules::battle::{
     Ability, BattleId, BattleParticipant, BattleSetup, BattleState, Bounty, Side, Vec2,
@@ -74,7 +74,7 @@ pub fn build(scenario: &Scenario) -> BattleSetup {
 
 fn participant(id: u64, side: Side, player: bool) -> BattleParticipant {
     let roll = id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 56;
-    let stats = Stats {
+    let stats = Attributes {
         // 플레이어가 쓰러지면 전투가 끝나므로 벤치에서는 사실상 쓰러지지 않게 한다.
         max_hp: if player {
             PLAYER_HP

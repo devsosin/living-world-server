@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::Tactic;
 use living_world_rules::battle::{
     BattleId, BattleParticipant, BattleSetup, Bounty, Side, start_battle,
@@ -13,7 +13,7 @@ use living_world_rules::battle::{
 use super::state::Session;
 
 fn unit(id: u64, side: Side, player: bool, hp: u32, attack: u32) -> BattleParticipant {
-    let stats = Stats {
+    let stats = Attributes {
         max_hp: hp,
         max_mp: 30,
         attack,

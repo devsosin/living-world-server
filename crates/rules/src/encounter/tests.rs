@@ -1,22 +1,22 @@
+use living_world_domain::attributes::Attributes;
 use living_world_domain::map::{GameMap, MapPoint};
 use living_world_domain::monster::PackRange;
 use living_world_domain::roamer::RoamerSize;
-use living_world_domain::stats::Stats;
 use living_world_domain::world::static_world;
 
 use super::*;
 
-const WOLF: Stats = stats(40, 9);
+const WOLF: Attributes = stats(40, 9);
 const WOLF_PACK: PackRange = PackRange {
     min: 2,
     max: 3,
     cap: 8,
 };
 /// 레벨 1 모험가.
-const PLAYER: Stats = stats(70, 8);
+const PLAYER: Attributes = stats(70, 8);
 
-const fn stats(max_hp: u32, attack: u32) -> Stats {
-    Stats {
+const fn stats(max_hp: u32, attack: u32) -> Attributes {
+    Attributes {
         max_hp,
         max_mp: 0,
         attack,
@@ -26,7 +26,7 @@ const fn stats(max_hp: u32, attack: u32) -> Stats {
     }
 }
 
-fn size(allies: &[Stats], danger: u8, pick: PackPick) -> u32 {
+fn size(allies: &[Attributes], danger: u8, pick: PackPick) -> u32 {
     group_size(&GroupInput {
         foe: WOLF,
         pack: Some(WOLF_PACK),

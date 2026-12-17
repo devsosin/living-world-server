@@ -1,20 +1,20 @@
 //! 도주·보상 비율 점검: 시드 고정 전투를 여럿 돌려 도주율과 보상률을 낸다 (D-016 수치 조정용).
 //! 표 출력: `cargo test -p living-world-rules flee_balance -- --ignored --nocapture`.
 
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 
 use super::fixtures::*;
 use crate::battle::*;
 
 /// 플레이어 쪽 능력치: 레벨 1·3·5 모험가 (`domain` 의 성장 값과 같다).
-const PLAYERS: [(&str, Stats); 3] = [
+const PLAYERS: [(&str, Attributes); 3] = [
     ("Lv1", adventurer(0)),
     ("Lv3", adventurer(2)),
     ("Lv5", adventurer(4)),
 ];
 
 /// 적: (이름, 능력치, 경험치, 골드). `static_world.json` 의 값이다.
-const FOES: [(&str, Stats, u32, u32); 3] = [
+const FOES: [(&str, Attributes, u32, u32); 3] = [
     ("forest_boar", foe(55, 10, 5, 4, 2), 35, 0),
     ("wolf", foe(40, 9, 3, 6, 6), 30, 0),
     ("orc_scout", foe(70, 12, 6, 7, 4), 60, 15),
@@ -32,8 +32,8 @@ struct Tally {
     defeats: u64,
 }
 
-const fn adventurer(grown: u32) -> Stats {
-    Stats {
+const fn adventurer(grown: u32) -> Attributes {
+    Attributes {
         max_hp: 70 + 10 * grown,
         max_mp: 22 + 6 * grown,
         attack: 8 + 2 * grown,
@@ -43,8 +43,8 @@ const fn adventurer(grown: u32) -> Stats {
     }
 }
 
-const fn foe(max_hp: u32, attack: u32, defense: u32, accuracy: u32, evasion: u32) -> Stats {
-    Stats {
+const fn foe(max_hp: u32, attack: u32, defense: u32, accuracy: u32, evasion: u32) -> Attributes {
+    Attributes {
         max_hp,
         max_mp: 0,
         attack,
@@ -54,7 +54,7 @@ const fn foe(max_hp: u32, attack: u32, defense: u32, accuracy: u32, evasion: u32
     }
 }
 
-fn tally(player: Stats, enemy: (Stats, u32, u32)) -> Tally {
+fn tally(player: Attributes, enemy: (Attributes, u32, u32)) -> Tally {
     let mut out = Tally::default();
     for seed in 0..BATTLES {
         let mut p = duel(player, enemy.0);

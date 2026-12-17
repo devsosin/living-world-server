@@ -1,16 +1,16 @@
 //! 부대 테스트 공용 조립 함수.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::MonsterSpecies;
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Army, Unit, UnitKind, UnitStatus};
 
 use crate::army::enlist;
 use crate::capture::TamedMonster;
 
-pub(super) fn stats(max_hp: u32) -> Stats {
-    Stats {
+pub(super) fn stats(max_hp: u32) -> Attributes {
+    Attributes {
         max_hp,
         max_mp: 0,
         attack: 5,

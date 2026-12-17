@@ -1,6 +1,6 @@
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::ItemId;
-use living_world_domain::stats::Stats;
 
 use super::fixtures::*;
 use crate::battle::*;
@@ -41,7 +41,7 @@ fn log_records_commands_for_their_tick_and_replays() {
 fn hit_chance_is_clamped_to_5_and_95_percent() {
     let hi = stats(10, 1, 10_000);
     let lo = stats(10, 1, 0);
-    let dodger = Stats {
+    let dodger = Attributes {
         evasion: 10_000,
         ..lo
     };

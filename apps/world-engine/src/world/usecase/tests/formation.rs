@@ -1,7 +1,7 @@
 //! 전술 진형 `set_formation` (SRV-128, design/28): 검증·저장·편성 변경 정리·전투 시작 위치·던전·해제.
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::{FormationCell, Unit, UnitKind, UnitStatus};
 use living_world_protocol::{
     ActionId, ActionRequest, ErrorCode, EventBody, EventSeq, FormationRequest, Snapshot,
@@ -16,7 +16,7 @@ use crate::world::errors::WorldError;
 use crate::world::usecase::engage::setup::prepare;
 use crate::world::usecase::snapshot;
 
-const STATS: Stats = Stats {
+const STATS: Attributes = Attributes {
     max_hp: 30,
     max_mp: 0,
     attack: 5,

@@ -7,8 +7,8 @@
 //! 부대 구성은 성문 주점에서 고용할 수 있는 용병(방패병 → 약탈병 → 척후병 순)이다.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::{MonsterSpeciesId, RoomId};
-use living_world_domain::stats::Stats;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Unit, UnitKind, UnitStatus};
 use living_world_protocol::{BattleEndInfo, BattleResult, Encounter};
@@ -47,7 +47,7 @@ fn boss_room(level: u32, mercenaries: usize) -> WorldState {
     for (index, (name, [hp, mp, attack, defense, accuracy, evasion])) in
         MERCENARIES.iter().take(mercenaries).enumerate()
     {
-        let stats = Stats {
+        let stats = Attributes {
             max_hp: *hp,
             max_mp: *mp,
             attack: *attack,

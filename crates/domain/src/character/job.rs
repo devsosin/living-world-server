@@ -7,7 +7,7 @@ use super::constants::{
     RANGER_BASE_STATS, RANGER_GROWTH_PER_LEVEL, SCOUT_BASE_STATS, SCOUT_GROWTH_PER_LEVEL,
     WARRIOR_BASE_STATS, WARRIOR_GROWTH_PER_LEVEL,
 };
-use crate::stats::Stats;
+use crate::attributes::Attributes;
 
 /// 직업 (design/21). 시작은 `Adventurer`, 요건을 채우면 기본 직업 하나를 고르고(`choose_class`),
 /// 그 뒤 `Merchant` 같은 전직(`advance_class`)이 있다.
@@ -28,7 +28,7 @@ pub enum Job {
 impl Job {
     /// 레벨에 해당하는 능력치 (기본값 + 레벨당 증가량). 전직 직업은 곡선이 없어 모험가 곡선이다:
     /// 실제 곡선은 `Character::base_stats` 가 부모 직업으로 고른다.
-    pub fn stats_at(self, level: u32) -> Stats {
+    pub fn stats_at(self, level: u32) -> Attributes {
         let (base, growth) = match self {
             Job::Adventurer | Job::Merchant | Job::Sentinel => {
                 (ADVENTURER_BASE_STATS, ADVENTURER_GROWTH_PER_LEVEL)

@@ -1,8 +1,8 @@
 //! 지역 깊이 (D-054): 가까운 정착지에서 멀수록, 세력 거점에 가까울수록 조우 무리가 크고 세다.
 //! 지도 좌표에서 파생한다 — 데이터 변경이 없고 지점 이동으로 장소 밖에 서도 적용된다.
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::map::{GameMap, LocationKind, MapPoint};
-use living_world_domain::stats::Stats;
 
 use super::constants::{
     CORE_KM, DEEP_KM, EDGE_KM, LEADER_ATTACK_PERCENT, LEADER_HP_PERCENT, TIER_LEVEL_BONUS,
@@ -79,8 +79,8 @@ pub fn depth_at(map: &GameMap, point: MapPoint) -> DepthTier {
 }
 
 /// 우두머리 능력치: 최대 HP·공격력을 키운다 (나머지는 그대로).
-pub fn leader_stats(stats: Stats) -> Stats {
-    Stats {
+pub fn leader_stats(stats: Attributes) -> Attributes {
+    Attributes {
         max_hp: stats.max_hp * LEADER_HP_PERCENT / 100,
         attack: stats.attack * LEADER_ATTACK_PERCENT / 100,
         ..stats

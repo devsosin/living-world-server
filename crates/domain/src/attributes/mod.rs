@@ -1,10 +1,13 @@
-//! 캐릭터·유닛·몬스터가 공유하는 전투 능력치.
+//! 캐릭터·유닛·몬스터가 공유하는 전투 능력치(파생값, design/33 D-121).
+//!
+//! 용어: **스탯**은 캐릭터가 가진 기본값(후속 `BaseStats`), **능력치**(`Attributes`)는 스탯에서
+//! 식으로 나오는 파생값이다.
 
 use serde::{Deserialize, Serialize};
 
 /// 능력치 묶음. 명중·회피는 확률 보정 점수다 (식은 `rules` 가 쓴다).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stats {
+pub struct Attributes {
     pub max_hp: u32,
     pub max_mp: u32,
     pub attack: u32,
@@ -13,9 +16,9 @@ pub struct Stats {
     pub evasion: u32,
 }
 
-impl Stats {
+impl Attributes {
     /// 전부 0.
-    pub const ZERO: Stats = Stats {
+    pub const ZERO: Attributes = Attributes {
         max_hp: 0,
         max_mp: 0,
         attack: 0,
@@ -25,8 +28,8 @@ impl Stats {
     };
 
     /// 항목별 합 (오버플로는 포화).
-    pub fn plus(self, other: Stats) -> Stats {
-        Stats {
+    pub fn plus(self, other: Attributes) -> Attributes {
+        Attributes {
             max_hp: self.max_hp.saturating_add(other.max_hp),
             max_mp: self.max_mp.saturating_add(other.max_mp),
             attack: self.attack.saturating_add(other.attack),
@@ -37,10 +40,10 @@ impl Stats {
     }
 }
 
-impl Stats {
+impl Attributes {
     /// `self + growth * times`.
-    pub fn grown(self, growth: Stats, times: u32) -> Stats {
-        Stats {
+    pub fn grown(self, growth: Attributes, times: u32) -> Attributes {
+        Attributes {
             max_hp: self.max_hp + growth.max_hp * times,
             max_mp: self.max_mp + growth.max_mp * times,
             attack: self.attack + growth.attack * times,
@@ -51,8 +54,8 @@ impl Stats {
     }
 }
 
-impl Default for Stats {
-    fn default() -> Stats {
-        Stats::ZERO
+impl Default for Attributes {
+    fn default() -> Attributes {
+        Attributes::ZERO
     }
 }

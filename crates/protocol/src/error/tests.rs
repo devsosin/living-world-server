@@ -1,5 +1,5 @@
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::{Army, Unit, UnitKind, UnitStatus};
 use living_world_rules::army::{ArmyCommandError, enlist};
 use serde_json::Value;
@@ -40,7 +40,7 @@ fn soldier(id: u64) -> Unit {
         id: EntityId(id),
         name: "u".into(),
         kind: UnitKind::Soldier,
-        stats: Stats {
+        stats: Attributes {
             max_hp: 1,
             max_mp: 0,
             attack: 1,

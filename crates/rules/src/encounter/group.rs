@@ -1,8 +1,8 @@
 //! 마릿수 결정: 종 기본 무리 크기(평소의 변화)와 플레이어 쪽 전력 비례(부대가 커지면 늘어남).
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::monster::PackRange;
 use living_world_domain::roamer::RoamerSize;
-use living_world_domain::stats::Stats;
 
 use super::constants::{
     ABSOLUTE_GROUP_CAP, AFFORD_PERCENT, BASE_RATIO_PERCENT, DANGER_RATIO_PERCENT,
@@ -14,11 +14,11 @@ use super::depth::DepthTier;
 #[derive(Debug, Clone, Copy)]
 pub struct GroupInput<'a> {
     /// 적 한 마리의 능력치.
-    pub foe: Stats,
+    pub foe: Attributes,
     /// 종의 무리 크기. 없으면 한 마리.
     pub pack: Option<PackRange>,
     /// 플레이어 쪽 출전자 능력치 (플레이어 포함, 장비 반영).
-    pub allies: &'a [Stats],
+    pub allies: &'a [Attributes],
     /// 조우 지점의 실효 위험도 (1~5 로 자른다).
     pub danger: u8,
     /// 조우 지점의 깊이 (D-054).
@@ -36,7 +36,7 @@ pub enum PackPick {
 }
 
 /// 전력 점수: 최대 HP × 공격력. 어느 쪽이 얼마나 버티고 때리는가의 거친 척도다.
-pub fn power(stats: Stats) -> u64 {
+pub fn power(stats: Attributes) -> u64 {
     u64::from(stats.max_hp) * u64::from(stats.attack)
 }
 

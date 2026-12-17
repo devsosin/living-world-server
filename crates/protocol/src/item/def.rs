@@ -1,7 +1,7 @@
 //! 아이템 정의와 분류.
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::ItemId;
-use living_world_domain::stats::Stats;
 use serde::{Deserialize, Serialize};
 
 /// 아이템 종류 (D-027). 도메인의 `ItemKind` 에 장비가 더해진 와이어 값이다.
@@ -72,7 +72,7 @@ pub struct ItemDef {
     pub required_level: Option<u32>,
     /// 장비 능력치 가산(전부 0 이상).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bonus: Option<Stats>,
+    pub bonus: Option<Attributes>,
     /// 기준가(상점 매입은 이 값의 `sell_rate`).
     pub value: u32,
     /// 전투 밖에서 `use_item` 으로 쓸 수 있는가. 생략하면 `false`.

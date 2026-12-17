@@ -3,9 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::attributes::Attributes;
 use crate::character::StatKind;
 use crate::ids::MonsterSpeciesId;
-use crate::stats::Stats;
 
 /// 희귀 등급. 일반 개체는 등급이 없다 (V1-A: `Variant.rarity` 가 `None`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -31,12 +31,12 @@ pub struct StatRolls {
 
 impl StatRolls {
     /// `base` 에 편차를 곱한 개체 기본 능력치: `round(기본 × (100 + 편차) ÷ 100)`. 최대 MP 는 그대로다.
-    pub fn apply(self, base: Stats) -> Stats {
+    pub fn apply(self, base: Attributes) -> Attributes {
         let scale = |value: u32, roll: i8| {
             let factor = u64::try_from(100 + i64::from(roll)).unwrap_or(0);
             u32::try_from((u64::from(value) * factor + 50) / 100).unwrap_or(u32::MAX)
         };
-        Stats {
+        Attributes {
             max_hp: scale(base.max_hp, self.max_hp),
             max_mp: base.max_mp,
             attack: scale(base.attack, self.attack),

@@ -1,7 +1,7 @@
 //! 부대 관리 행동: 편입·방생·교체·전술, 가득 찼을 때의 거절, 멱등 재요청.
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitStatus};
 use living_world_protocol::{ActionId, BattleId, ErrorCode, EventBody, EventSeq, StateChangeCause};
 
@@ -9,7 +9,7 @@ use super::fixture::{Fixture, fixture, request};
 use crate::world::errors::WorldError;
 use crate::world::usecase::snapshot;
 
-const STATS: Stats = Stats {
+const STATS: Attributes = Attributes {
     max_hp: 30,
     max_mp: 0,
     attack: 5,

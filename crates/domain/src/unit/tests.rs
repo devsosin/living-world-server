@@ -1,7 +1,7 @@
 use super::*;
 use crate::EntityId;
+use crate::attributes::Attributes;
 use crate::ids::MonsterSpeciesId;
-use crate::stats::Stats;
 
 fn unit(id: u64) -> Unit {
     Unit {
@@ -10,7 +10,7 @@ fn unit(id: u64) -> Unit {
         kind: UnitKind::CapturedMonster {
             species: MonsterSpeciesId::new("wolf"),
         },
-        stats: Stats {
+        stats: Attributes {
             max_hp: 10,
             max_mp: 0,
             attack: 1,

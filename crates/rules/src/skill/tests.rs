@@ -284,11 +284,11 @@ fn fireball_is_discovered_at_mastery_one_for_the_starting_character() {
 }
 
 mod learn {
+    use living_world_domain::attributes::Attributes;
     use living_world_domain::character::{
         LearnCondition, Skill, SkillKind, SkillLearn, SkillTier, StatKind,
     };
     use living_world_domain::ids::RegionId;
-    use living_world_domain::stats::Stats;
 
     use super::{hero, skill};
     use crate::skill::{LearnContext, learn_met};
@@ -317,7 +317,7 @@ mod learn {
             user_defeated: false,
             lowest_hp_percent: 100,
             region: None,
-            stats: Stats {
+            stats: Attributes {
                 max_hp: 50,
                 max_mp: 10,
                 attack: 5,

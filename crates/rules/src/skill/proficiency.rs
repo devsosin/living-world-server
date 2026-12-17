@@ -1,10 +1,10 @@
 //! 무기 계열 숙련 (D-038).
 
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::{
     Character, MASTERY_THRESHOLDS, ProficiencyBonus, WeaponProficiency, level_for_counter,
 };
 use living_world_domain::item::{Item, WeaponType};
-use living_world_domain::stats::Stats;
 
 /// 숙련 단계당 공격·명중 보정 퍼센트 (가설, 버림은 `ProficiencyBonus::apply`).
 pub const PROFICIENCY_PERCENT_PER_LEVEL: u32 = 3;
@@ -51,7 +51,7 @@ pub fn proficiency_bonus(character: &Character, weapon: Option<WeaponType>) -> P
 }
 
 /// 장비·무기 숙련을 모두 반영한 능력치 (`rules::battle` 입력, 스킬 요건 평가 기준).
-pub fn effective_stats(character: &Character, catalog: &[Item]) -> Stats {
+pub fn effective_stats(character: &Character, catalog: &[Item]) -> Attributes {
     let weapon = character
         .equipment
         .weapon

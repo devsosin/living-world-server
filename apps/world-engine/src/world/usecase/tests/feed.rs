@@ -1,8 +1,8 @@
 //! 수동 급식 `feed_unit`: 식량 1·유닛당 하루 한 번·유대감 +3, 거절 사유, 멱등 재요청.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
-use living_world_domain::stats::Stats;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Unit, UnitGrowth, UnitKind, UnitStatus};
 use living_world_protocol::{ActionId, BondReason, ErrorCode, EventBody, EventSeq};
@@ -22,7 +22,7 @@ fn wolf(id: u64, status: UnitStatus) -> Unit {
         kind: UnitKind::CapturedMonster {
             species: MonsterSpeciesId::new("wolf"),
         },
-        stats: Stats::ZERO,
+        stats: Attributes::ZERO,
         hp: 10,
         status,
         growth: UnitGrowth::fresh(),

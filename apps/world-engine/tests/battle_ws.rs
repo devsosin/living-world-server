@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use living_world_domain::EntityId;
-use living_world_domain::stats::Stats;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::Tactic;
 use living_world_rules::battle::{BattleId, BattleParticipant, BattleSetup, Bounty, Side};
@@ -26,7 +26,7 @@ const WAIT: Duration = Duration::from_secs(5);
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 fn participant(id: u64, side: Side, player: bool, hp: u32) -> BattleParticipant {
-    let stats = Stats {
+    let stats = Attributes {
         max_hp: hp,
         max_mp: 30,
         attack: 3,

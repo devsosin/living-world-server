@@ -1,11 +1,11 @@
 //! 이벤트 본문: `kind` 와 `payload` 가 한 열거형으로 묶인다.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::character::Stamina;
 use living_world_domain::ids::{FactionId, ItemId, LocationId, NpcId, RegionId, RouteId, SkillId};
 use living_world_domain::item::ItemStack;
 use living_world_domain::map::{Bearing, MapPoint};
-use living_world_domain::stats::Stats;
 use living_world_domain::time::{GameTime, Position};
 use living_world_domain::unit::{Tactic, Unit};
 use serde::{Deserialize, Serialize};
@@ -353,7 +353,7 @@ pub enum EventBody {
         from: u32,
         to: u32,
         /// 변경 후 능력치.
-        stats: Stats,
+        stats: Attributes,
         /// 이 레벨 업으로 해금된 스킬 ID.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         new_skills: Vec<String>,

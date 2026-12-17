@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use super::growth::UnitGrowth;
 use super::upkeep::UnitUpkeep;
 use crate::EntityId;
+use crate::attributes::Attributes;
 use crate::ids::MonsterSpeciesId;
-use crate::stats::Stats;
 
 /// 유닛의 출처.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,7 +34,7 @@ pub struct Unit {
     pub id: EntityId,
     pub name: String,
     pub kind: UnitKind,
-    pub stats: Stats,
+    pub stats: Attributes,
     pub hp: u32,
     pub status: UnitStatus,
     /// 포획 몬스터의 레벨·경험치·유대감·스킬 (design/26). 그 밖의 유닛은 비어 있다.

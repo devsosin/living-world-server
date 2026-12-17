@@ -1,6 +1,6 @@
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 use living_world_domain::ids::MonsterSpeciesId;
-use living_world_domain::stats::Stats;
 use living_world_domain::unit::{Unit, UnitGrowth, UnitKind, UnitStatus};
 
 use super::*;
@@ -10,7 +10,7 @@ fn unit(kind: UnitKind, bond: Option<u32>) -> Unit {
         id: EntityId(9),
         name: "u".into(),
         kind,
-        stats: Stats::ZERO,
+        stats: Attributes::ZERO,
         hp: 1,
         status: UnitStatus::Ready,
         growth: UnitGrowth {

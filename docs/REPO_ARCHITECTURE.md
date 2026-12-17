@@ -16,7 +16,7 @@ harness `CLEAN_ARCHITECTURE.md` 를 이 워크스페이스에 맞춘 것이다. 
 src/
   lib.rs            모듈 선언, EntityId re-export
   ids.rs            EntityId, 문자열 ID newtype (RegionId, LocationId, ...)
-  stats/            Stats (공유 능력치)
+  attributes/       Attributes (공유 능력치)
   item/             Item, Inventory
   monster/          MonsterSpecies, EncounterTable
   time/             game_time, calendar, position, constants
