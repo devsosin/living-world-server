@@ -1,6 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 21: 단계 한정 수련의 숨은 단련치(`hidden_str` 등)를 기본 스탯에 합산한다 (design/35, D-154 A, 1점 = 스탯 0.25 — `HIDDEN_POINTS_PER_STAT`). 전투 규칙 자체는 20 과 같고 입력 능력치만 달라지므로 20 이하 기록도 기록된 입력 그대로 같은 결과로 재생한다 (분기 없음).
 /// 20: 적 도주를 종별 겁(`timidity`)·태도로 가른다 — 임계 적대 15%·자극받은 중립 35%, 틱당 확률 `0.06 × 압력 × (timidity ÷ 50)`(상한 0.06), 포획 성공률에 `(50 − timidity) × 0.002`(±0.10) 보정 (D-142·D-143, 소유자 2026-12-17). 후퇴 속도의 이동 능력치 곱은 그대로(D-148). 19 이하 기록은 옛 도주·포획 식으로 재생한다 (`TIMIDITY_RULE_VERSION`).
 /// 19: 부대 유닛(용병·병사·포획 몬스터, 스탯 시트가 있는 것)에도 능력치 전투 입력을 싣는다(D-138 식·상한 그대로, 소유자 2026-12-17). 18 이하 기록은 유닛의 입력을 무시해 0/100/100 으로 재생한다 (`UNIT_STAT_INPUT_RULE_VERSION`).
 /// 18: 능력치 전투 입력(`UnitCombat`): 치명타 확률(민첩, 상한 45%)·일반 공격 속도(민첩·무기 숙련, 상한 125%)·전투 이동 속도(`unit_speeds`, 민첩, 상한 125%). 17 이하 기록은 `UnitCombat` 을 무시한다 (`STAT_INPUT_RULE_VERSION`).
@@ -8,14 +9,14 @@
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 20;
+pub const RULE_VERSION: u32 = 21;
 
 /// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
 /// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
 pub const LEGACY_RULE_VERSION: u32 = 16;
 
 /// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
-pub const REPLAYABLE_RULE_VERSIONS: [u32; 5] = [16, 17, 18, 19, 20];
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 6] = [16, 17, 18, 19, 20, 21];
 
 /// 능력치 전투 입력(`UnitCombat`: 치명타·공격 속도)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력이 있어도 무시해 옛 결과 그대로 재생한다.
 pub const STAT_INPUT_RULE_VERSION: u32 = 18;

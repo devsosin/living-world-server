@@ -89,6 +89,7 @@ pub fn character_at(location: &str) -> Character {
         discovery_counters: Default::default(),
         passives: Default::default(),
         training: Default::default(),
+        hidden: Vec::new(),
         trail_progress: Vec::new(),
         exploration: Default::default(),
         special_offers: Vec::new(),

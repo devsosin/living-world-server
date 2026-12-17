@@ -32,6 +32,7 @@ fn hero(level: u32) -> Character {
         discovery_counters: DiscoveryCounters::default(),
         passives: Default::default(),
         training: Default::default(),
+        hidden: Vec::new(),
         trail_progress: Vec::new(),
         exploration: Default::default(),
         special_offers: Vec::new(),

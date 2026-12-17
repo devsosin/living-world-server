@@ -58,13 +58,14 @@ impl Character {
 }
 
 impl Character {
-    /// 그 레벨의 스탯 합계 = 직업 기본 + 자동 성장 + 배분 + 수련 (design/33 "계산 순서" 1). 전직 직업은
+    /// 그 레벨의 스탯 합계 = 직업 기본 + 자동 성장 + 배분 + 수련 + 숨은 단련 (design/33 "계산 순서" 1, design/35 D-154 A). 전직 직업은
     /// 고른 기본 직업의 표를 쓰고, 직업이 바뀌어도 배분·수련 포인트는 그대로 남는다.
     pub fn stat_totals(&self, level: u32) -> BaseStats {
         self.growth_table()
             .at_level(level)
             .plus(self.allocated)
             .plus(self.trained)
+            .plus(self.hidden_bonus())
     }
 
     /// 지금 쓰는 직업 성장 표 (전직 직업은 고른 기본 직업의 표).

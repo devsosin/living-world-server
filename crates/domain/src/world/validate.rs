@@ -266,10 +266,13 @@ impl StaticWorld {
                 || stage.level_min == 0
                 || stage.level_min > stage.level_max
                 || stage.level_max > MAX_LEVEL
+                || stage.point_cap == 0
+                || stage.daily_cap == 0
+                || stage.hits_per_point == 0
             {
                 return Err(bad(
                     &stage.id,
-                    "장소가 있어야 하고 레벨 구간은 1~최고 레벨 안의 비지 않은 구간이어야 한다",
+                    "장소가 있고, 레벨 구간은 1~최고 레벨 안의 비지 않은 구간이고, 상한·일 상한·점수당 타수는 1 이상이어야 한다",
                 ));
             }
             let unknown = stage.locations.iter().find(|place| {

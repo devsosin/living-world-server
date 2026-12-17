@@ -1,8 +1,9 @@
 //! 자동 수련 시험 (design/34 C, D-145·D-149): 서버가 허수아비를 대신 치고, 요약 이벤트만 남기고, 규칙대로 멈춘다.
 
 use living_world_domain::character::Stamina;
+use living_world_domain::ids::LocationId;
 use living_world_domain::stats::StatId;
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{ActionId, ErrorCode, EventBody, EventSeq, TrainingStopReason};
 
 use super::fixture::{Fixture, fixture, go, request};
@@ -193,9 +194,12 @@ async fn starting_a_trip_stops_it_at_once() {
 async fn it_stops_at_the_level_cap_and_does_not_start_when_the_day_is_spent() {
     let f = fixture();
     f.set_encounter(false).await;
-    // 레벨 1 의 상한은 +1 이다: 힘이 이미 1 이면 켤 수 없다.
+    // 레벨 1 의 상한은 +1 이다: 힘이 이미 1 이면 켤 수 없다. 숨은 점수가 오르는 단계 장소(정문)가 아닌 정착지에서다.
     f.store
         .run(|s| {
+            s.character.position = Position::AtNode {
+                location: LocationId::new("arden_farm"),
+            };
             s.character.trained = s.character.trained.with_added(StatId::Str, 1);
             s.character.stamina = Some(Stamina {
                 current: 100,

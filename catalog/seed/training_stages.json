@@ -1,3 +1,3 @@
 [
-{"id":"kingdom","level_max":20,"level_min":1,"locations":["gate"]}
+{"id":"kingdom","daily_cap":20,"hidden_stat":"str","hits_per_point":25,"level_max":20,"level_min":1,"locations":["gate"],"point_cap":40}
 ]

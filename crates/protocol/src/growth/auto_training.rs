@@ -37,6 +37,10 @@ pub enum TrainingStopReason {
     Resting,
     /// 무기를 바꿔 허수아비를 칠 수 없게 됐다 (활).
     WeaponChanged,
+    /// 보이는 수련이 막혔고 단계의 창도 닫혔다 (레벨이 구간을 넘었다, design/35).
+    WindowClosed,
+    /// 보이는 수련이 막혔고 숨은 점수도 단계 상한·일 상한에 닿았다 (design/35).
+    HiddenCapped,
 }
 
 /// 스냅샷 `character.auto_training`: 켜져 있는 자동 수련 세션 (없으면 필드가 빠진다).
