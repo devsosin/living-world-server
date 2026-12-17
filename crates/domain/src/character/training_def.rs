@@ -33,6 +33,20 @@ pub enum TrainingSource {
     MpSkill,
 }
 
+impl TrainingSource {
+    /// 모든 출처 (시드는 출처마다 행 하나).
+    pub const ALL: [TrainingSource; 8] = [
+        TrainingSource::DummyMelee,
+        TrainingSource::StaffDummy,
+        TrainingSource::MeleeHit,
+        TrainingSource::MovingSecond,
+        TrainingSource::HitTaken,
+        TrainingSource::Evade,
+        TrainingSource::RunningSecond,
+        TrainingSource::MpSkill,
+    ];
+}
+
 /// 수련 활동표의 행 하나.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrainingDef {
@@ -47,20 +61,6 @@ pub struct TrainingDef {
     /// 이 출처가 열리는 장소 ID (비면 어디서나, 장소 제한을 쓰는 출처는 허수아비류).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locations: Vec<String>,
-}
-
-impl TrainingSource {
-    /// 모든 출처 (시드는 출처마다 행 하나).
-    pub const ALL: [TrainingSource; 8] = [
-        TrainingSource::DummyMelee,
-        TrainingSource::StaffDummy,
-        TrainingSource::MeleeHit,
-        TrainingSource::MovingSecond,
-        TrainingSource::HitTaken,
-        TrainingSource::Evade,
-        TrainingSource::RunningSecond,
-        TrainingSource::MpSkill,
-    ];
 }
 
 impl TrainingDef {

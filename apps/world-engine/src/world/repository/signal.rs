@@ -23,20 +23,6 @@ pub struct ClientSignal {
     tracked: Option<Arc<Tracked>>,
 }
 
-#[derive(Debug)]
-struct Tracked {
-    clock: Arc<dyn Clock>,
-    log: Mutex<Log>,
-}
-
-#[derive(Debug, Default)]
-struct Log {
-    /// 마지막 신호의 서버 시각 (Unix 밀리초).
-    last_ms: Option<u64>,
-    /// 신호가 덮은 접속 구간 (게임 초, 시작 순, 서로 겹치지 않는다).
-    spans: Vec<(u64, u64)>,
-}
-
 impl ClientSignal {
     /// 추적을 켠 기록 (아직 신호가 없으니 접속이 아니다).
     pub fn tracked(clock: Arc<dyn Clock>) -> ClientSignal {
@@ -105,6 +91,20 @@ fn extend(spans: &mut Vec<(u64, u64)>, start: u64, end: u64) {
 
 fn lock(log: &Mutex<Log>) -> MutexGuard<'_, Log> {
     log.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[derive(Debug)]
+struct Tracked {
+    clock: Arc<dyn Clock>,
+    log: Mutex<Log>,
+}
+
+#[derive(Debug, Default)]
+struct Log {
+    /// 마지막 신호의 서버 시각 (Unix 밀리초).
+    last_ms: Option<u64>,
+    /// 신호가 덮은 접속 구간 (게임 초, 시작 순, 서로 겹치지 않는다).
+    spans: Vec<(u64, u64)>,
 }
 
 #[cfg(test)]
