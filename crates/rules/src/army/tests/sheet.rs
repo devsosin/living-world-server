@@ -250,3 +250,35 @@ fn the_sheet_survives_a_json_round_trip_with_the_same_values() {
     );
     assert_eq!(back.sheet.derived(level), Some(back.stats));
 }
+
+#[test]
+fn the_seed_tables_approximate_the_old_attributes() {
+    use living_world_domain::attributes::Attributes;
+    use living_world_domain::stats::derive;
+    use living_world_domain::world::static_world;
+    // 최대 HP·공격은 15% 안, 나머지는 ±3 안 (명중 = 2+민첩, 방어 = (힘+체력)÷3 같은 식 구조 때문에 완전히 같을 수 없다).
+    let close = |name: &str, old: Attributes, new: Attributes| {
+        let near = |a: u32, b: u32| a.abs_diff(b) * 100 <= a.max(b) * 15;
+        assert!(near(old.max_hp, new.max_hp), "{name} hp {old:?} {new:?}");
+        assert!(near(old.attack, new.attack), "{name} atk {old:?} {new:?}");
+        for (a, b) in [
+            (old.defense, new.defense),
+            (old.accuracy, new.accuracy),
+            (old.evasion, new.evasion),
+        ] {
+            assert!(a.abs_diff(b) <= 3, "{name} {old:?} {new:?}");
+        }
+    };
+    let world = static_world().unwrap();
+    for species in world.species.iter().filter(|s| s.capturable) {
+        let (base, growth) = (species.base_stats.unwrap(), species.growth_milli.unwrap());
+        for level in [1, 10] {
+            let derived = derive(base.grown_milli(growth, level - 1), None);
+            close(&species.id.0, species.stats_at(level), derived);
+        }
+    }
+    for preset in world.taverns.iter().flat_map(|tavern| &tavern.candidates) {
+        let derived = derive(preset.base_stats.unwrap(), None);
+        close(&preset.id, preset.stats, derived);
+    }
+}
