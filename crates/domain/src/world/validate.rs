@@ -73,8 +73,8 @@ impl StaticWorld {
         Ok(())
     }
 
-    /// 직업 정의: ID 중복·모험가 정의·없는 스킬 참조·0 단계 숙련 요건을 막는다.
-    /// 정의가 있으면 모험가 외 모든 직업이 빠짐없이 있어야 한다 (시작 실패로 시드 누락을 알린다).
+    /// 직업 정의: ID 중복·종류와 직업 불일치·성장 표 누락·없는 스킬 참조·0 단계 숙련 요건을 막는다.
+    /// 정의가 있으면 모든 직업이 빠짐없이 있어야 한다 (시작 실패로 시드 누락을 알린다).
     fn validate_classes(&self) -> Result<(), WorldError> {
         let ids: Vec<String> = self
             .classes
@@ -83,8 +83,26 @@ impl StaticWorld {
             .collect();
         ensure_unique("직업", ids.iter())?;
         for def in &self.classes {
-            if def.id == Job::Adventurer || def.kind == ClassKind::Basic && !def.id.is_basic() {
+            let kind_fits = match def.kind {
+                ClassKind::Starting => def.id == Job::Adventurer,
+                ClassKind::Basic => def.id.is_basic(),
+                ClassKind::Advanced => def.id.is_advanced(),
+            };
+            if !kind_fits {
                 return Err(WorldError::InvalidClass(format!("{:?}", def.id)));
+            }
+            let present = [
+                def.base.is_some(),
+                def.growth.is_some(),
+                def.recommended_stat.is_some(),
+            ];
+            // 성장 표(base·growth·recommended_stat)는 기본 직업·모험가에 전부, 전직 직업에는 하나도 없다.
+            let expected = def.kind != ClassKind::Advanced;
+            if present.iter().any(|&has| has != expected) {
+                return Err(WorldError::InvalidClass(format!(
+                    "{:?}: 성장 표 필드가 종류와 맞지 않는다",
+                    def.id
+                )));
             }
             if let Some(skill) = &def.grants_skill {
                 self.require_skill(skill)?;
@@ -108,6 +126,7 @@ impl StaticWorld {
             }
         }
         let missing = [
+            Job::Adventurer,
             Job::Warrior,
             Job::Mage,
             Job::Scout,

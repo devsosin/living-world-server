@@ -19,6 +19,7 @@ fn hero() -> Character {
     let mut hero = static_world().unwrap().character;
     hero.skills.clear();
     hero.skill_progress.clear();
+    hero.allocated = Default::default();
     hero
 }
 

@@ -12,12 +12,16 @@ fn world() -> StaticWorld {
 }
 
 #[test]
-fn starting_state_matches_the_ui_mockup_except_for_the_army() {
+fn starting_state_matches_the_ui_mockup_except_for_the_army_and_the_stat_formula() {
     let world = world();
     let hero = &world.character;
     assert_eq!((hero.name.as_str(), hero.level), ("레온", 4));
-    assert_eq!((hero.hp, hero.stats.max_hp), (82, 100));
-    assert_eq!((hero.mp, hero.stats.max_mp), (30, 40));
+    assert_eq!(
+        (hero.hp, hero.stats.max_hp),
+        (82, 98),
+        "목업 100 은 스탯 식(체력 13)으로 98"
+    );
+    assert_eq!((hero.mp, hero.stats.max_mp), (30, 39));
     assert_eq!((hero.gold, hero.food), (120, 24));
     assert_eq!(
         hero.position,

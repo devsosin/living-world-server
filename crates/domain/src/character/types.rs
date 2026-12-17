@@ -14,6 +14,7 @@ use crate::attributes::Attributes;
 use crate::ids::{LocationId, SkillId};
 use crate::item::{Equipment, Inventory};
 use crate::quest::QuestLog;
+use crate::stats::BaseStats;
 use crate::time::Position;
 
 /// 경험치를 얻은 결과. 스킬은 레벨로 풀리지 않는다(발견형, D-035).
@@ -37,6 +38,12 @@ pub struct Character {
     pub hp: u32,
     pub mp: u32,
     pub stats: Attributes,
+    /// 레벨업 포인트로 배분한 스탯 (되돌릴 수 없다, design/33). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "BaseStats::is_zero")]
+    pub allocated: BaseStats,
+    /// 수련으로 얻은 스탯 (#364, 서버 내부 카운터가 올린다). 옛 저장본에는 없다.
+    #[serde(default, skip_serializing_if = "BaseStats::is_zero")]
+    pub trained: BaseStats,
     pub gold: u32,
     pub food: u32,
     /// 조련(테이밍) 스킬 수치. 포획 성공률 식의 `조련 스킬` 항이다.

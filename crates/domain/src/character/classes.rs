@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::job::Job;
 use crate::ids::SkillId;
 use crate::item::WeaponType;
+use crate::stats::{BaseStats, StatId};
 
 /// 직업 선택 요건 한 줄: `type` 을 가진 행. 유형을 더하면 `rules::class` 의 판정 `match` 가 컴파일 오류로 알려 준다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,12 +38,23 @@ pub struct ClassDef {
     /// 이 직업을 얻을 때 부여되는 스킬 (상인의 `haggling`, D-036).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grants_skill: Option<SkillId>,
+    /// 1레벨 기본 스탯 (design/33). 전직 직업(`advanced`)은 고른 기본 직업의 표를 이어받아 비운다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<BaseStats>,
+    /// 레벨당 자동 성장, 1/1000 단위 정수 (합계는 버림). 전직 직업은 비운다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub growth: Option<BaseStats>,
+    /// 권장 배분 스탯 (레벨마다 1포인트를 여기에 넣는 빌드가 표의 기준이다). 전직 직업은 비운다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommended_stat: Option<StatId>,
 }
 
 /// 직업 종류.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClassKind {
+    /// 시작 직업(모험가): 후보 목록에 나오지 않고 성장 표만 가진다.
+    Starting,
     /// 모험가에서 한 번 고르는 기본 직업.
     Basic,
     /// 기본 직업을 고른 뒤 어떤 기본 직업에서든 갈 수 있는 전직.

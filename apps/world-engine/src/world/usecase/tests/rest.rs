@@ -58,14 +58,14 @@ async fn resting_at_the_gate_refills_in_about_three_real_minutes() {
     let view = snap.rest.expect("휴식 중이다");
     assert_eq!(view.place, RestPlace::Settlement);
     assert_eq!(view.started_at_seconds.0, START);
-    // 최대 HP 100 의 10 → 100 이 분당 5% = 1080 게임 초 = 6 배속 실제 180 초.
-    assert_eq!(view.full_at_seconds.0, START + 1080);
+    // 최대 HP 98: HP 10 → 98 이 분당 5% = 1078 게임 초 = 6 배속 실제 약 180 초.
+    assert_eq!(view.full_at_seconds.0, START + 1078);
     f.time.advance_seconds(90);
     let half = hp(&f).await;
     assert!((50..=60).contains(&half), "{half}");
     f.time.advance_seconds(90);
     let done = snapshot(&f.store, f.clock.clone()).await.unwrap();
-    assert_eq!((done.character.hp, done.character.mp), (100, 40));
+    assert_eq!((done.character.hp, done.character.mp), (98, 39));
     assert!(done.rest.is_none());
     let events = bodies(&f).await;
     // 크게 다친 채(HP 10%) 끝까지 쉬었으니 응급처치를 깨닫는다: 휴식 끝 이벤트 바로 뒤에 발견이 붙는다.
@@ -73,8 +73,8 @@ async fn resting_at_the_gate_refills_in_about_three_real_minutes() {
         events[events.len() - 2],
         EventBody::RestEnded {
             reason: RestEndReason::Completed,
-            hp: 100,
-            mp: 40
+            hp: 98,
+            mp: 39
         }
     ));
     assert!(
@@ -98,10 +98,10 @@ async fn resting_in_the_field_is_slower_and_reaches_half_in_under_three_real_min
         .rest
         .unwrap();
     assert_eq!(view.place, RestPlace::Field);
-    // 야외 분당 2.5%: HP 10 → 100 은 2160 게임 초(실제 6 분), 절반(HP 50)은 960 초(실제 160 초).
-    assert_eq!(view.full_at_seconds.0 - view.started_at_seconds.0, 2160);
+    // 야외 분당 2.5%: HP 10 → 98 은 2156 게임 초(실제 약 6 분), 절반(HP 49)은 960 초(실제 160 초).
+    assert_eq!(view.full_at_seconds.0 - view.started_at_seconds.0, 2156);
     f.time.advance_seconds(160);
-    assert!(hp(&f).await >= 50);
+    assert!(hp(&f).await >= 49);
 }
 
 #[tokio::test]
@@ -115,13 +115,13 @@ async fn moving_interrupts_the_rest_and_keeps_what_was_recovered() {
     f.act(go("north_forest", version, "m")).await.unwrap();
     let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
     assert!(snap.rest.is_none());
-    // 60 실제 초 = 360 게임 초 = 6 분 × 5% = 30%: HP 10 → 40.
+    // 60 실제 초 = 360 게임 초 = 6 분 × 5% = 30%: HP 10 → 39 (최대 HP 98 의 30%, 버림).
     let ended = bodies(&f).await;
     assert!(ended.iter().any(|body| matches!(
         body,
         EventBody::RestEnded {
             reason: RestEndReason::Moved,
-            hp: 40,
+            hp: 39,
             ..
         }
     )));
@@ -186,9 +186,9 @@ async fn rest_is_rejected_while_moving() {
 async fn natural_regeneration_is_slow_while_idle_or_moving() {
     let f = fixture();
     hurt(&f).await;
-    // 게임 1 시간(실제 10 분)에 12%: HP 10 → 22.
+    // 게임 1 시간(실제 10 분)에 12%(최대 HP 98): HP 10 → 21.
     f.time.advance_seconds(600);
-    assert_eq!(hp(&f).await, 22);
+    assert_eq!(hp(&f).await, 21);
 }
 
 #[tokio::test]

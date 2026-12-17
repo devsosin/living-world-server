@@ -1,9 +1,10 @@
-use super::constants::{ADVENTURER_GROWTH_PER_LEVEL, MAX_LEVEL};
+use super::constants::MAX_LEVEL;
 use super::*;
 use crate::EntityId;
 use crate::ids::{LocationId, SkillId};
-use crate::item::{Equipment, Inventory};
+use crate::item::{Equipment, Inventory, WeaponType};
 use crate::quest::QuestLog;
+use crate::stats::derive;
 use crate::time::Position;
 use crate::world::static_world;
 
@@ -38,6 +39,8 @@ fn hero(level: u32) -> Character {
         discovered_places: Vec::new(),
         equipment: Equipment::default(),
         starting_weapon_chosen: false,
+        allocated: Default::default(),
+        trained: Default::default(),
         class_base: None,
         completed_events: Vec::new(),
         quests: QuestLog::default(),
@@ -63,7 +66,7 @@ fn gaining_exp_levels_up_and_grows_stats_but_unlocks_no_skills() {
     assert!(character.skills.is_empty() && character.skill_progress.is_empty());
     assert_eq!(
         character.stats.max_hp,
-        before.max_hp + ADVENTURER_GROWTH_PER_LEVEL.max_hp
+        before.max_hp + 6 /* 체력 성장 0.75×(레벨 2→3 사이 버림 차이 포함) */
     );
     assert_eq!((character.hp, character.mp), (10, 5), "현재 HP/MP 는 유지");
 }
@@ -149,6 +152,7 @@ fn skill_and_progress_json_carry_no_discovery_conditions() {
         icon: None,
         tier: SkillTier::Basic,
         learn: None,
+        scales_as: None,
     };
     let mut character = hero(1);
     character.discover_skill(SkillId::new("guard"));
@@ -176,4 +180,146 @@ fn every_discovery_skill_exists_in_the_static_catalog() {
     assert!(DISCOVERIES.iter().all(|d| d.skill != "haggling"));
     assert!(world.character.has_skill(&SkillId::new("fireball")));
     assert_eq!(world.character.mastery_of(&SkillId::new("taming")), Some(3));
+}
+
+#[test]
+fn the_starting_character_cache_matches_the_stat_formulas() {
+    let leon = static_world().unwrap().character;
+    assert_eq!(leon.stats, leon.base_stats(leon.level));
+}
+
+/// 권장 배분(레벨마다 1포인트를 권장 스탯에)을 따른 직업×레벨 능력치 (design/33 "직업 성장" 비교표).
+/// 순서: HP/MP/공격/방어/명중/회피. 무기는 직업의 대표 계열이다.
+#[test]
+fn recommended_allocation_matches_the_design_comparison_table() {
+    use crate::item::WeaponType;
+    let cases: [(Job, Option<WeaponType>, u32, [u32; 6]); 15] = [
+        (Job::Adventurer, None, 1, [68, 21, 8, 4, 5, 3]),
+        (Job::Adventurer, None, 10, [158, 75, 26, 15, 14, 12]),
+        (Job::Adventurer, None, 20, [266, 135, 46, 28, 24, 22]),
+        (
+            Job::Warrior,
+            Some(WeaponType::Sword),
+            1,
+            [86, 15, 9, 6, 4, 2],
+        ),
+        (
+            Job::Warrior,
+            Some(WeaponType::Sword),
+            10,
+            [194, 42, 27, 18, 8, 6],
+        ),
+        (
+            Job::Warrior,
+            Some(WeaponType::Sword),
+            20,
+            [314, 72, 47, 31, 13, 11],
+        ),
+        (Job::Mage, Some(WeaponType::Staff), 1, [56, 36, 8, 2, 5, 3]),
+        (
+            Job::Mage,
+            Some(WeaponType::Staff),
+            10,
+            [122, 117, 26, 6, 14, 12],
+        ),
+        (
+            Job::Mage,
+            Some(WeaponType::Staff),
+            20,
+            [194, 207, 46, 10, 24, 22],
+        ),
+        (
+            Job::Scout,
+            Some(WeaponType::Dagger),
+            1,
+            [68, 24, 7, 4, 8, 6],
+        ),
+        (
+            Job::Scout,
+            Some(WeaponType::Dagger),
+            10,
+            [146, 69, 25, 14, 26, 24],
+        ),
+        (
+            Job::Scout,
+            Some(WeaponType::Dagger),
+            20,
+            [236, 123, 45, 26, 46, 44],
+        ),
+        (Job::Ranger, Some(WeaponType::Bow), 1, [68, 21, 8, 4, 8, 6]),
+        (
+            Job::Ranger,
+            Some(WeaponType::Bow),
+            10,
+            [146, 54, 21, 13, 21, 19],
+        ),
+        (
+            Job::Ranger,
+            Some(WeaponType::Bow),
+            20,
+            [236, 90, 36, 23, 36, 34],
+        ),
+    ];
+    for (job, weapon, level, expected) in cases {
+        let table = job.growth();
+        let totals = table
+            .at_level(level)
+            .with_added(table.recommended, level - 1);
+        let a = derive(totals, weapon);
+        let got = [
+            a.max_hp, a.max_mp, a.attack, a.defense, a.accuracy, a.evasion,
+        ];
+        assert_eq!(got, expected, "{job:?} Lv{level}");
+    }
+}
+
+#[test]
+fn every_playable_job_has_a_growth_table_and_totals_stay_in_range_at_level_999() {
+    for job in [
+        Job::Adventurer,
+        Job::Warrior,
+        Job::Mage,
+        Job::Scout,
+        Job::Ranger,
+    ] {
+        let table = job.growth();
+        let totals = table.at_level(999).with_added(table.recommended, 998);
+        let a = derive(totals, None);
+        assert!((5_000..20_000).contains(&a.max_hp), "{job:?} {}", a.max_hp);
+    }
+}
+
+#[test]
+fn changing_job_keeps_allocated_and_trained_points() {
+    use crate::stats::BaseStats;
+    let mut character = hero(5);
+    character.allocated = BaseStats {
+        strength: 2,
+        ..BaseStats::ZERO
+    };
+    character.trained = BaseStats {
+        agility: 1,
+        ..BaseStats::ZERO
+    };
+    let before = character.stat_totals(5);
+    character.job = Job::Mage;
+    let after = character.stat_totals(5);
+    assert_eq!(after.strength - Job::Mage.growth().at_level(5).strength, 2);
+    assert_eq!(after.agility - Job::Mage.growth().at_level(5).agility, 1);
+    assert_ne!(before, after);
+}
+
+#[test]
+fn skills_name_the_weapon_family_their_attack_scales_as() {
+    let world = static_world().unwrap();
+    let family = |id: &str| {
+        world
+            .skills
+            .iter()
+            .find(|skill| skill.id.0 == id)
+            .and_then(|skill| skill.scales_as)
+    };
+    assert_eq!(family("fireball"), Some(WeaponType::Staff));
+    assert_eq!(family("aimed_shot"), Some(WeaponType::Bow));
+    assert_eq!(family("power_strike"), Some(WeaponType::Sword));
 }

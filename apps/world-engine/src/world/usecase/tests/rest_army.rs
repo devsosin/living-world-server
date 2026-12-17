@@ -85,7 +85,7 @@ async fn full_at_covers_the_slowest_and_unit_hp_rises_like_the_character() {
     f.settle().await;
     let done = snap(&f).await;
     assert!(done.rest.is_none());
-    assert_eq!((done.character.hp, done.army.units[0].unit.hp), (100, 30));
+    assert_eq!((done.character.hp, done.army.units[0].unit.hp), (98, 30));
     assert_eq!(
         done.army.units[0].unit.status,
         UnitStatus::Ready,
@@ -96,7 +96,7 @@ async fn full_at_covers_the_slowest_and_unit_hp_rises_like_the_character() {
         e.body,
         EventBody::RestEnded {
             reason: RestEndReason::Completed,
-            hp: 100,
+            hp: 98,
             ..
         }
     )));
