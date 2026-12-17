@@ -35,6 +35,7 @@ impl From<&rules::BattleState> for BattleStartInfo {
                     is_player: u.is_player_character,
                     max_hp: u.stats.max_hp,
                     max_mp: u.stats.max_mp,
+                    attack_range: u.attack_range,
                     appearance: u.look.as_ref().map(UnitAppearance::from),
                     level: u.level,
                     variant: u.variant.clone(),

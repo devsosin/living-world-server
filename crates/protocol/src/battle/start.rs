@@ -4,6 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::map::BattleTerrain;
 use living_world_domain::monster::Variant;
+use living_world_rules::battle::constants::MELEE_RANGE;
 use serde::{Deserialize, Serialize};
 
 use super::id::{BattleId, BattleSide};
@@ -55,7 +56,7 @@ pub struct UnitAppearance {
 }
 
 /// 참가 유닛의 변하지 않는 정보.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BattleUnitInfo {
     pub id: EntityId,
     pub side: BattleSide,
@@ -63,6 +64,9 @@ pub struct BattleUnitInfo {
     pub is_player: bool,
     pub max_hp: u32,
     pub max_mp: u32,
+    /// 일반 공격 사거리 (전투 맵 단위, 규칙 24 부터 유닛마다 다르다). 옛 저장본은 근접 사거리(1.5)다.
+    #[serde(default = "melee_range")]
+    pub attack_range: f64,
     /// 외형 단서. 모르면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appearance: Option<UnitAppearance>,
@@ -93,4 +97,9 @@ pub struct BattleStartInfo {
     /// 전투가 벌어진 월드 좌표·지역. 월드 엔진이 이벤트를 확정할 때 채운다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<BattlePlace>,
+}
+
+/// 옛 저장본(`attack_range` 없음)의 일반 공격 사거리.
+fn melee_range() -> f64 {
+    MELEE_RANGE
 }

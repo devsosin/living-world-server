@@ -31,7 +31,7 @@ pub(super) fn charge(
     let target = choose_target(state, index)?;
     let foe = &state.units[target];
     let distance = unit.position.distance(foe.position);
-    let melee = state.config.melee_range;
+    let melee = unit.attack_range;
     if foe.fleeing
         || distance <= melee + RANGE_EPSILON
         || distance > CHARGE_TRIGGER_RANGE + RANGE_EPSILON

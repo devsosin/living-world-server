@@ -11,7 +11,8 @@ use living_world_domain::unit::{FormationCell, Tactic};
 use super::config::BattleConfig;
 use super::constants::{
     ALLY_FLEE_RULE_VERSION, ALLY_SKILL_RULE_VERSION, GUARD_DEFENSE_BONUS, MORALE_MAX,
-    STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION, UNIT_STAT_INPUT_RULE_VERSION,
+    RANGE_RULE_VERSION, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
+    UNIT_STAT_INPUT_RULE_VERSION,
 };
 use super::counters::BattleCounters;
 use super::errors::BattleError;
@@ -102,6 +103,8 @@ pub struct Combatant {
     pub attack_progress: u32,
     /// 이동 속도 (기준 100 의 %). 이동·도주·돌진 거리에 곱한다 (D-056).
     pub speed_percent: u32,
+    /// 일반 공격 사거리 (단위). 24 부터 유닛마다 다르고 그 아래는 늘 근접 사거리다.
+    pub attack_range: f64,
     /// 개체 변이 (D-045). 적 몬스터와 포획 몬스터 아군에게 있고 일반 개체(옛 입력)는 `None`.
     pub variant: Option<Variant>,
     /// 개체 특성의 전투 효과 (`resolve_effects` 결과). 특성이 없으면 모두 0.
@@ -266,6 +269,7 @@ struct PerUnit<'a> {
     unit_traits: &'a [(EntityId, TraitEffects)],
     unit_combat: &'a [(EntityId, UnitCombat)],
     unit_temper: &'a [(EntityId, Temper)],
+    unit_ranges: &'a [(EntityId, f64)],
     unit_skill_orders: &'a [(EntityId, Vec<Ability>)],
     army_morale: Option<u32>,
     leadership: Option<u32>,
@@ -288,6 +292,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_traits: &setup.unit_traits,
             unit_combat: &setup.unit_combat,
             unit_temper: &setup.unit_temper,
+            unit_ranges: &setup.unit_ranges,
             unit_skill_orders: &setup.unit_skill_orders,
             army_morale: setup.army_morale,
             leadership: setup.leadership,
@@ -348,6 +353,7 @@ fn place(
         unit_traits,
         unit_combat,
         unit_temper,
+        unit_ranges,
         unit_skill_orders,
         army_morale,
         leadership,
@@ -378,6 +384,7 @@ fn place(
                 .map_or((x, y), |at| (at.x, at.y));
             let combat = combat_of(unit_combat, p.id, p.is_player_character, config);
             let temper = temper_of(unit_temper, p.id, config);
+            let attack_range = range_of(unit_ranges, p.id, config);
             let flee_scale = flee_scale_of(config, &p, (army_morale, leadership));
             Combatant {
                 id: p.id,
@@ -405,40 +412,36 @@ fn place(
                 lowest_hp: p.hp.min(p.stats.max_hp),
                 counters: BattleCounters::default(),
                 loadout: p.is_player_character.then(|| loadout.clone()).flatten(),
-                look: looks
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, look)| look.clone()),
+                look: lookup(looks, p.id).cloned(),
                 withdrawn_at: None,
                 morale: MORALE_MAX,
                 fleeing: false,
                 timidity: temper.timidity,
                 provoked: temper.provoked,
                 flee_scale,
-                unit_skills: unit_skills
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, skills)| skills.clone())
-                    .unwrap_or_default(),
+                unit_skills: lookup(unit_skills, p.id).cloned().unwrap_or_default(),
                 charge_primed: false,
                 skill_order: skill_order_of(unit_skill_orders, p.id, config),
-                variant: unit_variants
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, variant)| variant.clone()),
+                variant: lookup(unit_variants, p.id).cloned(),
                 traits: unit_traits
                     .iter()
                     .find(|(id, _)| *id == p.id)
                     .map_or_else(TraitEffects::default, |(_, effects)| *effects),
-                level: unit_levels
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map(|(_, level)| *level),
+                level: lookup(unit_levels, p.id).copied(),
                 speed_percent: speed_of(unit_speeds, p.id),
+                attack_range,
             }
         })
         .collect();
     Ok(units)
+}
+
+/// 유닛 ID 로 표에서 값을 찾는다.
+fn lookup<T>(table: &[(EntityId, T)], id: EntityId) -> Option<&T> {
+    table
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .map(|(_, value)| value)
 }
 
 /// 유닛의 이동 속도 (없으면 기준값).
@@ -484,6 +487,16 @@ fn allied_formation(
         .map(|p| p.id)
         .collect();
     Ok(Some(place_allied(config, &allied_ids, formation)?))
+}
+/// 유닛의 일반 공격 사거리. 23 이하 규칙은 모두 근접이라 입력을 무시하고, 근접 사거리보다 짧은 값은 근접으로 올린다.
+fn range_of(unit_ranges: &[(EntityId, f64)], id: EntityId, config: &BattleConfig) -> f64 {
+    unit_ranges
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .filter(|_| config.rule_version >= RANGE_RULE_VERSION)
+        .map_or(config.melee_range, |(_, range)| {
+            range.max(config.melee_range)
+        })
 }
 /// 유닛의 도주 기질. 19 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
 fn temper_of(unit_temper: &[(EntityId, Temper)], id: EntityId, config: &BattleConfig) -> Temper {

@@ -19,6 +19,19 @@ impl Vec2 {
         (self.x - other.x).hypot(self.y - other.y)
     }
 
+    /// `from` 의 반대쪽으로 `max_step` 간다 (겹치면 제자리).
+    pub fn step_away(self, from: Vec2, max_step: f64) -> Vec2 {
+        let dist = self.distance(from);
+        if dist <= RANGE_EPSILON {
+            return self;
+        }
+        let k = max_step / dist;
+        Vec2::new(
+            self.x + (self.x - from.x) * k,
+            self.y + (self.y - from.y) * k,
+        )
+    }
+
     /// `target` 쪽으로 최대 `max_step` 가고, `target` 에서 `stop_at` 안으로는 들어가지 않는다.
     pub fn step_toward(self, target: Vec2, max_step: f64, stop_at: f64) -> Vec2 {
         let dist = self.distance(target);

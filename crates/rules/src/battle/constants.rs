@@ -1,6 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 24: 일반 공격 사거리가 유닛마다 다르다 — 무기 계열(검·단검 1.5, 지팡이 3.0, 활 5.0, 아이템 `attack_range` 가 우선)·부대 직업 라인(척후 5.0, 마법 3.0, 그 밖 1.5)·몬스터 1.5. 사거리가 긴 유닛은 사거리까지만 다가가고, 근접 적이 붙으면 공격 대기 중에만 한 걸음씩 물러난다 (D-901~D-903, #450). 23 이하 기록은 모두 근접 사거리로 재생한다 (`RANGE_RULE_VERSION`).
 /// 23: 아군 비플레이어 유닛(용병·병사 라인 유닛)이 카탈로그 스킬(마법 `fireball`·검 `power_strike`·척후 `aimed_shot`·방패 `guard`)을 전투 중 쓴다 — 유닛별 순서 목록에서 틱마다 처음 쓸 수 있는 스킬(MP·재사용 대기·적 스킬과 같은 조건)을 쓰고 없으면 일반 공격, MP 는 스킬 비용만큼 줄어든다 (D-159 A, 소유자 2026-12-17). 22 이하 기록은 아군 스킬 입력을 무시한다 (`ALLY_SKILL_RULE_VERSION`). 22 는 아군 도주(SRV-428)다: 병합 순서가 최종 번호를 정한다.
 /// 22: 아군 비플레이어 유닛(용병·병사·포획 몬스터)도 적과 같은 겁 곱 도주 식을 쓴다 — 시작 임계는 정책 `retreat_below` 그대로, 틱당 확률 `0.06 × 압력 × (timidity ÷ 50) × 부대 사기 보정 × 통솔 보정`(상한 0.09). 부대 사기 보정 `clamp(1 + (60 − 평균) ÷ 100, 0.7, 1.4)`, 통솔 보정은 결정(D-157) 전까지 1.0 (D-158 A, 소유자 2026-12-17). 21 이하 기록은 옛 아군 도주 식(상한 0.4)으로 재생한다 (`ALLY_FLEE_RULE_VERSION`). 21 은 다른 작업(숨은 단련치)이 쓴다: 이 브랜치에서 21 은 20 과 같게 동작하고 병합 순서가 최종 번호를 정한다.
 /// 21: 단계 한정 수련의 숨은 단련치(`hidden_str` 등)를 기본 스탯에 합산한다 (design/35, D-154 A, 1점 = 스탯 0.25 — `HIDDEN_POINTS_PER_STAT`). 전투 규칙 자체는 20 과 같고 입력 능력치만 달라지므로 20 이하 기록도 기록된 입력 그대로 같은 결과로 재생한다 (분기 없음).
@@ -11,14 +12,14 @@
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 23;
+pub const RULE_VERSION: u32 = 24;
 
 /// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
 /// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
 pub const LEGACY_RULE_VERSION: u32 = 16;
 
 /// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
-pub const REPLAYABLE_RULE_VERSIONS: [u32; 8] = [16, 17, 18, 19, 20, 21, 22, 23];
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 9] = [16, 17, 18, 19, 20, 21, 22, 23, 24];
 
 /// 능력치 전투 입력(`UnitCombat`: 치명타·공격 속도)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력이 있어도 무시해 옛 결과 그대로 재생한다.
 pub const STAT_INPUT_RULE_VERSION: u32 = 18;
@@ -166,6 +167,15 @@ pub const TIMIDITY_BASE: u32 = 50;
 pub const FLEE_BELOW_HOSTILE: f64 = 0.15;
 pub const FLEE_BELOW_PROVOKED: f64 = 0.35;
 
+/// 유닛별 일반 공격 사거리·원거리 위치 잡기를 처음 적용하는 규칙 버전. 이보다 낮은 기록은 모두 근접 사거리로 재생한다.
+pub const RANGE_RULE_VERSION: u32 = 24;
+/// 무기 계열 기본 일반 공격 사거리 (단위, D-901 가설). 아이템의 `attack_range` 가 있으면 그것이 우선한다.
+pub const SWORD_ATTACK_RANGE: f64 = MELEE_RANGE;
+pub const DAGGER_ATTACK_RANGE: f64 = MELEE_RANGE;
+pub const STAFF_ATTACK_RANGE: f64 = 3.0;
+pub const BOW_ATTACK_RANGE: f64 = 5.0;
+/// 원거리 유닛이 물러날 때 맵 경계에서 도주 구역 안쪽으로 남기는 여백 (단위). 도주 구역에 들어가 이탈하지 않게 한다.
+pub const RANGED_RETREAT_MARGIN: f64 = 0.5;
 /// 아군 유닛에게 겁 곱 도주 식을 쓰는 첫 규칙 버전 (D-158 A). 이보다 낮은 기록은 옛 식(`FLEE_MAX_CHANCE_PER_TICK`)으로 재생한다.
 pub const ALLY_FLEE_RULE_VERSION: u32 = 22;
 /// 아군 틱당 도주 확률의 상한 (가설, 적 기준 상한 0.06 보다 높다: 보정이 곱해져도 이 값을 넘지 않는다).

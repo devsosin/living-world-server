@@ -20,6 +20,7 @@ mod loadout;
 mod look;
 mod outcome;
 mod policy;
+mod range;
 mod record;
 mod replay;
 mod skills;
@@ -45,6 +46,7 @@ pub use outcome::{
     BattleOutcome, BattleReward, DefeatPenalty, RewardLedger, experience_after_defeat,
 };
 pub use policy::{AutoPolicy, TargetRule};
+pub use range::{line_attack_range, weapon_attack_range};
 pub use record::UnitRecord;
 pub use replay::replay;
 pub use skills::{
