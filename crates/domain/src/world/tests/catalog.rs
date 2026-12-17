@@ -36,6 +36,7 @@ fn seed_rows_are_sorted_and_cover_the_split_tables() {
             ("skills", 12),
             ("species", 8),
             ("taverns", 2),
+            ("unit_jobs", 12),
             ("variant_titles", 9),
             ("variant_traits", 9)
         ]

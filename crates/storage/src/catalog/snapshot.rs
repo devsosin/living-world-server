@@ -6,8 +6,8 @@ use living_world_domain::world::{CatalogRow, CatalogRows};
 
 use super::plan::StoredRow;
 
-/// 은퇴해도 월드 저장본이 ID 로 가리키므로 정의를 계속 싣는 표 (아이템 보유·길들인 개체·익힌 스킬).
-const KEPT_WHEN_RETIRED: &[&str] = &["species", "items", "skills"];
+/// 은퇴해도 월드 저장본이 ID 로 가리키므로 정의를 계속 싣는 표 (아이템 보유·길들인 개체·익힌 스킬·용병 직업).
+const KEPT_WHEN_RETIRED: &[&str] = &["species", "items", "skills", "unit_jobs"];
 
 /// 적용 뒤 DB 의 카탈로그.
 #[derive(Debug, Clone, PartialEq)]

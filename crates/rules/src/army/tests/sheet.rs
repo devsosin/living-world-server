@@ -3,7 +3,7 @@ use living_world_domain::attributes::AttributeId;
 use living_world_domain::monster::{Rarity, StatRolls, Variant};
 use living_world_domain::stats::{BaseStats, StatId};
 use living_world_domain::unit::{
-    Army, MercenaryPreset, Unit, UnitAllocateError, UnitRarity, UnitStatus,
+    Army, JobLine, MercenaryPreset, Unit, UnitAllocateError, UnitJobDef, UnitRarity, UnitStatus,
 };
 
 use super::fixtures::*;
@@ -30,9 +30,23 @@ fn preset(with_sheet: bool) -> MercenaryPreset {
         wage: 8,
         signing_fee: 60,
         required_level: 1,
-        base_stats: with_sheet.then(|| stats4(5, 12, 2, 0)),
-        growth_milli: with_sheet.then(|| stats4(400, 800, 200, 0)),
+        job: with_sheet.then(|| "test_shield_1".to_owned()),
     }
+}
+
+/// 시험용 직업 표: 방패 라인 1단계 하나 (기본 5/12/2/0, 성장 400/800/200/0).
+fn jobs() -> Vec<UnitJobDef> {
+    vec![UnitJobDef {
+        id: "test_shield_1".into(),
+        line: JobLine::Shield,
+        tier: 1,
+        name: "시험 방패병".into(),
+        base: stats4(5, 12, 2, 0),
+        growth: stats4(400, 800, 200, 0),
+        promote_to: None,
+        min_level: 0,
+        cost: 0,
+    }]
 }
 
 fn hire(unit_id: u64, slot: usize) -> Hire {
@@ -86,7 +100,15 @@ fn the_slot_and_preset_change_the_roll() {
 fn a_hired_mercenary_gets_the_sheet_scaled_price_and_a_derived_start() {
     for want in UnitRarity::ALL {
         let id = id_with(want);
-        let hired = recruit(&Army::empty(), 5, 10_000, &preset(true), hire(id, 0)).unwrap();
+        let hired = recruit(
+            &Army::empty(),
+            5,
+            10_000,
+            &preset(true),
+            &jobs(),
+            hire(id, 0),
+        )
+        .unwrap();
         let unit = hired.unit;
         assert_eq!(unit.sheet.rarity, Some(want));
         assert_eq!(hired.gold, 10_000 - want.scale_price(60));
@@ -104,7 +126,7 @@ fn a_hired_mercenary_gets_the_sheet_scaled_price_and_a_derived_start() {
 #[test]
 fn the_scaled_fee_is_what_the_gold_check_uses() {
     let id = id_with(UnitRarity::Legendary);
-    let result = recruit(&Army::empty(), 5, 100, &preset(true), hire(id, 0));
+    let result = recruit(&Army::empty(), 5, 100, &preset(true), &jobs(), hire(id, 0));
     assert_eq!(
         result.unwrap_err(),
         RecruitError::NotEnoughGold {
@@ -116,7 +138,7 @@ fn the_scaled_fee_is_what_the_gold_check_uses() {
 
 #[test]
 fn a_preset_without_a_sheet_keeps_the_old_path() {
-    let hired = recruit(&Army::empty(), 5, 1000, &preset(false), hire(3, 0)).unwrap();
+    let hired = recruit(&Army::empty(), 5, 1000, &preset(false), &jobs(), hire(3, 0)).unwrap();
     assert!(!hired.unit.sheet.is_active());
     assert_eq!(hired.unit.stats, stats(80));
     assert_eq!(hired.unit.growth.level, None);
@@ -127,7 +149,7 @@ fn a_preset_without_a_sheet_keeps_the_old_path() {
 #[test]
 fn xp_level_up_recomputes_the_sheet_and_raises_hp_by_the_gain() {
     let id = id_with(UnitRarity::Common);
-    let mut unit = recruit(&Army::empty(), 5, 1000, &preset(true), hire(id, 0))
+    let mut unit = recruit(&Army::empty(), 5, 1000, &preset(true), &jobs(), hire(id, 0))
         .unwrap()
         .unit;
     unit.hp = 50;
@@ -149,9 +171,16 @@ fn xp_level_up_recomputes_the_sheet_and_raises_hp_by_the_gain() {
 #[test]
 fn allocating_updates_the_cache_and_reports_the_changes() {
     let id = id_with(UnitRarity::Legendary);
-    let mut unit = recruit(&Army::empty(), 5, 10_000, &preset(true), hire(id, 0))
-        .unwrap()
-        .unit;
+    let mut unit = recruit(
+        &Army::empty(),
+        5,
+        10_000,
+        &preset(true),
+        &jobs(),
+        hire(id, 0),
+    )
+    .unwrap()
+    .unit;
     assert_eq!(
         allocate_unit_stat(&mut unit, StatId::Vit, &[]),
         Err(UnitAllocateError::NoUnspentPoints)
@@ -235,9 +264,16 @@ fn a_species_without_a_sheet_keeps_the_old_stats() {
 #[test]
 fn the_sheet_survives_a_json_round_trip_with_the_same_values() {
     let id = id_with(UnitRarity::Epic);
-    let mut unit = recruit(&Army::empty(), 5, 10_000, &preset(true), hire(id, 0))
-        .unwrap()
-        .unit;
+    let mut unit = recruit(
+        &Army::empty(),
+        5,
+        10_000,
+        &preset(true),
+        &jobs(),
+        hire(id, 0),
+    )
+    .unwrap()
+    .unit;
     grant_xp(&mut unit, None, &[], 2000, 20);
     allocate_unit_stat(&mut unit, StatId::Str, &[]).unwrap();
     let json = serde_json::to_string(&unit).unwrap();
@@ -255,6 +291,7 @@ fn the_sheet_survives_a_json_round_trip_with_the_same_values() {
 fn the_seed_tables_approximate_the_old_attributes() {
     use living_world_domain::attributes::Attributes;
     use living_world_domain::stats::derive;
+    use living_world_domain::unit::unit_job;
     use living_world_domain::world::static_world;
     // 최대 HP·공격은 15% 안, 나머지는 ±3 안 (명중 = 2+민첩, 방어 = (힘+체력)÷3 같은 식 구조 때문에 완전히 같을 수 없다).
     let close = |name: &str, old: Attributes, new: Attributes| {
@@ -278,7 +315,8 @@ fn the_seed_tables_approximate_the_old_attributes() {
         }
     }
     for preset in world.taverns.iter().flat_map(|tavern| &tavern.candidates) {
-        let derived = derive(preset.base_stats.unwrap(), None);
+        let job = unit_job(&world.unit_jobs, preset.job.as_deref().unwrap()).unwrap();
+        let derived = derive(job.base, None);
         close(&preset.id, preset.stats, derived);
     }
 }

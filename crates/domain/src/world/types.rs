@@ -14,7 +14,7 @@ use crate::npc::NpcDef;
 use crate::roamer::Roamer;
 use crate::territory::Territory;
 use crate::time::GameTime;
-use crate::unit::{Army, Tavern};
+use crate::unit::{Army, Tavern, UnitJobDef};
 
 /// 새 월드가 시작할 때의 전체 상태.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -61,6 +61,9 @@ pub struct StaticWorld {
     /// 개체 변이 특성 (D-045, 표 모양만). 옛 데이터에는 없다.
     #[serde(default)]
     pub variant_traits: Vec<VariantTraitDef>,
+    /// 용병·사병 직업 표 (design/33, 카탈로그 표). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub unit_jobs: Vec<UnitJobDef>,
     /// 세력 (식량·병력·외교, D-008).
     pub factions: Vec<Faction>,
     /// 지역별 초기 통제 상태. 지역마다 정확히 하나.

@@ -7,7 +7,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::constants::{
-    RARITY_CAP_PERCENT, RARITY_GROWTH_PERCENT, RARITY_POINT_PERMILLE, RARITY_PRICE_PERCENT,
+    RARITY_CAP_PERCENT, RARITY_GROWTH_PERCENT, RARITY_MAX_TIER, RARITY_POINT_PERMILLE,
+    RARITY_PRICE_PERCENT,
 };
 use crate::attributes::Attributes;
 use crate::stats::{BaseStats, STAT_IDS, StatId, derive};
@@ -54,6 +55,11 @@ impl UnitRarity {
     /// 레벨당 배분 포인트율 (1/1000).
     pub fn point_permille(self) -> u64 {
         RARITY_POINT_PERMILLE[self.index()]
+    }
+
+    /// 승급할 수 있는 최종 직업 단계 (일반 2, 그 밖은 3).
+    pub fn max_tier(self) -> u32 {
+        RARITY_MAX_TIER[self.index()]
     }
 
     /// 계약금·일급에 희귀도 배율을 곱한다 (반올림, 일반은 그대로).
@@ -105,6 +111,10 @@ pub struct UnitStatSheet {
     /// 레벨당 자동 성장 (1/1000 단위, 희귀도 배율 전).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub growth_milli: Option<BaseStats>,
+    /// 용병·사병의 직업 행 ID (`unit_jobs` 표). 포획 몬스터·옛 유닛은 없다. 스냅샷의 `job` 객체와 이름이 겹치지 않게
+    /// 저장·전송 키는 `job_id` 다.
+    #[serde(default, rename = "job_id", skip_serializing_if = "Option::is_none")]
+    pub job: Option<String>,
     /// 플레이어가 배분한 스탯 (되돌릴 수 없다).
     #[serde(default, skip_serializing_if = "BaseStats::is_zero")]
     pub allocated: BaseStats,
@@ -117,8 +127,15 @@ impl UnitStatSheet {
             rarity: Some(rarity),
             base_stats: Some(base),
             growth_milli: Some(growth_milli),
+            job: None,
             allocated: BaseStats::ZERO,
         }
+    }
+
+    /// 직업 행 ID 를 붙인다.
+    pub fn with_job(mut self, job: impl Into<String>) -> UnitStatSheet {
+        self.job = Some(job.into());
+        self
     }
 
     /// 스탯 시스템을 쓰는가.

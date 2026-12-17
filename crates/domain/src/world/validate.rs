@@ -13,7 +13,7 @@ use crate::map::LocationKind;
 use crate::monster::TraitEffect;
 use crate::npc::ChoiceAction;
 use crate::time::Position;
-use crate::unit::UnitKind;
+use crate::unit::{JOB_TIER_MAX, UnitJobDef, UnitKind, unit_job};
 
 /// 특성 효과가 가리킬 수 있는 고유 스킬 ID.
 const TRAIT_SKILLS: [&str; 2] = ["pack_hunt", "charge"];
@@ -29,6 +29,7 @@ impl StaticWorld {
         self.validate_classes()?;
         self.validate_references()?;
         self.validate_shops()?;
+        self.validate_unit_jobs()?;
         self.validate_taverns()?;
         self.validate_politics()?;
         self.validate_npcs()?;
@@ -217,7 +218,49 @@ impl StaticWorld {
         }
         Ok(())
     }
-    /// 주점: 정착지마다 하나, 후보는 ID 가 겹치지 않고 계약금·일급·최대 HP 가 양수, 요구 레벨은 1~최고 레벨.
+    /// 용병 직업 표: ID 중복 없음, 라인·단계마다 행 하나, 단계 1~3, 1·2단계는 같은 라인의 다음 단계로 승급하고(요구 레벨
+    /// 1~최고 레벨, 비용 양수) 3단계는 끝이다 (승급 조건 0).
+    fn validate_unit_jobs(&self) -> Result<(), WorldError> {
+        ensure_unique("유닛 직업", self.unit_jobs.iter().map(|job| &job.id))?;
+        for job in &self.unit_jobs {
+            let same_slot = self
+                .unit_jobs
+                .iter()
+                .filter(|other| other.line == job.line && other.tier == job.tier)
+                .count();
+            if !(1..=JOB_TIER_MAX).contains(&job.tier) || same_slot != 1 {
+                return Err(bad_job(
+                    job,
+                    "단계는 1~3 이고 라인마다 단계당 하나여야 한다",
+                ));
+            }
+            if job.base.is_zero() || job.growth.is_zero() {
+                return Err(bad_job(job, "기본 스탯·성장이 비었다"));
+            }
+            match &job.promote_to {
+                Some(next) => {
+                    let Some(target) = unit_job(&self.unit_jobs, next) else {
+                        return Err(bad_job(job, "승급 대상 행이 없다"));
+                    };
+                    let level_ok = (1..=MAX_LEVEL).contains(&job.min_level);
+                    if target.line != job.line || target.tier != job.tier + 1 {
+                        return Err(bad_job(job, "승급 대상은 같은 라인의 다음 단계여야 한다"));
+                    }
+                    if !level_ok || job.cost == 0 {
+                        return Err(bad_job(job, "승급 요구 레벨(1~최고)·비용(>0)이 필요하다"));
+                    }
+                }
+                None => {
+                    if job.tier != JOB_TIER_MAX || job.min_level != 0 || job.cost != 0 {
+                        return Err(bad_job(job, "끝 단계(3)만 승급 대상이 없고 조건은 0 이다"));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// 주점: 정착지마다 하나, 후보는 ID 가 겹치지 않고 계약금·일급·최대 HP 가 양수, 요구 레벨은 1~최고 레벨, 직업은 1단계 행.
     fn validate_taverns(&self) -> Result<(), WorldError> {
         ensure_unique("주점", self.taverns.iter().map(|t| &t.id))?;
         ensure_unique("주점 위치", self.taverns.iter().map(|t| &t.location.0))?;
@@ -237,7 +280,10 @@ impl StaticWorld {
                 let invalid = preset.wage == 0
                     || preset.signing_fee == 0
                     || preset.stats.max_hp == 0
-                    || !(1..=MAX_LEVEL).contains(&preset.required_level);
+                    || !(1..=MAX_LEVEL).contains(&preset.required_level)
+                    || preset.job.as_deref().is_some_and(|id| {
+                        unit_job(&self.unit_jobs, id).is_none_or(|job| job.tier != 1)
+                    });
                 if invalid {
                     return Err(WorldError::InvalidTavern(format!(
                         "{}: {}",
@@ -393,4 +439,8 @@ pub(super) fn unknown(kind: &'static str, id: &str) -> WorldError {
         kind,
         id: id.to_string(),
     }
+}
+
+fn bad_job(job: &UnitJobDef, reason: &str) -> WorldError {
+    WorldError::InvalidUnitJob(format!("{}: {reason}", job.id))
 }
