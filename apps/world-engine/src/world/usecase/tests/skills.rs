@@ -1,12 +1,12 @@
 //! 스킬 발견·숙련·무기 숙련, 스탯 요건, 시작 무기·직업 선택·전직 (design/21).
 
-use living_world_domain::stats::{StatId, derive};
 use std::future::Future;
 
 use living_world_domain::EntityId;
 use living_world_domain::character::{Job, WeaponProficiency};
 use living_world_domain::ids::{ItemId, MonsterSpeciesId, SkillId};
 use living_world_domain::item::WeaponType;
+use living_world_domain::stats::{StatId, derive};
 use living_world_protocol::{
     ActionId, CharacterJob, Encounter, ErrorCode, EventBody, EventSeq, WeaponType as WireWeapon,
 };

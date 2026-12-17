@@ -13,6 +13,9 @@ pub use derive::{
     attack_speed_percent, crit_basis_points, derive, main_stat, move_speed_percent, stamina_max,
 };
 
+/// 스탯 종류 목록 (표시·순회 순서: 힘/체력/민첩/지능).
+pub const STAT_IDS: [StatId; 4] = [StatId::Str, StatId::Vit, StatId::Agi, StatId::Int];
+
 /// 스탯 종류(4종). 감각은 두지 않는다 (D-122 B).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -26,9 +29,6 @@ pub enum StatId {
     /// 지능.
     Int,
 }
-
-/// 스탯 종류 목록 (표시·순회 순서: 힘/체력/민첩/지능).
-pub const STAT_IDS: [StatId; 4] = [StatId::Str, StatId::Vit, StatId::Agi, StatId::Int];
 
 /// 기본 스탯 4종의 값 묶음. 직업 표에서는 레벨당 성장(1/1000 단위)에도 쓴다.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
