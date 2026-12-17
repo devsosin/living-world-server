@@ -367,33 +367,3 @@ fn a_passive_requirement_follows_the_tier_and_unknown_ids_never_pass() {
     }]);
     assert!(!met(&hero, &unknown));
 }
-
-#[test]
-fn locked_options_count_unmet_classes_by_kind_without_naming_them() {
-    // 모험가: 기본 직업은 모두 미충족이라 잠김, 전직은 이벤트 직업만 대상이다.
-    let defs = classes();
-    let locked = locked_options(&defs, &hero());
-    let basic = defs.iter().filter(|d| d.kind == ClassKind::Basic).count();
-    assert_eq!(
-        locked.iter().filter(|k| **k == ClassKind::Basic).count(),
-        basic
-    );
-    assert!(locked.iter().all(|kind| *kind != ClassKind::Starting));
-    // 요건을 채운 직업은 잠김에서 빠지고 후보로 간다.
-    let ready = knows(trained(hero(), WeaponType::Sword, 3), "power_strike");
-    let after = locked_options(&defs, &ready);
-    assert_eq!(after.len(), locked.len() - open_offers(&defs, &ready).len());
-}
-
-#[test]
-fn locked_advanced_classes_show_only_after_a_basic_class_is_chosen() {
-    let defs = classes();
-    let ready = knows(trained(hero(), WeaponType::Staff, 3), "fireball");
-    let mage = choose_class(&defs, &ready, Job::Mage).unwrap().character;
-    let locked = locked_options(&defs, &mage);
-    assert!(locked.iter().all(|kind| *kind == ClassKind::Advanced));
-    assert!(!locked.is_empty());
-    // 기본 직업이 되면 이미 가진 직업은 잠김에 없다.
-    let trader = knows(mage, "trade_sense");
-    assert_eq!(locked_options(&defs, &trader).len(), locked.len() - 1);
-}

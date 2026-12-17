@@ -16,8 +16,8 @@ use super::settle::settle_due;
 use super::upkeep::SECONDS_PER_DAY;
 use super::{
     auto_train, dialogue, discover, dungeon, effective, explore, feed, formation, growth, nearby,
-    npc, offers, quest, recovery, rest, resume, shop, skills, special, stage, stats, tavern,
-    unit_combat, unit_skill_order, upkeep, view,
+    npc, quest, recovery, rest, resume, shop, skills, special, stage, stats, tavern, unit_combat,
+    unit_skill_order, upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -107,7 +107,6 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         exploration: explore::view(state, now.game_time),
         npcs_here: npc::view(state),
         class_offers: state.offers.clone(),
-        locked_class_offers: offers::locked_view(state),
         quests: quest::views(state),
         dialogue: dialogue::open_view(state, now.game_time),
         ai: Some(state.ai.view()),

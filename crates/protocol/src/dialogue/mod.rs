@@ -22,9 +22,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::growth::CharacterJob;
 
-/// 잠긴 항목의 이름.
-pub const LOCKED_CLASS_NAME: &str = "???";
-
 /// 대화 한 줄·제안 문구가 어디서 왔는지. PHASE 2 는 항상 `template`, `ai` 는 PHASE 3 이 같은 계약 위에 얹는다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -108,26 +105,6 @@ pub struct ClassOffer {
     /// `source` 가 `npc` 일 때 제안한 NPC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_npc_id: Option<NpcId>,
-}
-
-/// 스냅샷 `locked_class_offers[]`: 아직 요건을 채우지 못해 잠긴 직업의 **존재만** 알리는 항목 (G-2). 이름은 늘 `???` 이고 직업 ID·요건·힌트는 없다.
-/// 요건을 채우면 이 항목이 사라지고 `class_offers` 에 진짜 제안이 생긴다. 항목 `offer_id` 는 종류·순서로 정한 자리값이라 요청에 쓰지 않는다.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LockedClassOffer {
-    /// `locked_<kind>_<순번>` (순번은 종류별 0부터).
-    pub offer_id: String,
-    /// 기본 직업(`basic`)인지 전직(`advanced`)인지만 알린다.
-    pub kind: LockedClassKind,
-    /// 항상 `???`.
-    pub name: String,
-}
-
-/// 잠긴 직업의 종류.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LockedClassKind {
-    Basic,
-    Advanced,
 }
 
 #[cfg(test)]

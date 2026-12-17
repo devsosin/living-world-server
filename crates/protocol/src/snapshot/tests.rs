@@ -58,7 +58,6 @@ fn sample() -> Snapshot {
         exploration: None,
         npcs_here: Vec::new(),
         class_offers: Vec::new(),
-        locked_class_offers: Vec::new(),
         dialogue: None,
         quests: Vec::new(),
         ai: None,
