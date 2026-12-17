@@ -452,3 +452,45 @@ async fn sheet_units_carry_the_three_combat_attributes_into_the_snapshot_and_the
     assert_eq!(carried.attack_speed_percent, expected.attack_speed_percent);
     assert!(combat(legacy.id).is_none());
 }
+
+#[tokio::test]
+async fn battle_setup_carries_attack_ranges_from_the_weapon_and_the_job_line() {
+    use living_world_domain::ids::ItemId;
+    let fx = fixture();
+    fx.store
+        .run(|state| {
+            state.catalog.taverns = vec![Tavern {
+                id: "gate_tavern".into(),
+                location: LocationId::new("gate"),
+                candidates: vec![
+                    MercenaryPreset {
+                        job: Some("scout_1".to_owned()),
+                        ..preset("scout_soldier", true)
+                    },
+                    preset("shield_soldier", true),
+                ],
+            }];
+            state.character.gold = 100_000;
+            state.character.equipment.weapon = Some(ItemId::new("hunting_bow"));
+        })
+        .await
+        .unwrap();
+    let scout = hire(&fx, "scout_soldier", "c1").await;
+    let shield = hire(&fx, "shield_soldier", "c2").await;
+    let (player, setup) = fx
+        .store
+        .run(move |state| {
+            state.encounter = Some(super::outcome::world("orc_scout").encounter.unwrap());
+            let player = state.character.id;
+            prepare(state).map(|request| (player, request.setup))
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let range = |id: EntityId| setup.unit_ranges.iter().find(|(unit, _)| *unit == id);
+    // 활 아이템의 `attack_range`(5), 척후 라인은 활과 같은 값, 근접 유닛·적은 싣지 않는다(기본 근접).
+    assert_eq!(range(player).map(|(_, r)| *r), Some(5.0));
+    assert_eq!(range(scout.id).map(|(_, r)| *r), Some(5.0));
+    assert!(range(shield.id).is_none());
+    assert_eq!(setup.unit_ranges.len(), 2);
+}

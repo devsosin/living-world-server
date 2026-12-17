@@ -10,6 +10,7 @@ mod input;
 mod layout;
 mod loadout;
 mod policy;
+mod range;
 mod rule_version;
 mod skills;
 mod spatial;

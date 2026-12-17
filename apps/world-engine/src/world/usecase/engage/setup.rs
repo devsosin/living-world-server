@@ -1,5 +1,7 @@
 //! 전투 설정: 플레이어 캐릭터·준비된 부대 유닛·조우 상대를 참가자로 만들고 종료 훅을 붙인다.
 
+use std::iter::once;
+
 use living_world_domain::EntityId;
 use living_world_domain::attributes::Attributes;
 use living_world_domain::character::Character;
@@ -12,6 +14,7 @@ use living_world_rules::army::{battle_ready, morale_stats};
 use living_world_rules::attributes::combat_derived;
 use living_world_rules::battle::{
     Ability, BattleId, BattleParticipant, BattleSetup, Bounty, Side, Temper, UnitCombat, UnitLook,
+    line_attack_range, weapon_attack_range,
 };
 use living_world_rules::capture::TameProfile;
 use living_world_rules::encounter::{DepthTier, battle_terrain, leader_stats, scaled_reward};
@@ -146,6 +149,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_temper(&hostile, &mut setup);
     add_player_combat(state, &mut setup);
     add_unit_combat(state, &mut setup);
+    add_ranges(state, &mut setup);
     setup.terrain = terrain(state);
     // 진형: 이번에 나가는 아군(플레이어 + 준비된 부대 유닛)의 칸만. 못 나가는 유닛의 칸은 건너뛴다 (D-086).
     let allied: Vec<EntityId> = setup
@@ -270,6 +274,31 @@ fn add_unit_combat(state: &WorldState, setup: &mut BattleSetup) {
                 .push((unit.id, derived.move_speed_percent));
         }
     }
+}
+
+/// 일반 공격 사거리를 싣는다 (D-901·D-902, 규칙 24): 플레이어는 장착 무기(아이템 `attack_range` 우선), 출전한 부대 유닛은 직업 라인, 몬스터는 근접이라 싣지 않는다.
+/// 근접 사거리는 기본값이므로 그보다 긴 유닛만 싣는다.
+fn add_ranges(state: &WorldState, setup: &mut BattleSetup) {
+    let melee = setup.config.melee_range;
+    let weapon = state
+        .character
+        .equipment
+        .weapon
+        .as_ref()
+        .and_then(|id| state.catalog.items.iter().find(|item| &item.id == id));
+    let player = weapon_attack_range(
+        weapon.and_then(|item| item.weapon_type),
+        weapon.and_then(|item| item.attack_range),
+    );
+    let units = ready_units(state).filter_map(|unit| {
+        let job = unit.sheet.job.as_ref()?;
+        let def = state.catalog.unit_jobs.iter().find(|def| &def.id == job)?;
+        Some((unit.id, line_attack_range(def.line)))
+    });
+    let ranges = once((state.character.id, player)).chain(units);
+    setup
+        .unit_ranges
+        .extend(ranges.filter(|(_, range)| *range > melee));
 }
 
 fn player(state: &WorldState) -> BattleParticipant {

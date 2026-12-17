@@ -9,9 +9,9 @@
     "tick_ms": 200,
     "max_ticks": 150,
     "units": [
-      { "id": 1, "side": "allied", "is_player": true, "max_hp": 100, "max_mp": 40 },
-      { "id": 9, "side": "allied", "is_player": false, "max_hp": 66, "max_mp": 0, "appearance": { "species": "wolf" }, "level": 3, "skills": [{ "id": "pack_hunt" }] },
-      { "id": 1000001, "side": "hostile", "is_player": false, "max_hp": 70, "max_mp": 0, "appearance": { "species": "orc_scout" } }
+      { "id": 1, "side": "allied", "is_player": true, "max_hp": 100, "max_mp": 40, "attack_range": 1.5 },
+      { "id": 9, "side": "allied", "is_player": false, "max_hp": 66, "max_mp": 0, "attack_range": 1.5, "appearance": { "species": "wolf" }, "level": 3, "skills": [{ "id": "pack_hunt" }] },
+      { "id": 1000001, "side": "hostile", "is_player": false, "max_hp": 70, "max_mp": 0, "attack_range": 1.5, "appearance": { "species": "orc_scout" } }
     ]
   }
 }

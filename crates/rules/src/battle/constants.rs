@@ -1,6 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 24: 일반 공격 사거리가 유닛마다 다르다 — 무기 계열(검·단검 1.5, 지팡이 3.0, 활 5.0, 아이템 `attack_range` 가 우선)·부대 직업 라인(척후 5.0, 마법 3.0, 그 밖 1.5)·몬스터 1.5. 사거리가 긴 유닛은 사거리까지만 다가가고, 근접 적이 붙으면 공격 대기 중에만 한 걸음씩 물러난다 (D-901~D-903, #450). 23 이하 기록은 모두 근접 사거리로 재생한다 (`RANGE_RULE_VERSION`).
 /// 20: 적 도주를 종별 겁(`timidity`)·태도로 가른다 — 임계 적대 15%·자극받은 중립 35%, 틱당 확률 `0.06 × 압력 × (timidity ÷ 50)`(상한 0.06), 포획 성공률에 `(50 − timidity) × 0.002`(±0.10) 보정 (D-142·D-143, 소유자 2026-12-17). 후퇴 속도의 이동 능력치 곱은 그대로(D-148). 19 이하 기록은 옛 도주·포획 식으로 재생한다 (`TIMIDITY_RULE_VERSION`).
 /// 19: 부대 유닛(용병·병사·포획 몬스터, 스탯 시트가 있는 것)에도 능력치 전투 입력을 싣는다(D-138 식·상한 그대로, 소유자 2026-12-17). 18 이하 기록은 유닛의 입력을 무시해 0/100/100 으로 재생한다 (`UNIT_STAT_INPUT_RULE_VERSION`).
 /// 18: 능력치 전투 입력(`UnitCombat`): 치명타 확률(민첩, 상한 45%)·일반 공격 속도(민첩·무기 숙련, 상한 125%)·전투 이동 속도(`unit_speeds`, 민첩, 상한 125%). 17 이하 기록은 `UnitCombat` 을 무시한다 (`STAT_INPUT_RULE_VERSION`).
@@ -8,14 +9,14 @@
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 20;
+pub const RULE_VERSION: u32 = 24;
 
 /// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
 /// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
 pub const LEGACY_RULE_VERSION: u32 = 16;
 
 /// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
-pub const REPLAYABLE_RULE_VERSIONS: [u32; 5] = [16, 17, 18, 19, 20];
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 6] = [16, 17, 18, 19, 20, 24];
 
 /// 능력치 전투 입력(`UnitCombat`: 치명타·공격 속도)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력이 있어도 무시해 옛 결과 그대로 재생한다.
 pub const STAT_INPUT_RULE_VERSION: u32 = 18;
@@ -162,3 +163,13 @@ pub const TIMIDITY_BASE: u32 = 50;
 /// v20 도주 판정이 시작되는 HP 비율 (적 태도별, 가설): 적대, 자극받은 중립.
 pub const FLEE_BELOW_HOSTILE: f64 = 0.15;
 pub const FLEE_BELOW_PROVOKED: f64 = 0.35;
+
+/// 유닛별 일반 공격 사거리·원거리 위치 잡기를 처음 적용하는 규칙 버전. 이보다 낮은 기록은 모두 근접 사거리로 재생한다.
+pub const RANGE_RULE_VERSION: u32 = 24;
+/// 무기 계열 기본 일반 공격 사거리 (단위, D-901 가설). 아이템의 `attack_range` 가 있으면 그것이 우선한다.
+pub const SWORD_ATTACK_RANGE: f64 = MELEE_RANGE;
+pub const DAGGER_ATTACK_RANGE: f64 = MELEE_RANGE;
+pub const STAFF_ATTACK_RANGE: f64 = 3.0;
+pub const BOW_ATTACK_RANGE: f64 = 5.0;
+/// 원거리 유닛이 물러날 때 맵 경계에서 도주 구역 안쪽으로 남기는 여백 (단위). 도주 구역에 들어가 이탈하지 않게 한다.
+pub const RANGED_RETREAT_MARGIN: f64 = 0.5;

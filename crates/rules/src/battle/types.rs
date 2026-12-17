@@ -126,6 +126,9 @@ pub struct BattleSetup {
     /// 유닛별 도주 기질 (적, 20 부터). 없는 유닛은 기본값이고 옛 기록에는 없다.
     #[serde(default)]
     pub unit_temper: Vec<(EntityId, Temper)>,
+    /// 유닛별 일반 공격 사거리 (단위, 24 부터). 없는 유닛은 근접 사거리이고 옛 기록에는 없다.
+    #[serde(default)]
+    pub unit_ranges: Vec<(EntityId, f64)>,
     /// 아군 진형 (D-050·D-051): 칸 중심이 시작 위치다. 비어 있으면 옛 자동 배치 (결과가 같다). 아군이 아닌 ID 의 항목은 무시한다.
     pub formation: Vec<FormationCell>,
     /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
@@ -153,6 +156,7 @@ impl BattleSetup {
             unit_traits: Vec::new(),
             unit_combat: Vec::new(),
             unit_temper: Vec::new(),
+            unit_ranges: Vec::new(),
             formation: Vec::new(),
             terrain: None,
         }

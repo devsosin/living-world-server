@@ -48,7 +48,7 @@ pub(super) fn apply(
 pub(super) fn decide(state: &BattleState, index: usize) -> Option<Action> {
     let unit = &state.units[index];
     let to = unit.move_target?;
-    let melee = state.config.melee_range + RANGE_EPSILON;
+    let melee = unit.attack_range + RANGE_EPSILON;
     let reach = |foe: usize| {
         let fled = state.units[foe].fleeing;
         melee
