@@ -73,7 +73,7 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
         return;
     }
     let unit = &mut state.units[index];
-    unit.attack_cooldown = unit.attack_cooldown.saturating_sub(1);
+    unit.tick_attack_cooldown();
     unit.guard_ticks = unit.guard_ticks.saturating_sub(1);
     unit.cooldowns.tick_down();
     roll_flee(state, index);

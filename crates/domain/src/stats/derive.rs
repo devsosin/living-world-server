@@ -61,6 +61,18 @@ pub fn attack_speed_agi_part(agility: u32) -> u32 {
     u32::try_from(20 * agility / (agility + 40)).unwrap_or(0)
 }
 
+/// 공격 속도의 숙련 부분(%p) = `(숙련 단계 − 1) × 계수`. 계수는 계열마다 다르다: 단검 3·검 2·활 1·지팡이 1·맨손 0 (D-135 가설).
+/// 단계 0(숙련 기록 없음)과 1 은 0 이다.
+pub fn attack_speed_mastery_part(weapon: Option<WeaponType>, mastery_level: u32) -> u32 {
+    let per_level = match weapon {
+        Some(WeaponType::Dagger) => 3,
+        Some(WeaponType::Sword) => 2,
+        Some(WeaponType::Bow | WeaponType::Staff) => 1,
+        None => 0,
+    };
+    mastery_level.saturating_sub(1).saturating_mul(per_level)
+}
+
 /// 공격 속도 배율(%) =`min(125, 100 + 민첩 부분 + 숙련 부분)`. 두 부분의 합에 공유 상한이 걸린다.
 pub fn attack_speed_percent(agility: u32, mastery_part: u32) -> u32 {
     let sum = 100u32
