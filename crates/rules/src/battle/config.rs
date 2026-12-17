@@ -28,10 +28,6 @@ pub struct BattleConfig {
     pub rule_version: u32,
 }
 
-fn legacy_rule_version() -> u32 {
-    LEGACY_RULE_VERSION
-}
-
 impl BattleConfig {
     /// 틱 한 번에 이동하는 거리.
     pub fn step_distance(&self) -> f64 {
@@ -63,4 +59,8 @@ impl Default for BattleConfig {
             rule_version: RULE_VERSION,
         }
     }
+}
+
+fn legacy_rule_version() -> u32 {
+    LEGACY_RULE_VERSION
 }
