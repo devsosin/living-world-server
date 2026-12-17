@@ -6,14 +6,14 @@
 
 mod combat;
 
-pub use combat::{CombatDerived, combat_derived, combat_entries};
-
 use living_world_domain::attributes::{
     AttributeChange, AttributeEntry, AttributeId, AttributePart, Attributes, PartSource, StatEntry,
 };
 use living_world_domain::character::{Character, ProficiencyBonus};
 use living_world_domain::item::{Item, WeaponType};
 use living_world_domain::stats::{STAT_IDS, StatId, derive};
+
+pub use combat::{CombatDerived, combat_derived, combat_entries};
 
 /// 능력치 6종의 순서 (표시 순서).
 const ORDER: [AttributeId; 6] = [
