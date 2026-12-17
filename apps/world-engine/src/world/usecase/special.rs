@@ -186,13 +186,17 @@ fn entrances(state: &WorldState, now: GameTime) -> Vec<Candidate> {
 /// 훈련장 지점에 있을 때만 내려가는 표지 (D-160, design/29 2.8): 허수아비 공격과 자동 수련 켜기·멈추기.
 /// 후보는 `available_actions` 가 정하므로 지점을 떠나거나 전투·이동이 시작되면 저절로 사라진다. 진행·횟수는 싣지 않는다.
 fn training_ground(available: &[ActionId]) -> Vec<Candidate> {
+    let auto_running = available.contains(&ActionId::StopTraining);
     [
         (ActionId::TrainDummy, "sa_train_dummy", "허수아비 공격"),
         (ActionId::StartTraining, "sa_start_training", "자동 수련"),
         (ActionId::StopTraining, "sa_stop_training", "수련 멈춤"),
     ]
     .into_iter()
-    .filter(|(action_id, _, _)| available.contains(action_id))
+    .filter(|(action_id, _, _)| {
+        // 자동 수련 중에는 직접 치기가 거절되므로 표지도 내리지 않는다.
+        available.contains(action_id) && !(*action_id == ActionId::TrainDummy && auto_running)
+    })
     .map(|(action_id, id, label)| Candidate {
         action: SpecialAction {
             id: id.to_owned(),
