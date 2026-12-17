@@ -46,3 +46,11 @@
 - 스냅샷 `character.auto_training`(`kind`·`hits`·`gained`)이 켜 있는 세션을 보이고(없으면 빠진다), `available_actions` 에 켜 있으면 `stop_training`, 꺼져 있고 훈련장이 있으면 `start_training` 이 든다.
 - `stopped` 이유: `manual`, `stamina_empty`, `left_settlement`, `disconnected`(신호 30초 끊김), `stat_capped`, `day_cap`, `battle_started`, `moving`, `resting`, `weapon_changed`. 스태미나 부족·상한·일 상한·전투·이동·쉬는 중에는 켜지 못한다(`INVALID_ACTION`·`IN_BATTLE`).
 - 세션은 저장하지 않는다: 서버가 다시 뜨면 꺼진다.
+
+## 수련 단계 시드와 창 판정 (design/35, SRV-421) — 호환되는 추가, 새 마이그레이션 0014
+
+- **마이그레이션 `0014_catalog_training_stages.sql`**(새 카탈로그 표 `catalog.training_stages`)이 있다. 엔진은 시작할 때 마이그레이션을 먼저 적용하므로 보통은 refresh 만으로 충분하다 (`unit_jobs`·`training` 표와 같다).
+- 시드 `catalog/seed/training_stages.json`: 단계 1 `kingdom`(왕국 구간) = 장소 `gate`(정문), 레벨 1~20. 창은 단계 장소에 있고 레벨이 구간 안일 때만 열린다. 닫는 것은 레벨 구간뿐이다(D-153 A): 구간 안에서는 나갔다 돌아와도 다시 열린다.
+- 스냅샷 `character.training_window`: `{ stage_id, open, level_range: { min, max }, hidden_tier }`. 단계가 있으면 늘 실리고(지금 장소·레벨에 맞는 단계, 없으면 첫 단계) 열림 여부는 `open` 이다. `hidden_tier` 는 숨은 단련의 거친 5단계(0~4)이며 이 PR 에서는 늘 0 이다. 숨은 점수·호감도 값은 어디에도 실리지 않는다.
+- 이벤트 `training_window_closed { stage_id, reason }`: 전투 승리로 레벨이 단계 구간을 넘은 순간 한 번. `reason` 은 `level` 뿐이다(졸업 사건은 D-153 A 로 없다).
+- `RULE_VERSION` 20 그대로, 전투 코드·결과 변화 없음. 이 PR 은 창을 판정하고 알릴 뿐 어떤 수련 규칙도 바꾸지 않는다.

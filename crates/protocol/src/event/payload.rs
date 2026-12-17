@@ -20,7 +20,9 @@ use crate::dialogue::{
 };
 use crate::discovery::SpecialAction;
 use crate::explore::{DiscoveredPlace, DungeonSummary, RoomResult, RoomView, TrailHint};
-use crate::growth::{AutoTrainingKind, CharacterJob, TrainingStopReason};
+use crate::growth::{
+    AutoTrainingKind, CharacterJob, TrainingStopReason, TrainingWindowCloseReason,
+};
 use crate::ids::{DungeonId, RoomId, TrailId};
 use crate::item::{EquipSlot, ItemRarity, ItemSource, WeaponType};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
@@ -293,6 +295,11 @@ pub enum EventBody {
         gained: Vec<StatId>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stopped: Option<TrainingStopReason>,
+    },
+    /// 수련 창이 닫혔다 (design/35, D-153 A): 레벨이 단계의 구간을 넘었다. 이미 얻은 숨은 점수는 남는다.
+    TrainingWindowClosed {
+        stage_id: String,
+        reason: TrainingWindowCloseReason,
     },
     /// 단련(걷기·맷집)의 단계가 올랐다 (design/33). `passive` 는 `walking`·`toughness`. 무기 숙련은 `weapon_proficiency_up` 이 그대로 알린다.
     PassiveLevelUp {

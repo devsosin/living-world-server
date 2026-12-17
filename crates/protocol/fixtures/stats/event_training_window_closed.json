@@ -1,0 +1,10 @@
+{
+  "seq": 541,
+  "state_version": 1531,
+  "text": "왕국 구간의 수련 창이 닫혔다. 이미 쌓은 단련은 그대로 남는다.",
+  "kind": "training_window_closed",
+  "payload": {
+    "stage_id": "kingdom",
+    "reason": "level"
+  }
+}

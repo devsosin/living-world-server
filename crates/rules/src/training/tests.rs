@@ -153,3 +153,45 @@ fn rows_report_the_bar_the_cap_and_whats_left_today() {
         1
     );
 }
+
+fn kingdom() -> Vec<TrainingStage> {
+    static_world().unwrap().training_stages
+}
+
+#[test]
+fn the_kingdom_window_is_open_at_the_gate_within_the_level_band() {
+    let stages = kingdom();
+    let open = |location: Option<&str>, level| {
+        window_at(&stages, location, level).map(|window| (window.stage.id.clone(), window.open))
+    };
+    assert_eq!(open(Some("gate"), 1), Some(("kingdom".into(), true)));
+    assert_eq!(open(Some("gate"), 20), Some(("kingdom".into(), true)));
+    // 구간 경계 바로 밖, 장소 밖, 이동 중은 닫혀 있고 단계는 그대로 보인다.
+    assert_eq!(open(Some("gate"), 21), Some(("kingdom".into(), false)));
+    assert_eq!(open(Some("arden_farm"), 5), Some(("kingdom".into(), false)));
+    assert_eq!(open(None, 5), Some(("kingdom".into(), false)));
+    // 장소로 돌아오면 다시 열린다 (D-153 A: 장소는 구간 안에서 자유롭게 오간다).
+    assert_eq!(open(Some("gate"), 5), Some(("kingdom".into(), true)));
+    assert_eq!(window_at(&[], Some("gate"), 1), None);
+}
+
+#[test]
+fn only_the_open_stage_feeds_hidden_progress() {
+    let stages = kingdom();
+    assert!(open_stage(&stages, Some("gate"), 20).is_some());
+    assert!(open_stage(&stages, Some("gate"), 21).is_none());
+    assert!(open_stage(&stages, Some("arden_farm"), 1).is_none());
+    assert!(open_stage(&stages, None, 1).is_none());
+}
+
+#[test]
+fn the_window_closes_by_level_only_when_the_level_crosses_the_band_edge() {
+    let stage = &kingdom()[0];
+    assert!(closed_by_level(stage, 20, 21));
+    assert!(closed_by_level(stage, 19, 23));
+    assert!(!closed_by_level(stage, 19, 20));
+    assert!(
+        !closed_by_level(stage, 21, 22),
+        "이미 닫힌 뒤에는 다시 알리지 않는다"
+    );
+}

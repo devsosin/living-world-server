@@ -6,13 +6,16 @@
 mod credit;
 mod source;
 mod view;
+mod window;
 
 pub use credit::{Trained, credit, level_cap, required};
+pub use living_world_domain::character::TrainingStage;
 pub use living_world_domain::character::{
     PROGRESS_SCALE, TrainingDef, TrainingSource, training_def,
 };
 pub use source::STAT_TRAINING_CAP;
 pub use view::{TrainingRow, training_rows};
+pub use window::{TrainingWindow, closed_by_level, open_stage, window_at};
 
 #[cfg(test)]
 mod tests;

@@ -52,7 +52,7 @@ fn every_stats_fixture_roundtrips_as_its_contract_type() {
         }
         names.push(name);
     }
-    assert_eq!(names.len(), 16, "{names:?}");
+    assert_eq!(names.len(), 17, "{names:?}");
 }
 
 #[test]
@@ -78,6 +78,10 @@ fn the_fixtures_name_the_new_action_events_and_codes() {
         ("event_passive_level_up", EventKind::PassiveLevelUp),
         ("event_stat_trained", EventKind::StatTrained),
         ("event_training_progress", EventKind::TrainingProgress),
+        (
+            "event_training_window_closed",
+            EventKind::TrainingWindowClosed,
+        ),
     ] {
         let event: WorldEvent = serde_json::from_value(find(file)).unwrap();
         assert_eq!(event.body.kind(), kind);
