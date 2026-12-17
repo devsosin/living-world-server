@@ -1,5 +1,6 @@
 //! 부대 스냅샷: 도메인 `Army` 에 PHASE 2 값이 붙는다.
 
+use living_world_domain::attributes::AttributeEntry;
 use living_world_domain::character::{MAX_LEVEL, exp_for_level};
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::unit::{Army, Unit, UnitKind, UnitStatEntry};
@@ -43,6 +44,10 @@ pub struct UnitView {
     /// 직업이 있는 용병·사병의 직업·단계·다음 승급 (스냅샷이 채운다). 평평한 `job_id` 는 같은 행의 ID 다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job: Option<Box<UnitJobView>>,
+    /// 스탯 시트가 있는 유닛의 치명타·이동·공격 속도 (플레이어 `attributes[]` 와 같은 모양·식, 스냅샷이 채운다). 시트가 없으면 생략.
+    /// 공격 속도의 숙련 항목은 없다 (유닛은 숙련 기록이 없다).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attributes: Vec<AttributeEntry>,
 }
 
 impl From<&Unit> for UnitView {
@@ -68,6 +73,7 @@ impl From<&Unit> for UnitView {
                 .is_active()
                 .then(|| unit.sheet.unspent_points(level)),
             job: None,
+            attributes: Vec::new(),
         }
     }
 }

@@ -61,6 +61,36 @@ pub fn combat_entries(character: &Character, catalog: &[Item]) -> Vec<AttributeE
             value: i64::from(mastery_kept),
         });
     }
+    entries(derived, BASE_PERCENT, attack_parts)
+}
+
+/// 부대 유닛의 치명타·이동·공격 속도: 플레이어와 같은 식·상한이다 (D-138, 공격 속도 공유 상한 125%).
+/// 유닛은 숙련 기록이 없어 공격 속도의 숙련 부분이 0 이다. `base_move_percent` 는 몬스터 종(개체 변이 포함)의 이동 속도이고
+/// 그 밖의 유닛은 100 이다: 능력치 이동 배율을 곱한다.
+pub fn unit_combat_derived(agility: u32, base_move_percent: u32) -> CombatDerived {
+    let scaled = u64::from(base_move_percent) * u64::from(move_speed_percent(agility)) / 100;
+    CombatDerived {
+        crit_basis_points: crit_basis_points(agility),
+        move_speed_percent: u32::try_from(scaled).unwrap_or(u32::MAX),
+        attack_speed_percent: (BASE_PERCENT + attack_speed_agi_part(agility)).min(MAX_ATTACK_SPEED),
+    }
+}
+
+/// 유닛의 세 능력치 값과 구성 (플레이어와 같은 모양, 숙련 항목은 없다).
+pub fn unit_combat_entries(agility: u32, base_move_percent: u32) -> Vec<AttributeEntry> {
+    let derived = unit_combat_derived(agility, base_move_percent);
+    let attack_parts = vec![
+        stat_part("base", BASE_PERCENT),
+        stat_part("agi", derived.attack_speed_percent - BASE_PERCENT),
+    ];
+    entries(derived, base_move_percent, attack_parts)
+}
+
+fn entries(
+    derived: CombatDerived,
+    move_base: u32,
+    attack_parts: Vec<AttributePart>,
+) -> Vec<AttributeEntry> {
     vec![
         AttributeEntry {
             id: AttributeId::CritChance,
@@ -71,8 +101,8 @@ pub fn combat_entries(character: &Character, catalog: &[Item]) -> Vec<AttributeE
             id: AttributeId::MoveSpeed,
             value: derived.move_speed_percent,
             parts: vec![
-                stat_part("base", BASE_PERCENT),
-                stat_part("agi", derived.move_speed_percent - BASE_PERCENT),
+                stat_part("base", move_base),
+                stat_part("agi", derived.move_speed_percent - move_base),
             ],
         },
         AttributeEntry {

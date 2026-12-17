@@ -13,7 +13,9 @@ use living_world_domain::character::{Character, ProficiencyBonus};
 use living_world_domain::item::{Item, WeaponType};
 use living_world_domain::stats::{STAT_IDS, StatId, derive};
 
-pub use combat::{CombatDerived, combat_derived, combat_entries};
+pub use combat::{
+    CombatDerived, combat_derived, combat_entries, unit_combat_derived, unit_combat_entries,
+};
 
 /// 능력치 6종의 순서 (표시 순서).
 const ORDER: [AttributeId; 6] = [
