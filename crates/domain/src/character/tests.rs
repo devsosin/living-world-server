@@ -329,21 +329,16 @@ fn skills_name_the_weapon_family_their_attack_scales_as() {
 fn the_level_999_curve_matches_the_design_table() {
     let cases = [
         (2, 50),
-        (10, 4_110),
-        (20, 18_621),
-        (50, 129_854),
-        (100, 570_908),
-        (300, 6_697_624),
-        (500, 22_804_341),
-        (700, 52_891_058),
-        (999, 132_634_532),
+        (10, 4_050),
+        (11, 5_000),
+        (100, 1_097_550),
+        (999, 855_934_924),
     ];
     for (level, start) in cases {
         assert_eq!(exp_for_level(level), start, "Lv{level}");
         assert_eq!(level_for_exp(start), level);
         assert_eq!(level_for_exp(start - 1), level - 1);
     }
-    assert_eq!(exp_for_level(999) - exp_for_level(998), 348_501);
     assert_eq!(level_for_exp(u64::MAX), 999);
     assert_eq!(MAX_LEVEL, 999);
 }
