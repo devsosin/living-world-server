@@ -27,6 +27,25 @@ pub fn advance_options(classes: &[ClassDef], character: &Character) -> Vec<Job> 
     open.into_iter().map(|def| def.id).collect()
 }
 
+/// 지금 고를 수 있는 종류(기본·전직)에 속하지만 요건을 채우지 못한 직업의 종류 (표시 순서). 직업 ID·이름·요건은 돌려주지 않는다:
+/// 스냅샷은 "있다는 것" 만 잠긴 "???" 항목으로 보인다 (G-2). `basic_options`·`advance_options` 와 같은 자격 조건을 쓴다.
+pub fn locked_options(classes: &[ClassDef], character: &Character) -> Vec<ClassKind> {
+    let from_adventurer = character.job == Job::Adventurer;
+    let mut locked: Vec<&ClassDef> = classes
+        .iter()
+        .filter(|def| def.id != character.job && !met(character, def))
+        .filter(|def| match def.kind {
+            ClassKind::Basic => from_adventurer,
+            ClassKind::Advanced => {
+                (from_adventurer && is_event_job(def)) || character.job.is_basic()
+            }
+            ClassKind::Starting => false,
+        })
+        .collect();
+    locked.sort_by_key(|def| (def.kind as u8, def.order));
+    locked.into_iter().map(|def| def.kind).collect()
+}
+
 /// 이벤트 직업인가: 요건에 이벤트 완료가 들어 있다.
 pub(super) fn is_event_job(def: &ClassDef) -> bool {
     def.requirements
