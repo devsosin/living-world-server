@@ -372,21 +372,19 @@ fn broken_dungeon_graphs_are_rejected() {
 }
 
 #[test]
-fn the_builtin_world_has_taverns_with_four_presets_each_on_a_tier_1_job() {
+fn the_builtin_world_has_taverns_with_generic_rolled_job_presets() {
     let world = static_world().unwrap();
     assert_eq!(world.taverns.len(), 2);
     for tavern in &world.taverns {
         let ids: Vec<_> = tavern.candidates.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(
-            ids,
-            ["shield_soldier", "raider", "scout", "apprentice_mage"]
+        // 후보 이름·ID 가 직업을 드러내지 않고, 직업은 고용 때 굴린다 (가챠식).
+        assert_eq!(ids, ["wanderer", "veteran"]);
+        assert!(
+            tavern
+                .candidates
+                .iter()
+                .all(|c| c.rolled_job && c.job.is_none())
         );
-        let jobs: Vec<_> = tavern
-            .candidates
-            .iter()
-            .filter_map(|c| c.job.as_deref())
-            .collect();
-        assert_eq!(jobs, ["shield_1", "sword_1", "scout_1", "magic_1"]);
     }
 }
 

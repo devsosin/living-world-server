@@ -4,7 +4,7 @@ mod shop;
 mod tavern;
 
 pub use shop::{BulkFilter, SHOP_SELL_RATE_DEFAULT, ShopStock, ShopView, TradeKind};
-pub use tavern::{MercenaryCandidate, RecruitBlock, TavernView};
+pub use tavern::{MercenaryCandidate, RarityOdds, RecruitBlock, TavernView};
 
 #[cfg(test)]
 mod tests;

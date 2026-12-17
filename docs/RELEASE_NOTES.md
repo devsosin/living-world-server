@@ -23,3 +23,12 @@
 - 스냅샷 `army.units[]`: 직업이 있는 유닛에 `job`(`id`·`line`·`tier`·`name`·`max_tier`·`next?`)이 더해진다. 평평한 필드로 `job_id` 도 나간다(저장 키). 직업 없는 유닛(옛 용병·포획 몬스터)의 JSON 은 이전과 같다.
 - 주점 후보 `tavern.candidates[]`: 직업이 있는 후보에 `rarity`·`job`·`base_signing_fee`·`base_wage`·`base_stats`·`initial_stats` 가 더해진다. **`signing_fee`·`wage` 는 희귀도 배율을 곱한 실제 값**이 되고 `blocked` 와 `recruit_mercenary` 가 같은 값을 쓴다(#366 의 어긋남 수정). 희귀도는 월드 시드·후보·칸·다음 유닛 ID 의 순수 함수라 고용 전에 정확히 보이고 천장은 없다. 다른 행동으로 유닛 ID 가 소비되면 값이 바뀐다.
 - `RULE_VERSION` 18 그대로, 전투 코드·결과 변화 없음.
+
+## 주점 가챠식 고용 (소유자 2026-12-17, SRV-409) — 주점 계약 변경, 카탈로그 시드 변경
+
+- 주점 후보에서 `rarity`·`job`·`base_stats`·`initial_stats`·`base_signing_fee`·`base_wage` 가 빠진다. `signing_fee`·`wage` 는 희귀도와 무관한 프리셋 값이고, 고용한 유닛의 일급만 희귀도 배율(×1/1.6/2.5/4)을 곱해 고용 뒤에 정해진다. 계약금은 늘 프리셋 값 그대로다.
+- `tavern.rarity_odds[]`(`rarity`·`permille`, 낮은 희귀도부터, 합 1000)가 더해진다: 75/20/4.5/0.5%. 천장은 없다.
+- 희귀도와 직업은 고용을 확정할 때 월드 시드에서 시작하는 난수(저장·복원되는 `world.rng`)에서 굴린다. 같은 월드·같은 순서의 고용은 늘 같은 결과이고, 유닛 ID 와는 무관하다(#409). 거절된 요청은 난수를 쓰지 않는다.
+- 시드 주점은 직업이 보이지 않는 후보 둘(`wanderer` 떠돌이 용병·레벨 2, `veteran` 노련한 용병·레벨 4)이다. 프리셋의 새 필드 `rolled_job` 이 참이면 고용 때 1단계 직업(검·방패·척후·마법)을 굴리고 유닛 이름은 그 직업의 이름이 된다. 후보의 `stats` 는 자리표시 값이다.
+- 고용 결과 이벤트 `unit_recruited.unit` 이 굴린 `rarity`(평평한 필드)와 `job`(직업 표시)을 싣는다.
+- 카탈로그 시드가 바뀌었다(`catalog/seed/taverns.json`). 보통은 refresh 로 적용된다. `RULE_VERSION` 은 그대로다.

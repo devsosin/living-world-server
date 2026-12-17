@@ -9,8 +9,9 @@ use living_world_domain::unit::{
     MercenaryPreset, Tavern, Unit, UnitKind, UnitRarity, UnitStatSheet,
 };
 use living_world_protocol::{ActionId, ActionRequest, ErrorCode, EventBody, EventSeq, UnitView};
-use living_world_rules::army::recruit_rarity;
+use living_world_rules::army::roll_hire;
 use living_world_rules::growth::grant_xp;
+use living_world_rules::random::SeededRandom;
 
 use super::fixture::{Fixture, fixture, request};
 use super::outcome::soldier;
@@ -42,6 +43,7 @@ fn preset(id: &str, with_sheet: bool) -> MercenaryPreset {
         signing_fee: 10,
         required_level: 1,
         job: with_sheet.then(|| "shield_1".to_owned()),
+        rolled_job: false,
     }
 }
 
@@ -124,11 +126,15 @@ async fn view_of(fx: &Fixture, id: u64) -> UnitView {
 }
 
 #[tokio::test]
-async fn a_hired_mercenary_gets_a_hash_rarity_and_a_sheet_in_the_snapshot() {
+async fn a_hired_mercenary_gets_a_world_rng_rarity_and_a_sheet_in_the_snapshot() {
     let fx = world().await;
+    // 희귀도는 고용 때 월드 난수에서 굴린다: 고용 직전의 난수 상태로 같은 값을 미리 구한다.
+    let expected = fx
+        .store
+        .run(|state| roll_hire(&mut SeededRandom::from_state(state.rng.state())).rarity)
+        .await
+        .unwrap();
     let unit = hire(&fx, "shield_soldier", "h1").await;
-    let seed = fx.store.run(|state| state.world_seed).await.unwrap();
-    let expected = recruit_rarity(seed, unit.id.0, "shield_soldier", 0);
     assert_eq!(unit.sheet.rarity, Some(expected));
     let view = view_of(&fx, unit.id.0).await;
     assert_eq!(view.stat_entries.len(), 4);

@@ -9,8 +9,8 @@ use living_world_protocol::{
     ActionId, ActionRequest, ErrorCode, EventBody, EventSeq, PromoteBlock, RecruitBlock,
     TavernView, UnitView,
 };
-use living_world_rules::army::recruit_rarity;
 use living_world_rules::growth::grant_xp;
+use living_world_rules::random::SeededRandom;
 
 use super::fixture::{Fixture, fixture, request};
 use crate::world::errors::WorldError;
@@ -32,6 +32,7 @@ fn preset(id: &str, job: Option<&str>) -> MercenaryPreset {
         signing_fee: 60,
         required_level: 1,
         job: job.map(str::to_owned),
+        rolled_job: false,
     }
 }
 
@@ -53,20 +54,6 @@ async fn world() -> Fixture {
         .await
         .unwrap();
     fx
-}
-
-/// 다음에 붙을 유닛 ID 를 바꿔 `shield_soldier`(칸 0)의 희귀도가 `rarity` 가 되게 한다 (결정론).
-async fn next_hire_is(fx: &Fixture, rarity: UnitRarity) {
-    fx.store
-        .run(move |state| {
-            let seed = state.world_seed;
-            let id = (state.last_entity + 1..)
-                .find(|id| recruit_rarity(seed, *id, "shield_soldier", 0) == rarity)
-                .unwrap();
-            state.last_entity = id - 1;
-        })
-        .await
-        .unwrap();
 }
 
 async fn act(fx: &Fixture, mut req: ActionRequest) -> Result<(), WorldError> {
@@ -156,50 +143,99 @@ async fn can_promote_listed(fx: &Fixture) -> bool {
 }
 
 #[tokio::test]
-async fn the_tavern_shows_rarity_job_scaled_prices_and_the_start_stats_before_hiring() {
+async fn the_tavern_hides_rarity_and_job_shows_a_flat_fee_and_the_odds_table() {
     let fx = world().await;
-    next_hire_is(&fx, UnitRarity::Epic).await;
+    fx.next_hire_is(UnitRarity::Epic).await;
     let view = tavern_view(&fx).await;
-    let shown = &view.candidates[0];
-    assert_eq!(shown.rarity, Some(UnitRarity::Epic));
-    let job = shown.job.as_ref().unwrap();
-    assert_eq!(
-        (job.id.as_str(), job.tier, job.name.as_str()),
-        ("shield_1", 1, "방패병")
-    );
-    assert_eq!((shown.signing_fee, shown.wage), (150, 20));
-    assert_eq!(
-        (shown.base_signing_fee, shown.base_wage),
-        (Some(60), Some(8))
-    );
-    assert_eq!(shown.initial_stats.unwrap().max_hp, 20 + 6 * 11);
-    assert_eq!(shown.base_stats.unwrap().vitality, 11);
-    // 직업 없는 옛 후보는 새 필드 없이 옛 값 그대로다.
-    let legacy = serde_json::to_value(&view.candidates[1]).unwrap();
-    for key in ["rarity", "job", "base_signing_fee", "initial_stats"] {
-        assert!(legacy.get(key).is_none(), "{key}");
+    // 후보 JSON 에는 희귀도·직업·기본 스탯이 없고, 계약금·일급은 희귀도와 무관한 프리셋 값이다.
+    for candidate in &view.candidates {
+        let json = serde_json::to_value(candidate).unwrap();
+        for key in [
+            "rarity",
+            "job",
+            "base_stats",
+            "initial_stats",
+            "base_signing_fee",
+            "base_wage",
+        ] {
+            assert!(json.get(key).is_none(), "{key}");
+        }
     }
-    assert_eq!(legacy["signing_fee"], 60);
+    assert_eq!(
+        (view.candidates[0].signing_fee, view.candidates[0].wage),
+        (60, 8)
+    );
+    // 전체 확률표는 천장 없이 75/20/4.5/0.5% 이고 합이 1000 이다.
+    let odds: Vec<(UnitRarity, u32)> = view
+        .rarity_odds
+        .iter()
+        .map(|odds| (odds.rarity, odds.permille))
+        .collect();
+    assert_eq!(
+        odds,
+        [
+            (UnitRarity::Common, 750),
+            (UnitRarity::Rare, 200),
+            (UnitRarity::Epic, 45),
+            (UnitRarity::Legendary, 5)
+        ]
+    );
 
-    // 고용 결과가 표시와 같다.
+    // 고용 결과: 굴린 희귀도·직업이 이벤트와 유닛에 나오고, 계약금은 고정, 일급에만 배율이 곱해진다.
     let unit = hire(&fx, "shield_soldier", "h").await;
-    assert_eq!(unit.sheet.rarity, shown.rarity);
+    assert_eq!(unit.sheet.rarity, Some(UnitRarity::Epic));
     assert_eq!(unit.sheet.job.as_deref(), Some("shield_1"));
-    assert_eq!(unit.upkeep.wage, Some(shown.wage));
-    assert_eq!(unit.stats, shown.initial_stats.unwrap());
-    assert_eq!(gold(&fx).await, 100_000 - shown.signing_fee);
+    assert_eq!(unit.upkeep.wage, Some(20));
+    assert_eq!(gold(&fx).await, 100_000 - 60);
+    let EventBody::UnitRecruited { unit: shown, .. } = events(&fx)
+        .await
+        .into_iter()
+        .rev()
+        .find(|event| matches!(event, EventBody::UnitRecruited { .. }))
+        .unwrap()
+    else {
+        unreachable!()
+    };
+    assert_eq!(shown.unit.sheet.rarity, Some(UnitRarity::Epic));
+    assert_eq!(shown.job.unwrap().job.id, "shield_1");
     let job = view_of(&fx, unit.id.0).await.job.unwrap();
     assert_eq!((job.job.id.as_str(), job.max_tier), ("shield_1", 3));
 }
 
 #[tokio::test]
-async fn blocked_and_the_recruit_result_agree_on_the_scaled_fee() {
+async fn rolled_job_candidates_get_a_seeded_job_and_the_same_world_rolls_the_same() {
+    let hire_two = || async {
+        let fx = world().await;
+        fx.store
+            .run(|state| {
+                state.catalog.taverns[0].candidates[0].rolled_job = true;
+                state.catalog.taverns[0].candidates[0].job = None;
+                state.rng = SeededRandom::new(77);
+            })
+            .await
+            .unwrap();
+        let a = hire(&fx, "shield_soldier", "a").await;
+        let b = hire(&fx, "shield_soldier", "b").await;
+        [a, b].map(|unit| (unit.sheet.rarity, unit.sheet.job.clone(), unit.name.clone()))
+    };
+    let first = hire_two().await;
+    assert_eq!(first, hire_two().await, "같은 월드 난수면 같은 결과");
+    for (rarity, job, name) in &first {
+        assert!(rarity.is_some());
+        let job = job.as_deref().unwrap();
+        assert!(job.ends_with("_1"), "{job}");
+        assert!(!name.is_empty() && name != "방패병" || job == "shield_1");
+    }
+}
+
+#[tokio::test]
+async fn blocked_and_the_recruit_result_agree_on_the_flat_fee_whatever_the_rarity() {
     let fx = world().await;
-    next_hire_is(&fx, UnitRarity::Legendary).await;
-    // 계약금 ×4 = 240: 239 로는 막히고 240 이면 된다 (배율 전 60 으로 보면 어긋난다).
-    set_gold(&fx, 239).await;
+    fx.next_hire_is(UnitRarity::Legendary).await;
+    // 계약금은 희귀도와 무관하게 60: 59 로는 막히고 60 이면 된다.
+    set_gold(&fx, 59).await;
     let view = tavern_view(&fx).await;
-    assert_eq!(view.candidates[0].signing_fee, 240);
+    assert_eq!(view.candidates[0].signing_fee, 60);
     assert_eq!(
         view.candidates[0].blocked,
         Some(RecruitBlock::NotEnoughGold)
@@ -214,16 +250,18 @@ async fn blocked_and_the_recruit_result_agree_on_the_scaled_fee() {
         ),
         ErrorCode::NotEnoughGold
     );
-    set_gold(&fx, 240).await;
+    // 거절은 난수를 쓰지 않는다: 같은 희귀도(전설)가 그대로 나온다.
+    set_gold(&fx, 60).await;
     assert_eq!(tavern_view(&fx).await.candidates[0].blocked, None);
-    hire(&fx, "shield_soldier", "r2").await;
+    let unit = hire(&fx, "shield_soldier", "r2").await;
+    assert_eq!(unit.sheet.rarity, Some(UnitRarity::Legendary));
     assert_eq!(gold(&fx).await, 0);
 }
 
 #[tokio::test]
 async fn promoting_spends_scaled_gold_changes_the_job_and_emits_the_event() {
     let fx = world().await;
-    next_hire_is(&fx, UnitRarity::Rare).await;
+    fx.next_hire_is(UnitRarity::Rare).await;
     let unit = hire(&fx, "shield_soldier", "h").await;
     level_to(&fx, unit.id.0, 100).await;
     let before = view_of(&fx, unit.id.0).await;
@@ -296,7 +334,7 @@ async fn the_same_request_twice_pays_once() {
 #[tokio::test]
 async fn rejections_use_the_contract_codes_and_change_nothing() {
     let fx = world().await;
-    next_hire_is(&fx, UnitRarity::Common).await;
+    fx.next_hire_is(UnitRarity::Common).await;
     let unit = hire(&fx, "shield_soldier", "h").await;
     let legacy = hire(&fx, "old_raider", "h2").await;
     let version = fx.version().await;
@@ -349,7 +387,7 @@ async fn rejections_use_the_contract_codes_and_change_nothing() {
 async fn a_common_unit_stops_at_tier_2_and_a_rare_one_reaches_tier_3() {
     let fx = world().await;
     for (rarity, tiers) in [(UnitRarity::Common, 2), (UnitRarity::Rare, 3)] {
-        next_hire_is(&fx, rarity).await;
+        fx.next_hire_is(rarity).await;
         let unit = hire(&fx, "shield_soldier", &format!("h{tiers}")).await;
         level_to(&fx, unit.id.0, 400).await;
         set_gold(&fx, 1_000_000).await;

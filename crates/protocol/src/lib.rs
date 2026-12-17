@@ -95,8 +95,8 @@ pub use squad::{
     UpkeepShortfall,
 };
 pub use trade::{
-    BulkFilter, MercenaryCandidate, RecruitBlock, SHOP_SELL_RATE_DEFAULT, ShopStock, ShopView,
-    TavernView, TradeKind,
+    BulkFilter, MercenaryCandidate, RarityOdds, RecruitBlock, SHOP_SELL_RATE_DEFAULT, ShopStock,
+    ShopView, TavernView, TradeKind,
 };
 pub use version::{EventSeq, IdempotencyKey, PROTOCOL_VERSION, StateVersion};
 pub use world::{

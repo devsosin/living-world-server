@@ -3,15 +3,16 @@
 //! 같은 요청의 재전송은 `act` 의 멱등 키가 막는다.
 
 use living_world_domain::EntityId;
-use living_world_domain::stats::derive;
 use living_world_domain::time::Position;
-use living_world_domain::unit::{MercenaryPreset, Tavern, UnitKind};
+use living_world_domain::unit::{
+    MercenaryPreset, RECRUIT_RARITY_PERMILLE, Tavern, UnitKind, UnitRarity,
+};
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, CandidateId, ErrorCode, EventBody,
-    JobSummary, MercenaryCandidate, RecruitBlock, TavernId, TavernView, UnitView,
+    MercenaryCandidate, RarityOdds, RecruitBlock, TavernId, TavernView, UnitJobView, UnitView,
 };
 use living_world_rules::army::{
-    ArmyCommandError, Hire, HireQuote, check_recruit, dismiss, quote_hire, recruit,
+    ArmyCommandError, Hire, check_recruit, dismiss, recruit, roll_hire,
 };
 
 use super::change::Rejection;
@@ -56,22 +57,26 @@ fn recruit_mercenary(
     let tavern = tavern_here(state)
         .cloned()
         .ok_or_else(|| Rejection::new(ErrorCode::NotAtTavern, "주점이 있는 정착지에 있지 않다"))?;
-    let (slot, candidate) = request
+    let candidate = request
         .target_id
         .as_deref()
-        .and_then(|id| {
-            tavern
-                .candidates
-                .iter()
-                .enumerate()
-                .find(|(_, preset)| preset.id == id)
-        })
+        .and_then(|id| tavern.candidates.iter().find(|preset| preset.id == id))
         .ok_or_else(|| {
             Rejection::new(
                 ErrorCode::TargetNotFound,
                 "target_id(주점 후보 ID)가 이 주점에 없다",
             )
         })?;
+    // 거절이면 난수를 쓰지 않는다: 희귀도·직업은 고용이 확정되는 이 시점에 월드 시드 난수에서 굴린다 (고용 전에는 알 수 없다).
+    check_recruit(
+        &state.army,
+        state.character.level,
+        state.character.gold,
+        candidate,
+        candidate.signing_fee,
+    )
+    .map_err(|error| Rejection::new(ErrorCode::from(&error), error.to_string()))?;
+    let roll = roll_hire(&mut state.rng);
     let unit_id = EntityId(state.last_entity + 1);
     let hired = recruit(
         &state.army,
@@ -82,8 +87,8 @@ fn recruit_mercenary(
         Hire {
             unit_id,
             hired_at: now.game_time.0,
-            world_seed: state.world_seed,
-            slot,
+            rarity: roll.rarity,
+            job_roll: roll.job_roll,
         },
     )
     .map_err(|error| Rejection::new(ErrorCode::from(&error), error.to_string()))?;
@@ -92,12 +97,15 @@ fn recruit_mercenary(
     state.character.gold = hired.gold;
     state.last_entity += 1;
     formation::prune(state);
+    let mut unit_view = UnitView::from(&hired.unit);
+    unit_view.job =
+        UnitJobView::of(&hired.unit, &state.catalog.unit_jobs, state.character.gold).map(Box::new);
     let text = narration::unit_recruited(&hired.unit.name, fee);
     emit(
         state,
         text,
         EventBody::UnitRecruited {
-            unit: UnitView::from(&hired.unit),
+            unit: unit_view,
             signing_fee: fee,
         },
     );
@@ -149,26 +157,14 @@ fn tavern_here(state: &WorldState) -> Option<&Tavern> {
         .find(|tavern| &tavern.location == location)
 }
 
-/// 이 후보를 지금 고용할 때의 견적: 다음 유닛 ID 로 희귀도·가격이 정해진다 (고용과 같은 함수, 천장 없음).
-fn quote<'a>(state: &'a WorldState, preset: &MercenaryPreset, slot: usize) -> HireQuote<'a> {
-    let hire = Hire {
-        unit_id: EntityId(state.last_entity + 1),
-        hired_at: 0,
-        world_seed: state.world_seed,
-        slot,
-    };
-    quote_hire(preset, &state.catalog.unit_jobs, hire)
-}
-
-/// 후보를 지금 모집할 수 없는 이유 (행동 거절과 같은 판정 함수, 희귀도 배율을 곱한 계약금).
-fn blocked(state: &WorldState, preset: &MercenaryPreset, slot: usize) -> Option<RecruitBlock> {
-    let fee = quote(state, preset, slot).signing_fee;
+/// 후보를 지금 모집할 수 없는 이유 (행동 거절과 같은 판정 함수, 계약금은 희귀도와 무관한 고정 값).
+fn blocked(state: &WorldState, preset: &MercenaryPreset) -> Option<RecruitBlock> {
     check_recruit(
         &state.army,
         state.character.level,
         state.character.gold,
         preset,
-        fee,
+        preset.signing_fee,
     )
     .err()
     .map(|error| RecruitBlock::from(&error))
@@ -182,30 +178,29 @@ pub(super) fn view(state: &WorldState) -> Option<TavernView> {
         candidates: tavern
             .candidates
             .iter()
-            .enumerate()
-            .map(|(slot, preset)| candidate_view(state, preset, slot))
+            .map(|preset| candidate_view(state, preset))
+            .collect(),
+        rarity_odds: UnitRarity::ALL
+            .into_iter()
+            .zip(RECRUIT_RARITY_PERMILLE)
+            .map(|(rarity, permille)| RarityOdds {
+                rarity,
+                permille: u32::try_from(permille).unwrap_or(u32::MAX),
+            })
             .collect(),
     })
 }
 
-/// 후보 한 칸의 화면: 직업이 있으면 희귀도·직업·배율 적용 가격·1레벨 스탯이 함께 나온다.
-fn candidate_view(state: &WorldState, preset: &MercenaryPreset, slot: usize) -> MercenaryCandidate {
-    let quote = quote(state, preset, slot);
-    let scaled = quote.rarity.is_some();
+/// 후보 한 칸의 화면. 희귀도·직업·기본 스탯은 싣지 않는다 (고용해야 알 수 있다).
+fn candidate_view(state: &WorldState, preset: &MercenaryPreset) -> MercenaryCandidate {
     MercenaryCandidate {
         id: CandidateId::new(preset.id.clone()),
         name: preset.name.clone(),
         stats: preset.stats,
-        wage: quote.wage,
-        signing_fee: quote.signing_fee,
+        wage: preset.wage,
+        signing_fee: preset.signing_fee,
         required_level: preset.required_level,
-        blocked: blocked(state, preset, slot),
-        rarity: quote.rarity,
-        job: quote.job.map(JobSummary::from),
-        base_signing_fee: scaled.then_some(preset.signing_fee),
-        base_wage: scaled.then_some(preset.wage),
-        base_stats: quote.job.map(|job| job.base),
-        initial_stats: quote.job.map(|job| derive(job.base, None)),
+        blocked: blocked(state, preset),
     }
 }
 
@@ -216,8 +211,7 @@ pub(super) fn available(state: &WorldState) -> Vec<ActionId> {
         tavern
             .candidates
             .iter()
-            .enumerate()
-            .any(|(slot, preset)| blocked(state, preset, slot).is_none())
+            .any(|preset| blocked(state, preset).is_none())
     }) {
         ids.push(ActionId::RecruitMercenary);
     }

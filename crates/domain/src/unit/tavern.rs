@@ -20,6 +20,10 @@ pub struct MercenaryPreset {
     /// (단일 출처). `stats` 는 표시·옛 경로용으로 남는다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job: Option<String>,
+    /// 고용할 때 직업을 굴리는 후보인가: 1단계 직업 행들 중 하나를 고르고, 이름은 그 직업의 이름이 된다 (가챠식, 고용 전에는 직업을 알 수 없다).
+    /// `job` 이 없어도 희귀도·스탯 시트를 쓴다.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rolled_job: bool,
 }
 
 /// 정착지 하나의 주점. 후보는 정적이고 모집해도 줄어들지 않는다.

@@ -6,9 +6,9 @@
 use living_world_domain::attributes::{AttributeChange, AttributeId, Attributes};
 use living_world_domain::monster::{Rarity, Variant, VariantTraitDef};
 use living_world_domain::stats::StatId;
-use living_world_domain::unit::{RECRUIT_RARITY_PERMILLE, Unit, UnitAllocateError, UnitRarity};
+use living_world_domain::unit::{Unit, UnitAllocateError, UnitRarity};
 
-use crate::variant::{hash, variant_on};
+use crate::variant::variant_on;
 
 /// 능력치 표시 순서 (`allocation_effects` 와 같다).
 const ORDER: [AttributeId; 6] = [
@@ -66,21 +66,6 @@ pub(super) fn attribute_changes(before: Attributes, after: Attributes) -> Vec<At
         })
         .filter(|change| change.before != change.after)
         .collect()
-}
-
-/// 용병 고용 때의 희귀도: `해시(월드 시드, 유닛 ID, 프리셋 ID + 주점 후보 칸)` 로 정하는 결정론 굴림 (75/20/4.5/0.5%).
-/// 같은 입력이면 늘 같은 값이다. 후보 칸(`slot`)이 들어가 있어 고용 전 표시(#368)가 같은 입력으로 계산할 수 있다.
-pub fn recruit_rarity(world_seed: u64, key: u64, preset_id: &str, slot: usize) -> UnitRarity {
-    let purpose = format!("recruit_rarity:{preset_id}:{slot}");
-    let roll = hash(world_seed, key, &purpose) % 1000;
-    let mut edge = 0;
-    for (rarity, permille) in UnitRarity::ALL.into_iter().zip(RECRUIT_RARITY_PERMILLE) {
-        edge += permille;
-        if roll < edge {
-            return rarity;
-        }
-    }
-    UnitRarity::Common
 }
 
 /// 포획 몬스터의 희귀도: 개체 변이 등급에서 온다 (열린 질문 182 의 추천안): 변이 없음 → 일반, 특이 → 희귀, 희귀 → 영웅, 전설 → 전설.
