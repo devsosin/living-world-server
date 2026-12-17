@@ -2,7 +2,7 @@
 
 use super::attack::{damage_at, hit_chance_at};
 use super::autopilot;
-use super::constants::CRITICAL_DAMAGE_PERCENT;
+use super::constants::{CERTAIN_BASIS_POINTS, CRITICAL_DAMAGE_PERCENT};
 use super::direct;
 use super::enemy_skill;
 use super::errors::BattleError;
@@ -13,6 +13,7 @@ use super::outcome::judge;
 use super::policy::{Action, decide};
 use super::record::{record_damage, unit_records};
 use super::state::BattleState;
+use super::state::Combatant;
 use super::types::Tick;
 use super::unit_skill;
 use super::withdraw::check_withdrawal;
@@ -72,7 +73,7 @@ fn act(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
         return;
     }
     let unit = &mut state.units[index];
-    unit.attack_cooldown = unit.attack_cooldown.saturating_sub(1);
+    unit.tick_attack_cooldown();
     unit.guard_ticks = unit.guard_ticks.saturating_sub(1);
     unit.cooldowns.tick_down();
     roll_flee(state, index);
@@ -122,7 +123,7 @@ fn attack(
     );
     let hit = state.rng.next_unit() < chance;
     // 치명타는 명중한 공격에서만, 확률이 있는 유닛만 난수를 한 번 더 뽑는다 (없으면 기존 난수 흐름 그대로, V2-A).
-    let crit_chance = f64::from(state.units[index].traits.crit_points) / 100.0;
+    let crit_chance = crit_chance(&state.units[index]);
     let critical = hit && crit_chance > 0.0 && state.rng.next_unit() < crit_chance;
     let dealt = if hit {
         let mut raw = damage_at(state.rule_version, &attacker_stats, &defender_stats);
@@ -154,6 +155,15 @@ fn attack(
             unit: state.units[target].id,
         });
     }
+}
+
+/// 치명타 확률: 능력치(민첩) 부분(상한 45% 는 식 쪽 `MAX_CRIT_BASIS_POINTS`)과 특성 부분의 합. 특성은 100% 까지 줄 수 있어 합은 100% 로 자른다.
+fn crit_chance(unit: &Combatant) -> f64 {
+    let basis_points = unit
+        .crit_basis_points
+        .saturating_add(unit.traits.crit_points.saturating_mul(100))
+        .min(CERTAIN_BASIS_POINTS);
+    f64::from(basis_points) / 10_000.0
 }
 
 fn frame(state: &BattleState) -> Vec<UnitFrame> {

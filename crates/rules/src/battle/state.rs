@@ -9,7 +9,7 @@ use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
 use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
-use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX};
+use super::constants::{GUARD_DEFENSE_BONUS, LEGACY_RULE_VERSION, MORALE_MAX};
 use super::counters::BattleCounters;
 use super::errors::BattleError;
 use super::formation::place_allied;
@@ -23,7 +23,7 @@ use super::policy::AutoPolicy;
 use super::skills::Ability;
 use super::skills::Cooldowns;
 use super::spatial::SpatialIndex;
-use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick};
+use super::types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick, UnitCombat};
 use crate::capture::{TameProfile, TamedMonster};
 use crate::random::SeededRandom;
 use crate::variant::TraitEffects;
@@ -80,6 +80,12 @@ pub struct Combatant {
     pub unit_skills: Vec<Ability>,
     /// 포획 몬스터 아군의 레벨 (표시용, 규칙에 영향 없음).
     pub level: Option<u32>,
+    /// 능력치에서 나온 치명타 확률 (1/100 %p). 특성의 치명타(`TraitEffects::crit_points`)와 더해 45% 로 자른다 (D-138).
+    pub crit_basis_points: u32,
+    /// 일반 공격 속도 (기준 100 의 %, 상한 125). 틱마다 `attack_progress` 에 쌓여 100 이 찰 때마다 대기가 1틱 준다.
+    pub attack_speed_percent: u32,
+    /// 일반 공격 대기에 쌓인 진행량 (0..100). 속도 100% 에서는 늘 0 이라 옛 동작과 같다.
+    pub attack_progress: u32,
     /// 이동 속도 (기준 100 의 %). 이동·도주·돌진 거리에 곱한다 (D-056).
     pub speed_percent: u32,
     /// 개체 변이 (D-045). 적 몬스터와 포획 몬스터 아군에게 있고 일반 개체(옛 입력)는 `None`.
@@ -92,6 +98,17 @@ pub struct Combatant {
 }
 
 impl Combatant {
+    /// 일반 공격 대기를 한 틱 줄인다. 공격 속도가 100% 보다 빠르면 누적 진행량이 100 을 넘을 때 한 틱 더 준다 (정수 누적, 결정론).
+    pub fn tick_attack_cooldown(&mut self) {
+        if self.attack_cooldown == 0 {
+            return;
+        }
+        self.attack_progress += self.attack_speed_percent.max(1);
+        let ticks = self.attack_progress / SPEED_PERCENT_BASE;
+        self.attack_progress %= SPEED_PERCENT_BASE;
+        self.attack_cooldown = self.attack_cooldown.saturating_sub(ticks);
+    }
+
     /// 방패 방어 같은 지속 효과를 반영한 능력치.
     pub fn effective_stats(&self) -> Attributes {
         let mut stats = self.stats;
@@ -233,6 +250,7 @@ struct PerUnit<'a> {
     unit_speeds: &'a [(EntityId, u32)],
     unit_variants: &'a [(EntityId, Variant)],
     unit_traits: &'a [(EntityId, TraitEffects)],
+    unit_combat: &'a [(EntityId, UnitCombat)],
     formation: &'a [FormationCell],
 }
 
@@ -250,6 +268,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_speeds: &setup.unit_speeds,
             unit_variants: &setup.unit_variants,
             unit_traits: &setup.unit_traits,
+            unit_combat: &setup.unit_combat,
             formation: &setup.formation,
         },
     )?;
@@ -305,6 +324,7 @@ fn place(
         unit_speeds,
         unit_variants,
         unit_traits,
+        unit_combat,
         formation,
     } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
@@ -340,6 +360,7 @@ fn place(
                 .filter(|_| p.side == Side::Allied)
                 .and_then(|positions| positions.get(&p.id))
                 .map_or((x, y), |at| (at.x, at.y));
+            let combat = combat_of(unit_combat, p.id, config);
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -351,6 +372,9 @@ fn place(
                 policy: AutoPolicy::preset(p.tactic),
                 position: Vec2::new(x, y),
                 attack_cooldown: 0,
+                crit_basis_points: combat.crit_basis_points,
+                attack_speed_percent: combat.attack_speed_percent,
+                attack_progress: 0,
                 cooldowns: Cooldowns::default(),
                 guard_ticks: 0,
                 guard_defense: GUARD_DEFENSE_BONUS,
@@ -388,14 +412,32 @@ fn place(
                     .iter()
                     .find(|(id, _)| *id == p.id)
                     .map(|(_, level)| *level),
-                speed_percent: unit_speeds
-                    .iter()
-                    .find(|(id, _)| *id == p.id)
-                    .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent),
+                speed_percent: speed_of(unit_speeds, p.id),
             }
         })
         .collect();
     Ok(units)
+}
+
+/// 유닛의 이동 속도 (없으면 기준값).
+fn speed_of(unit_speeds: &[(EntityId, u32)], id: EntityId) -> u32 {
+    unit_speeds
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent)
+}
+
+/// 유닛의 능력치 전투 입력. 16 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
+fn combat_of(
+    unit_combat: &[(EntityId, UnitCombat)],
+    id: EntityId,
+    config: &BattleConfig,
+) -> UnitCombat {
+    unit_combat
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .filter(|_| config.rule_version > LEGACY_RULE_VERSION)
+        .map_or_else(UnitCombat::default, |(_, combat)| *combat)
 }
 
 /// 진영 안 `index` 번째(0 부터, 진영 전체 `total` 명) 유닛의 `(x, y)`.

@@ -14,6 +14,7 @@ mod rule_version;
 mod skills;
 mod spatial;
 mod speed;
+mod stat_balance;
 mod tame;
 mod traits;
 mod unit_skills;
