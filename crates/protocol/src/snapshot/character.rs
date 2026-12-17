@@ -2,7 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::attributes::{AttributeEntry, Attributes, StatEntry};
-use living_world_domain::character::{Character, Stamina};
+use living_world_domain::character::{Character, MAX_LEVEL, Stamina, exp_for_level};
 use living_world_domain::ids::SkillId;
 use living_world_domain::time::Position;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,15 @@ pub struct CharacterView {
     pub job: CharacterJob,
     pub level: u32,
     pub exp: u64,
+    /// 레벨 상한 (`MAX_LEVEL`).
+    #[serde(default = "max_level")]
+    pub level_cap: u32,
+    /// 현재 레벨의 시작 누적 경험치 (D-141 곡선). 경험치 막대의 0%.
+    #[serde(default)]
+    pub exp_level_start: u64,
+    /// 다음 레벨의 시작 누적 경험치. 최고 레벨이면 `null`.
+    #[serde(default)]
+    pub exp_next_level: Option<u64>,
     pub hp: u32,
     pub mp: u32,
     pub stats: Attributes,
@@ -74,6 +83,10 @@ impl From<&Character> for CharacterView {
             job: CharacterJob::from(character.job),
             level: character.level,
             exp: character.exp,
+            level_cap: MAX_LEVEL,
+            exp_level_start: exp_for_level(character.level),
+            exp_next_level: (character.level < MAX_LEVEL)
+                .then(|| exp_for_level(character.level + 1)),
             hp: character.hp,
             mp: character.mp,
             stats: character.stats,
@@ -97,4 +110,9 @@ impl From<&Character> for CharacterView {
             attributes: Vec::new(),
         }
     }
+}
+
+/// 옛 저장본·픽스처에 `level_cap` 이 없을 때의 값.
+fn max_level() -> u32 {
+    MAX_LEVEL
 }

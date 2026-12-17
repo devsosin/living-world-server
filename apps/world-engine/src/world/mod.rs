@@ -43,4 +43,8 @@ pub fn router() -> Router<AppState> {
             "/worlds/{world_id}/path_preview",
             get(handler::path_preview),
         )
+        .route(
+            "/worlds/{world_id}/allocation_preview",
+            get(handler::allocation_preview),
+        )
 }

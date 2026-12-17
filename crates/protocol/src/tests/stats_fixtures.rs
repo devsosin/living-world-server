@@ -1,5 +1,5 @@
 //! `fixtures/stats/`: 스탯·능력치 구성·`allocate_stat` 계약 (design/33, SRV-185). 클라이언트 목과 공유한다.
-//! 접두사가 타입을 정한다: `action_` 요청, `event_` 이벤트, `rejected_` 거절, `character_` 스냅샷 `character`.
+//! 접두사가 타입을 정한다: `action_` 요청, `event_` 이벤트, `rejected_` 거절, `character_` 스냅샷 `character`, `allocation_` 배분 미리보기 본문.
 
 use std::fs;
 use std::path::PathBuf;
@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::action::{ActionId, ActionRequest, ActionResponse};
+use crate::allocation_preview::AllocationPreview;
 use crate::event::{EventKind, WorldEvent};
 use crate::snapshot::CharacterView;
 
@@ -44,6 +45,7 @@ fn every_stats_fixture_roundtrips_as_its_contract_type() {
             "event" => roundtrip::<WorldEvent>(&name, &value),
             "rejected" => roundtrip::<ActionResponse>(&name, &value),
             "character" => roundtrip::<CharacterView>(&name, &value),
+            "allocation" => roundtrip::<AllocationPreview>(&name, &value),
             other => panic!("분류되지 않은 fixture: {other}"),
         }
         names.push(name);
