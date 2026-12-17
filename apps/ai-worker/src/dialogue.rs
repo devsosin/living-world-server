@@ -122,12 +122,12 @@ impl DialogueMemory {
         }
     }
 
-    /// 그 NPC 가 의뢰 템플릿을 맡길 수 있으면 AI 에게 물을 입력 (후보는 역할이 맞는 템플릿 전부: 레벨 같은 조건은 엔진이 제안이 열릴 때 본다).
+    /// 그 NPC 가 의뢰 템플릿을 맡길 수 있으면 AI 에게 물을 입력 (후보는 역할이 맞고 숨은 의뢰가 아닌 템플릿: 숨은 템플릿 ID 는 AI 입력에 싣지 않는다, D-167 D). 레벨 같은 조건은 엔진이 제안이 열릴 때 본다).
     pub fn quest_ask(&self, npc_id: &NpcId) -> Option<QuestAsk> {
         let npc = self.npcs.iter().find(|npc| &npc.id == npc_id)?;
         let options: Vec<QuestOptionBrief> = TEMPLATES
             .iter()
-            .filter(|template| template.givers.contains(&npc.role))
+            .filter(|template| !template.hidden && template.givers.contains(&npc.role))
             .map(|template| QuestOptionBrief {
                 template_id: template.id.to_owned(),
                 title: template.title.to_owned(),
