@@ -741,6 +741,11 @@ fn the_training_stages_name_settlements_and_a_sane_level_band() {
     assert!(broken(|w| w.training_stages[0].point_cap = 0));
     assert!(broken(|w| w.training_stages[0].daily_cap = 0));
     assert!(broken(|w| w.training_stages[0].hits_per_point = 0));
+    assert!(broken(
+        |w| w.training_stages[0].affinity.npc = "nobody".into()
+    ));
+    assert!(broken(|w| w.training_stages[0].affinity.hits_per_point = 0));
+    assert!(broken(|w| w.training_stages[0].affinity.job_day_cap = 1));
     let mut duplicate = w.clone();
     duplicate.training_stages.push(kingdom.clone());
     assert!(matches!(

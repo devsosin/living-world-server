@@ -23,6 +23,20 @@ pub struct TrainingStage {
     pub daily_cap: u32,
     /// 근접 타격 몇 번이 숨은 점수 1점인가 (가설 25).
     pub hits_per_point: u32,
+    /// 이 단계가 호감도를 쌓는 NPC 와 증가 규칙 (design/35 §3).
+    pub affinity: StageAffinity,
+}
+
+/// 단계의 NPC 호감도 규칙 (가설): 타격 `hits_per_point`타마다 +1(하루 `hit_day_cap`까지), 아르바이트 +`job_gain`(하루 `job_day_cap`까지), 첫 대화 +`first_talk`(한 번).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StageAffinity {
+    /// 호감도를 쌓는 NPC ID (교관 하이델).
+    pub npc: String,
+    pub hits_per_point: u32,
+    pub hit_day_cap: u32,
+    pub job_gain: u32,
+    pub job_day_cap: u32,
+    pub first_talk: u32,
 }
 
 impl TrainingStage {
