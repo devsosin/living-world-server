@@ -100,7 +100,7 @@ fn parse_stat(target: Option<&str>) -> Result<StatId, Rejection> {
         .ok_or_else(|| Rejection::new(ErrorCode::TargetNotFound, "알 수 없는 스탯이다"))
 }
 
-fn stat_label(stat: StatId) -> &'static str {
+pub(super) fn stat_label(stat: StatId) -> &'static str {
     match stat {
         StatId::Str => "힘",
         StatId::Vit => "체력",

@@ -8,7 +8,7 @@ mod weapon;
 
 pub use job::{CharacterJob, ClassOption, StartingWeaponOption};
 pub use skill::{MasteryFill, SkillDef, SkillKind, SkillProgress, StatKey};
-pub use weapon::{PassiveView, WeaponProficiency};
+pub use weapon::{PassiveView, TrainingView, WeaponProficiency};
 
 #[cfg(test)]
 mod tests;

@@ -85,6 +85,10 @@ pub struct WorldState {
     pub nearby: NearbyBus,
     /// 이동 서술 기록 (빈도 제한·이미 말한 것).
     pub travel_log: TravelLog,
+    /// 활동 처리(`activity`)가 쓰는 지금의 게임 시각: 시계를 받지 못하는 전투 정산 길이 전투 종료 때 채운다 (저장하지 않는다).
+    pub activity_time: GameTime,
+    /// 재시작 따라잡기 중인가. 켜져 있으면 수련(스탯 +1)을 올리지 않는다: 접속 없이 쌓이는 카운터는 없다 (저장하지 않는다).
+    pub catching_up: bool,
     /// `character.stamina` 를 마지막으로 확정한 게임 시각 (멈춰 있는 동안의 회복은 여기서부터 센다).
     pub stamina_mark: GameTime,
     /// 진행 중인 휴식 (SRV-61). 이동·전투로 끊기거나 가득 차면 비운다.

@@ -48,7 +48,7 @@ fn every_stats_fixture_roundtrips_as_its_contract_type() {
         }
         names.push(name);
     }
-    assert_eq!(names.len(), 7, "{names:?}");
+    assert_eq!(names.len(), 9, "{names:?}");
 }
 
 #[test]
@@ -58,10 +58,13 @@ fn the_fixtures_name_the_new_action_events_and_codes() {
     let request: ActionRequest = serde_json::from_value(find("action_allocate_stat")).unwrap();
     assert_eq!(request.action_id, ActionId::AllocateStat);
     assert_eq!(request.amount, None, "배분은 1포인트씩이라 amount 가 없다");
+    let dummy: ActionRequest = serde_json::from_value(find("action_train_dummy")).unwrap();
+    assert_eq!(dummy.action_id, ActionId::TrainDummy);
     for (file, kind) in [
         ("event_stat_points_gained", EventKind::StatPointsGained),
         ("event_stat_allocated", EventKind::StatAllocated),
         ("event_passive_level_up", EventKind::PassiveLevelUp),
+        ("event_stat_trained", EventKind::StatTrained),
     ] {
         let event: WorldEvent = serde_json::from_value(find(file)).unwrap();
         assert_eq!(event.body.kind(), kind);
@@ -102,5 +105,11 @@ fn the_character_fixture_parts_add_up_and_stats_are_four() {
     }
     assert_eq!(view.unspent_points, 3);
     assert_eq!(view.passives.len(), 6);
+    assert_eq!(view.training.len(), 4);
+    assert!(
+        view.training
+            .iter()
+            .all(|t| t.progress < t.next_at && t.gained <= t.cap)
+    );
     assert!(view.passives.iter().all(|p| p.level >= 1 && p.level <= 5));
 }

@@ -43,6 +43,7 @@ mod special;
 mod stats;
 mod summary;
 mod tavern;
+mod training;
 mod travel;
 mod upkeep;
 mod variant_scenario;

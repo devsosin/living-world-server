@@ -262,6 +262,12 @@ pub enum EventBody {
         unspent_points: u32,
         changes: Vec<AttributeChange>,
     },
+    /// 수련으로 스탯이 +1 올랐다 (design/33, 활동이 막대를 채웠다). `trained` 는 이 스탯의 수련 포인트 합계, `changes` 는 바뀐 능력치의 전후 값이다. 되돌릴 수 없다.
+    StatTrained {
+        stat: StatId,
+        trained: u32,
+        changes: Vec<AttributeChange>,
+    },
     /// 단련(걷기·맷집)의 단계가 올랐다 (design/33). `passive` 는 `walking`·`toughness`. 무기 숙련은 `weapon_proficiency_up` 이 그대로 알린다.
     PassiveLevelUp {
         passive: String,

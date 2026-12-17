@@ -22,7 +22,9 @@ pub fn catch_up(state: &mut WorldState, now: GameTime) -> CatchUpReport {
     let version_before = state.state_version.0;
     // 전투 연결을 잠시 떼어 조우가 상태로만 남게 한다.
     let engage = state.engage.take();
+    state.catching_up = true;
     settle_due(state, now);
+    state.catching_up = false;
     state.engage = engage;
     state.engaging = false;
     CatchUpReport {

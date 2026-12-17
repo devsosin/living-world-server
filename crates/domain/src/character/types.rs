@@ -10,6 +10,7 @@ use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::passive::PassiveCounters;
 use super::stamina::Stamina;
 use super::trail::TrailProgress;
+use super::training::Training;
 use crate::EntityId;
 use crate::attributes::Attributes;
 use crate::ids::{LocationId, SkillId};
@@ -47,6 +48,9 @@ pub struct Character {
     /// 수련으로 얻은 스탯 (#364, 서버 내부 카운터가 올린다). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "BaseStats::is_zero")]
     pub trained: BaseStats,
+    /// 수련 진행 (활동으로 스탯 +1, design/33 수련, 서버 내부). 옛 저장본에는 없고 0 에서 시작한다.
+    #[serde(default, skip_serializing_if = "is_default_training")]
+    pub training: Training,
     /// 아직 배분하지 않은 스탯 포인트 (레벨업마다 +1, 쌓아 둘 수 있다). 옛 저장본에는 없다.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub unspent_points: u32,
@@ -119,6 +123,10 @@ fn is_default(counters: &DiscoveryCounters) -> bool {
 
 fn is_default_passives(counters: &PassiveCounters) -> bool {
     *counters == PassiveCounters::default()
+}
+
+fn is_default_training(training: &Training) -> bool {
+    *training == Training::default()
 }
 
 fn is_zero(value: &u32) -> bool {

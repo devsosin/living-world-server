@@ -14,6 +14,7 @@ mod contact;
 mod contribute;
 mod dialogue;
 mod discover;
+mod dummy;
 mod dungeon;
 mod effective;
 pub(in crate::world) mod emit;
