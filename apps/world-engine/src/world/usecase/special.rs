@@ -22,6 +22,8 @@ const OFFER_LIFETIME_MINUTES: u64 = 120;
 /// 후보 하나: 만료 시각은 알린 기록이 정한다.
 struct Candidate {
     action: SpecialAction,
+    /// 장소에 묶인 상시 행동이라 알림(`special_action_offered`)과 만료 기록을 남기지 않는다 (훈련장).
+    standing: bool,
 }
 
 /// 스냅샷 `special_actions`: 알린 기록이 만료되지 않은 후보 (아직 알리지 않은 후보는 만료를 지금 + 2시간으로 본다).
@@ -30,6 +32,9 @@ pub(super) fn view(state: &WorldState, now: GameTime) -> Vec<SpecialAction> {
     candidates(state, now)
         .into_iter()
         .filter_map(|candidate| {
+            if candidate.standing {
+                return Some(candidate.action);
+            }
             let mut action = candidate.action;
             let expiry = state
                 .character
@@ -49,7 +54,10 @@ pub(super) fn view(state: &WorldState, now: GameTime) -> Vec<SpecialAction> {
 /// 만료된 기록도 지우므로, 조건이 그대로인 후보는 만료마다 한 번 다시 알린다 (만료 전에는 중복 없음).
 /// 만기 작업을 처리한 직후 불린다: 도착·정지·시간 경과로 후보가 달라진다.
 pub(super) fn refresh(state: &mut WorldState, now: GameTime) {
-    let found = candidates(state, now);
+    let found: Vec<Candidate> = candidates(state, now)
+        .into_iter()
+        .filter(|candidate| !candidate.standing)
+        .collect();
     state
         .character
         .special_offers
@@ -85,6 +93,7 @@ fn candidates(state: &WorldState, now: GameTime) -> Vec<Candidate> {
     if available.contains(&ActionId::EnterDungeon) {
         found.extend(entrances(state, now));
     }
+    found.extend(training_ground(&available));
     found
 }
 
@@ -149,6 +158,7 @@ fn trail_points(state: &WorldState, now: GameTime) -> Vec<Candidate> {
                     target_id: Some(target),
                     expires_at_seconds: None,
                 },
+                standing: false,
             })
         })
         .collect()
@@ -168,6 +178,32 @@ fn entrances(state: &WorldState, now: GameTime) -> Vec<Candidate> {
                 target_id: Some(entrance.dungeon_id.0),
                 expires_at_seconds: None,
             },
+            standing: false,
         })
         .collect()
+}
+
+/// 훈련장 지점에 있을 때만 내려가는 표지 (D-160, design/29 2.8): 허수아비 공격과 자동 수련 켜기·멈추기.
+/// 후보는 `available_actions` 가 정하므로 지점을 떠나거나 전투·이동이 시작되면 저절로 사라진다. 진행·횟수는 싣지 않는다.
+fn training_ground(available: &[ActionId]) -> Vec<Candidate> {
+    [
+        (ActionId::TrainDummy, "sa_train_dummy", "허수아비 공격"),
+        (ActionId::StartTraining, "sa_start_training", "자동 수련"),
+        (ActionId::StopTraining, "sa_stop_training", "수련 멈춤"),
+    ]
+    .into_iter()
+    .filter(|(action_id, _, _)| available.contains(action_id))
+    .map(|(action_id, id, label)| Candidate {
+        action: SpecialAction {
+            id: id.to_owned(),
+            kind: SpecialActionKind::Training,
+            label: label.to_owned(),
+            hint: None,
+            action_id,
+            target_id: None,
+            expires_at_seconds: None,
+        },
+        standing: true,
+    })
+    .collect()
 }

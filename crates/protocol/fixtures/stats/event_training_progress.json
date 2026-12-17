@@ -5,7 +5,6 @@
   "kind": "training_progress",
   "payload": {
     "kind": "dummy_melee",
-    "hits": 50,
     "gained": ["str"],
     "stopped": "stamina_empty"
   }

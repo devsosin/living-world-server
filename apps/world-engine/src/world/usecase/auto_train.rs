@@ -51,7 +51,6 @@ pub(super) fn available(state: &WorldState) -> Option<ActionId> {
 pub(super) fn session_view(state: &WorldState) -> Option<AutoTrainingView> {
     state.auto_training.as_ref().map(|auto| AutoTrainingView {
         kind: kind_of(auto.source),
-        hits: auto.hits,
         gained: auto.gained.clone(),
     })
 }
@@ -291,7 +290,6 @@ fn report(state: &mut WorldState, stopped: Option<TrainingStopReason>) {
     auto.reported_hits = auto.hits;
     let body = EventBody::TrainingProgress {
         kind: kind_of(auto.source),
-        hits: auto.hits,
         gained: auto.gained.clone(),
         stopped,
     };

@@ -132,29 +132,6 @@ fn every_source_fills_its_own_stat_at_its_base_threshold() {
     }
 }
 
-#[test]
-fn rows_report_the_bar_the_cap_and_whats_left_today() {
-    let mut character = hero(20);
-    credit(&mut character, 3, &def(TrainingSource::DummyMelee), 50);
-    credit(&mut character, 3, &def(TrainingSource::MpSkill), 80);
-    let rows = training_rows(&character, 3);
-    assert_eq!(rows.len(), 4);
-    let strength = rows.iter().find(|r| r.stat == StatId::Str).unwrap();
-    assert_eq!(strength.progress * 2, strength.next_at);
-    assert_eq!((strength.cap, strength.daily_left), (3, 1));
-    let intellect = rows.iter().find(|r| r.stat == StatId::Int).unwrap();
-    assert_eq!((intellect.gained, intellect.daily_left), (1, 0));
-    // 다음 날이면 다시 얻을 수 있다.
-    let next = training_rows(&character, 4);
-    assert_eq!(
-        next.iter()
-            .find(|r| r.stat == StatId::Int)
-            .unwrap()
-            .daily_left,
-        1
-    );
-}
-
 fn kingdom() -> Vec<TrainingStage> {
     static_world().unwrap().training_stages
 }

@@ -47,8 +47,6 @@ pub enum TrainingStopReason {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoTrainingView {
     pub kind: AutoTrainingKind,
-    /// 시작한 뒤 친 횟수.
-    pub hits: u32,
     /// 시작한 뒤 +1 이 난 스탯.
     pub gained: Vec<StatId>,
 }
