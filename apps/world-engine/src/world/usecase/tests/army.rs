@@ -28,6 +28,7 @@ fn unit(id: u64, name: &str) -> Unit {
         status: UnitStatus::Ready,
         growth: Default::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 

@@ -54,6 +54,7 @@ fn prepare(state: &mut WorldState) {
                 ..UnitGrowth::fresh()
             },
             upkeep: Default::default(),
+            sheet: Default::default(),
         })
         .unwrap();
     state.last_entity = state.last_entity.max(WOLF);

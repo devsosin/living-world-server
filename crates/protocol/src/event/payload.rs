@@ -262,6 +262,14 @@ pub enum EventBody {
         unspent_points: u32,
         changes: Vec<AttributeChange>,
     },
+    /// 부대 유닛의 스탯 포인트 1개를 배분했다 (되돌릴 수 없다, `allocate_unit_stat`). `changes` 는 바뀐 능력치의 전후 값이다.
+    UnitStatAllocated {
+        unit_id: EntityId,
+        stat: StatId,
+        /// 배분 뒤 이 유닛의 미배분 포인트.
+        unspent_points: u32,
+        changes: Vec<AttributeChange>,
+    },
     /// 수련으로 스탯이 +1 올랐다 (design/33, 활동이 막대를 채웠다). `trained` 는 이 스탯의 수련 포인트 합계, `changes` 는 바뀐 능력치의 전후 값이다. 되돌릴 수 없다.
     StatTrained {
         stat: StatId,

@@ -167,6 +167,7 @@ fn unit_enlisted_carries_the_unit() {
         status: UnitStatus::Ready,
         growth: Default::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     };
     let event = envelope(EventBody::UnitEnlisted { unit });
     assert_eq!(event.body.kind(), EventKind::UnitEnlisted);

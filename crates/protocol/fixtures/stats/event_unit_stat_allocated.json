@@ -1,0 +1,15 @@
+{
+  "seq": 412,
+  "state_version": 1401,
+  "text": "방패병의 체력 +1. 되돌릴 수 없다.",
+  "kind": "unit_stat_allocated",
+  "payload": {
+    "unit_id": 7,
+    "stat": "vit",
+    "unspent_points": 7,
+    "changes": [
+      { "id": "max_hp", "before": 106, "after": 112 },
+      { "id": "defense", "before": 5, "after": 6 }
+    ]
+  }
+}

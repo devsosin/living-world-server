@@ -10,7 +10,7 @@ use living_world_rules::state::Engagement;
 
 use super::{
     bag, dialogue, dummy, dungeon, feed, growth, investigate, nearby, rest, resume, shop, stats,
-    tavern,
+    tavern, unit_stats,
 };
 use crate::world::faction;
 use crate::world::types::WorldState;
@@ -74,6 +74,8 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     ids.extend(bag::available(state));
     // 스탯: 미배분 포인트가 있을 때.
     ids.extend(stats::available(state));
+    // 부대 유닛 스탯: 배분할 수 있는 유닛이 있을 때 (던전 안에서는 잠긴다).
+    ids.extend(unit_stats::available(state));
     // 던전: 발견한 입구에 서 있으면 입장할 수 있다.
     ids.extend(dungeon::available(state, now));
     // 상점: 상점이 있는 정착지에 정지해 있을 때만.

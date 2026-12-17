@@ -196,6 +196,7 @@ pub(super) fn locks(state: &WorldState, action: ActionId) -> bool {
                 | ActionId::Rest
                 | ActionId::InvestigateSign
                 | ActionId::ContributeEvent
+                | ActionId::AllocateUnitStat
         )
 }
 

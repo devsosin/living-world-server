@@ -23,20 +23,31 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport, monster_xp: 
     for fighter in report.state.units.iter().filter(|unit| {
         unit.side == Side::Allied && !unit.is_player_character && !unit.is_withdrawn()
     }) {
-        if !is_tamed(state, fighter.id) {
+        let tamed = is_tamed(state, fighter.id);
+        if !tamed && !has_sheet(state, fighter.id) {
             continue;
         }
         match monster_xp {
             Some(xp) if is_xp_eligible(true, fighter.hp) => {
                 share(state, fighter, xp, cap);
-                bond::apply(state, fighter.id, BondEvent::BattleWon);
+                if tamed {
+                    bond::apply(state, fighter.id, BondEvent::BattleWon);
+                }
             }
             _ => {}
         }
-        if fighter.hp == 0 {
+        if tamed && fighter.hp == 0 {
             bond::apply(state, fighter.id, BondEvent::Downed);
         }
     }
+}
+
+/// 스탯 시트가 있는 용병·사병인가 (포획 몬스터와 같은 경험치·레벨 길을 탄다, 유대감은 없다).
+fn has_sheet(state: &WorldState, id: EntityId) -> bool {
+    state
+        .army
+        .get(id)
+        .is_some_and(|unit| unit.sheet.is_active())
 }
 
 fn is_tamed(state: &WorldState, id: EntityId) -> bool {
@@ -48,20 +59,27 @@ fn is_tamed(state: &WorldState, id: EntityId) -> bool {
 
 /// 한 마리에게 경험치 몫을 주고 이벤트(경험치 → 레벨 업 → 스킬 해금)를 남긴다.
 fn share(state: &mut WorldState, fighter: &Combatant, amount: u64, cap: u32) {
-    let Some(species) = state
+    // 시트가 없는 포획 몬스터는 종 성장표가 필요하다. 시트가 있는 유닛은 종 없이 스탯에서 계산한다.
+    let species = state
         .army
         .get(fighter.id)
         .and_then(|unit| match &unit.kind {
             UnitKind::CapturedMonster { species } => state.catalog.species(species).cloned(),
             UnitKind::Mercenary | UnitKind::Soldier => None,
-        })
-    else {
-        return;
-    };
+        });
     let Some(unit) = state.army.get_mut(fighter.id) else {
         return;
     };
-    let gain = grant_xp(unit, &species, &state.catalog.variant_traits, amount, cap);
+    if species.is_none() && !unit.sheet.is_active() {
+        return;
+    }
+    let gain = grant_xp(
+        unit,
+        species.as_ref(),
+        &state.catalog.variant_traits,
+        amount,
+        cap,
+    );
     let name = unit.name.clone();
     if gain.received > 0 || gain.capped {
         let text = if gain.received > 0 {

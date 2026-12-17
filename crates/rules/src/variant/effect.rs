@@ -87,9 +87,33 @@ pub fn variant_stats(
     let Some(variant) = variant else {
         return leveled;
     };
+    apply_stat_traits(leveled, variant, traits)
+}
+
+/// 스탯 시트 유닛의 능력치(스탯에서 식으로 나온 값)에 개체 변이를 얹는다: 편차 → 능력치 특성 보정.
+/// 변이가 없으면 입력 그대로다. 성장은 이미 스탯에 들어 있으므로 레벨 성장표는 쓰지 않는다.
+pub fn variant_on(
+    derived: Attributes,
+    variant: Option<&Variant>,
+    traits: &[VariantTraitDef],
+) -> Attributes {
+    let Some(variant) = variant else {
+        return derived;
+    };
+    let rolled = variant
+        .stat_rolls
+        .map_or(derived, |rolls| rolls.apply(derived));
+    apply_stat_traits(rolled, variant, traits)
+}
+
+fn apply_stat_traits(
+    stats: Attributes,
+    variant: &Variant,
+    traits: &[VariantTraitDef],
+) -> Attributes {
     stat_effects(variant, traits)
         .into_iter()
-        .fold(leveled, |stats, (stat, percent)| bump(stats, stat, percent))
+        .fold(stats, |stats, (stat, percent)| bump(stats, stat, percent))
 }
 
 /// 개체가 가진 능력치 특성 효과: `(능력치, 배율 적용 %)`.

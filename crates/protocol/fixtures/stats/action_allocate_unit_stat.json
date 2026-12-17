@@ -1,0 +1,7 @@
+{
+  "action_id": "allocate_unit_stat",
+  "target_id": "7",
+  "choice_id": "vit",
+  "expected_state_version": 1400,
+  "idempotency_key": "allocate_unit_stat-1"
+}

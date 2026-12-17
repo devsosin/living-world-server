@@ -33,6 +33,8 @@ fn preset(id: &str, name: &str, fee: u32, wage: u32, level: u32) -> MercenaryPre
         wage,
         signing_fee: fee,
         required_level: level,
+        base_stats: None,
+        growth_milli: None,
     }
 }
 
@@ -228,6 +230,7 @@ async fn rejections_leave_the_state_alone_and_follow_level_slots_gold_order() {
                         status: UnitStatus::Ready,
                         growth: UnitGrowth::fresh(),
                         upkeep: UnitUpkeep::default(),
+                        sheet: Default::default(),
                     })
                     .unwrap();
             }
@@ -291,6 +294,7 @@ async fn dismissing_frees_the_slot_without_a_refund_and_only_for_mercenaries() {
                     status: UnitStatus::Ready,
                     growth: UnitGrowth::fresh(),
                     upkeep: UnitUpkeep::default(),
+                    sheet: Default::default(),
                 })
                 .unwrap();
         })

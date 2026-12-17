@@ -31,6 +31,8 @@ pub(super) fn wolf() -> MonsterSpecies {
         exp_reward: 10,
         gold_reward: 5,
         growth: None,
+        base_stats: None,
+        growth_milli: None,
         pack: None,
         speed_percent: None,
         skills: Vec::new(),
@@ -50,6 +52,7 @@ pub(super) fn unit(id: u64) -> Unit {
         status: UnitStatus::Ready,
         growth: Default::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 

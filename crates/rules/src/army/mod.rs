@@ -7,14 +7,18 @@ mod errors;
 mod pending;
 mod release;
 mod settle;
+mod sheet;
 mod upkeep;
 
 pub use convert::unit_from_tamed;
-pub use enlist::{Recruitment, check_recruit, enlist, recruit};
+pub use enlist::{Hire, Recruitment, check_recruit, enlist, recruit};
 pub use errors::{ArmyCommandError, RecruitError, ReplaceCandidate};
 pub use pending::{enlist_pending, release_pending, replace_with_pending};
 pub use release::{dismiss, release, replace};
 pub use settle::{Settlement, settle_tamed};
+pub use sheet::{
+    allocate_unit_stat, recruit_rarity, refresh_sheet_stats, sheet_attributes, tamed_rarity,
+};
 pub use upkeep::{
     BattleMorale, MORALE_ABSENT_BELOW, MORALE_NORMAL_AT, MoraleCause, MoraleChange, UpkeepInput,
     UpkeepNeed, UpkeepOutcome, apply_battle_morale, battle_ready, morale_percent, morale_stats,

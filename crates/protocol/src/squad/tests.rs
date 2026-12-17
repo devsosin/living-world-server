@@ -23,6 +23,7 @@ fn unit() -> Unit {
         status: UnitStatus::Ready,
         growth: Default::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 
@@ -143,4 +144,68 @@ fn a_unit_json_without_battle_ready_still_reads() {
     value.as_object_mut().unwrap().remove("battle_ready");
     let view: UnitView = serde_json::from_value(value).unwrap();
     assert!(!view.battle_ready);
+}
+
+fn sheet_unit() -> Unit {
+    use living_world_domain::stats::BaseStats;
+    use living_world_domain::unit::{UnitRarity, UnitStatSheet};
+    let mut hired = unit();
+    hired.growth.level = Some(11);
+    hired.growth.xp = Some(5_100);
+    hired.sheet = UnitStatSheet::new(
+        UnitRarity::Epic,
+        BaseStats {
+            strength: 5,
+            vitality: 11,
+            agility: 2,
+            intellect: 0,
+        },
+        BaseStats {
+            strength: 500,
+            vitality: 900,
+            agility: 200,
+            intellect: 0,
+        },
+    );
+    hired.sheet.allocated.vitality = 2;
+    hired
+}
+
+#[test]
+fn a_legacy_unit_view_has_none_of_the_sheet_fields() {
+    let value = serde_json::to_value(UnitView::from(&unit())).unwrap();
+    for key in [
+        "rarity",
+        "base_stats",
+        "growth_milli",
+        "allocated",
+        "stat_entries",
+        "unspent_points",
+    ] {
+        assert!(value.get(key).is_none(), "{key}");
+    }
+}
+
+#[test]
+fn a_sheet_unit_view_lists_stats_points_and_the_flat_rarity() {
+    let view = UnitView::from(&sheet_unit());
+    // 레벨 11: 에픽 포인트율 1.0/레벨 → 10개 얻고 2개 배분 → 8개 남는다.
+    assert_eq!(view.unspent_points, Some(8));
+    assert_eq!(view.stat_entries.len(), 4);
+    let vit = view.stat_entries[1];
+    assert_eq!((vit.base, vit.allocated), (11, 2));
+    assert_eq!(vit.growth, 13); // floor(900 × 1.5 × 10 ÷ 1000)
+    assert_eq!(vit.total, vit.base + vit.growth + vit.allocated);
+    assert!(
+        view.xp_to_next.is_some(),
+        "시트가 있는 용병도 다음 레벨 경험치를 본다"
+    );
+    let value = serde_json::to_value(&view).unwrap();
+    assert_eq!(value["rarity"], json!("epic"));
+    assert_eq!(value["unspent_points"], json!(8));
+    assert_eq!(value["stat_entries"][1]["id"], json!("vit"));
+    // 능력치 `stats` 는 그대로 객체다 (스탯 목록과 이름이 겹치지 않는다).
+    assert!(value["stats"].is_object());
+    let back: UnitView = serde_json::from_value(value).unwrap();
+    assert_eq!(back, view);
 }

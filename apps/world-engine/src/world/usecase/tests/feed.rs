@@ -27,6 +27,7 @@ fn wolf(id: u64, status: UnitStatus) -> Unit {
         status,
         growth: UnitGrowth::fresh(),
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 
@@ -35,6 +36,7 @@ fn mercenary(id: u64) -> Unit {
         kind: UnitKind::Mercenary,
         growth: UnitGrowth::default(),
         upkeep: Default::default(),
+        sheet: Default::default(),
         ..wolf(id, UnitStatus::Ready)
     }
 }

@@ -8,6 +8,7 @@ use living_world_domain::unit::{Unit, UnitKind, unlocked_skill_ids};
 use super::constants::{
     MONSTER_XP_PERCENT, PARTY_XP_BASE_PERCENT, PARTY_XP_MAX_PERCENT, PARTY_XP_STEP_PERMILLE,
 };
+use crate::army::refresh_sheet_stats;
 use crate::variant::variant_stats;
 
 /// 한 번의 경험치 지급 결과.
@@ -73,12 +74,12 @@ pub fn xp_ceiling(cap: u32) -> u64 {
     }
 }
 
-/// 유닛에게 경험치를 지급한다. 상한을 넘는 몫은 사라진다. 레벨이 오르면 능력치를 성장표대로
-/// 다시 계산하고 최대 HP 가 늘어난 만큼 현재 HP 도 늘린다 (전부 회복은 아니다).
+/// 유닛에게 경험치를 지급한다. 상한을 넘는 몫은 사라진다. 레벨이 오르면 능력치를 다시 계산하고(스탯 시트가 있으면
+/// 스탯 합계에서 식으로, 없으면 종 성장표로 — 그래서 시트 없는 유닛은 `species` 가 필요하다) 최대 HP 가 늘어난 만큼 현재 HP 도 늘린다 (전부 회복은 아니다).
 /// 같은 입력이면 같은 결과다.
 pub fn grant_xp(
     unit: &mut Unit,
-    species: &MonsterSpecies,
+    species: Option<&MonsterSpecies>,
     traits: &[VariantTraitDef],
     amount: u64,
     cap: u32,
@@ -96,11 +97,7 @@ pub fn grant_xp(
     let mut new_stats = None;
     let mut new_skills = Vec::new();
     if level_to > level_from {
-        let stats = variant_stats(species, level_to, unit.growth.variant.as_ref(), traits);
-        let hp_gain = stats.max_hp.saturating_sub(unit.stats.max_hp);
-        unit.stats = stats;
-        unit.hp = unit.hp.saturating_add(hp_gain).min(stats.max_hp);
-        new_stats = Some(stats);
+        new_stats = refresh_stats(unit, species, traits);
         new_skills = unlock_skills(unit);
     }
     XpGain {
@@ -112,6 +109,28 @@ pub fn grant_xp(
         new_stats,
         new_skills,
     }
+}
+
+/// 레벨이 오른 뒤 능력치 캐시를 다시 채운다 (최대 HP 가 늘어난 만큼 현재 HP 도 늘린다). 스탯 시트가 있으면 시트에서,
+/// 없으면 종 성장표에서 구한다. 둘 다 없으면 바꾸지 않는다.
+fn refresh_stats(
+    unit: &mut Unit,
+    species: Option<&MonsterSpecies>,
+    traits: &[VariantTraitDef],
+) -> Option<Attributes> {
+    if let Some(stats) = refresh_sheet_stats(unit, traits) {
+        return Some(stats);
+    }
+    let stats = variant_stats(
+        species?,
+        unit.growth.level_or_default(),
+        unit.growth.variant.as_ref(),
+        traits,
+    );
+    let hp_gain = stats.max_hp.saturating_sub(unit.stats.max_hp);
+    unit.stats = stats;
+    unit.hp = unit.hp.saturating_add(hp_gain).min(stats.max_hp);
+    Some(stats)
 }
 
 /// 현재 레벨까지 해금되는 종 고유 스킬 중 아직 없는 것을 유닛에 더하고 새로 더한 ID 를 돌려준다.

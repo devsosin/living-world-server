@@ -18,6 +18,7 @@ fn unit(kind: UnitKind, bond: Option<u32>) -> Unit {
             ..UnitGrowth::default()
         },
         upkeep: Default::default(),
+        sheet: Default::default(),
     }
 }
 

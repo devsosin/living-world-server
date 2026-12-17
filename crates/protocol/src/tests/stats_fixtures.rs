@@ -12,6 +12,7 @@ use crate::action::{ActionId, ActionRequest, ActionResponse};
 use crate::allocation_preview::AllocationPreview;
 use crate::event::{EventKind, WorldEvent};
 use crate::snapshot::CharacterView;
+use crate::squad::UnitView;
 
 fn files() -> Vec<(String, Value)> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/stats");
@@ -46,11 +47,12 @@ fn every_stats_fixture_roundtrips_as_its_contract_type() {
             "rejected" => roundtrip::<ActionResponse>(&name, &value),
             "character" => roundtrip::<CharacterView>(&name, &value),
             "allocation" => roundtrip::<AllocationPreview>(&name, &value),
+            "unit" => roundtrip::<UnitView>(&name, &value),
             other => panic!("분류되지 않은 fixture: {other}"),
         }
         names.push(name);
     }
-    assert_eq!(names.len(), 10, "{names:?}");
+    assert_eq!(names.len(), 14, "{names:?}");
 }
 
 #[test]
@@ -60,11 +62,17 @@ fn the_fixtures_name_the_new_action_events_and_codes() {
     let request: ActionRequest = serde_json::from_value(find("action_allocate_stat")).unwrap();
     assert_eq!(request.action_id, ActionId::AllocateStat);
     assert_eq!(request.amount, None, "배분은 1포인트씩이라 amount 가 없다");
+    let unit_request: ActionRequest =
+        serde_json::from_value(find("action_allocate_unit_stat")).unwrap();
+    assert_eq!(unit_request.action_id, ActionId::AllocateUnitStat);
+    assert_eq!(unit_request.choice_id.as_deref(), Some("vit"));
+    assert_eq!(unit_request.amount, None);
     let dummy: ActionRequest = serde_json::from_value(find("action_train_dummy")).unwrap();
     assert_eq!(dummy.action_id, ActionId::TrainDummy);
     for (file, kind) in [
         ("event_stat_points_gained", EventKind::StatPointsGained),
         ("event_stat_allocated", EventKind::StatAllocated),
+        ("event_unit_stat_allocated", EventKind::UnitStatAllocated),
         ("event_passive_level_up", EventKind::PassiveLevelUp),
         ("event_stat_trained", EventKind::StatTrained),
     ] {
@@ -74,6 +82,7 @@ fn the_fixtures_name_the_new_action_events_and_codes() {
     for (file, code) in [
         ("rejected_no_unspent_points", "NO_UNSPENT_POINTS"),
         ("rejected_in_battle", "IN_BATTLE"),
+        ("rejected_unit_stat_capped", "INVALID_ACTION"),
     ] {
         let ActionResponse::Rejected(error) = serde_json::from_value(find(file)).unwrap() else {
             panic!("{file}");
