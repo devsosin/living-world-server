@@ -186,11 +186,11 @@ fn total_is_capped_by_the_rarity_ratio_of_the_recommended_total() {
     legendary.allocated = stats4(20, 0, 0, 0);
     let entry = legendary.entries(21).unwrap()[0];
     assert_eq!((entry.cap, entry.total, entry.capped), (42, 42, true));
-    // 일반은 70%: floor(42 × 0.7) = 29.
+    // 일반은 기본 위의 늘어난 몫(36)의 70%: 6 + floor(36 × 0.7) = 31.
     let mut common = sheet(UnitRarity::Common);
     common.allocated = stats4(20, 0, 0, 0);
     let entry = common.entries(21).unwrap()[0];
-    assert_eq!((entry.cap, entry.total), (29, 29));
+    assert_eq!((entry.cap, entry.total), (31, 31));
 }
 
 #[test]
@@ -257,15 +257,25 @@ fn allocation_follows_the_earned_points_and_the_rising_cap() {
 }
 
 #[test]
-fn points_stay_unspent_when_every_stat_is_capped() {
-    let mut unit = UnitStatSheet::new(UnitRarity::Common, stats4(10, 0, 0, 0), BaseStats::ZERO);
-    // 레벨 3: 힘 권장 12 → 상한 8 → 기본 10 이 밑으로 깎이지 않아 상한 = 10 (이미 닿음).
-    assert_eq!(unit.entries(3).unwrap()[0].cap, 10);
+fn capped_stat_rejects_allocation_and_leaves_the_points_unspent() {
+    // 전설: 자동 성장이 ×2 라 상한(권장 총량)에 먼저 닿는다. 레벨 11: 얻은 포인트 12, 성장 16, 상한 10 + 8 + 10 = 28.
+    let mut unit = UnitStatSheet::new(
+        UnitRarity::Legendary,
+        stats4(10, 0, 0, 0),
+        stats4(800, 0, 0, 0),
+    );
+    assert_eq!(unit.entries(11).unwrap()[0].cap, 28);
+    unit.allocate(StatId::Str, 11).unwrap();
+    unit.allocate(StatId::Str, 11).unwrap();
+    assert_eq!(unit.totals(11).unwrap().strength, 28);
     assert_eq!(
-        unit.allocate(StatId::Str, 3),
+        unit.allocate(StatId::Str, 11),
         Err(UnitAllocateError::StatCapped)
     );
-    assert_eq!(unit.unspent_points(3), 1);
+    assert_eq!(unit.allocated.strength, 2);
+    assert_eq!(unit.unspent_points(11), 10);
+    // 다른 스탯에는 쓸 수 있다.
+    unit.allocate(StatId::Vit, 11).unwrap();
 }
 
 #[test]

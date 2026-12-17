@@ -86,7 +86,7 @@ pub struct UnitStatEntry {
     pub growth: u32,
     /// 배분한 값.
     pub allocated: u32,
-    /// 이 레벨의 스탯 총량 상한 (같은 레벨 권장 배분 총량 × 희귀도 비율, 기본값 밑으로는 내려가지 않는다).
+    /// 이 레벨의 스탯 총량 상한 (기본값 + 희귀도 비율 × 같은 레벨 권장 배분이 기본값 위에 얹는 양).
     pub cap: u32,
     /// 상한에 닿았다 (더 배분해도 오르지 않는다).
     pub capped: bool,
@@ -213,11 +213,13 @@ impl UnitStatSheet {
         }
     }
 
-    /// 스탯 총량 상한: `floor(비율 × 권장 총량)`. 권장 총량 = 이 유닛 표의 `기본 + floor(성장 × 단계) + 단계`
-    /// (배율 ×1.0, 포인트 전부 그 스탯). 1레벨 기본값 밑으로는 내려가지 않는다 (낮은 레벨에서 기본값이 깎이지 않게).
+    /// 스탯 총량 상한 = `기본 + floor(비율 × (권장 총량 − 기본))`. 권장 총량 = 이 유닛 표의 `기본 + floor(성장 × 단계) + 단계`
+    /// (배율 ×1.0, 포인트 전부 그 스탯). 비율은 기본값 위의 늘어난 몫에 건다: 문서의 `floor(비율 × 권장 총량)` 을 그대로 쓰면
+    /// 기본값이 큰 스탯은 상한이 기본값 밑이라 일반 유닛이 한참 동안 자라지 못한다 (기본 12·성장 0.8 이면 레벨 9 까지 제자리).
+    /// 기본값이 0 인 스탯과 전설(100%)에서는 문서 식과 같다. 한 줄(`cap`)만 바꾸면 문서 식으로 돌아간다.
     fn cap(&self, base: u32, milli: u64, steps: u64) -> u32 {
-        let recommended = u64::from(base) + milli * steps / 1000 + steps;
-        let cap = recommended * self.rarity_or_default().cap_percent() / 100;
-        u32::try_from(cap).unwrap_or(u32::MAX).max(base)
+        let headroom = milli * steps / 1000 + steps;
+        let cap = u64::from(base) + headroom * self.rarity_or_default().cap_percent() / 100;
+        u32::try_from(cap).unwrap_or(u32::MAX)
     }
 }

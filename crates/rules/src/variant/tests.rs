@@ -282,7 +282,7 @@ fn a_captured_unit_inherits_the_variant_and_keeps_it_through_level_ups() {
         variant_stats(boar, 1, Some(&variant), &world.variant_traits)
     );
     assert_eq!(unit.hp, unit.stats.max_hp);
-    let gain = grant_xp(&mut unit, boar, &world.variant_traits, 450, 10);
+    let gain = grant_xp(&mut unit, Some(boar), &world.variant_traits, 450, 10);
     assert!(gain.level_to > 1);
     assert_eq!(
         unit.stats,
