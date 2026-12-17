@@ -1,6 +1,7 @@
 //! 월드 use case: 규칙(`rules`)을 불러 검증하고, 액터 안에서 상태 변경·이벤트 기록·응답 조립을 한다.
 
 mod act;
+mod allocation_preview;
 mod army;
 mod bag;
 mod battle;
@@ -63,6 +64,7 @@ mod upkeep;
 mod view;
 
 pub(super) use act::{act, malformed};
+pub(super) use allocation_preview::allocation_preview;
 pub use battle::{abort_engaging, begin_battle, character_id, current_battle_place, finish_battle};
 pub use catch_up::{CatchUpReport, catch_up};
 pub(super) use codex::{backfill as backfill_codex, observe as observe_codex};

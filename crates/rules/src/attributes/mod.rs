@@ -106,13 +106,26 @@ pub fn preview_allocation(
     stat: StatId,
     amount: u32,
 ) -> Vec<AttributeChange> {
+    allocation_effects(character, catalog, proficiency, stat, amount)
+        .into_iter()
+        .filter(|change| change.before != change.after)
+        .collect()
+}
+
+/// `preview_allocation` 과 같은 계산이되 능력치 6종 모두를 표시 순서로 돌려준다 (안 바뀌는 것 포함).
+pub fn allocation_effects(
+    character: &Character,
+    catalog: &[Item],
+    proficiency: ProficiencyBonus,
+    stat: StatId,
+    amount: u32,
+) -> Vec<AttributeChange> {
     let before = character.effective_stats(catalog, proficiency);
     let mut next = character.clone();
     next.allocated = next.allocated.with_added(stat, amount);
     let after = next.effective_stats(catalog, proficiency);
     ORDER
         .into_iter()
-        .filter(|id| pick(before, *id) != pick(after, *id))
         .map(|id| AttributeChange {
             id,
             before: pick(before, id),
