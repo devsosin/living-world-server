@@ -3,7 +3,9 @@
 
 use living_world_domain::time::Position;
 use living_world_protocol::{EventBody, LevelRange, TrainingWindowCloseReason, TrainingWindowView};
-use living_world_rules::training::{TrainingStage, closed_by_level, window_at};
+use living_world_rules::training::{
+    TrainingStage, closed_by_level, hidden_phrase, hidden_tier, window_at,
+};
 
 use super::emit::emit;
 use crate::world::types::WorldState;
@@ -26,6 +28,7 @@ pub(super) fn view(state: &WorldState) -> Option<TrainingWindowView> {
         location(state),
         state.character.level,
     )?;
+    let tier = hidden_tier(&state.character, window.stage);
     Some(TrainingWindowView {
         stage_id: window.stage.id.clone(),
         open: window.open,
@@ -33,7 +36,8 @@ pub(super) fn view(state: &WorldState) -> Option<TrainingWindowView> {
             min: window.stage.level_min,
             max: window.stage.level_max,
         },
-        hidden_tier: 0,
+        hidden_tier: tier,
+        hidden_phrase: hidden_phrase(tier).to_owned(),
     })
 }
 

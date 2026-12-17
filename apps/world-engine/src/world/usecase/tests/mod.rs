@@ -21,6 +21,7 @@ mod feed;
 mod fixture;
 mod formation;
 mod group;
+mod hidden;
 mod interrupted;
 mod investigate;
 mod loot;

@@ -738,6 +738,9 @@ fn the_training_stages_name_settlements_and_a_sane_level_band() {
     assert!(broken(|w| w.training_stages[0].level_min = 21));
     assert!(broken(|w| w.training_stages[0].level_min = 0));
     assert!(broken(|w| w.training_stages[0].level_max = MAX_LEVEL + 1));
+    assert!(broken(|w| w.training_stages[0].point_cap = 0));
+    assert!(broken(|w| w.training_stages[0].daily_cap = 0));
+    assert!(broken(|w| w.training_stages[0].hits_per_point = 0));
     let mut duplicate = w.clone();
     duplicate.training_stages.push(kingdom.clone());
     assert!(matches!(

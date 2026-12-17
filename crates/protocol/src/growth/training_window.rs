@@ -18,6 +18,8 @@ pub struct TrainingWindowView {
     pub level_range: LevelRange,
     /// 숨은 단련의 거친 5단계 (0~4). 점수 자체는 서버만 안다.
     pub hidden_tier: u8,
+    /// 그 단계의 거친 문구 (서버가 정한 문장, 수련 화면에 그대로 보인다).
+    pub hidden_phrase: String,
 }
 
 /// 수련 창이 닫힌 이유.

@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::stats::StatId;
+
 /// 수련 단계 하나.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrainingStage {
@@ -13,6 +15,14 @@ pub struct TrainingStage {
     /// 레벨 구간 (양끝 포함).
     pub level_min: u32,
     pub level_max: u32,
+    /// 숨은 점수가 올리는 스탯 (design/35 §2, 단계 1 은 힘).
+    pub hidden_stat: StatId,
+    /// 숨은 점수 단계 상한 (가설 40).
+    pub point_cap: u32,
+    /// 게임 하루에 얻는 숨은 점수 상한 (가설 +20).
+    pub daily_cap: u32,
+    /// 근접 타격 몇 번이 숨은 점수 1점인가 (가설 25).
+    pub hits_per_point: u32,
 }
 
 impl TrainingStage {
