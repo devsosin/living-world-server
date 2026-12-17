@@ -4,7 +4,10 @@
 use living_world_domain::character::TOUGHNESS_BATTLE_CAP;
 use living_world_domain::unit::{JobLine, Unit, UnitJobDef, unit_job};
 
-use crate::training::{EVADE_BATTLE_CAP, MP_SKILL_BATTLE_CAP};
+/// 척후 라인의 회피 카운터가 한 전투에서 올리는 상한.
+const EVADE_BATTLE_CAP: u32 = 20;
+/// 마법 라인의 MP 스킬 카운터가 한 전투에서 올리는 상한.
+const MP_SKILL_BATTLE_CAP: u32 = 15;
 
 /// 유닛 한 명이 치른 전투의 요약 (전투 상태에서 뽑아 넘긴다).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
