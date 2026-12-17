@@ -125,7 +125,7 @@ pub fn preview_allocation(
         .collect()
 }
 
-/// `preview_allocation` 과 같은 계산이되 능력치 6종 모두를 표시 순서로 돌려준다 (안 바뀌는 것 포함).
+/// `preview_allocation` 과 같은 계산이되 능력치 6종과 파생 3종(치명타·이동·공격 속도) 모두를 표시 순서로 돌려준다 (안 바뀌는 것 포함).
 pub fn allocation_effects(
     character: &Character,
     catalog: &[Item],
@@ -137,14 +137,34 @@ pub fn allocation_effects(
     let mut next = character.clone();
     next.allocated = next.allocated.with_added(stat, amount);
     let after = next.effective_stats(catalog, proficiency);
-    ORDER
+    let derived_before = combat_derived(character, catalog);
+    let derived_after = combat_derived(&next, catalog);
+    let mut changes: Vec<AttributeChange> = ORDER
         .into_iter()
         .map(|id| AttributeChange {
             id,
             before: pick(before, id),
             after: pick(after, id),
         })
-        .collect()
+        .collect();
+    changes.extend([
+        AttributeChange {
+            id: AttributeId::CritChance,
+            before: derived_before.crit_basis_points,
+            after: derived_after.crit_basis_points,
+        },
+        AttributeChange {
+            id: AttributeId::MoveSpeed,
+            before: derived_before.move_speed_percent,
+            after: derived_after.move_speed_percent,
+        },
+        AttributeChange {
+            id: AttributeId::AttackSpeed,
+            before: derived_before.attack_speed_percent,
+            after: derived_after.attack_speed_percent,
+        },
+    ]);
+    changes
 }
 
 fn pick(attributes: Attributes, id: AttributeId) -> u32 {

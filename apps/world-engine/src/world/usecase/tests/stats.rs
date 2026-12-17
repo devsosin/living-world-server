@@ -196,7 +196,7 @@ async fn the_allocation_preview_matches_the_real_allocation_and_changes_nothing(
         assert_eq!(f.version().await, version, "조회는 상태를 바꾸지 않는다");
         assert_eq!(preview.state_version, version);
         assert_eq!(preview.stats.len(), 4);
-        assert!(preview.stats.iter().all(|s| s.attributes.len() == 6));
+        assert!(preview.stats.iter().all(|s| s.attributes.len() == 9));
         let predicted: Vec<_> = preview
             .stats
             .iter()

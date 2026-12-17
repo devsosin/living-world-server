@@ -240,3 +240,36 @@ fn unit_combat_uses_the_player_formulas_without_mastery_and_multiplies_species_s
     assert_eq!(moved.value, 120 * move_speed_percent(25) / 100);
     assert_eq!(moved.parts[0].value, 120);
 }
+
+#[test]
+fn an_agility_preview_includes_crit_move_and_attack_speed() {
+    let mut hero = geared();
+    hero.unspent_points = 30;
+    let none = ProficiencyBonus::default();
+    let preview = preview_allocation(&hero, &catalog(), none, StatId::Agi, 30);
+    let before = combat_derived(&hero, &catalog());
+    for _ in 0..30 {
+        hero.allocate_stat(StatId::Agi).unwrap();
+    }
+    let after = combat_derived(&hero, &catalog());
+    let find = |id| preview.iter().find(|change| change.id == id).unwrap();
+    let crit = find(AttributeId::CritChance);
+    assert_eq!(
+        (crit.before, crit.after),
+        (before.crit_basis_points, after.crit_basis_points)
+    );
+    let moved = find(AttributeId::MoveSpeed);
+    assert_eq!(
+        (moved.before, moved.after),
+        (before.move_speed_percent, after.move_speed_percent)
+    );
+    let attack = find(AttributeId::AttackSpeed);
+    assert_eq!(
+        (attack.before, attack.after),
+        (before.attack_speed_percent, after.attack_speed_percent)
+    );
+    assert!(crit.after > crit.before);
+    // 힘 배분은 파생 3종을 건드리지 않는다.
+    let strength = preview_allocation(&geared(), &catalog(), none, StatId::Str, 1);
+    assert!(strength.iter().all(|c| c.id != AttributeId::CritChance));
+}
