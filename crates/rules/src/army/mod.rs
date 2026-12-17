@@ -7,6 +7,7 @@ mod errors;
 mod pending;
 mod promote;
 mod release;
+mod service;
 mod settle;
 mod sheet;
 mod upkeep;
@@ -21,6 +22,7 @@ pub use promote::{
     PromoteError, Promotion, PromotionPlan, check_promote, promote_unit, promotion_plan,
 };
 pub use release::{dismiss, release, replace};
+pub use service::{UnitBattleLog, line_gain, record_battle};
 pub use settle::{Settlement, settle_tamed};
 pub use sheet::{allocate_unit_stat, refresh_sheet_stats, sheet_attributes, tamed_rarity};
 pub use upkeep::{

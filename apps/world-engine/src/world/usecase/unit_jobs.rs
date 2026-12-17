@@ -1,6 +1,6 @@
 //! 용병·사병의 직업 승급 (design/33 "용병·사병의 직업"): `promote_unit`.
-//! 서버만 직업과 값을 바꾼다. 승급은 확정이고 되돌릴 수 없다 (직업 변경은 없다). 같은 요청의 재전송은 `act` 의 멱등 키가
-//! 첫 응답을 돌려줘 골드를 두 번 내지 않는다. 전투 중 거절(`IN_BATTLE`)은 `act` 가, 던전 안 거절은 `dungeon::locks` 가
+//! 서버만 직업과 값을 바꾼다. 승급은 골드 없이 조건만 본다 (D-147). 승급은 확정이고 되돌릴 수 없다 (직업 변경은 없다). 같은 요청의 재전송은 `act` 의 멱등 키가
+//! 첫 응답을 돌려줘 같은 승급을 두 번 하지 않는다. 전투 중 거절(`IN_BATTLE`)은 `act` 가, 던전 안 거절은 `dungeon::locks` 가
 //! 먼저 한다.
 
 use living_world_domain::EntityId;
@@ -12,6 +12,7 @@ use living_world_rules::army::{PromoteError, check_promote, promote_unit};
 
 use super::change::Rejection;
 use super::emit::emit;
+use super::upkeep::SECONDS_PER_DAY;
 use super::{narration, recovery, view};
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
@@ -21,13 +22,13 @@ pub(super) fn handles(action: ActionId) -> bool {
     action == ActionId::PromoteUnit
 }
 
-/// 지금 승급할 수 있는 유닛이 있는가: 레벨·골드·희귀도 상한을 모두 채운다. 던전 안에서는 거절되므로 던전 밖 목록에만 넣는다.
-pub(super) fn available(state: &WorldState) -> Option<ActionId> {
+/// 지금 승급할 수 있는 유닛이 있는가: 레벨·복무 조건·희귀도 상한을 모두 채운다 (`day` = 지금 게임 날짜). 던전 안에서는 거절되므로 던전 밖 목록에만 넣는다.
+pub(super) fn available(state: &WorldState, day: u64) -> Option<ActionId> {
     state
         .army
         .units()
         .iter()
-        .any(|unit| check_promote(unit, &state.catalog.unit_jobs, state.character.gold).is_ok())
+        .any(|unit| check_promote(unit, &state.catalog.unit_jobs, day).is_ok())
         .then_some(ActionId::PromoteUnit)
 }
 
@@ -48,8 +49,8 @@ pub(super) fn apply(
         .get(id)
         .ok_or_else(|| Rejection::new(ErrorCode::TargetNotFound, "부대에 없는 유닛이다"))?;
     // 거절은 상태를 건드리기 전에 판정한다.
-    check_promote(unit, &state.catalog.unit_jobs, state.character.gold)
-        .map_err(|error| rejection(&error))?;
+    let day = now.game_time.0 / SECONDS_PER_DAY;
+    check_promote(unit, &state.catalog.unit_jobs, day).map_err(|error| rejection(&error))?;
     // 최대 HP 가 바뀌니 회복분을 먼저 확정한다.
     recovery::commit(state, now.game_time);
     let unit = state
@@ -58,29 +59,22 @@ pub(super) fn apply(
         .cloned()
         .ok_or_else(|| Rejection::new(ErrorCode::TargetNotFound, "부대에 없는 유닛이다"))?;
     let jobs = &state.catalog.unit_jobs;
-    let promotion = promote_unit(
-        &unit,
-        jobs,
-        state.character.gold,
-        &state.catalog.variant_traits,
-    )
-    .map_err(|error| rejection(&error))?;
+    let promotion = promote_unit(&unit, jobs, day, &state.catalog.variant_traits)
+        .map_err(|error| rejection(&error))?;
     let name_of =
         |job: &str| unit_job(jobs, job).map_or_else(|| job.to_owned(), |row| row.name.clone());
     let text = narration::unit_promoted(
         &promotion.unit.name,
         &name_of(&promotion.from_job),
         &name_of(&promotion.to_job),
-        promotion.gold_spent,
     );
     let event = EventBody::UnitPromoted {
         unit_id: id,
         from_job: promotion.from_job.clone(),
         to_job: promotion.to_job.clone(),
-        gold_spent: promotion.gold_spent,
+        gold_spent: 0,
         changes: promotion.changes.clone(),
     };
-    state.character.gold = promotion.gold;
     if let Some(slot) = state.army.get_mut(id) {
         *slot = promotion.unit;
     }
@@ -102,7 +96,12 @@ fn rejection(error: &PromoteError) -> Rejection {
             ErrorCode::InvalidAction
         }
         PromoteError::LevelTooLow { .. } => ErrorCode::LevelTooLow,
-        PromoteError::NotEnoughGold { .. } => ErrorCode::NotEnoughGold,
+        PromoteError::NotEnoughWins { .. }
+        | PromoteError::NotEnoughService { .. }
+        | PromoteError::LineCountTooLow { .. }
+        | PromoteError::MoraleTooLow { .. }
+        | PromoteError::RecentLapse { .. }
+        | PromoteError::NeedsBossFight => ErrorCode::PromoteConditionUnmet,
     };
     Rejection::new(code, error.to_string())
 }

@@ -50,6 +50,8 @@ pub enum ErrorCode {
     SlotMismatch,
     /// 금화 부족 (422).
     NotEnoughGold,
+    /// 유닛 승급 조건(승전·근속·주특기·사기·체불 이력·보스 동행)을 채우지 못함 (422). 조건별 진행은 스냅샷 `army.units[].job.next`.
+    PromoteConditionUnmet,
     /// 상점이 있는 정착지에 있지 않음 (422).
     NotAtShop,
     /// 주점이 있는 정착지에 있지 않음 (422).
@@ -101,6 +103,7 @@ impl ErrorCode {
             | ErrorCode::LevelTooLow
             | ErrorCode::SlotMismatch
             | ErrorCode::NotEnoughGold
+            | ErrorCode::PromoteConditionUnmet
             | ErrorCode::NotAtShop
             | ErrorCode::NotAtTavern
             | ErrorCode::NotAtNpc

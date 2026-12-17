@@ -13,6 +13,7 @@ use living_world_rules::growth::level_cap;
 use living_world_rules::variant::describe;
 
 use super::settle::settle_due;
+use super::upkeep::SECONDS_PER_DAY;
 use super::{
     auto_train, dialogue, discover, dungeon, effective, explore, feed, formation, growth, nearby,
     npc, offers, quest, recovery, rest, resume, shop, skills, special, stats, tavern, unit_combat,
@@ -51,8 +52,12 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
             unit.level_cap = Some(cap);
         }
         unit.attributes = unit_combat::entries(state, &unit.unit);
-        unit.job = UnitJobView::of(&unit.unit, &state.catalog.unit_jobs, state.character.gold)
-            .map(Box::new);
+        unit.job = UnitJobView::of(
+            &unit.unit,
+            &state.catalog.unit_jobs,
+            now.0 / SECONDS_PER_DAY,
+        )
+        .map(Box::new);
     }
     view.upkeep_preview = upkeep::preview(state);
     view

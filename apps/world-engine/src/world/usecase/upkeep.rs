@@ -40,6 +40,7 @@ pub(in crate::world) fn run(state: &mut WorldState, due: GameTime) {
         gold: state.character.gold,
         food: state.character.food,
         leadership,
+        day: due.0 / SECONDS_PER_DAY,
     });
     let names: Vec<(EntityId, String)> = state
         .army

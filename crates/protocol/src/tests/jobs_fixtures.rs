@@ -64,7 +64,10 @@ fn the_fixtures_name_the_action_event_and_codes() {
     assert_eq!(event.body.kind(), EventKind::UnitPromoted);
     for (file, code) in [
         ("rejected_promote_level_too_low", "LEVEL_TOO_LOW"),
-        ("rejected_promote_not_enough_gold", "NOT_ENOUGH_GOLD"),
+        (
+            "rejected_promote_condition_unmet",
+            "PROMOTE_CONDITION_UNMET",
+        ),
         ("rejected_promote_rarity_cap", "INVALID_ACTION"),
     ] {
         let ActionResponse::Rejected(error) = serde_json::from_value(find(file)).unwrap() else {
@@ -86,6 +89,8 @@ fn the_unit_fixture_has_a_flat_job_id_and_a_job_object_without_clashing() {
     assert_eq!(value["job_id"], "sword_1");
     assert_eq!(value["job"]["id"], "sword_1");
     assert_eq!(value["job"]["next"]["job_id"], "sword_2");
+    assert_eq!(value["service"]["battles_won"], 96);
+    assert_eq!(value["job"]["next"]["progress"]["wins"]["required"], 150);
     let unit: UnitView = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(unit.unit.sheet.job.as_deref(), Some("sword_1"));
     assert!(unit.job.is_some());

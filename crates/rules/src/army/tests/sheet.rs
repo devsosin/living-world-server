@@ -47,6 +47,10 @@ fn jobs() -> Vec<UnitJobDef> {
         growth: stats4(400, 800, 200, 0),
         promote_to: None,
         min_level: 0,
+        min_wins: 0,
+        min_service_days: 0,
+        line_count: 0,
+        needs_boss: false,
         cost: 0,
     }]
 }

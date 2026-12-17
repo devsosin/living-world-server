@@ -275,7 +275,8 @@ pub enum EventBody {
         unit_id: EntityId,
         from_job: String,
         to_job: String,
-        /// 낸 골드 (희귀도 배율 적용).
+        /// 옛 호환용: 승급에 골드는 더 이상 들지 않아 항상 0 이다 (D-147).
+        #[serde(default)]
         gold_spent: u32,
         changes: Vec<AttributeChange>,
     },

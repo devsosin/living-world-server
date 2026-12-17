@@ -7,7 +7,9 @@ mod upkeep;
 
 pub use army::{ArmyView, DEFAULT_MORALE, UnitView};
 pub use growth::{BondReason, UnitSkillDef, UnitSkillKind, UnitSkillState};
-pub use job::{JobPromotionView, JobSummary, PromoteBlock, UnitJobView};
+pub use job::{
+    JobPromotionView, JobSummary, PromoteBlock, PromotionCount, PromotionProgress, UnitJobView,
+};
 pub use living_world_domain::unit::DEFAULT_BOND;
 pub use upkeep::{MoraleReason, UpkeepPreview, UpkeepShortfall};
 

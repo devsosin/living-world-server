@@ -3,8 +3,9 @@
 //! 직업 **라인** 하나는 `1단계 → 2단계 → 3단계` 의 승급 사슬이고, 표의 행 하나가 한 단계다.
 //! 행의 `base`·`growth` 는 그 단계의 **최종 값**이다: 승급하면 유닛의 기본 스탯이 `새 base − 옛 base` 만큼 오르고
 //! 자동 성장 표가 새 행의 `growth` 로 바뀐다 (단계 배율 ×1.0/1.15/1.3 은 시드 행에 이미 곱해져 있다).
-//! `promote_to`·`min_level`·`cost` 는 **이 행에서 다음 단계로** 올라가는 조건이다 (유닛 레벨, 골드, 희귀도 배율 전).
-//! 끝 단계 행은 `promote_to` 가 없고 `min_level`·`cost` 는 0 이다. 직업은 고용 때 정해지고 라인 밖 변경은 없다 (첫 버전).
+//! `promote_to`·`min_level`·`min_wins`·`min_service_days`·`line_count`·`needs_boss` 는 **이 행에서 다음 단계로** 올라가는 조건이다
+//! (유닛 레벨·승전·근속·라인 주특기·보스 동행, D-147. 골드는 없고 희귀도는 횟수를 바꾸지 않는다).
+//! 끝 단계 행은 `promote_to` 가 없고 조건은 모두 0 이다. 직업은 고용 때 정해지고 라인 밖 변경은 없다 (첫 버전).
 //! 희귀도가 승급 가능한 최종 단계를 정한다 (`UnitRarity::max_tier`). 필드 이름은 플레이어 직업 표(`classes.json`)와 같다.
 
 use serde::{Deserialize, Serialize};
@@ -43,9 +44,25 @@ pub struct UnitJobDef {
     /// 다음 단계로 승급하는 데 필요한 유닛 레벨 (끝 단계는 0).
     #[serde(default)]
     pub min_level: u32,
-    /// 다음 단계로 승급하는 골드 (희귀도 가격 배율 전, 끝 단계는 0).
+    /// 승급에 필요한 승전 참가 횟수 (D-147, 희귀도와 무관, 끝 단계는 0).
     #[serde(default)]
+    pub min_wins: u32,
+    /// 승급에 필요한 근속 게임 일수 (끝 단계는 0).
+    #[serde(default)]
+    pub min_service_days: u32,
+    /// 승급에 필요한 라인 주특기 카운터 (검=근접 적중, 방패=피격, 척후=회피, 마법=MP 스킬, 끝 단계는 0).
+    #[serde(default)]
+    pub line_count: u32,
+    /// 보스 방 승리에 동행한 적이 있어야 승급한다 (최종 단계로 가는 행).
+    #[serde(default)]
+    pub needs_boss: bool,
+    /// 옛 승급 골드 (D-147 로 폐지). 호환을 위해 필드만 남기고 시드는 비워 둔다 (0).
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub cost: u32,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 /// ID 로 직업 행을 찾는다.

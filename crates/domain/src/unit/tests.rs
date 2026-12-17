@@ -332,3 +332,33 @@ fn a_unit_with_a_sheet_flattens_it_and_reads_back() {
     let back: Unit = serde_json::from_value(json).unwrap();
     assert_eq!(back, with_sheet);
 }
+
+#[test]
+fn a_sheet_without_a_service_record_reads_as_zero_and_stays_out_of_the_json() {
+    let mut with_sheet = unit(2);
+    with_sheet.sheet = sheet(UnitRarity::Rare);
+    let json = serde_json::to_value(&with_sheet).unwrap();
+    // 옛 저장본과 같은 모양: 기록이 비어 있으면 키가 없고, 읽으면 0 이다.
+    assert!(json.get("service").is_none());
+    let back: Unit = serde_json::from_value(json).unwrap();
+    assert_eq!(back.sheet.service, UnitService::default());
+}
+
+#[test]
+fn the_service_record_round_trips_and_the_lapse_window_is_seven_days() {
+    let mut with_sheet = unit(2);
+    with_sheet.sheet = sheet(UnitRarity::Rare);
+    with_sheet.sheet.service.record_day(10, false);
+    with_sheet.sheet.service.record_day(11, true);
+    with_sheet.sheet.service.record_win(true);
+    with_sheet.sheet.service.add_line_count(5);
+    let json = serde_json::to_value(&with_sheet).unwrap();
+    assert_eq!(json["service"]["service_days"], 1);
+    assert_eq!(json["service"]["last_lapse_day"], 11);
+    assert_eq!(json["service"]["boss_fights"], 1);
+    let back: Unit = serde_json::from_value(json).unwrap();
+    assert_eq!(back, with_sheet);
+    let service = back.sheet.service;
+    assert!(!service.lapse_free(17, 7));
+    assert!(service.lapse_free(18, 7));
+}

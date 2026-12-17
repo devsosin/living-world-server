@@ -41,3 +41,9 @@ pub const RARITY_MAX_TIER: [u32; 4] = [2, 3, 3, 3];
 
 /// 직업 단계의 상한 (1~3).
 pub const JOB_TIER_MAX: u32 = 3;
+
+/// 승급 순간 필요한 사기 (D-147).
+pub const PROMOTE_MIN_MORALE: u32 = 60;
+
+/// 승급 전 이 게임 일수 동안 급여 체불·굶음이 없어야 한다 (D-147).
+pub const PROMOTE_LAPSE_FREE_DAYS: u64 = 7;
