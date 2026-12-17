@@ -12,9 +12,6 @@ use living_world_protocol::{
     BattleFrame, BattleRecordList, BattleReplay, REPLAY_FORMAT_VERSION, REPLAY_KEYFRAME_INTERVAL,
 };
 use living_world_rules::battle::constants::{LEGACY_RULE_VERSION, RULE_VERSION};
-
-/// 더는 다시 돌릴 수 없는 옛 규칙 버전 (`REPLAYABLE_RULE_VERSIONS` 밖).
-const UNSUPPORTED_RULE_VERSION: u32 = 15;
 use living_world_storage::{
     BattleRecord, BattleRecordMeta, BattleRecordStore, MemoryBattleRecords, RetentionLimits,
     StorageError,
@@ -31,6 +28,9 @@ use crate::battle::record::save::save_within;
 use crate::battle::record::verify::resimulate;
 use crate::battle::{BattleReport, StartBattle, Verdict, verify, verify_stored};
 use crate::world::DEV_WORLD_ID;
+
+/// 더는 다시 돌릴 수 없는 옛 규칙 버전 (`REPLAYABLE_RULE_VERSIONS` 밖).
+const UNSUPPORTED_RULE_VERSION: u32 = 15;
 
 /// 틱별 유닛 상태 `(x, y, hp, mp, state)`: 슬롯 → 값.
 type UnitSnapshot = HashMap<u32, (i32, i32, u32, u32, u8)>;
