@@ -1,11 +1,15 @@
 use std::collections::HashSet;
 
 use super::*;
-use crate::character::{LearnCondition, Skill, SkillKind, SkillTier, StatKind, exp_for_level};
+use crate::character::{
+    LearnCondition, MAX_LEVEL, Skill, SkillKind, SkillTier, StatKind, exp_for_level,
+};
 use crate::ids::{EncounterTableId, ItemId, LocationId, RegionId, RouteId, SkillId};
 use crate::item::ShopEntry;
 use crate::map::MapError;
+use crate::stats::StatId;
 use crate::time::{CalendarTime, Position};
+use crate::unit::{JobLine, UnitJobDef, UnitRarity, unit_job};
 
 fn world() -> StaticWorld {
     static_world().unwrap()
@@ -368,12 +372,21 @@ fn broken_dungeon_graphs_are_rejected() {
 }
 
 #[test]
-fn the_builtin_world_has_taverns_with_three_presets_each() {
+fn the_builtin_world_has_taverns_with_four_presets_each_on_a_tier_1_job() {
     let world = static_world().unwrap();
     assert_eq!(world.taverns.len(), 2);
     for tavern in &world.taverns {
         let ids: Vec<_> = tavern.candidates.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, ["shield_soldier", "raider", "scout"]);
+        assert_eq!(
+            ids,
+            ["shield_soldier", "raider", "scout", "apprentice_mage"]
+        );
+        let jobs: Vec<_> = tavern
+            .candidates
+            .iter()
+            .filter_map(|c| c.job.as_deref())
+            .collect();
+        assert_eq!(jobs, ["shield_1", "sword_1", "scout_1", "magic_1"]);
     }
 }
 
@@ -542,4 +555,112 @@ fn hidden_skill_conditions_stay_as_they_were() {
             level: 2
         }]
     );
+}
+
+#[test]
+fn every_tavern_preset_job_must_exist_and_be_tier_1() {
+    let mut world = static_world().unwrap();
+    world.taverns[0].candidates[0].job = Some("nowhere".into());
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::InvalidTavern(_))
+    ));
+    let mut world = static_world().unwrap();
+    world.taverns[0].candidates[0].job = Some("sword_2".into());
+    assert!(matches!(
+        world.validate(),
+        Err(WorldError::InvalidTavern(_))
+    ));
+}
+
+#[test]
+fn the_unit_job_table_is_four_complete_lines_of_three_tiers() {
+    let world = static_world().unwrap();
+    assert_eq!(world.unit_jobs.len(), 12);
+    for line in [
+        JobLine::Sword,
+        JobLine::Shield,
+        JobLine::Scout,
+        JobLine::Magic,
+    ] {
+        let mut chain: Vec<&UnitJobDef> =
+            world.unit_jobs.iter().filter(|j| j.line == line).collect();
+        chain.sort_by_key(|job| job.tier);
+        assert_eq!(chain.iter().map(|j| j.tier).collect::<Vec<_>>(), [1, 2, 3]);
+        for pair in chain.windows(2) {
+            assert_eq!(pair[0].promote_to.as_deref(), Some(pair[1].id.as_str()));
+            // 승급하면 모든 스탯의 기본값과 성장이 줄지 않고, 단계 성장 배율은 ×1.15/×1.3 이다.
+            assert!(pair[1].base.strength >= pair[0].base.strength);
+            assert!(pair[1].base.vitality >= pair[0].base.vitality);
+            assert!(pair[1].base.agility >= pair[0].base.agility);
+            assert!(pair[1].base.intellect >= pair[0].base.intellect);
+        }
+        let (t1, t2, t3) = (chain[0], chain[1], chain[2]);
+        for stat in [StatId::Str, StatId::Vit, StatId::Agi, StatId::Int] {
+            assert_eq!(
+                t2.growth.get(stat),
+                t1.growth.get(stat) * 115 / 100,
+                "{line:?} {stat:?}"
+            );
+            assert_eq!(
+                t3.growth.get(stat),
+                t1.growth.get(stat) * 130 / 100,
+                "{line:?} {stat:?}"
+            );
+        }
+        assert_eq!((t1.min_level, t2.min_level, t3.min_level), (100, 400, 0));
+        assert!(t3.promote_to.is_none());
+    }
+}
+
+#[test]
+fn rarity_decides_the_final_tier_of_every_line() {
+    let world = static_world().unwrap();
+    for start in world.unit_jobs.iter().filter(|job| job.tier == 1) {
+        for rarity in UnitRarity::ALL {
+            let mut job = start;
+            while let Some(next) = job
+                .promote_to
+                .as_deref()
+                .and_then(|id| unit_job(&world.unit_jobs, id))
+            {
+                if job.tier >= rarity.max_tier() {
+                    break;
+                }
+                job = next;
+            }
+            let expected = if rarity == UnitRarity::Common { 2 } else { 3 };
+            assert_eq!(job.tier, expected, "{} {rarity:?}", start.id);
+        }
+    }
+}
+
+#[test]
+fn a_broken_unit_job_chain_is_rejected() {
+    let broken = |edit: fn(&mut StaticWorld)| {
+        let mut world = static_world().unwrap();
+        edit(&mut world);
+        matches!(
+            world.validate(),
+            Err(WorldError::InvalidUnitJob(_) | WorldError::Duplicate { .. })
+        )
+    };
+    assert!(broken(|w| w.unit_jobs[1].id = w.unit_jobs[0].id.clone()));
+    assert!(broken(
+        |w| w.unit_jobs[0].promote_to = Some("nowhere".into())
+    ));
+    assert!(broken(
+        |w| w.unit_jobs[0].promote_to = Some("shield_2".into())
+    ));
+    assert!(broken(
+        |w| w.unit_jobs[0].promote_to = Some("sword_3".into())
+    ));
+    assert!(broken(|w| w.unit_jobs[0].tier = 4));
+    assert!(broken(|w| w.unit_jobs[0].min_level = 0));
+    assert!(broken(|w| w.unit_jobs[0].min_level = MAX_LEVEL + 1));
+    assert!(broken(|w| w.unit_jobs[0].cost = 0));
+    assert!(broken(
+        |w| w.unit_jobs[2].promote_to = Some("sword_1".into())
+    ));
+    assert!(broken(|w| w.unit_jobs[2].cost = 10));
 }

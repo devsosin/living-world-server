@@ -5,15 +5,19 @@ mod convert;
 mod enlist;
 mod errors;
 mod pending;
+mod promote;
 mod release;
 mod settle;
 mod sheet;
 mod upkeep;
 
 pub use convert::unit_from_tamed;
-pub use enlist::{Hire, Recruitment, check_recruit, enlist, recruit};
+pub use enlist::{Hire, HireQuote, Recruitment, check_recruit, enlist, quote_hire, recruit};
 pub use errors::{ArmyCommandError, RecruitError, ReplaceCandidate};
 pub use pending::{enlist_pending, release_pending, replace_with_pending};
+pub use promote::{
+    PromoteError, Promotion, PromotionPlan, check_promote, promote_unit, promotion_plan,
+};
 pub use release::{dismiss, release, replace};
 pub use settle::{Settlement, settle_tamed};
 pub use sheet::{

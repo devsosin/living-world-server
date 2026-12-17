@@ -143,7 +143,7 @@ fn snapshot_with_retired(table: &str) -> CatalogSnapshot {
 
 #[test]
 fn retired_definitions_stay_for_saved_references_but_not_shops_taverns_or_dungeons() {
-    for table in ["species", "items", "skills"] {
+    for table in ["species", "items", "skills", "unit_jobs"] {
         let ids: Vec<String> = snapshot_with_retired(table).world_rows()[table]
             .iter()
             .map(|row| row.id.clone())

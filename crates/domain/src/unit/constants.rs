@@ -35,3 +35,9 @@ pub const RARITY_PRICE_PERCENT: [u64; 4] = [100, 160, 250, 400];
 
 /// 용병 고용 때 희귀도가 나올 확률 (1/1000, 합 1000): 75/20/4.5/0.5%.
 pub const RECRUIT_RARITY_PERMILLE: [u64; 4] = [750, 200, 45, 5];
+
+/// 희귀도별 승급 가능한 최종 직업 단계: 일반 2, 그 밖은 3 (design/33, D-139 B).
+pub const RARITY_MAX_TIER: [u32; 4] = [2, 3, 3, 3];
+
+/// 직업 단계의 상한 (1~3).
+pub const JOB_TIER_MAX: u32 = 3;

@@ -90,8 +90,9 @@ pub use snapshot::{
 };
 pub use snapshot::{Catalog, CharacterView};
 pub use squad::{
-    ArmyView, BondReason, DEFAULT_MORALE, MoraleReason, UnitSkillDef, UnitSkillKind,
-    UnitSkillState, UnitView, UpkeepPreview, UpkeepShortfall,
+    ArmyView, BondReason, DEFAULT_MORALE, JobPromotionView, JobSummary, MoraleReason, PromoteBlock,
+    UnitJobView, UnitSkillDef, UnitSkillKind, UnitSkillState, UnitView, UpkeepPreview,
+    UpkeepShortfall,
 };
 pub use trade::{
     BulkFilter, MercenaryCandidate, RecruitBlock, SHOP_SELL_RATE_DEFAULT, ShopStock, ShopView,

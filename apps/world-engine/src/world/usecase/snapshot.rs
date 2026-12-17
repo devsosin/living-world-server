@@ -7,7 +7,7 @@ use living_world_domain::time::GameTime;
 use living_world_domain::unit::UNIT_SKILLS;
 use living_world_protocol::{
     ArmyView, Catalog, CharacterView, EquipmentView, EventSeq, InventoryView, ItemDef, PendingLoot,
-    Snapshot, UnitSkillDef, WorldClock,
+    Snapshot, UnitJobView, UnitSkillDef, WorldClock,
 };
 use living_world_rules::growth::level_cap;
 use living_world_rules::variant::describe;
@@ -49,6 +49,8 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
         if unit.species.is_some() || unit.unit.sheet.is_active() {
             unit.level_cap = Some(cap);
         }
+        unit.job = UnitJobView::of(&unit.unit, &state.catalog.unit_jobs, state.character.gold)
+            .map(Box::new);
     }
     view.upkeep_preview = upkeep::preview(state);
     view

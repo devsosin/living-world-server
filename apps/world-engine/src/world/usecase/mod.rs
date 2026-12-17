@@ -62,6 +62,7 @@ mod travel_log;
 mod travel_text;
 mod travel_triggers;
 mod trip_stats;
+mod unit_jobs;
 mod unit_stats;
 mod upkeep;
 mod view;

@@ -1,0 +1,56 @@
+{
+  "id": 7,
+  "name": "약탈병",
+  "kind": {
+    "type": "mercenary"
+  },
+  "stats": {
+    "max_hp": 596,
+    "max_mp": 6,
+    "attack": 144,
+    "defense": 79,
+    "accuracy": 49,
+    "evasion": 47
+  },
+  "hp": 596,
+  "status": "ready",
+  "level": 120,
+  "xp": 1000000,
+  "rarity": "rare",
+  "base_stats": {
+    "str": 9,
+    "vit": 7,
+    "agi": 3,
+    "int": 0
+  },
+  "growth_milli": {
+    "str": 900,
+    "vit": 600,
+    "agi": 300,
+    "int": 0
+  },
+  "job_id": "sword_1",
+  "battle_ready": true,
+  "stat_entries": [
+    { "id": "str", "total": 142, "base": 9, "growth": 133, "allocated": 0, "cap": 189, "capped": false },
+    { "id": "vit", "total": 96, "base": 7, "growth": 89, "allocated": 0, "cap": 159, "capped": false },
+    { "id": "agi", "total": 47, "base": 3, "growth": 44, "allocated": 0, "cap": 126, "capped": false },
+    { "id": "int", "total": 0, "base": 0, "growth": 0, "allocated": 0, "cap": 95, "capped": false }
+  ],
+  "unspent_points": 89,
+  "job": {
+    "id": "sword_1",
+    "line": "sword",
+    "tier": 1,
+    "name": "검사",
+    "max_tier": 3,
+    "next": {
+      "job_id": "sword_2",
+      "name": "기사",
+      "min_level": 100,
+      "cost": 960,
+      "can_promote": false,
+      "blocked_reason": "not_enough_gold"
+    }
+  }
+}

@@ -52,7 +52,12 @@ pub fn allocate_unit_stat(
     let after = sheet_attributes(unit, traits).unwrap_or(before);
     unit.stats = after;
     unit.hp = unit.hp.min(after.max_hp);
-    Ok(ORDER
+    Ok(attribute_changes(before, after))
+}
+
+/// 바뀐 능력치의 전후 값 (표시 순서, 같은 값은 뺀다).
+pub(super) fn attribute_changes(before: Attributes, after: Attributes) -> Vec<AttributeChange> {
+    ORDER
         .into_iter()
         .map(|id| AttributeChange {
             id,
@@ -60,7 +65,7 @@ pub fn allocate_unit_stat(
             after: pick(after, id),
         })
         .filter(|change| change.before != change.after)
-        .collect())
+        .collect()
 }
 
 /// 용병 고용 때의 희귀도: `해시(월드 시드, 유닛 ID, 프리셋 ID + 주점 후보 칸)` 로 정하는 결정론 굴림 (75/20/4.5/0.5%).

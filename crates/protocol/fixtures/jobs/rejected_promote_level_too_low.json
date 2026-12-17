@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "LEVEL_TOO_LOW",
+  "message": "승급에는 유닛 레벨 100 이상이 필요하다 (지금 99)",
+  "state_version": 1500
+}

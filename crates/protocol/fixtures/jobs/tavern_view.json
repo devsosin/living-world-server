@@ -1,0 +1,28 @@
+{
+  "tavern_id": "gate_tavern",
+  "candidates": [
+    {
+      "id": "raider",
+      "name": "약탈병",
+      "stats": { "max_hp": 60, "max_mp": 0, "attack": 11, "defense": 3, "accuracy": 5, "evasion": 3 },
+      "wage": 14,
+      "signing_fee": 128,
+      "required_level": 4,
+      "rarity": "rare",
+      "job": { "id": "sword_1", "line": "sword", "tier": 1, "name": "검사" },
+      "base_signing_fee": 80,
+      "base_wage": 9,
+      "base_stats": { "str": 9, "vit": 7, "agi": 3, "int": 0 },
+      "initial_stats": { "max_hp": 62, "max_mp": 6, "attack": 11, "defense": 5, "accuracy": 5, "evasion": 3 }
+    },
+    {
+      "id": "old_guard",
+      "name": "옛 경비병",
+      "stats": { "max_hp": 70, "max_mp": 0, "attack": 8, "defense": 6, "accuracy": 4, "evasion": 2 },
+      "wage": 8,
+      "signing_fee": 60,
+      "required_level": 2,
+      "blocked": "not_enough_gold"
+    }
+  ]
+}

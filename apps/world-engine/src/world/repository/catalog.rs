@@ -7,7 +7,7 @@ use living_world_domain::monster::{
     EncounterTable, MonsterSpecies, VariantTitleDef, VariantTraitDef,
 };
 use living_world_domain::npc::NpcDef;
-use living_world_domain::unit::Tavern;
+use living_world_domain::unit::{Tavern, UnitJobDef};
 use living_world_domain::world::{Dungeon, HiddenLocation, Trail};
 use living_world_rules::trail::TrailIndex;
 
@@ -42,6 +42,8 @@ pub struct Catalog {
     /// 개체 변이 칭호·특성 정의 (D-045, 유형별 행).
     pub variant_titles: Vec<VariantTitleDef>,
     pub variant_traits: Vec<VariantTraitDef>,
+    /// 용병·사병 직업 표 (design/33).
+    pub unit_jobs: Vec<UnitJobDef>,
 }
 
 impl Catalog {
