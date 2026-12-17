@@ -250,12 +250,32 @@ impl StaticWorld {
                     if target.line != job.line || target.tier != job.tier + 1 {
                         return Err(bad_job(job, "승급 대상은 같은 라인의 다음 단계여야 한다"));
                     }
-                    if !level_ok || job.cost == 0 {
-                        return Err(bad_job(job, "승급 요구 레벨(1~최고)·비용(>0)이 필요하다"));
+                    if !level_ok {
+                        return Err(bad_job(job, "승급 요구 레벨(1~최고)이 필요하다"));
+                    }
+                    if job.min_wins == 0
+                        || job.min_service_days == 0
+                        || job.line_count == 0
+                        || job.cost != 0
+                    {
+                        return Err(bad_job(
+                            job,
+                            "승급 조건(승전·근속·주특기 횟수 > 0)이 필요하고 골드는 없다",
+                        ));
+                    }
+                    if job.needs_boss != (target.tier == JOB_TIER_MAX) {
+                        return Err(bad_job(job, "보스 동행은 최종 단계로 가는 행만 요구한다"));
                     }
                 }
                 None => {
-                    if job.tier != JOB_TIER_MAX || job.min_level != 0 || job.cost != 0 {
+                    if job.tier != JOB_TIER_MAX
+                        || job.min_level != 0
+                        || job.min_wins != 0
+                        || job.min_service_days != 0
+                        || job.line_count != 0
+                        || job.needs_boss
+                        || job.cost != 0
+                    {
                         return Err(bad_job(job, "끝 단계(3)만 승급 대상이 없고 조건은 0 이다"));
                     }
                 }

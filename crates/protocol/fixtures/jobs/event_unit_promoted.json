@@ -1,13 +1,13 @@
 {
   "seq": 530,
   "state_version": 1501,
-  "text": "약탈병이 검사에서 기사로 승급했다. 비용 960 금화.",
+  "text": "약탈병이 검사에서 기사로 승급했다.",
   "kind": "unit_promoted",
   "payload": {
     "unit_id": 7,
     "from_job": "sword_1",
     "to_job": "sword_2",
-    "gold_spent": 960,
+    "gold_spent": 0,
     "changes": [
       { "id": "max_hp", "before": 596, "after": 638 },
       { "id": "attack", "before": 144, "after": 152 },

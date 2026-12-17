@@ -15,6 +15,7 @@ use living_world_rules::army::{
 
 use super::change::Rejection;
 use super::emit::emit;
+use super::upkeep::SECONDS_PER_DAY;
 use super::{formation, narration, recovery, view};
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
@@ -96,8 +97,12 @@ fn recruit_mercenary(
     state.last_entity += 1;
     formation::prune(state);
     let mut unit_view = UnitView::from(&hired.unit);
-    unit_view.job =
-        UnitJobView::of(&hired.unit, &state.catalog.unit_jobs, state.character.gold).map(Box::new);
+    unit_view.job = UnitJobView::of(
+        &hired.unit,
+        &state.catalog.unit_jobs,
+        now.game_time.0 / SECONDS_PER_DAY,
+    )
+    .map(Box::new);
     let text = narration::unit_recruited(&hired.unit.name, fee);
     emit(
         state,

@@ -607,6 +607,14 @@ fn the_unit_job_table_is_four_complete_lines_of_three_tiers() {
             );
         }
         assert_eq!((t1.min_level, t2.min_level, t3.min_level), (100, 400, 0));
+        // D-147: 승전·근속은 모든 라인이 같고 주특기만 라인마다 다르다. 보스 동행은 최종 단계로 가는 행만 요구한다.
+        assert_eq!((t1.min_wins, t2.min_wins, t3.min_wins), (150, 6_000, 0));
+        assert_eq!((t1.min_service_days, t2.min_service_days), (20, 200));
+        assert_eq!(
+            (t1.needs_boss, t2.needs_boss, t3.needs_boss),
+            (false, true, false)
+        );
+        assert_eq!((t1.cost, t2.cost, t3.cost), (0, 0, 0));
         assert!(t3.promote_to.is_none());
     }
 }
@@ -656,9 +664,15 @@ fn a_broken_unit_job_chain_is_rejected() {
     assert!(broken(|w| w.unit_jobs[0].tier = 4));
     assert!(broken(|w| w.unit_jobs[0].min_level = 0));
     assert!(broken(|w| w.unit_jobs[0].min_level = MAX_LEVEL + 1));
-    assert!(broken(|w| w.unit_jobs[0].cost = 0));
+    assert!(broken(|w| w.unit_jobs[0].min_wins = 0));
+    assert!(broken(|w| w.unit_jobs[0].min_service_days = 0));
+    assert!(broken(|w| w.unit_jobs[0].line_count = 0));
+    assert!(broken(|w| w.unit_jobs[0].cost = 600));
+    assert!(broken(|w| w.unit_jobs[0].needs_boss = true));
+    assert!(broken(|w| w.unit_jobs[1].needs_boss = false));
     assert!(broken(
         |w| w.unit_jobs[2].promote_to = Some("sword_1".into())
     ));
     assert!(broken(|w| w.unit_jobs[2].cost = 10));
+    assert!(broken(|w| w.unit_jobs[2].min_wins = 1));
 }

@@ -4,7 +4,7 @@ use living_world_domain::EntityId;
 use living_world_domain::attributes::Attributes;
 use living_world_domain::character::exp_for_level;
 use living_world_domain::ids::LocationId;
-use living_world_domain::unit::{MercenaryPreset, Tavern, Unit, UnitRarity};
+use living_world_domain::unit::{MercenaryPreset, Tavern, Unit, UnitRarity, UnitService};
 use living_world_protocol::{
     ActionId, ActionRequest, ErrorCode, EventBody, EventSeq, PromoteBlock, RecruitBlock,
     TavernView, UnitView,
@@ -15,6 +15,9 @@ use living_world_rules::random::SeededRandom;
 use super::fixture::{Fixture, fixture, request};
 use crate::world::errors::WorldError;
 use crate::world::usecase::snapshot;
+
+/// 복무 기록을 한 곳 고치는 함수.
+type Edit = fn(&mut UnitService);
 
 fn preset(id: &str, job: Option<&str>) -> MercenaryPreset {
     MercenaryPreset {
@@ -250,29 +253,65 @@ async fn blocked_and_the_recruit_result_agree_on_the_flat_fee_whatever_the_rarit
     assert_eq!(gold(&fx).await, 0);
 }
 
+/// 유닛이 승급 조건(복무 기록)을 모두 채운 것으로 만든다: 승전·근속·주특기·보스 동행, 체불 이력 없음.
+async fn qualify(fx: &Fixture, id: u64) {
+    fx.store
+        .run(move |state| {
+            let unit = state.army.get_mut(EntityId(id)).unwrap();
+            unit.sheet.service = UnitService {
+                battles_won: 10_000,
+                service_days: 1_000,
+                last_lapse_day: None,
+                line_count: 20_000,
+                boss_fights: 1,
+            };
+        })
+        .await
+        .unwrap();
+}
+
+async fn service_of(fx: &Fixture, id: u64) -> UnitService {
+    fx.store
+        .run(move |state| state.army.get(EntityId(id)).unwrap().sheet.service)
+        .await
+        .unwrap()
+}
+
 #[tokio::test]
-async fn promoting_spends_scaled_gold_changes_the_job_and_emits_the_event() {
+async fn promoting_costs_no_gold_changes_the_job_and_emits_the_event() {
     let fx = world().await;
     fx.next_hire_is(UnitRarity::Rare).await;
     let unit = hire(&fx, "shield_soldier", "h").await;
     level_to(&fx, unit.id.0, 100).await;
+    qualify(&fx, unit.id.0).await;
     let before = view_of(&fx, unit.id.0).await;
     let next = before.job.as_ref().unwrap().next.clone().unwrap();
+    assert_eq!((next.job_id.as_str(), next.min_level), ("shield_2", 100));
+    // 방패 라인 1단계의 주특기는 피격 1,000회다.
+    assert_eq!(next.progress.line_count.required, 1_000);
     assert_eq!(
-        (next.job_id.as_str(), next.min_level, next.cost),
-        ("shield_2", 100, 960)
+        (
+            next.progress.wins.required,
+            next.progress.service_days.required
+        ),
+        (150, 20)
     );
+    assert!(next.progress.boss_fights.is_none());
     assert!(next.can_promote && next.blocked_reason.is_none());
     assert!(can_promote_listed(&fx).await);
 
     let gold_before = gold(&fx).await;
     act(&fx, promote(unit.id.0, "p1")).await.unwrap();
-    assert_eq!(gold(&fx).await, gold_before - 960);
+    assert_eq!(gold(&fx).await, gold_before);
     let after = view_of(&fx, unit.id.0).await;
     assert_eq!(after.unit.sheet.job.as_deref(), Some("shield_2"));
     let job = after.job.unwrap();
     assert_eq!((job.job.tier, job.job.name.as_str()), (2, "중장병"));
-    assert_eq!(job.next.unwrap().min_level, 400);
+    let tier3 = job.next.unwrap();
+    assert_eq!(tier3.min_level, 400);
+    // 최종 단계로 가는 승급은 보스 동행을 요구하고 진행(승전·근속)은 누적이다.
+    assert_eq!(tier3.progress.boss_fights.map(|c| c.required), Some(1));
+    assert_eq!(tier3.progress.wins.current, 10_000);
     assert!(after.unit.stats.max_hp > before.unit.stats.max_hp);
     assert_eq!(after.unit.growth.level, before.unit.growth.level);
     let EventBody::UnitPromoted {
@@ -287,7 +326,7 @@ async fn promoting_spends_scaled_gold_changes_the_job_and_emits_the_event() {
     };
     assert_eq!(
         (unit_id, from_job.as_str(), to_job.as_str(), gold_spent),
-        (unit.id, "shield_1", "shield_2", 960)
+        (unit.id, "shield_1", "shield_2", 0)
     );
     assert!(!changes.is_empty());
     // 레벨 400 이 아직 아니라 다시 승급은 못 한다 (LEVEL_TOO_LOW).
@@ -299,20 +338,16 @@ async fn promoting_spends_scaled_gold_changes_the_job_and_emits_the_event() {
 }
 
 #[tokio::test]
-async fn the_same_request_twice_pays_once() {
+async fn the_same_request_twice_promotes_once() {
     let fx = world().await;
     let unit = hire(&fx, "shield_soldier", "h").await;
     level_to(&fx, unit.id.0, 100).await;
+    qualify(&fx, unit.id.0).await;
     let mut req = promote(unit.id.0, "same");
     req.expected_state_version = fx.version().await;
-    let gold_before = gold(&fx).await;
     let a = fx.act(req.clone()).await;
     let b = fx.act(req).await;
     assert!(a.is_ok() && b.is_ok());
-    assert_eq!(
-        gold_before - gold(&fx).await,
-        unit.sheet.rarity_or_default().scale_price(600)
-    );
     assert_eq!(
         events(&fx)
             .await
@@ -332,16 +367,10 @@ async fn rejections_use_the_contract_codes_and_change_nothing() {
     let version = fx.version().await;
     // 레벨 99.
     level_to(&fx, unit.id.0, 99).await;
-    let before = view_of(&fx, unit.id.0).await;
+    qualify(&fx, unit.id.0).await;
+    let blocked_of = |view: UnitView| view.job.unwrap().next.unwrap().blocked_reason;
     assert_eq!(
-        before
-            .job
-            .as_ref()
-            .unwrap()
-            .next
-            .as_ref()
-            .unwrap()
-            .blocked_reason,
+        blocked_of(view_of(&fx, unit.id.0).await),
         Some(PromoteBlock::LevelTooLow)
     );
     assert_eq!(
@@ -357,22 +386,102 @@ async fn rejections_use_the_contract_codes_and_change_nothing() {
         code(act(&fx, promote(legacy.id.0, "c")).await),
         ErrorCode::InvalidAction
     );
-    // 골드 부족.
+    // 복무 조건은 하나씩 모자라도 `PROMOTE_CONDITION_UNMET` 이고 이유가 스냅샷에 나온다. 골드는 아무리 많아도 소용없다.
     level_to(&fx, unit.id.0, 100).await;
-    set_gold(&fx, 599).await;
+    set_gold(&fx, 1_000_000).await;
+    let cases: [(Edit, PromoteBlock); 4] = [
+        (|s| s.battles_won = 149, PromoteBlock::NotEnoughWins),
+        (|s| s.service_days = 19, PromoteBlock::NotEnoughService),
+        (|s| s.line_count = 999, PromoteBlock::LineCountTooLow),
+        // 오늘 이후 날짜는 어느 시계에서도 "방금" 이다.
+        (
+            |s| s.last_lapse_day = Some(u64::MAX),
+            PromoteBlock::RecentLapse,
+        ),
+    ];
+    for (index, (edit, block)) in cases.into_iter().enumerate() {
+        qualify(&fx, unit.id.0).await;
+        fx.store
+            .run(move |state| {
+                let unit = state.army.get_mut(unit.id).unwrap();
+                edit(&mut unit.sheet.service);
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            code(act(&fx, promote(unit.id.0, &format!("d{index}"))).await),
+            ErrorCode::PromoteConditionUnmet,
+            "{block:?}"
+        );
+        assert_eq!(blocked_of(view_of(&fx, unit.id.0).await), Some(block));
+        assert!(!can_promote_listed(&fx).await);
+    }
+    // 사기 59.
+    qualify(&fx, unit.id.0).await;
+    fx.store
+        .run(move |state| state.army.get_mut(unit.id).unwrap().upkeep.morale = Some(59))
+        .await
+        .unwrap();
     assert_eq!(
-        code(act(&fx, promote(unit.id.0, "d")).await),
-        ErrorCode::NotEnoughGold
+        code(act(&fx, promote(unit.id.0, "m")).await),
+        ErrorCode::PromoteConditionUnmet
     );
-    let blocked = view_of(&fx, unit.id.0).await.job.unwrap().next.unwrap();
-    assert_eq!(blocked.blocked_reason, Some(PromoteBlock::NotEnoughGold));
-    assert!(!can_promote_listed(&fx).await);
-    assert_eq!(gold(&fx).await, 599);
+    assert_eq!(
+        blocked_of(view_of(&fx, unit.id.0).await),
+        Some(PromoteBlock::MoraleTooLow)
+    );
+    assert_eq!(gold(&fx).await, 1_000_000);
     assert_eq!(
         view_of(&fx, unit.id.0).await.unit.sheet.job.as_deref(),
         Some("shield_1")
     );
     assert!(fx.version().await >= version);
+}
+
+#[tokio::test]
+async fn the_last_tier_needs_a_boss_fight() {
+    let fx = world().await;
+    fx.next_hire_is(UnitRarity::Rare).await;
+    let unit = hire(&fx, "shield_soldier", "h").await;
+    level_to(&fx, unit.id.0, 400).await;
+    qualify(&fx, unit.id.0).await;
+    act(&fx, promote(unit.id.0, "a")).await.unwrap();
+    fx.store
+        .run(move |state| {
+            state
+                .army
+                .get_mut(unit.id)
+                .unwrap()
+                .sheet
+                .service
+                .boss_fights = 0
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        code(act(&fx, promote(unit.id.0, "b")).await),
+        ErrorCode::PromoteConditionUnmet
+    );
+    let job = view_of(&fx, unit.id.0).await.job.unwrap();
+    assert_eq!(
+        job.next.unwrap().blocked_reason,
+        Some(PromoteBlock::NeedsBossFight)
+    );
+    // 보스 동행 뒤에는 승급한다.
+    fx.store
+        .run(move |state| {
+            state
+                .army
+                .get_mut(unit.id)
+                .unwrap()
+                .sheet
+                .service
+                .boss_fights = 1
+        })
+        .await
+        .unwrap();
+    act(&fx, promote(unit.id.0, "c")).await.unwrap();
+    assert_eq!(service_of(&fx, unit.id.0).await.boss_fights, 1);
 }
 
 #[tokio::test]
@@ -382,7 +491,7 @@ async fn a_common_unit_stops_at_tier_2_and_a_rare_one_reaches_tier_3() {
         fx.next_hire_is(rarity).await;
         let unit = hire(&fx, "shield_soldier", &format!("h{tiers}")).await;
         level_to(&fx, unit.id.0, 400).await;
-        set_gold(&fx, 1_000_000).await;
+        qualify(&fx, unit.id.0).await;
         act(&fx, promote(unit.id.0, &format!("p{tiers}a")))
             .await
             .unwrap();

@@ -17,6 +17,8 @@ pub struct UpkeepInput<'a> {
     pub food: u32,
     /// 통솔(`leadership`) 숙련 단계 (없으면 0). 오르는 사기에 +1/단계.
     pub leadership: u32,
+    /// 지금 게임 날짜 (일 번호). 복무 기록의 근속·체불 이력에 쓴다.
+    pub day: u64,
 }
 
 /// 사기 변화 한 건.
@@ -28,7 +30,7 @@ pub struct MoraleChange {
     pub cause: MoraleCause,
 }
 
-/// 정산에서 사기가 변한 이유.
+/// 정산에서 사기가 변한 이유 (체불, 굶음).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoraleCause {
     Upkeep,
@@ -157,17 +159,13 @@ pub fn settle_upkeep(input: UpkeepInput<'_>) -> UpkeepOutcome {
             }
         };
         live.upkeep.morale = Some(after);
+        live.sheet.record_day(input.day, is_unpaid || is_starved);
         if after != before {
             morale.push(MoraleChange {
                 unit: unit.id,
                 delta: i32::try_from(after).unwrap_or(0) - i32::try_from(before).unwrap_or(0),
                 morale: after,
-                cause: match (is_unpaid, is_starved) {
-                    (false, false) => MoraleCause::Upkeep,
-                    (true, false) => MoraleCause::Unpaid,
-                    (false, true) => MoraleCause::Starved,
-                    (true, true) => MoraleCause::UnpaidAndStarved,
-                },
+                cause: cause_of((is_unpaid, is_starved)),
             });
         }
         if after == 0 {
@@ -193,5 +191,15 @@ pub fn settle_upkeep(input: UpkeepInput<'_>) -> UpkeepOutcome {
         bond,
         warned,
         deserted,
+    }
+}
+
+/// 정산에서 사기가 변한 이유 (체불, 굶음).
+fn cause_of(lapse: (bool, bool)) -> MoraleCause {
+    match lapse {
+        (false, false) => MoraleCause::Upkeep,
+        (true, false) => MoraleCause::Unpaid,
+        (false, true) => MoraleCause::Starved,
+        (true, true) => MoraleCause::UnpaidAndStarved,
     }
 }

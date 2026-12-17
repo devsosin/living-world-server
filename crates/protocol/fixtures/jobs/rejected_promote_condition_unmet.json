@@ -1,0 +1,6 @@
+{
+  "status": "rejected",
+  "code": "PROMOTE_CONDITION_UNMET",
+  "message": "승급에는 승전 참가 150회가 필요하다 (지금 96)",
+  "state_version": 1500
+}

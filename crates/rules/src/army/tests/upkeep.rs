@@ -37,6 +37,7 @@ fn settle(army: &Army, gold: u32, food: u32) -> UpkeepOutcome {
         gold,
         food,
         leadership: 0,
+        day: 0,
     })
 }
 
@@ -74,6 +75,7 @@ fn leadership_adds_to_the_gain_and_morale_caps_at_100() {
         gold: 0,
         food: 5,
         leadership: 2,
+        day: 0,
     });
     assert_eq!(out.army.get(EntityId(1)).unwrap().upkeep.morale, Some(100));
     assert_eq!(out.morale[0].delta, 3);

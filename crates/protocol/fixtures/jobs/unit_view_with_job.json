@@ -38,6 +38,11 @@
     { "id": "int", "total": 0, "base": 0, "growth": 0, "allocated": 0, "cap": 95, "capped": false }
   ],
   "unspent_points": 89,
+  "service": {
+    "battles_won": 96,
+    "service_days": 14,
+    "line_count": 820
+  },
   "job": {
     "id": "sword_1",
     "line": "sword",
@@ -48,9 +53,16 @@
       "job_id": "sword_2",
       "name": "기사",
       "min_level": 100,
-      "cost": 960,
+      "progress": {
+        "level": { "current": 120, "required": 100 },
+        "wins": { "current": 96, "required": 150 },
+        "service_days": { "current": 14, "required": 20 },
+        "line_count": { "current": 820, "required": 1500 },
+        "morale": { "current": 72, "required": 60 },
+        "lapse_free": true
+      },
       "can_promote": false,
-      "blocked_reason": "not_enough_gold"
+      "blocked_reason": "not_enough_wins"
     }
   }
 }

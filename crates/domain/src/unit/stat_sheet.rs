@@ -10,6 +10,7 @@ use super::constants::{
     RARITY_CAP_PERCENT, RARITY_GROWTH_PERCENT, RARITY_MAX_TIER, RARITY_POINT_PERMILLE,
     RARITY_PRICE_PERCENT,
 };
+use super::service::UnitService;
 use crate::attributes::Attributes;
 use crate::stats::{BaseStats, STAT_IDS, StatId, derive};
 
@@ -118,6 +119,9 @@ pub struct UnitStatSheet {
     /// 플레이어가 배분한 스탯 (되돌릴 수 없다).
     #[serde(default, skip_serializing_if = "BaseStats::is_zero")]
     pub allocated: BaseStats,
+    /// 승급 조건이 읽는 복무 기록 (design/34 D). 옛 저장본은 비어 있다.
+    #[serde(default, skip_serializing_if = "is_default_service")]
+    pub service: UnitService,
 }
 
 impl UnitStatSheet {
@@ -129,6 +133,14 @@ impl UnitStatSheet {
             growth_milli: Some(growth_milli),
             job: None,
             allocated: BaseStats::ZERO,
+            service: UnitService::default(),
+        }
+    }
+
+    /// 게임 하루 정산을 복무 기록에 넣는다 (스탯 시트가 없는 유닛은 건드리지 않는다).
+    pub fn record_day(&mut self, day: u64, lapsed: bool) {
+        if self.is_active() {
+            self.service.record_day(day, lapsed);
         }
     }
 
@@ -239,4 +251,8 @@ impl UnitStatSheet {
         let cap = u64::from(base) + headroom * self.rarity_or_default().cap_percent() / 100;
         u32::try_from(cap).unwrap_or(u32::MAX)
     }
+}
+
+fn is_default_service(service: &UnitService) -> bool {
+    *service == UnitService::default()
 }

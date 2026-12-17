@@ -1299,7 +1299,9 @@ fn unit_sheets_and_unspent_points_give_the_same_values_after_a_restart() {
 
 #[test]
 fn a_promoted_unit_gives_the_same_job_and_values_after_a_restart() {
-    use living_world_domain::unit::{Unit, UnitKind, UnitRarity, UnitStatSheet, UnitStatus};
+    use living_world_domain::unit::{
+        Unit, UnitKind, UnitRarity, UnitService, UnitStatSheet, UnitStatus,
+    };
     use living_world_domain::world::static_world;
     use living_world_rules::army::promote_unit;
 
@@ -1319,7 +1321,14 @@ fn a_promoted_unit_gives_the_same_job_and_values_after_a_restart() {
     };
     unit.growth.level = Some(150);
     unit.growth.xp = Some(0);
-    let promoted = promote_unit(&unit, &jobs, 10_000, &[]).unwrap().unit;
+    unit.sheet.service = UnitService {
+        battles_won: 150,
+        service_days: 20,
+        last_lapse_day: Some(3),
+        line_count: 1_500,
+        boss_fights: 2,
+    };
+    let promoted = promote_unit(&unit, &jobs, 100, &[]).unwrap().unit;
     let mut state = base();
     state.army.try_add(promoted.clone()).unwrap();
     let saved = capture(&state, NOW).unwrap();
@@ -1327,5 +1336,6 @@ fn a_promoted_unit_gives_the_same_job_and_values_after_a_restart() {
     let back = restored.army.get(EntityId(92)).unwrap();
     assert_eq!(back, &promoted);
     assert_eq!(back.sheet.job.as_deref(), Some("sword_2"));
+    assert_eq!(back.sheet.service, unit.sheet.service);
     assert_eq!(back.sheet.derived(150), Some(back.stats));
 }

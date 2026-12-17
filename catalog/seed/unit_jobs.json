@@ -1,14 +1,14 @@
 [
-{"id":"magic_1","base":{"agi":3,"int":10,"str":1,"vit":5},"cost":600,"growth":{"agi":300,"int":900,"str":100,"vit":400},"line":"magic","min_level":100,"name":"견습 마법사","promote_to":"magic_2","tier":1},
-{"id":"magic_2","base":{"agi":4,"int":16,"str":1,"vit":7},"cost":4000,"growth":{"agi":345,"int":1035,"str":115,"vit":460},"line":"magic","min_level":400,"name":"마법사","promote_to":"magic_3","tier":2},
+{"id":"magic_1","base":{"agi":3,"int":10,"str":1,"vit":5},"growth":{"agi":300,"int":900,"str":100,"vit":400},"line":"magic","line_count":800,"min_level":100,"min_service_days":20,"min_wins":150,"name":"견습 마법사","promote_to":"magic_2","tier":1},
+{"id":"magic_2","base":{"agi":4,"int":16,"str":1,"vit":7},"growth":{"agi":345,"int":1035,"str":115,"vit":460},"line":"magic","line_count":5000,"min_level":400,"min_service_days":200,"min_wins":6000,"name":"마법사","needs_boss":true,"promote_to":"magic_3","tier":2},
 {"id":"magic_3","base":{"agi":6,"int":24,"str":2,"vit":10},"growth":{"agi":390,"int":1170,"str":130,"vit":520},"line":"magic","name":"대마법사","tier":3},
-{"id":"scout_1","base":{"agi":7,"int":0,"str":5,"vit":6},"cost":600,"growth":{"agi":800,"int":0,"str":500,"vit":500},"line":"scout","min_level":100,"name":"척후병","promote_to":"scout_2","tier":1},
-{"id":"scout_2","base":{"agi":12,"int":1,"str":7,"vit":8},"cost":4000,"growth":{"agi":920,"int":0,"str":575,"vit":575},"line":"scout","min_level":400,"name":"추적자","promote_to":"scout_3","tier":2},
+{"id":"scout_1","base":{"agi":7,"int":0,"str":5,"vit":6},"growth":{"agi":800,"int":0,"str":500,"vit":500},"line":"scout","line_count":1000,"min_level":100,"min_service_days":20,"min_wins":150,"name":"척후병","promote_to":"scout_2","tier":1},
+{"id":"scout_2","base":{"agi":12,"int":1,"str":7,"vit":8},"growth":{"agi":920,"int":0,"str":575,"vit":575},"line":"scout","line_count":6000,"min_level":400,"min_service_days":200,"min_wins":6000,"name":"추적자","needs_boss":true,"promote_to":"scout_3","tier":2},
 {"id":"scout_3","base":{"agi":18,"int":2,"str":10,"vit":11},"growth":{"agi":1040,"int":0,"str":650,"vit":650},"line":"scout","name":"그림자","tier":3},
-{"id":"shield_1","base":{"agi":2,"int":0,"str":5,"vit":11},"cost":600,"growth":{"agi":200,"int":0,"str":500,"vit":900},"line":"shield","min_level":100,"name":"방패병","promote_to":"shield_2","tier":1},
-{"id":"shield_2","base":{"agi":3,"int":0,"str":7,"vit":17},"cost":4000,"growth":{"agi":230,"int":0,"str":575,"vit":1035},"line":"shield","min_level":400,"name":"중장병","promote_to":"shield_3","tier":2},
+{"id":"shield_1","base":{"agi":2,"int":0,"str":5,"vit":11},"growth":{"agi":200,"int":0,"str":500,"vit":900},"line":"shield","line_count":1000,"min_level":100,"min_service_days":20,"min_wins":150,"name":"방패병","promote_to":"shield_2","tier":1},
+{"id":"shield_2","base":{"agi":3,"int":0,"str":7,"vit":17},"growth":{"agi":230,"int":0,"str":575,"vit":1035},"line":"shield","line_count":6000,"min_level":400,"min_service_days":200,"min_wins":6000,"name":"중장병","needs_boss":true,"promote_to":"shield_3","tier":2},
 {"id":"shield_3","base":{"agi":4,"int":0,"str":10,"vit":24},"growth":{"agi":260,"int":0,"str":650,"vit":1170},"line":"shield","name":"철벽수호병","tier":3},
-{"id":"sword_1","base":{"agi":3,"int":0,"str":9,"vit":7},"cost":600,"growth":{"agi":300,"int":0,"str":900,"vit":600},"line":"sword","min_level":100,"name":"검사","promote_to":"sword_2","tier":1},
-{"id":"sword_2","base":{"agi":4,"int":0,"str":14,"vit":10},"cost":4000,"growth":{"agi":345,"int":0,"str":1035,"vit":690},"line":"sword","min_level":400,"name":"기사","promote_to":"sword_3","tier":2},
+{"id":"sword_1","base":{"agi":3,"int":0,"str":9,"vit":7},"growth":{"agi":300,"int":0,"str":900,"vit":600},"line":"sword","line_count":1500,"min_level":100,"min_service_days":20,"min_wins":150,"name":"검사","promote_to":"sword_2","tier":1},
+{"id":"sword_2","base":{"agi":4,"int":0,"str":14,"vit":10},"growth":{"agi":345,"int":0,"str":1035,"vit":690},"line":"sword","line_count":8000,"min_level":400,"min_service_days":200,"min_wins":6000,"name":"기사","needs_boss":true,"promote_to":"sword_3","tier":2},
 {"id":"sword_3","base":{"agi":6,"int":0,"str":20,"vit":14},"growth":{"agi":390,"int":0,"str":1170,"vit":780},"line":"sword","name":"근위기사","tier":3}
 ]
