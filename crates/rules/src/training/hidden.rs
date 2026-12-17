@@ -91,3 +91,31 @@ pub fn hidden_tier(character: &Character, stage: &TrainingStage) -> u8 {
 pub fn hidden_phrase(tier: u8) -> &'static str {
     HIDDEN_PHRASES[usize::from(tier).min(HIDDEN_PHRASES.len() - 1)]
 }
+
+/// 의뢰 보상으로 숨은 점수를 `points` 더한다 (단계 상한까지, 하루 한도와 타수와 무관). 실제로 더해진 점수를 돌려준다.
+pub fn grant_hidden(character: &mut Character, stage: &TrainingStage, points: u32) -> u32 {
+    if !character
+        .hidden
+        .iter()
+        .any(|progress| progress.stage == stage.id)
+    {
+        character.hidden.push(HiddenProgress {
+            stage: stage.id.clone(),
+            stat: stage.hidden_stat,
+            points: 0,
+            hits: 0,
+            day: 0,
+            day_points: 0,
+        });
+    }
+    let Some(progress) = character
+        .hidden
+        .iter_mut()
+        .find(|progress| progress.stage == stage.id)
+    else {
+        return 0;
+    };
+    let added = points.min(stage.point_cap.saturating_sub(progress.points));
+    progress.points += added;
+    added
+}

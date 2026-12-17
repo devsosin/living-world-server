@@ -487,11 +487,14 @@ pub enum EventBody {
         progress: u32,
         goal: u32,
     },
-    /// 의뢰를 끝냈다. 보상은 서버 표의 골드이고 이 이벤트와 함께 캐릭터 골드에 들어간다.
+    /// 의뢰를 끝냈다. 보상은 서버 표의 골드·아이템이고 이 이벤트와 함께 캐릭터 골드에 들어간다.
     QuestCompleted {
         quest_id: String,
         title: String,
         reward_gold: u32,
+        /// 보상 아이템 (서버 표, 가방에 못 넣은 것은 보류 전리품으로 간다). 숨은 점수 같은 숨은 보상은 싣지 않는다.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        reward_items: Vec<ItemStack>,
     },
 }
 

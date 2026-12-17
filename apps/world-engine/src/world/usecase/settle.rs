@@ -34,6 +34,8 @@ pub(in crate::world) async fn settle(
 pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Option<GameTime> {
     // 지휘 슬롯 상한은 플레이어 레벨을 따른다 (D-034 A). 레벨이 오른 뒤 첫 요청·정산에서 맞춘다.
     state.army.set_level(state.character.level);
+    // 활동 처리·의뢰의 하루 장부가 읽는 지금의 게임 시각.
+    state.activity_time = now;
     while let Some(ScheduledJob { due, kind, .. }) = state.jobs.pop_due(now) {
         match kind {
             JobKind::MoveArrival => arrive(state),

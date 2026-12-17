@@ -10,7 +10,9 @@ mod view;
 mod window;
 
 pub use credit::{Trained, credit, level_cap, required};
-pub use hidden::{HiddenStrike, credit_hidden, hidden_open, hidden_phrase, hidden_tier};
+pub use hidden::{
+    HiddenStrike, credit_hidden, grant_hidden, hidden_open, hidden_phrase, hidden_tier,
+};
 pub use living_world_domain::character::TrainingStage;
 pub use living_world_domain::character::{
     PROGRESS_SCALE, TrainingDef, TrainingSource, training_def,

@@ -17,6 +17,7 @@ mod discovery_scenario;
 mod dungeon;
 mod dungeon_combat;
 mod enemy_skills;
+mod errands;
 mod explore;
 mod feed;
 mod fixture;
