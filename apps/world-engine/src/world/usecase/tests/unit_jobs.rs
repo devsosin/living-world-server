@@ -143,11 +143,17 @@ async fn can_promote_listed(fx: &Fixture) -> bool {
 }
 
 #[tokio::test]
-async fn the_tavern_hides_rarity_and_job_shows_a_flat_fee_and_the_odds_table() {
+async fn the_tavern_hides_rarity_job_stats_and_odds_and_shows_a_flat_fee() {
     let fx = world().await;
     fx.next_hire_is(UnitRarity::Epic).await;
     let view = tavern_view(&fx).await;
-    // 후보 JSON 에는 희귀도·직업·기본 스탯이 없고, 계약금·일급은 희귀도와 무관한 프리셋 값이다.
+    // 후보 JSON 에는 희귀도·직업·스탯이 없고 (확률표도 어디에도 실리지 않는다), 계약금·일급은 희귀도와 무관한 프리셋 값이다.
+    assert!(
+        serde_json::to_value(&view)
+            .unwrap()
+            .get("rarity_odds")
+            .is_none()
+    );
     for candidate in &view.candidates {
         let json = serde_json::to_value(candidate).unwrap();
         for key in [
@@ -157,6 +163,7 @@ async fn the_tavern_hides_rarity_and_job_shows_a_flat_fee_and_the_odds_table() {
             "initial_stats",
             "base_signing_fee",
             "base_wage",
+            "stats",
         ] {
             assert!(json.get(key).is_none(), "{key}");
         }
@@ -164,21 +171,6 @@ async fn the_tavern_hides_rarity_and_job_shows_a_flat_fee_and_the_odds_table() {
     assert_eq!(
         (view.candidates[0].signing_fee, view.candidates[0].wage),
         (60, 8)
-    );
-    // 전체 확률표는 천장 없이 75/20/4.5/0.5% 이고 합이 1000 이다.
-    let odds: Vec<(UnitRarity, u32)> = view
-        .rarity_odds
-        .iter()
-        .map(|odds| (odds.rarity, odds.permille))
-        .collect();
-    assert_eq!(
-        odds,
-        [
-            (UnitRarity::Common, 750),
-            (UnitRarity::Rare, 200),
-            (UnitRarity::Epic, 45),
-            (UnitRarity::Legendary, 5)
-        ]
     );
 
     // 고용 결과: 굴린 희귀도·직업이 이벤트와 유닛에 나오고, 계약금은 고정, 일급에만 배율이 곱해진다.

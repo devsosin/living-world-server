@@ -4,12 +4,10 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::time::Position;
-use living_world_domain::unit::{
-    MercenaryPreset, RECRUIT_RARITY_PERMILLE, Tavern, UnitKind, UnitRarity,
-};
+use living_world_domain::unit::{MercenaryPreset, Tavern, UnitKind};
 use living_world_protocol::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, CandidateId, ErrorCode, EventBody,
-    MercenaryCandidate, RarityOdds, RecruitBlock, TavernId, TavernView, UnitJobView, UnitView,
+    MercenaryCandidate, RecruitBlock, TavernId, TavernView, UnitJobView, UnitView,
 };
 use living_world_rules::army::{
     ArmyCommandError, Hire, check_recruit, dismiss, recruit, roll_hire,
@@ -180,14 +178,6 @@ pub(super) fn view(state: &WorldState) -> Option<TavernView> {
             .iter()
             .map(|preset| candidate_view(state, preset))
             .collect(),
-        rarity_odds: UnitRarity::ALL
-            .into_iter()
-            .zip(RECRUIT_RARITY_PERMILLE)
-            .map(|(rarity, permille)| RarityOdds {
-                rarity,
-                permille: u32::try_from(permille).unwrap_or(u32::MAX),
-            })
-            .collect(),
     })
 }
 
@@ -196,7 +186,6 @@ fn candidate_view(state: &WorldState, preset: &MercenaryPreset) -> MercenaryCand
     MercenaryCandidate {
         id: CandidateId::new(preset.id.clone()),
         name: preset.name.clone(),
-        stats: preset.stats,
         wage: preset.wage,
         signing_fee: preset.signing_fee,
         required_level: preset.required_level,
