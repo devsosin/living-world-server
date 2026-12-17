@@ -20,6 +20,7 @@ use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
 use super::nearby::NearbyBus;
 use super::proposals::ProposalLedger;
+use super::signal::ClientSignal;
 use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
 use crate::world::scheduler::{JobKind, JobQueue};
@@ -66,6 +67,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         offers: Vec::new(),
         ai: AiTelemetry::default(),
         proposals: ProposalLedger::new(),
+        signal: ClientSignal::default(),
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,
@@ -85,6 +87,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
             variant_titles: world.variant_titles,
             variant_traits: world.variant_traits,
             unit_jobs: world.unit_jobs,
+            training: world.training,
         },
         politics: Politics::new(world.factions, world.territories, RNG_SEED),
         last_entity: INITIAL_ENTITY_ID,

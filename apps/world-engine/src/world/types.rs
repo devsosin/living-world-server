@@ -22,7 +22,9 @@ use living_world_rules::recovery::RestState;
 use tokio::sync::Notify;
 
 use super::faction::Politics;
-use super::repository::{Catalog, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog};
+use super::repository::{
+    Catalog, ClientSignal, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog,
+};
 use super::scheduler::JobQueue;
 use super::usecase::{
     observe_codex, observe_quests, quest_trigger, reconcile_offers, reevaluates_offers,
@@ -120,6 +122,8 @@ pub struct WorldState {
     pub ai: AiTelemetry,
     /// 평가한 AI 제안 장부 (중복 거부, 서버 전용 `proposal_decided` 기록). 저장하지 않는다.
     pub proposals: ProposalLedger,
+    /// 클라이언트 신호 (접속 판정, design/34 D-144). 저장하지 않는다.
+    pub signal: ClientSignal,
 }
 
 impl WorldState {

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::dungeon::{Dungeon, HiddenLocation};
 use super::trail::Trail;
-use crate::character::{Character, ClassDef, Skill};
+use crate::character::{Character, ClassDef, Skill, TrainingDef};
 use crate::faction::Faction;
 use crate::ids::LocationId;
 use crate::item::{DropTable, Item, Shop};
@@ -64,6 +64,9 @@ pub struct StaticWorld {
     /// 용병·사병 직업 표 (design/33, 카탈로그 표). 옛 데이터에는 없다.
     #[serde(default)]
     pub unit_jobs: Vec<UnitJobDef>,
+    /// 수련 활동표 (design/33, 카탈로그 표). 옛 데이터에는 없다.
+    #[serde(default)]
+    pub training: Vec<TrainingDef>,
     /// 세력 (식량·병력·외교, D-008).
     pub factions: Vec<Faction>,
     /// 지역별 초기 통제 상태. 지역마다 정확히 하나.
