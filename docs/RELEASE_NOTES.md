@@ -14,3 +14,12 @@
 - 행동 `allocate_unit_stat`: `target_id` = 유닛 ID, `choice_id` = 스탯 ID, `amount` 생략 또는 1. 이벤트 `unit_stat_allocated`. 전투 중 `IN_BATTLE`, 던전 안·시트 없음·상한 닿음 `INVALID_ACTION`, 모르는 유닛 `TARGET_NOT_FOUND`, 포인트 없음 `NO_UNSPENT_POINTS`.
 - 스냅샷 `army.units[]`: 시트가 있는 유닛에만 `rarity`·`base_stats`·`growth_milli`·`allocated`(평평한 필드), `stat_entries[]`, `unspent_points`가 더해진다. 시트 없는 유닛의 JSON은 이전과 같다.
 - 용병 고용: 희귀도는 서버가 해시로 정하고(75/20/4.5/0.5%) 계약금·일급에 ×1/1.6/2.5/4 가 곱해진다. 시트가 있는 용병·포획 몬스터는 전투 승리 경험치를 받아 레벨이 오른다. `RULE_VERSION` 은 그대로다.
+
+## 용병·사병 직업과 승급 (design/33, SRV-368) — 호환되는 추가, 새 마이그레이션 0012
+
+- **마이그레이션 `0012_catalog_unit_jobs.sql`**(새 카탈로그 표 `catalog.unit_jobs`)이 있다. 엔진은 시작할 때 `storage.migrate()` 로 마이그레이션을 먼저 적용하고 그 직후 시드를 `catalog` 에 적용해 DB 에서 카탈로그를 읽는다. 그래서 보통은 refresh 만으로 충분하다. 마이그레이션이 적용되지 않은 DB 로 시드 적용만 하면(`catalog-apply` 를 옛 DB 에 직접 돌리는 경우) `catalog.unit_jobs` 가 없어 적용이 실패하고 엔진은 시작하지 않는다(조용히 비어 있지 않다). 이 표가 비면 주점 프리셋의 직업을 못 찾아 검증이 실패한다. 먼저 `migrate` 를 돌린다.
+- 직업 표 `catalog/seed/unit_jobs.json` 12행: 4개 라인(`sword` 검사→기사→근위기사, `shield` 방패병→중장병→철벽수호병, `scout` 척후병→추적자→그림자, `magic` 견습 마법사→마법사→대마법사) × 3단계. 용병 직업은 고용 때 정해지고 라인 밖 변경은 없다. 주점 프리셋은 `job`(1단계 행 ID)을 가리키고 프리셋 자체의 `base_stats`·`growth_milli` 는 없어졌다(직업 행이 단일 출처). 주점 후보에 `apprentice_mage`(견습 마법사, 요구 레벨 4)가 더해졌다.
+- 행동 `promote_unit`(`target_id` = 유닛 ID): 같은 라인의 다음 단계로 승급. 유닛 레벨 100(2단계)·400(3단계) 이상, 골드 `cost × 희귀도 가격 배율(×1/1.6/2.5/4)`. 희귀도가 최종 단계를 정한다(일반 2, 그 밖 3). 거절: `IN_BATTLE`, `INVALID_ACTION`(던전 안·직업 없음·끝 단계·희귀도 상한), `TARGET_NOT_FOUND`, `LEVEL_TOO_LOW`, `NOT_ENOUGH_GOLD`. 이벤트 `unit_promoted`. 새 거절 코드는 없다.
+- 스냅샷 `army.units[]`: 직업이 있는 유닛에 `job`(`id`·`line`·`tier`·`name`·`max_tier`·`next?`)이 더해진다. 평평한 필드로 `job_id` 도 나간다(저장 키). 직업 없는 유닛(옛 용병·포획 몬스터)의 JSON 은 이전과 같다.
+- 주점 후보 `tavern.candidates[]`: 직업이 있는 후보에 `rarity`·`job`·`base_signing_fee`·`base_wage`·`base_stats`·`initial_stats` 가 더해진다. **`signing_fee`·`wage` 는 희귀도 배율을 곱한 실제 값**이 되고 `blocked` 와 `recruit_mercenary` 가 같은 값을 쓴다(#366 의 어긋남 수정). 희귀도는 월드 시드·후보·칸·다음 유닛 ID 의 순수 함수라 고용 전에 정확히 보이고 천장은 없다. 다른 행동으로 유닛 ID 가 소비되면 값이 바뀐다.
+- `RULE_VERSION` 18 그대로, 전투 코드·결과 변화 없음.
