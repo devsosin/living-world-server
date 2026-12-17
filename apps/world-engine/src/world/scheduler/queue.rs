@@ -29,6 +29,8 @@ pub enum JobKind {
     UpkeepTick,
     /// 자동 발견 탐색 게이지 틱 (SRV-137, D-097): 게임 10분마다 캐릭터의 게이지를 올린다. 처리하면서 스스로 다음을 예약한다.
     ExplorationTick,
+    /// 자동 수련 타격 (design/34 C): 켜 있는 동안 쿨다운 간격으로 허수아비를 치고 스스로 다음을 예약한다.
+    AutoTrainTick,
 }
 
 impl JobKind {
@@ -45,6 +47,7 @@ impl JobKind {
             JobKind::RestEnd => "rest_end",
             JobKind::UpkeepTick => "upkeep_tick",
             JobKind::ExplorationTick => "exploration_tick",
+            JobKind::AutoTrainTick => "auto_train_tick",
         }
     }
 
@@ -61,6 +64,7 @@ impl JobKind {
             "rest_end" => Some(JobKind::RestEnd),
             "upkeep_tick" => Some(JobKind::UpkeepTick),
             "exploration_tick" => Some(JobKind::ExplorationTick),
+            "auto_train_tick" => Some(JobKind::AutoTrainTick),
             _ => None,
         }
     }

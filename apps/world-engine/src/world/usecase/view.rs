@@ -9,8 +9,8 @@ use living_world_rules::movement::TravelKind;
 use living_world_rules::state::Engagement;
 
 use super::{
-    bag, dialogue, dummy, dungeon, feed, growth, investigate, nearby, rest, resume, shop, stats,
-    tavern, unit_jobs, unit_stats,
+    auto_train, bag, dialogue, dummy, dungeon, feed, growth, investigate, nearby, rest, resume,
+    shop, stats, tavern, unit_jobs, unit_stats,
 };
 use crate::world::faction;
 use crate::world::types::WorldState;
@@ -90,6 +90,7 @@ pub(super) fn available_ids(state: &WorldState, now: GameTime) -> Vec<ActionId> 
     }
     // 허수아비 훈련: 훈련장이 있는 정착지에 정지해 있을 때.
     ids.extend(dummy::available(state));
+    ids.extend(auto_train::available(state));
     // 급식: 오늘 먹일 수 있는 포획 몬스터가 있고 식량이 있을 때.
     if feed::available(state, now) {
         ids.push(ActionId::FeedUnit);

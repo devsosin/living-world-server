@@ -13,8 +13,8 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation, growth,
-    investigate, mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern,
+    army, auto_train, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation,
+    growth, investigate, mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern,
     travel_log, unit_jobs, unit_stats, view,
 };
 use crate::clock::{Clock, ClockReading};
@@ -84,7 +84,7 @@ pub(super) fn apply(
             ),
         ));
     }
-    if request.expected_state_version != state.state_version {
+    if is_stale(state, request) {
         return Err(reject(
             state,
             Rejection::new(
@@ -126,6 +126,7 @@ pub(super) fn apply(
     let direct = direct_apply(state, now, request);
     if let Some(result) = direct {
         let accepted = result.map_err(|r| reject(state, r))?;
+        let accepted = refresh_after_auto_stop(state, now, accepted);
         state.idempotency.record(request.clone(), accepted.clone());
         return Ok(accepted);
     }
@@ -157,6 +158,28 @@ pub(super) fn apply(
     Ok(commit(state, now, request, change))
 }
 
+/// 요청의 상태 버전이 낡았는가. 자동 수련 켜기·끄기는 상태에 대해 멱등이라 버전을 보지 않는다 (서버가 스스로 올리는 버전 때문에 거절하지 않는다).
+fn is_stale(state: &WorldState, request: &ActionRequest) -> bool {
+    let versioned = !matches!(
+        request.action_id,
+        ActionId::StartTraining | ActionId::StopTraining
+    );
+    versioned && request.expected_state_version != state.state_version
+}
+
+/// 직접 확정 행동이 자동 수련을 멈추게 했으면(휴식·던전 입장 등) 응답의 버전·후보를 멈춘 뒤 값으로 맞춘다.
+fn refresh_after_auto_stop(
+    state: &mut WorldState,
+    now: ClockReading,
+    mut accepted: ActionAccepted,
+) -> ActionAccepted {
+    if auto_train::enforce(state, now.game_time) {
+        accepted.state_version = state.state_version;
+        accepted.available_actions = view::available_ids(state, now.game_time);
+    }
+    accepted
+}
+
 /// 이동 변경 경로(`Change`)를 거치지 않고 각자 이벤트로 상태를 확정하는 행동. 해당 없으면 `None`.
 fn direct_apply(
     state: &mut WorldState,
@@ -178,6 +201,7 @@ fn direct_apply(
         action if dialogue::handles(action) => Some(dialogue::apply(state, now, request)),
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
         action if dummy::handles(action) => Some(dummy::apply(state, now, request)),
+        action if auto_train::handles(action) => Some(auto_train::apply(state, now, request)),
         _ => None,
     }
 }
@@ -238,6 +262,7 @@ fn commit(
     for (text, body) in change.after {
         state.append_event(text, body);
     }
+    auto_train::enforce(state, now.game_time);
     let accepted = ActionAccepted {
         action_job_id: ActionJobId(format!("job_{}", state.last_job)),
         game_start_seconds: change.timing.map(|(start, _)| start),
