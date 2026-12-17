@@ -1,5 +1,7 @@
 //! 클라이언트 만들기: 실호출 없는 모드(mock·replay)만 만들고, 키·설정이 없으면 만들지 않는다.
 
+mod http;
+
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 

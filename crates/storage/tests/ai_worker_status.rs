@@ -13,6 +13,7 @@ fn status(breaker: Breaker, used: u64) -> AiStatus {
         breaker,
         budget: AiBudget { used, limit: 1000 },
         by_layer: BTreeMap::new(),
+        providers: Default::default(),
         worker: None,
     }
 }
