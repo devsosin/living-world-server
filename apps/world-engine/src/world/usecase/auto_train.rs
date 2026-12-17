@@ -294,12 +294,8 @@ fn report(state: &mut WorldState, stopped: Option<TrainingStopReason>) {
         stopped,
     };
     let text = match stopped {
-        Some(reason) => format!(
-            "자동 수련을 멈췄다: {} (허수아비 {}번)",
-            stop_text(reason),
-            auto.hits
-        ),
-        None => format!("자동 수련 중: 허수아비 {}번", auto.hits),
+        Some(reason) => format!("자동 수련을 멈췄다: {}", stop_text(reason)),
+        None => "자동 수련 중".to_owned(),
     };
     emit(state, text, body);
 }

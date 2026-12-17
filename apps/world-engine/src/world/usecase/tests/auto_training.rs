@@ -213,3 +213,33 @@ async fn it_stops_at_the_level_cap_and_does_not_start_when_the_day_is_spent() {
     let code = rejected(send(&f, ActionId::StartTraining, "a").await).await;
     assert_eq!(code, ErrorCode::InvalidAction);
 }
+
+#[tokio::test]
+async fn auto_training_texts_carry_no_numbers() {
+    let f = fixture();
+    f.set_encounter(false).await;
+    refill(&f, 70, 100).await;
+    send(&f, ActionId::StartTraining, "a").await.unwrap();
+    for _ in 0..12 {
+        f.time.advance_seconds(1);
+        f.settle().await;
+    }
+    send(&f, ActionId::StopTraining, "b").await.unwrap();
+    let texts: Vec<String> = f
+        .store
+        .run(|s| {
+            s.events
+                .since(EventSeq(0))
+                .iter()
+                .filter(|e| matches!(e.body, EventBody::TrainingProgress { .. }))
+                .map(|e| e.text.clone())
+                .collect()
+        })
+        .await
+        .unwrap();
+    assert!(texts.len() >= 3, "{texts:?}");
+    assert!(
+        texts.iter().all(|t| !t.chars().any(|c| c.is_ascii_digit())),
+        "{texts:?}"
+    );
+}
