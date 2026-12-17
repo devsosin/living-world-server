@@ -1,0 +1,10 @@
+[
+{"id":"dummy_melee","stat":"str","threshold":100},
+{"id":"evade","battle_cap":20,"stat":"agi","threshold":150},
+{"id":"hit_taken","battle_cap":30,"stat":"vit","threshold":200},
+{"id":"melee_hit","stat":"str","threshold":500},
+{"id":"moving_second","stat":"vit","threshold":72000},
+{"id":"mp_skill","battle_cap":15,"stat":"int","threshold":80},
+{"id":"running_second","stat":"agi","threshold":36000},
+{"id":"staff_dummy","stat":"int","threshold":60}
+]

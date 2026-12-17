@@ -177,6 +177,19 @@ CREATE TABLE catalog.taverns (
 
 
 --
+-- Name: training; Type: TABLE; Schema: catalog; Owner: -
+--
+
+CREATE TABLE catalog.training (
+    id text NOT NULL,
+    data jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone
+);
+
+
+--
 -- Name: unit_jobs; Type: TABLE; Schema: catalog; Owner: -
 --
 
@@ -317,6 +330,14 @@ ALTER TABLE ONLY catalog.taverns
 
 
 --
+-- Name: training training_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
+--
+
+ALTER TABLE ONLY catalog.training
+    ADD CONSTRAINT training_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: unit_jobs unit_jobs_pkey; Type: CONSTRAINT; Schema: catalog; Owner: -
 --
 
@@ -434,6 +455,14 @@ INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES (
 INSERT INTO catalog.species (id, data, version, updated_at, retired_at) VALUES ('wolf', '{"id": "wolf", "name": "늑대", "pack": {"cap": 12, "max": 3, "min": 2}, "stats": {"attack": 9, "max_hp": 40, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}, "growth": {"per_level_x10": {"attack": 8, "max_hp": 38, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}}, "timidity": 40, "base_stats": {"agi": 6, "int": 0, "str": 7, "vit": 3}, "capturable": true, "exp_reward": 30, "gold_reward": 0, "growth_milli": {"agi": 600, "int": 0, "str": 800, "vit": 700}, "speed_percent": 120, "base_capture_rate": 0.3, "capture_resistance": 0.05}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.taverns (id, data, version, updated_at, retired_at) VALUES ('gate_tavern', '{"id": "gate_tavern", "location": "gate", "candidates": [{"id": "wanderer", "name": "떠돌이 용병", "wage": 8, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 60, "required_level": 2}, {"id": "veteran", "name": "노련한 용병", "wage": 9, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 80, "required_level": 4}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.taverns (id, data, version, updated_at, retired_at) VALUES ('merchant_post_tavern', '{"id": "merchant_post_tavern", "location": "merchant_post", "candidates": [{"id": "wanderer", "name": "떠돌이 용병", "wage": 8, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 60, "required_level": 2}, {"id": "veteran", "name": "노련한 용병", "wage": 9, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 80, "required_level": 4}]}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('dummy_melee', '{"id": "dummy_melee", "stat": "str", "threshold": 100}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('evade', '{"id": "evade", "stat": "agi", "threshold": 150, "battle_cap": 20}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('hit_taken', '{"id": "hit_taken", "stat": "vit", "threshold": 200, "battle_cap": 30}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('melee_hit', '{"id": "melee_hit", "stat": "str", "threshold": 500}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('moving_second', '{"id": "moving_second", "stat": "vit", "threshold": 72000}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('mp_skill', '{"id": "mp_skill", "stat": "int", "threshold": 80, "battle_cap": 15}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('running_second', '{"id": "running_second", "stat": "agi", "threshold": 36000}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.training (id, data, version, updated_at, retired_at) VALUES ('staff_dummy', '{"id": "staff_dummy", "stat": "int", "threshold": 60}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.unit_jobs (id, data, version, updated_at, retired_at) VALUES ('magic_1', '{"id": "magic_1", "base": {"agi": 3, "int": 10, "str": 1, "vit": 5}, "cost": 600, "line": "magic", "name": "견습 마법사", "tier": 1, "growth": {"agi": 300, "int": 900, "str": 100, "vit": 400}, "min_level": 100, "promote_to": "magic_2"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.unit_jobs (id, data, version, updated_at, retired_at) VALUES ('magic_2', '{"id": "magic_2", "base": {"agi": 4, "int": 16, "str": 1, "vit": 7}, "cost": 4000, "line": "magic", "name": "마법사", "tier": 2, "growth": {"agi": 345, "int": 1035, "str": 115, "vit": 460}, "min_level": 400, "promote_to": "magic_3"}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.unit_jobs (id, data, version, updated_at, retired_at) VALUES ('magic_3', '{"id": "magic_3", "base": {"agi": 6, "int": 24, "str": 2, "vit": 10}, "line": "magic", "name": "대마법사", "tier": 3, "growth": {"agi": 390, "int": 1170, "str": 130, "vit": 520}}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
@@ -464,7 +493,7 @@ INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) V
 INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) VALUES ('swift', '{"id": "swift", "name": "날쌘", "effects": [{"type": "move_speed_percent", "percent": 10}], "species": "wolf", "description": "이동 속도가 {}% 빠르다."}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) VALUES ('thick_hide', '{"id": "thick_hide", "name": "두꺼운 가죽", "effects": [{"stat": "defense", "type": "stat_percent", "percent": 15}], "species": "forest_boar", "description": "방어가 {}% 높다."}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.variant_traits (id, data, version, updated_at, retired_at) VALUES ('veteran', '{"id": "veteran", "name": "노련", "effects": [{"stat": "max_hp", "type": "stat_percent", "percent": 15}], "species": "orc_scout", "description": "최대 HP 가 {}% 높다."}'::jsonb, 1, '1970-01-01 00:00:00+00'::timestamptz, NULL);
-INSERT INTO catalog.meta (singleton, catalog_version, content_hash, source_commit, applied_at) VALUES (true, 1, 'a8546d36ba77a06d8d224c28fef30d6300e0c7e9a5fdfe7b95a18f9e009bddf4', NULL, '1970-01-01 00:00:00+00'::timestamptz);
+INSERT INTO catalog.meta (singleton, catalog_version, content_hash, source_commit, applied_at) VALUES (true, 1, '37698300431289664e344fbf4793f083da3e07707e19f13d9afde126326f1afc', NULL, '1970-01-01 00:00:00+00'::timestamptz);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'classes', 'adventurer', 'insert', NULL, '{"id": "adventurer", "base": {"agi": 3, "int": 5, "str": 6, "vit": 8}, "kind": "starting", "name": "모험가", "order": 0, "growth": {"agi": 1000, "int": 2000, "str": 2000, "vit": 750}, "recommended_stat": "vit"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'classes', 'mage', 'insert', NULL, '{"id": "mage", "base": {"agi": 3, "int": 10, "str": 1, "vit": 6}, "kind": "basic", "name": "마법사", "order": 2, "growth": {"agi": 1000, "int": 2000, "str": 0, "vit": 1250}, "requirements": [{"type": "weapon_proficiency", "level": 3, "weapon": "staff"}, {"type": "skill_discovered", "skill": "fireball"}], "recommended_stat": "int"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'classes', 'merchant', 'insert', NULL, '{"id": "merchant", "kind": "advanced", "name": "상인", "order": 5, "grants_skill": "haggling", "requirements": [{"type": "skill_discovered", "skill": "trade_sense"}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
@@ -545,6 +574,14 @@ INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, sou
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'species', 'wolf', 'insert', NULL, '{"id": "wolf", "name": "늑대", "pack": {"cap": 12, "max": 3, "min": 2}, "stats": {"attack": 9, "max_hp": 40, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}, "growth": {"per_level_x10": {"attack": 8, "max_hp": 38, "max_mp": 0, "defense": 3, "evasion": 6, "accuracy": 6}}, "timidity": 40, "base_stats": {"agi": 6, "int": 0, "str": 7, "vit": 3}, "capturable": true, "exp_reward": 30, "gold_reward": 0, "growth_milli": {"agi": 600, "int": 0, "str": 800, "vit": 700}, "speed_percent": 120, "base_capture_rate": 0.3, "capture_resistance": 0.05}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'taverns', 'gate_tavern', 'insert', NULL, '{"id": "gate_tavern", "location": "gate", "candidates": [{"id": "wanderer", "name": "떠돌이 용병", "wage": 8, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 60, "required_level": 2}, {"id": "veteran", "name": "노련한 용병", "wage": 9, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 80, "required_level": 4}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'taverns', 'merchant_post_tavern', 'insert', NULL, '{"id": "merchant_post_tavern", "location": "merchant_post", "candidates": [{"id": "wanderer", "name": "떠돌이 용병", "wage": 8, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 60, "required_level": 2}, {"id": "veteran", "name": "노련한 용병", "wage": 9, "stats": {"attack": 7, "max_hp": 65, "max_mp": 0, "defense": 4, "evasion": 4, "accuracy": 5}, "rolled_job": true, "signing_fee": 80, "required_level": 4}]}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'dummy_melee', 'insert', NULL, '{"id": "dummy_melee", "stat": "str", "threshold": 100}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'evade', 'insert', NULL, '{"id": "evade", "stat": "agi", "threshold": 150, "battle_cap": 20}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'hit_taken', 'insert', NULL, '{"id": "hit_taken", "stat": "vit", "threshold": 200, "battle_cap": 30}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'melee_hit', 'insert', NULL, '{"id": "melee_hit", "stat": "str", "threshold": 500}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'moving_second', 'insert', NULL, '{"id": "moving_second", "stat": "vit", "threshold": 72000}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'mp_skill', 'insert', NULL, '{"id": "mp_skill", "stat": "int", "threshold": 80, "battle_cap": 15}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'running_second', 'insert', NULL, '{"id": "running_second", "stat": "agi", "threshold": 36000}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
+INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'training', 'staff_dummy', 'insert', NULL, '{"id": "staff_dummy", "stat": "int", "threshold": 60}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'unit_jobs', 'magic_1', 'insert', NULL, '{"id": "magic_1", "base": {"agi": 3, "int": 10, "str": 1, "vit": 5}, "cost": 600, "line": "magic", "name": "견습 마법사", "tier": 1, "growth": {"agi": 300, "int": 900, "str": 100, "vit": 400}, "min_level": 100, "promote_to": "magic_2"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'unit_jobs', 'magic_2', 'insert', NULL, '{"id": "magic_2", "base": {"agi": 4, "int": 16, "str": 1, "vit": 7}, "cost": 4000, "line": "magic", "name": "마법사", "tier": 2, "growth": {"agi": 345, "int": 1035, "str": 115, "vit": 460}, "min_level": 400, "promote_to": "magic_3"}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);
 INSERT INTO catalog.changes (version, table_name, id, op, before, after, at, source_commit) VALUES (1, 'unit_jobs', 'magic_3', 'insert', NULL, '{"id": "magic_3", "base": {"agi": 6, "int": 24, "str": 2, "vit": 10}, "line": "magic", "name": "대마법사", "tier": 3, "growth": {"agi": 390, "int": 1170, "str": 130, "vit": 520}}'::jsonb, '1970-01-01 00:00:00+00'::timestamptz, NULL);

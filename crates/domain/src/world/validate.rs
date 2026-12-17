@@ -5,7 +5,8 @@ use std::collections::HashSet;
 use super::errors::WorldError;
 use super::types::StaticWorld;
 use crate::character::{
-    ClassKind, ClassRequirement, Job, LearnCondition, MAX_LEVEL, PASSIVES, class_def, level_for_exp,
+    ClassKind, ClassRequirement, Job, LearnCondition, MAX_LEVEL, PASSIVES, PROGRESS_SCALE,
+    TrainingSource, class_def, level_for_exp,
 };
 use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
 use crate::item::{Item, ItemKind, ItemRarity};
@@ -30,6 +31,7 @@ impl StaticWorld {
         self.validate_references()?;
         self.validate_shops()?;
         self.validate_unit_jobs()?;
+        self.validate_training()?;
         self.validate_taverns()?;
         self.validate_politics()?;
         self.validate_npcs()?;
@@ -222,6 +224,35 @@ impl StaticWorld {
         }
         Ok(())
     }
+    /// 수련 활동표: 출처마다 행 하나, 임계는 1~막대 크기(단위가 0이 되지 않게), 장소 제한은 지도에 있는 장소다.
+    fn validate_training(&self) -> Result<(), WorldError> {
+        let bad = |id: &str, reason: &str| WorldError::InvalidTraining(format!("{id}: {reason}"));
+        for source in TrainingSource::ALL {
+            if self.training.iter().filter(|def| def.id == source).count() != 1 {
+                return Err(bad(&format!("{source:?}"), "출처마다 행이 하나여야 한다"));
+            }
+        }
+        for def in &self.training {
+            let id = format!("{:?}", def.id);
+            if !(1..=PROGRESS_SCALE).contains(&def.threshold) || def.battle_cap == Some(0) {
+                return Err(bad(
+                    &id,
+                    "임계는 1~막대 크기, 전투 상한은 1 이상이어야 한다",
+                ));
+            }
+            if let Some(place) = def.locations.iter().find(|place| {
+                !self
+                    .map
+                    .locations
+                    .iter()
+                    .any(|location| location.id.0 == **place)
+            }) {
+                return Err(bad(&id, &format!("지도에 없는 장소 {place}")));
+            }
+        }
+        Ok(())
+    }
+
     /// 용병 직업 표: ID 중복 없음, 라인·단계마다 행 하나, 단계 1~3, 1·2단계는 같은 라인의 다음 단계로 승급하고(요구 레벨
     /// 1~최고 레벨, 비용 양수) 3단계는 끝이다 (승급 조건 0).
     fn validate_unit_jobs(&self) -> Result<(), WorldError> {

@@ -8,9 +8,10 @@ mod source;
 mod view;
 
 pub use credit::{Trained, credit, level_cap, required};
-pub use source::{
-    EVADE_BATTLE_CAP, MP_SKILL_BATTLE_CAP, PROGRESS_SCALE, STAT_TRAINING_CAP, TrainingSource,
+pub use living_world_domain::character::{
+    PROGRESS_SCALE, TrainingDef, TrainingSource, training_def,
 };
+pub use source::STAT_TRAINING_CAP;
 pub use view::{TrainingRow, training_rows};
 
 #[cfg(test)]
