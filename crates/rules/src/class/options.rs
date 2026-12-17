@@ -58,5 +58,11 @@ fn requirement_met(character: &Character, requirement: &ClassRequirement) -> boo
             .any(|entry| entry.weapon_type == *weapon && entry.level() >= *level),
         ClassRequirement::SkillDiscovered { skill } => character.has_skill(skill),
         ClassRequirement::EventCompleted { event } => character.has_completed_event(event),
+        ClassRequirement::StatBaseAtLeast { stat, min } => {
+            character.stat_totals(character.level).get(*stat) >= *min
+        }
+        ClassRequirement::PassiveAtLeast { passive, level } => character
+            .passive_level(passive)
+            .is_some_and(|current| current >= *level),
     }
 }

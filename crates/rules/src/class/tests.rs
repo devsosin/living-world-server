@@ -6,6 +6,7 @@ use living_world_domain::item::{Item, WeaponType};
 use living_world_domain::world::static_world;
 
 use super::*;
+use crate::class::options::met;
 
 fn classes() -> Vec<ClassDef> {
     static_world().unwrap().classes
@@ -313,4 +314,56 @@ fn an_adventurer_receives_an_event_job_directly_once_the_event_is_done() {
     assert_eq!((change.from, change.to), (Job::Adventurer, Job::Sentinel));
     assert_eq!(change.character.job, Job::Sentinel);
     assert!(open_offers(&classes, &change.character).is_empty());
+}
+
+fn with_requirements(requirements: Vec<ClassRequirement>) -> ClassDef {
+    let mut def = classes()
+        .into_iter()
+        .find(|def| def.id == Job::Warrior)
+        .unwrap();
+    def.requirements = requirements;
+    def
+}
+
+#[test]
+fn a_base_stat_requirement_counts_trained_points_but_not_gear() {
+    use living_world_domain::stats::StatId;
+    let mut hero = hero();
+    let strength = hero.stat_totals(hero.level).strength;
+    let def = with_requirements(vec![ClassRequirement::StatBaseAtLeast {
+        stat: StatId::Str,
+        min: strength + 2,
+    }]);
+    assert!(!met(&hero, &def));
+    hero.trained.strength += 1;
+    assert!(!met(&hero, &def));
+    hero.allocated.strength += 1;
+    assert!(met(&hero, &def));
+}
+
+#[test]
+fn a_passive_requirement_follows_the_tier_and_unknown_ids_never_pass() {
+    let mut hero = hero();
+    let walking = |level| {
+        with_requirements(vec![ClassRequirement::PassiveAtLeast {
+            passive: "walking".to_owned(),
+            level,
+        }])
+    };
+    assert!(!met(&hero, &walking(2)));
+    hero.passives.walking_seconds = 600 * 60;
+    assert!(met(&hero, &walking(2)));
+    assert!(!met(&hero, &walking(3)));
+    let sword = with_requirements(vec![ClassRequirement::PassiveAtLeast {
+        passive: "weapon_sword".to_owned(),
+        level: 3,
+    }]);
+    assert!(!met(&hero, &sword));
+    let hero = trained(hero, WeaponType::Sword, 3);
+    assert!(met(&hero, &sword));
+    let unknown = with_requirements(vec![ClassRequirement::PassiveAtLeast {
+        passive: "nope".to_owned(),
+        level: 2,
+    }]);
+    assert!(!met(&hero, &unknown));
 }

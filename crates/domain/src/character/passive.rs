@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::mastery::MASTERY_THRESHOLDS;
+use super::types::Character;
 use crate::item::WeaponType;
 use crate::time::{HOURS_PER_DAY, MINUTES_PER_HOUR, SECONDS_PER_MINUTE};
 
@@ -119,6 +120,22 @@ impl PassiveDef {
     /// 카운터에서 다음 단계가 되는 값 (최고 단계면 `None`).
     pub fn next_at(&self, counter: u32) -> Option<u32> {
         self.thresholds.iter().copied().find(|&t| counter < t)
+    }
+}
+
+impl Character {
+    /// 단련 ID(`PASSIVES`)의 지금 단계 (1~5). 정의표에 없는 ID 는 `None`.
+    pub fn passive_level(&self, passive: &str) -> Option<u32> {
+        let def = PASSIVES.iter().find(|def| def.id == passive)?;
+        let counter = match def.kind {
+            PassiveKind::Weapon(weapon) => self
+                .weapon_proficiency
+                .iter()
+                .find(|p| p.weapon_type == weapon)
+                .map_or(0, |p| p.counter),
+            kind => self.passives.value(kind),
+        };
+        Some(def.level(counter))
     }
 }
 

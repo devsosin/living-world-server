@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::skill::StatKind;
 use crate::ids::{RegionId, SkillId};
+use crate::stats::StatId;
 
 /// 익힘 조건 한 줄. 유형을 더하면 `rules::skill::learn` 의 판정 `match` 가 컴파일 오류로 알려 준다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +23,10 @@ pub enum LearnCondition {
     RelatedMastery { skill: SkillId, level: u32 },
     /// 능력치(장비 반영)가 `min` 이상이다.
     StatAtLeast { stat: StatKind, min: u32 },
+    /// 수련 포함 기본 스탯(4종)이 `min` 이상이다 (장비 보정 제외).
+    StatBaseAtLeast { stat: StatId, min: u32 },
+    /// 단련(`PASSIVES` 의 ID) 단계가 `level` 이상이다.
+    PassiveAtLeast { passive: String, level: u32 },
     /// 그 지역에서 끝난 전투다.
     InRegion { region: RegionId },
 }

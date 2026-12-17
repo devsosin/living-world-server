@@ -289,6 +289,7 @@ mod learn {
         LearnCondition, Skill, SkillKind, SkillLearn, SkillTier, StatKind,
     };
     use living_world_domain::ids::RegionId;
+    use living_world_domain::stats::StatId;
 
     use super::{hero, skill};
     use crate::skill::{LearnContext, learn_met};
@@ -392,6 +393,20 @@ mod learn {
             min: 50,
         }]);
         assert!(learn_met(&mut hero, &stat, &context()));
+        let base = def(vec![LearnCondition::StatBaseAtLeast {
+            stat: StatId::Str,
+            min: hero.stat_totals(hero.level).strength + 1,
+        }]);
+        assert!(!learn_met(&mut hero, &base, &context()));
+        hero.trained.strength += 1;
+        assert!(learn_met(&mut hero, &base, &context()));
+        let passive = def(vec![LearnCondition::PassiveAtLeast {
+            passive: "toughness".to_owned(),
+            level: 2,
+        }]);
+        assert!(!learn_met(&mut hero, &passive, &context()));
+        hero.passives.toughness_hits = 40;
+        assert!(learn_met(&mut hero, &passive, &context()));
         let region = RegionId::new("north_woods");
         let place = def(vec![LearnCondition::InRegion {
             region: region.clone(),

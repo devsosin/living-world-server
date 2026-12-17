@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use super::errors::WorldError;
 use super::types::StaticWorld;
 use crate::character::{
-    ClassKind, ClassRequirement, Job, LearnCondition, MAX_LEVEL, class_def, level_for_exp,
+    ClassKind, ClassRequirement, Job, LearnCondition, MAX_LEVEL, PASSIVES, class_def, level_for_exp,
 };
 use crate::ids::{ItemId, MonsterSpeciesId, SkillId};
 use crate::item::{Item, ItemKind, ItemRarity};
@@ -115,6 +115,10 @@ impl StaticWorld {
                     }
                     ClassRequirement::WeaponProficiency { .. } => {}
                     ClassRequirement::SkillDiscovered { skill } => self.require_skill(skill)?,
+                    ClassRequirement::StatBaseAtLeast { .. } => {}
+                    ClassRequirement::PassiveAtLeast { passive, level } => {
+                        require_passive(passive, *level)?;
+                    }
                     ClassRequirement::EventCompleted { event } => {
                         if !self.npc_event_exists(event) {
                             return Err(WorldError::InvalidClass(format!(
@@ -391,7 +395,11 @@ impl StaticWorld {
                             return Err(unknown("지역", &region.0));
                         }
                     }
+                    LearnCondition::PassiveAtLeast { passive, level } => {
+                        require_passive(passive, *level)?;
+                    }
                     LearnCondition::SurvivedSkill { .. }
+                    | LearnCondition::StatBaseAtLeast { .. }
                     | LearnCondition::DefeatUser { .. }
                     | LearnCondition::NearDeath { .. }
                     | LearnCondition::StatAtLeast { .. } => {}
@@ -443,4 +451,17 @@ pub(super) fn unknown(kind: &'static str, id: &str) -> WorldError {
 
 fn bad_job(job: &UnitJobDef, reason: &str) -> WorldError {
     WorldError::InvalidUnitJob(format!("{}: {reason}", job.id))
+}
+
+/// 단련 요건: 정의표에 있는 ID 이고 단계가 1~5 안이다 (단계 1 은 항상 참이라 2 이상만 뜻이 있다).
+fn require_passive(passive: &str, level: u32) -> Result<(), WorldError> {
+    if !PASSIVES.iter().any(|def| def.id == passive) {
+        return Err(unknown("단련", passive));
+    }
+    if !(2..=5).contains(&level) {
+        return Err(WorldError::InvalidClass(format!(
+            "단련 {passive}: 단계 {level} 은 2~5 여야 한다"
+        )));
+    }
+    Ok(())
 }
