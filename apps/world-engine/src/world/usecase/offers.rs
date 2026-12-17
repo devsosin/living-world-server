@@ -7,14 +7,39 @@
 use living_world_domain::character::{ClassKind, ClassRequirement, Job, class_def};
 use living_world_domain::ids::NpcId;
 use living_world_domain::npc::ChoiceAction;
-use living_world_protocol::{CharacterJob, ClassOffer, ClassOfferSource, EventBody, LineSource};
-use living_world_rules::class::{OpenOffer, open_offers};
+use living_world_protocol::{
+    CharacterJob, ClassOffer, ClassOfferSource, EventBody, LOCKED_CLASS_NAME, LineSource,
+    LockedClassKind, LockedClassOffer,
+};
+use living_world_rules::class::{OpenOffer, locked_options, open_offers};
 
 use super::josa::{attach, euro};
 use crate::world::types::WorldState;
 
 /// 철회 알림 문구.
 const WITHDRAWN_TEXT: &str = "제안이 사라졌다.";
+
+/// 스냅샷 `locked_class_offers`: 요건을 못 채운 직업의 존재만 "???" 로 보인다 (G-2). 이름·ID·요건은 싣지 않는다.
+pub(super) fn locked_view(state: &WorldState) -> Vec<LockedClassOffer> {
+    let (mut basic, mut advanced) = (0, 0);
+    locked_options(&state.catalog.classes, &state.character)
+        .into_iter()
+        .filter_map(|kind| {
+            let (kind, slot, label) = match kind {
+                ClassKind::Basic => (LockedClassKind::Basic, &mut basic, "basic"),
+                ClassKind::Advanced => (LockedClassKind::Advanced, &mut advanced, "advanced"),
+                ClassKind::Starting => return None,
+            };
+            let offer_id = format!("locked_{label}_{slot}");
+            *slot += 1;
+            Some(LockedClassOffer {
+                offer_id,
+                kind,
+                name: LOCKED_CLASS_NAME.to_owned(),
+            })
+        })
+        .collect()
+}
 
 /// 이 이벤트 뒤에 제안을 다시 평가하는가: 제안·대화 이벤트 자신은 제외한다 (재귀·소음 방지).
 pub(in crate::world) fn reevaluates(body: &EventBody) -> bool {
