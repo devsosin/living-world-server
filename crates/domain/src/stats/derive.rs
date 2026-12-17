@@ -61,7 +61,7 @@ pub fn attack_speed_agi_part(agility: u32) -> u32 {
     u32::try_from(20 * agility / (agility + 40)).unwrap_or(0)
 }
 
-/// 공격 속도 배율(%) = `min(125, 100 + 민첩 부분 + 숙련 부분)`. 두 부분의 합에 공유 상한이 걸린다.
+/// 공격 속도 배율(%) =`min(125, 100 + 민첩 부분 + 숙련 부분)`. 두 부분의 합에 공유 상한이 걸린다.
 pub fn attack_speed_percent(agility: u32, mastery_part: u32) -> u32 {
     let sum = 100u32
         .saturating_add(attack_speed_agi_part(agility))

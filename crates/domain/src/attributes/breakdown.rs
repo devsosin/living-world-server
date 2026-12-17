@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::stats::StatId;
 
-/// 능력치 종류 (구성 목록의 `id`). 전투가 읽는 6종이다.
+/// 능력치 종류 (구성 목록의 `id`). 전투가 읽는 6종과 파생 2종(치명타·이동 속도)이다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AttributeId {
@@ -15,6 +15,10 @@ pub enum AttributeId {
     Defense,
     Accuracy,
     Evasion,
+    /// 치명타 확률 (1/100 %p). 민첩에서 나온다.
+    CritChance,
+    /// 전투 이동 속도 (기준 100 의 %).
+    MoveSpeed,
 }
 
 /// 구성 항목의 출처.

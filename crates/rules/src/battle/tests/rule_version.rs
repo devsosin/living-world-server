@@ -96,3 +96,37 @@ fn a_battle_starts_with_the_version_of_its_config_and_both_replay() {
         assert_eq!(first.outcome, second.outcome);
     }
 }
+
+fn duel_with_combat(version: u32, combat: UnitCombat, seed: u64) -> (BattleState, Vec<TickResult>) {
+    let mut setup = BattleSetup::new(
+        BattleId(1),
+        seed,
+        super::fixtures::duel(stats(400, 12, 30), stats(400, 12, 30)),
+    );
+    setup.config.rule_version = version;
+    setup.unit_combat = vec![(living_world_domain::EntityId(1), combat)];
+    super::fixtures::run(setup)
+}
+
+fn crits_of_player(ticks: &[TickResult]) -> usize {
+    ticks
+        .iter()
+        .flat_map(|t| &t.events)
+        .filter(|e| matches!(e, BattleEvent::Attacked { attacker, critical: true, .. } if attacker.0 == 1))
+        .count()
+}
+
+#[test]
+fn stat_crit_is_a_version_17_input_and_default_input_changes_nothing() {
+    let crit = UnitCombat {
+        crit_basis_points: 4_500,
+    };
+    let plain = duel_with_combat(17, UnitCombat::default(), 5).1;
+    assert_eq!(crits_of_player(&plain), 0);
+    let with_crit = duel_with_combat(17, crit, 5).1;
+    assert!(crits_of_player(&with_crit) > 0);
+    // 16 이하 기록은 같은 입력이 있어도 무시한다 (옛 재생 유지).
+    let legacy = duel_with_combat(16, crit, 5);
+    assert_eq!(crits_of_player(&legacy.1), 0);
+    assert!(legacy.0.units.iter().all(|u| u.crit_basis_points == 0));
+}

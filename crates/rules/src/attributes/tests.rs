@@ -2,7 +2,7 @@ use living_world_domain::attributes::{AttributeId, Attributes, PartSource};
 use living_world_domain::character::{Character, ProficiencyBonus};
 use living_world_domain::ids::ItemId;
 use living_world_domain::item::Item;
-use living_world_domain::stats::StatId;
+use living_world_domain::stats::{StatId, crit_basis_points, move_speed_percent};
 use living_world_domain::world::static_world;
 
 use super::*;
@@ -29,6 +29,7 @@ fn field(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Defense => attributes.defense,
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
+        AttributeId::CritChance | AttributeId::MoveSpeed => 0,
     }
 }
 
@@ -129,4 +130,21 @@ fn the_preview_matches_what_the_allocation_really_does() {
     let changed: Vec<_> = preview.iter().map(|c| c.id).collect();
     assert_eq!(changed, [AttributeId::Attack, AttributeId::Defense]);
     assert!(preview_allocation(&hero, &catalog(), none, StatId::Int, 0).is_empty());
+}
+
+#[test]
+fn combat_entries_parts_add_up_and_follow_the_formulas() {
+    let mut hero = geared();
+    hero.allocated.agility = 20;
+    let entries = combat_entries(&hero);
+    assert_eq!(entries.len(), 2);
+    for entry in &entries {
+        let sum: i64 = entry.parts.iter().map(|part| part.value).sum();
+        assert_eq!(sum, i64::from(entry.value), "{:?}", entry.id);
+    }
+    let derived = combat_derived(&hero);
+    let agility = hero.stat_totals(hero.level).agility;
+    assert_eq!(derived.crit_basis_points, crit_basis_points(agility));
+    assert_eq!(derived.move_speed_percent, move_speed_percent(agility));
+    assert!(derived.move_speed_percent <= 125);
 }

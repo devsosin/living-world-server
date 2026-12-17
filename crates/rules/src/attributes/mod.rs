@@ -4,12 +4,16 @@
 //! (`living_world_domain::stats`)에만 있고, 이 모듈은 그 결과가 어디서 왔는지(`parts`)를 풀어 쓴다.
 //! 합계는 `Character::effective_stats` 와 같다 (테스트가 확인한다).
 
+mod combat;
+
 use living_world_domain::attributes::{
     AttributeChange, AttributeEntry, AttributeId, AttributePart, Attributes, PartSource, StatEntry,
 };
 use living_world_domain::character::{Character, ProficiencyBonus};
 use living_world_domain::item::{Item, WeaponType};
 use living_world_domain::stats::{STAT_IDS, StatId, derive};
+
+pub use combat::{CombatDerived, combat_derived, combat_entries};
 
 /// 능력치 6종의 순서 (표시 순서).
 const ORDER: [AttributeId; 6] = [
@@ -142,6 +146,8 @@ fn pick(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Defense => attributes.defense,
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
+        // 파생 3종은 `Attributes` 에 없다 (`combat` 모듈이 만든다). 배분 미리보기는 6종만 돈다.
+        AttributeId::CritChance | AttributeId::MoveSpeed => 0,
     }
 }
 
@@ -152,6 +158,7 @@ fn stat_reference(id: AttributeId, weapon: Option<WeaponType>) -> &'static str {
         AttributeId::MaxMp => "int",
         AttributeId::Defense => "str+vit",
         AttributeId::Accuracy | AttributeId::Evasion => "agi",
+        AttributeId::CritChance | AttributeId::MoveSpeed => "agi",
         AttributeId::Attack => match weapon {
             Some(WeaponType::Dagger | WeaponType::Bow) => "str+agi",
             Some(WeaponType::Staff) => "int",
@@ -160,7 +167,7 @@ fn stat_reference(id: AttributeId, weapon: Option<WeaponType>) -> &'static str {
     }
 }
 
-fn weapon_name(weapon: Option<WeaponType>) -> &'static str {
+pub(super) fn weapon_name(weapon: Option<WeaponType>) -> &'static str {
     match weapon {
         Some(WeaponType::Sword) => "sword",
         Some(WeaponType::Staff) => "staff",

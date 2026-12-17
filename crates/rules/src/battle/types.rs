@@ -60,6 +60,14 @@ pub struct BattleParticipant {
     pub bounty: Bounty,
 }
 
+/// 능력치에서 나온 전투 입력 (design/33, D-138). 기본(치명타 0)이면 옛 동작과 같다.
+/// 이동 속도는 `BattleSetup::unit_speeds` 가 싣는다.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct UnitCombat {
+    /// 치명타 확률 (1/100 %p).
+    pub crit_basis_points: u32,
+}
+
 /// 전투 시작에 필요한 모든 입력. 같은 `BattleSetup` 과 같은 명령 로그면 같은 결과가 나온다.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BattleSetup {
@@ -81,6 +89,9 @@ pub struct BattleSetup {
     pub unit_variants: Vec<(EntityId, Variant)>,
     /// 유닛별 특성 전투 효과 (`resolve_effects`). 없는 유닛은 효과가 없다.
     pub unit_traits: Vec<(EntityId, TraitEffects)>,
+    /// 유닛별 능력치 기반 치명타 (플레이어 캐릭터). 없는 유닛은 기본값이고 옛 기록에는 없다.
+    #[serde(default)]
+    pub unit_combat: Vec<(EntityId, UnitCombat)>,
     /// 아군 진형 (D-050·D-051): 칸 중심이 시작 위치다. 비어 있으면 옛 자동 배치 (결과가 같다). 아군이 아닌 ID 의 항목은 무시한다.
     pub formation: Vec<FormationCell>,
     /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
@@ -106,6 +117,7 @@ impl BattleSetup {
             unit_speeds: Vec::new(),
             unit_variants: Vec::new(),
             unit_traits: Vec::new(),
+            unit_combat: Vec::new(),
             formation: Vec::new(),
             terrain: None,
         }
