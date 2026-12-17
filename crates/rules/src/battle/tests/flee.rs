@@ -238,12 +238,12 @@ fn v20_chance_scales_with_timidity_and_is_capped_at_six_percent() {
 }
 
 #[test]
-fn allied_units_and_old_versions_keep_the_old_formula() {
+fn allied_units_before_22_and_old_versions_keep_the_old_formula() {
     let state = timid_foe(0, false, 10);
     assert!(state.units[1].flee_chance(OLD_FLEE_VERSION) > 0.0);
     let mut ally = timid_foe(0, false, 10);
     ally.units[1].side = Side::Allied;
-    assert!(ally.units[1].flee_chance(RULE_VERSION) > 0.0);
+    assert!(ally.units[1].flee_chance(constants::ALLY_FLEE_RULE_VERSION - 1) > 0.0);
 }
 
 #[test]
