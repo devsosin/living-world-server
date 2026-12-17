@@ -34,6 +34,7 @@ fn preset(id: &str, name: &str, fee: u32, wage: u32, level: u32) -> MercenaryPre
         signing_fee: fee,
         required_level: level,
         job: None,
+        rolled_job: false,
     }
 }
 

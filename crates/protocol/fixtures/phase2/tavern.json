@@ -2,13 +2,11 @@
   "tavern_id": "gate_tavern",
   "candidates": [
     {
-      "id": "shield_soldier", "name": "방패병",
-      "stats": { "max_hp": 80, "max_mp": 0, "attack": 6, "defense": 8, "accuracy": 4, "evasion": 2 },
+      "id": "wanderer", "name": "떠돌이 용병",
       "wage": 8, "signing_fee": 60, "required_level": 2
     },
     {
-      "id": "raider", "name": "약탈병",
-      "stats": { "max_hp": 60, "max_mp": 0, "attack": 11, "defense": 3, "accuracy": 5, "evasion": 3 },
+      "id": "veteran", "name": "노련한 용병",
       "wage": 9, "signing_fee": 80, "required_level": 4, "blocked": "level_too_low"
     }
   ]

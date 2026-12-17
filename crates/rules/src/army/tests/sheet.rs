@@ -8,10 +8,11 @@ use living_world_domain::unit::{
 
 use super::fixtures::*;
 use crate::army::{
-    Hire, RecruitError, allocate_unit_stat, recruit, recruit_rarity, refresh_sheet_stats,
-    tamed_rarity, unit_from_tamed,
+    Hire, RecruitError, allocate_unit_stat, rarity_from_unit, recruit, refresh_sheet_stats,
+    roll_hire, tamed_rarity, unit_from_tamed,
 };
 use crate::growth::grant_xp;
+use crate::random::SeededRandom;
 
 fn stats4(strength: u32, vitality: u32, agility: u32, intellect: u32) -> BaseStats {
     BaseStats {
@@ -31,6 +32,7 @@ fn preset(with_sheet: bool) -> MercenaryPreset {
         signing_fee: 60,
         required_level: 1,
         job: with_sheet.then(|| "test_shield_1".to_owned()),
+        rolled_job: false,
     }
 }
 
@@ -49,33 +51,31 @@ fn jobs() -> Vec<UnitJobDef> {
     }]
 }
 
-fn hire(unit_id: u64, slot: usize) -> Hire {
+fn hire(unit_id: u64, rarity: UnitRarity) -> Hire {
     Hire {
         unit_id: EntityId(unit_id),
         hired_at: 0,
-        world_seed: 42,
-        slot,
+        rarity,
+        job_roll: 0,
     }
 }
 
-/// 희귀도가 `want` 인 유닛 ID 를 찾는다 (결정론이라 늘 같은 ID 가 나온다).
-fn id_with(want: UnitRarity) -> u64 {
-    (1..10_000)
-        .find(|id| recruit_rarity(42, *id, "shield_soldier", 0) == want)
-        .unwrap()
-}
-
 #[test]
-fn recruit_rarity_is_deterministic_and_follows_the_odds() {
-    assert_eq!(
-        recruit_rarity(7, 9, "raider", 1),
-        recruit_rarity(7, 9, "raider", 1)
-    );
-    let total = 20_000u64;
+fn the_hire_roll_is_deterministic_for_one_seed_and_follows_the_odds() {
+    let rolls = |seed: u64, count: usize| {
+        let mut rng = SeededRandom::new(seed);
+        (0..count).map(|_| roll_hire(&mut rng)).collect::<Vec<_>>()
+    };
+    assert_eq!(rolls(7, 50), rolls(7, 50));
+    assert_ne!(rolls(7, 50), rolls(8, 50));
+    let total = 20_000usize;
     let mut counts = [0u64; 4];
-    for key in 0..total {
-        let rarity = recruit_rarity(7, key, "raider", 0);
-        counts[UnitRarity::ALL.iter().position(|r| *r == rarity).unwrap()] += 1;
+    for roll in rolls(7, total) {
+        counts[UnitRarity::ALL
+            .iter()
+            .position(|r| *r == roll.rarity)
+            .unwrap()] += 1;
+        assert!(roll.job_roll < 1_000_000);
     }
     // 75 / 20 / 4.5 / 0.5 % (허용 오차 ±1.5%p, 전설은 0.2~0.9%).
     let percent = |index: usize| counts[index] as f64 * 100.0 / total as f64;
@@ -86,32 +86,60 @@ fn recruit_rarity_is_deterministic_and_follows_the_odds() {
 }
 
 #[test]
-fn the_slot_and_preset_change_the_roll() {
-    let rolls: Vec<UnitRarity> = (0..400)
-        .map(|key| recruit_rarity(1, key, "scout", 2))
-        .collect();
-    let other_slot: Vec<UnitRarity> = (0..400)
-        .map(|key| recruit_rarity(1, key, "scout", 3))
-        .collect();
-    assert_ne!(rolls, other_slot);
+fn the_unit_interval_maps_to_the_cumulative_odds_edges() {
+    assert_eq!(rarity_from_unit(0.0), UnitRarity::Common);
+    assert_eq!(rarity_from_unit(0.749), UnitRarity::Common);
+    assert_eq!(rarity_from_unit(0.75), UnitRarity::Rare);
+    assert_eq!(rarity_from_unit(0.95), UnitRarity::Epic);
+    assert_eq!(rarity_from_unit(0.995), UnitRarity::Legendary);
+    assert_eq!(rarity_from_unit(0.999_999), UnitRarity::Legendary);
 }
 
 #[test]
-fn a_hired_mercenary_gets_the_sheet_scaled_price_and_a_derived_start() {
+fn a_rolled_job_preset_picks_a_first_tier_job_by_the_roll_and_is_named_after_it() {
+    let mut rolled = preset(false);
+    rolled.rolled_job = true;
+    let mut table = jobs();
+    table.push(UnitJobDef {
+        id: "test_scout_1".into(),
+        line: JobLine::Scout,
+        tier: 1,
+        name: "시험 척후병".into(),
+        ..table[0].clone()
+    });
+    for (job_roll, want) in [
+        (0, "test_shield_1"),
+        (1, "test_scout_1"),
+        (2, "test_shield_1"),
+    ] {
+        let hire = Hire {
+            job_roll,
+            ..hire(1, UnitRarity::Rare)
+        };
+        let unit = recruit(&Army::empty(), 5, 10_000, &rolled, &table, hire)
+            .unwrap()
+            .unit;
+        assert_eq!(unit.sheet.job.as_deref(), Some(want));
+        assert_eq!(unit.sheet.rarity, Some(UnitRarity::Rare));
+        assert_ne!(unit.name, "방패병");
+    }
+}
+
+#[test]
+fn a_hired_mercenary_gets_the_sheet_scaled_wage_and_a_derived_start() {
     for want in UnitRarity::ALL {
-        let id = id_with(want);
         let hired = recruit(
             &Army::empty(),
             5,
             10_000,
             &preset(true),
             &jobs(),
-            hire(id, 0),
+            hire(1, want),
         )
         .unwrap();
         let unit = hired.unit;
         assert_eq!(unit.sheet.rarity, Some(want));
-        assert_eq!(hired.gold, 10_000 - want.scale_price(60));
+        assert_eq!(hired.gold, 10_000 - 60, "계약금은 희귀도와 무관하다");
         assert_eq!(unit.upkeep.wage, Some(want.scale_price(8)));
         assert_eq!((unit.growth.level, unit.growth.xp), (Some(1), Some(0)));
         // 레벨 1 능력치 = derive(기본 스탯): 힘 5 체력 12 민첩 2 지능 0.
@@ -124,21 +152,32 @@ fn a_hired_mercenary_gets_the_sheet_scaled_price_and_a_derived_start() {
 }
 
 #[test]
-fn the_scaled_fee_is_what_the_gold_check_uses() {
-    let id = id_with(UnitRarity::Legendary);
-    let result = recruit(&Army::empty(), 5, 100, &preset(true), &jobs(), hire(id, 0));
+fn the_fee_is_flat_whatever_the_rarity_and_is_what_the_gold_check_uses() {
+    let result = recruit(
+        &Army::empty(),
+        5,
+        50,
+        &preset(true),
+        &jobs(),
+        hire(1, UnitRarity::Legendary),
+    );
     assert_eq!(
         result.unwrap_err(),
-        RecruitError::NotEnoughGold {
-            need: 240,
-            have: 100
-        }
+        RecruitError::NotEnoughGold { need: 60, have: 50 }
     );
 }
 
 #[test]
 fn a_preset_without_a_sheet_keeps_the_old_path() {
-    let hired = recruit(&Army::empty(), 5, 1000, &preset(false), &jobs(), hire(3, 0)).unwrap();
+    let hired = recruit(
+        &Army::empty(),
+        5,
+        1000,
+        &preset(false),
+        &jobs(),
+        hire(3, UnitRarity::Common),
+    )
+    .unwrap();
     assert!(!hired.unit.sheet.is_active());
     assert_eq!(hired.unit.stats, stats(80));
     assert_eq!(hired.unit.growth.level, None);
@@ -148,10 +187,16 @@ fn a_preset_without_a_sheet_keeps_the_old_path() {
 
 #[test]
 fn xp_level_up_recomputes_the_sheet_and_raises_hp_by_the_gain() {
-    let id = id_with(UnitRarity::Common);
-    let mut unit = recruit(&Army::empty(), 5, 1000, &preset(true), &jobs(), hire(id, 0))
-        .unwrap()
-        .unit;
+    let mut unit = recruit(
+        &Army::empty(),
+        5,
+        1000,
+        &preset(true),
+        &jobs(),
+        hire(1, UnitRarity::Common),
+    )
+    .unwrap()
+    .unit;
     unit.hp = 50;
     let before = unit.stats;
     let gain = grant_xp(&mut unit, None, &[], 450, 10);
@@ -170,14 +215,13 @@ fn xp_level_up_recomputes_the_sheet_and_raises_hp_by_the_gain() {
 
 #[test]
 fn allocating_updates_the_cache_and_reports_the_changes() {
-    let id = id_with(UnitRarity::Legendary);
     let mut unit = recruit(
         &Army::empty(),
         5,
         10_000,
         &preset(true),
         &jobs(),
-        hire(id, 0),
+        hire(1, UnitRarity::Legendary),
     )
     .unwrap()
     .unit;
@@ -263,14 +307,13 @@ fn a_species_without_a_sheet_keeps_the_old_stats() {
 
 #[test]
 fn the_sheet_survives_a_json_round_trip_with_the_same_values() {
-    let id = id_with(UnitRarity::Epic);
     let mut unit = recruit(
         &Army::empty(),
         5,
         10_000,
         &preset(true),
         &jobs(),
-        hire(id, 0),
+        hire(1, UnitRarity::Epic),
     )
     .unwrap()
     .unit;
@@ -314,7 +357,13 @@ fn the_seed_tables_approximate_the_old_attributes() {
             close(&species.id.0, species.stats_at(level), derived);
         }
     }
-    for preset in world.taverns.iter().flat_map(|tavern| &tavern.candidates) {
+    // 직업을 고용 때 굴리는 후보의 표시 스탯은 자리표시값이라 직업 행과 비교하지 않는다.
+    for preset in world
+        .taverns
+        .iter()
+        .flat_map(|tavern| &tavern.candidates)
+        .filter(|preset| preset.job.is_some())
+    {
         let job = unit_job(&world.unit_jobs, preset.job.as_deref().unwrap()).unwrap();
         let derived = derive(job.base, None);
         close(&preset.id, preset.stats, derived);

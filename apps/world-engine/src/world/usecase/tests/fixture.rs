@@ -4,9 +4,12 @@ use std::sync::Arc;
 
 use living_world_domain::ids::LocationId;
 use living_world_domain::time::{GameTime, Position};
+use living_world_domain::unit::UnitRarity;
 use living_world_protocol::{
     ActionId, ActionRequest, EventBody, EventSeq, IdempotencyKey, StateVersion,
 };
+use living_world_rules::army::roll_hire;
+use living_world_rules::random::SeededRandom;
 
 use crate::clock::{ManualTime, ScaledClock};
 use crate::world::errors::WorldError;
@@ -96,6 +99,23 @@ impl Fixture {
                     .find(|l| l.id.0 == "north_forest")
                     .unwrap();
                 forest.point.y = gate.y - f64::from(minutes) / 15.0;
+            })
+            .await
+            .unwrap();
+    }
+}
+
+impl Fixture {
+    /// 다음 고용의 희귀도가 `rarity` 가 되게 월드 난수를 맞춘다 (월드 시드 난수에서 굴리므로 결정론이다).
+    pub(super) async fn next_hire_is(&self, rarity: UnitRarity) {
+        self.store
+            .run(move |state| {
+                state.rng = (0..)
+                    .map(SeededRandom::new)
+                    .find(|rng| {
+                        roll_hire(&mut SeededRandom::from_state(rng.state())).rarity == rarity
+                    })
+                    .unwrap();
             })
             .await
             .unwrap();

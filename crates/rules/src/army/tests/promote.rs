@@ -3,9 +3,7 @@ use living_world_domain::unit::{Army, MercenaryPreset, Unit, UnitJobDef, UnitRar
 use living_world_domain::world::static_world;
 
 use super::fixtures::stats;
-use crate::army::{
-    Hire, PromoteError, check_promote, promote_unit, promotion_plan, recruit, recruit_rarity,
-};
+use crate::army::{Hire, PromoteError, check_promote, promote_unit, promotion_plan, recruit};
 
 fn jobs() -> Vec<UnitJobDef> {
     static_world().unwrap().unit_jobs
@@ -20,19 +18,17 @@ fn preset(job: &str) -> MercenaryPreset {
         signing_fee: 80,
         required_level: 1,
         job: Some(job.into()),
+        rolled_job: false,
     }
 }
 
 /// 희귀도가 `rarity` 이고 직업이 `job`(1단계) 인 용병을 실제 고용 경로로 만든다.
 fn mercenary(job: &str, rarity: UnitRarity, level: u32) -> Unit {
-    let id = (1..10_000)
-        .find(|id| recruit_rarity(42, *id, "raider", 0) == rarity)
-        .unwrap();
     let hire = Hire {
-        unit_id: EntityId(id),
+        unit_id: EntityId(1),
         hired_at: 0,
-        world_seed: 42,
-        slot: 0,
+        rarity,
+        job_roll: 0,
     };
     let mut unit = recruit(&Army::empty(), 1, 100_000, &preset(job), &jobs(), hire)
         .unwrap()
