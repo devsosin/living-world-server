@@ -1,8 +1,7 @@
 //! 무기 계열 숙련 (D-038).
 
-use serde::{Deserialize, Serialize};
-
 use living_world_domain::stats::StatId;
+use serde::{Deserialize, Serialize};
 
 use crate::item::WeaponType;
 
