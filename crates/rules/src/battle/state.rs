@@ -9,7 +9,7 @@ use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
 use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
-use super::constants::{GUARD_DEFENSE_BONUS, LEGACY_RULE_VERSION, MORALE_MAX};
+use super::constants::{GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION};
 use super::counters::BattleCounters;
 use super::errors::BattleError;
 use super::formation::place_allied;
@@ -427,7 +427,7 @@ fn speed_of(unit_speeds: &[(EntityId, u32)], id: EntityId) -> u32 {
         .map_or(SPEED_PERCENT_BASE, |(_, percent)| *percent)
 }
 
-/// 유닛의 능력치 전투 입력. 16 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
+/// 유닛의 능력치 전투 입력. 17 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).
 fn combat_of(
     unit_combat: &[(EntityId, UnitCombat)],
     id: EntityId,
@@ -436,7 +436,7 @@ fn combat_of(
     unit_combat
         .iter()
         .find(|(unit, _)| *unit == id)
-        .filter(|_| config.rule_version > LEGACY_RULE_VERSION)
+        .filter(|_| config.rule_version >= STAT_INPUT_RULE_VERSION)
         .map_or_else(UnitCombat::default, |(_, combat)| *combat)
 }
 

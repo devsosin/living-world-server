@@ -1,4 +1,4 @@
-//! 규칙 버전 17(D-138): 명중 비율식·피해 하한과, 16 이하 기록의 옛 식 유지.
+//! 규칙 버전 17(D-138)·18(능력치 전투 입력): 명중 비율식·피해 하한과, 16 이하 기록의 옛 식 유지.
 
 use living_world_domain::attributes::Attributes;
 
@@ -27,8 +27,8 @@ fn percent(version: u32, accuracy: u32, evasion: u32) -> f64 {
 }
 
 #[test]
-fn the_current_version_is_17_and_the_legacy_boundary_is_16() {
-    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (17, 16));
+fn the_current_version_is_18_and_the_legacy_boundary_is_16() {
+    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (18, 16));
     assert_eq!(BattleConfig::default().rule_version, RULE_VERSION);
 }
 
@@ -80,7 +80,7 @@ fn a_config_without_a_rule_version_reads_as_the_legacy_version() {
 
 #[test]
 fn a_battle_starts_with_the_version_of_its_config_and_both_replay() {
-    for version in [LEGACY_RULE_VERSION, RULE_VERSION] {
+    for version in [LEGACY_RULE_VERSION, 17, RULE_VERSION] {
         let participants = vec![
             participant(1, Side::Allied, true, stats(60, 9, 6)),
             participant(2, Side::Hostile, false, stats(60, 9, 6)),
@@ -117,17 +117,17 @@ fn crits_of_player(ticks: &[TickResult]) -> usize {
 }
 
 #[test]
-fn stat_crit_is_a_version_17_input_and_default_input_changes_nothing() {
+fn stat_crit_is_a_version_18_input_and_default_input_changes_nothing() {
     let crit = UnitCombat {
         crit_basis_points: 4_500,
         ..UnitCombat::default()
     };
-    let plain = duel_with_combat(17, UnitCombat::default(), 5).1;
+    let plain = duel_with_combat(18, UnitCombat::default(), 5).1;
     assert_eq!(crits_of_player(&plain), 0);
-    let with_crit = duel_with_combat(17, crit, 5).1;
+    let with_crit = duel_with_combat(18, crit, 5).1;
     assert!(crits_of_player(&with_crit) > 0);
-    // 16 이하 기록은 같은 입력이 있어도 무시한다 (옛 재생 유지).
-    let legacy = duel_with_combat(16, crit, 5);
+    // 17 이하 기록은 같은 입력이 있어도 무시한다 (옛 재생 유지).
+    let legacy = duel_with_combat(17, crit, 5);
     assert_eq!(crits_of_player(&legacy.1), 0);
     assert!(legacy.0.units.iter().all(|u| u.crit_basis_points == 0));
 }
@@ -139,7 +139,7 @@ fn attack_speed_accumulates_and_100_percent_matches_the_old_interval() {
             attack_speed_percent: percent,
             ..UnitCombat::default()
         };
-        let (_, ticks) = duel_with_combat(17, combat, 7);
+        let (_, ticks) = duel_with_combat(18, combat, 7);
         ticks
             .iter()
             .flat_map(|t| &t.events)
@@ -154,7 +154,7 @@ fn attack_speed_accumulates_and_100_percent_matches_the_old_interval() {
             attack_speed_percent: percent,
             ..UnitCombat::default()
         };
-        let mut state = duel_with_combat(17, combat, 1).0;
+        let mut state = duel_with_combat(18, combat, 1).0;
         let unit = &mut state.units[0];
         unit.attack_cooldown = 5;
         unit.attack_progress = 0;
@@ -166,9 +166,9 @@ fn attack_speed_accumulates_and_100_percent_matches_the_old_interval() {
             .unwrap()
     };
     assert_eq!((ticks_to_ready(100), ticks_to_ready(125)), (5, 4));
-    // 16 이하 기록은 속도 입력을 무시해 옛 간격 그대로다.
+    // 17 이하 기록은 속도 입력을 무시해 옛 간격 그대로다.
     let legacy = duel_with_combat(
-        16,
+        17,
         UnitCombat {
             attack_speed_percent: 125,
             ..UnitCombat::default()
