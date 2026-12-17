@@ -8,6 +8,7 @@ use living_world_domain::monster::{SPEED_PERCENT_BASE, Variant};
 use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
+use super::constants::TIMIDITY_BASE;
 use super::loadout::SkillLoadout;
 use super::look::UnitLook;
 use super::skills::Ability;
@@ -79,6 +80,25 @@ impl Default for UnitCombat {
     }
 }
 
+/// 적의 도주 기질 (D-142): 종별 겁과 태도. 서버 전용이고 클라이언트 페이로드에 싣지 않는다.
+/// 입력이 없는 적은 겁 50(`TIMIDITY_BASE`)·적대이고, 19 이하 기록은 이 입력을 무시한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Temper {
+    /// 종 겁 (0 이면 도주하지 않는다, 기준 50).
+    pub timidity: u32,
+    /// 플레이어가 먼저 공격한 중립 개체인가 (임계 35%). 적대는 `false` (15%).
+    pub provoked: bool,
+}
+
+impl Default for Temper {
+    fn default() -> Temper {
+        Temper {
+            timidity: TIMIDITY_BASE,
+            provoked: false,
+        }
+    }
+}
+
 /// 전투 시작에 필요한 모든 입력. 같은 `BattleSetup` 과 같은 명령 로그면 같은 결과가 나온다.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BattleSetup {
@@ -103,6 +123,9 @@ pub struct BattleSetup {
     /// 유닛별 능력치 기반 치명타·공격 속도 (플레이어 캐릭터). 없는 유닛은 기본값이고 옛 기록에는 없다.
     #[serde(default)]
     pub unit_combat: Vec<(EntityId, UnitCombat)>,
+    /// 유닛별 도주 기질 (적, 20 부터). 없는 유닛은 기본값이고 옛 기록에는 없다.
+    #[serde(default)]
+    pub unit_temper: Vec<(EntityId, Temper)>,
     /// 아군 진형 (D-050·D-051): 칸 중심이 시작 위치다. 비어 있으면 옛 자동 배치 (결과가 같다). 아군이 아닌 ID 의 항목은 무시한다.
     pub formation: Vec<FormationCell>,
     /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
@@ -129,6 +152,7 @@ impl BattleSetup {
             unit_variants: Vec::new(),
             unit_traits: Vec::new(),
             unit_combat: Vec::new(),
+            unit_temper: Vec::new(),
             formation: Vec::new(),
             terrain: None,
         }

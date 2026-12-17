@@ -20,7 +20,8 @@ pub use constants::DEV_WORLD_ID;
 pub use errors::WorldError;
 pub use persist::{CatchUpPlan, Opened, PersistError, Persister, SavedClock, open, plan};
 pub use repository::{
-    EventLog, WorldStore, builtin_state, initial_state, playable_state, playable_state_from,
+    ClientSignal, EventLog, WorldStore, builtin_state, initial_state, playable_state,
+    playable_state_from,
 };
 pub use scheduler::{CommandSource, Scheduler, spawn as spawn_scheduler, start as start_scheduler};
 pub use types::{AwayMark, WorldState};

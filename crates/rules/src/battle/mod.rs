@@ -52,7 +52,7 @@ pub use skills::{
 };
 pub use state::{BattleState, Combatant, start_battle};
 pub use step::step;
-pub use types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Tick, UnitCombat};
+pub use types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Temper, Tick, UnitCombat};
 
 #[cfg(test)]
 mod tests;

@@ -1,9 +1,9 @@
 //! 막대 채우기와 +1 판정.
 
-use living_world_domain::character::Character;
+use living_world_domain::character::{Character, PROGRESS_SCALE, TrainingDef};
 use living_world_domain::stats::StatId;
 
-use super::source::{PROGRESS_SCALE, STAT_TRAINING_CAP, TrainingSource};
+use super::source::STAT_TRAINING_CAP;
 
 /// 수련으로 스탯이 +1 올랐다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,16 +23,16 @@ pub fn required(gained: u32) -> u64 {
     PROGRESS_SCALE * (4 + u64::from(gained)) / 4
 }
 
-/// `source` 활동 `amount` 번(걷기·달리기는 초)을 `day`(게임 날짜) 에 올린다. +1 이 나면 돌려준다.
+/// `def` 활동 `amount` 번(걷기·달리기는 초)을 `day`(게임 날짜) 에 올린다. +1 이 나면 돌려준다.
 /// 상한에 닿았거나 오늘 이미 +1 을 얻은 스탯은 막대를 올리지 않는다 (이월 없음).
 /// 막대가 차면 +1 이 되고 남은 양은 버린다 (한 번에 여러 개가 오르지 않는다).
 pub fn credit(
     character: &mut Character,
     day: u64,
-    source: TrainingSource,
+    def: &TrainingDef,
     amount: u64,
 ) -> Option<Trained> {
-    let stat = source.stat();
+    let stat = def.stat;
     let gained = character.trained.get(stat);
     if gained >= level_cap(character.level) || amount == 0 {
         return None;
@@ -43,7 +43,7 @@ pub fn credit(
     }
     slot.progress = slot
         .progress
-        .saturating_add(source.unit().saturating_mul(amount));
+        .saturating_add(def.unit().saturating_mul(amount));
     if slot.progress < required(gained) {
         return None;
     }

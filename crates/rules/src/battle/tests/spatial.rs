@@ -5,7 +5,7 @@ use living_world_domain::EntityId;
 use living_world_domain::unit::Tactic;
 
 use super::fixtures::{participant, run, stats};
-use crate::battle::constants::{LEGACY_RULE_VERSION, RULE_VERSION};
+use crate::battle::constants::LEGACY_RULE_VERSION;
 use crate::battle::*;
 
 /// 아군 `allied` 명(첫 명이 플레이어)과 적 `hostile` 명. 전술·스킬을 ID 로 섞는다.
@@ -114,8 +114,8 @@ fn battles_of_rule_version_17_have_their_own_fingerprints() {
         (200, 200, 5, 10_312_899_021_324_879_279),
     ];
     for (allied, hostile, seed, expected) in golden {
-        let battle = setup(allied, hostile, seed);
-        assert_eq!(battle.config.rule_version, RULE_VERSION);
+        let mut battle = setup(allied, hostile, seed);
+        battle.config.rule_version = 17;
         let ticks = run(battle).1;
         assert_eq!(fingerprint(&ticks), expected, "v17 {allied}v{hostile}");
     }

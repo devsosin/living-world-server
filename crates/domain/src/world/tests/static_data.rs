@@ -662,3 +662,41 @@ fn a_broken_unit_job_chain_is_rejected() {
     ));
     assert!(broken(|w| w.unit_jobs[2].cost = 10));
 }
+
+#[test]
+fn the_training_table_has_one_row_per_source_with_sane_thresholds_and_known_places() {
+    use crate::character::{TrainingSource, training_def};
+    let mut w = world();
+    assert_eq!(w.training.len(), TrainingSource::ALL.len());
+    let melee = training_def(&w.training, TrainingSource::DummyMelee).unwrap();
+    assert_eq!(
+        (melee.stat, melee.threshold, melee.unit()),
+        (StatId::Str, 100, 3_600)
+    );
+    w.validate().unwrap();
+    // 출처 행이 빠지면 거절한다.
+    let mut missing = w.clone();
+    missing.training.pop();
+    assert!(matches!(
+        missing.validate(),
+        Err(WorldError::InvalidTraining(_))
+    ));
+    // 임계 0·막대 크기 초과, 지도에 없는 장소 제한도 거절한다.
+    let mut zero = w.clone();
+    zero.training[0].threshold = 0;
+    assert!(matches!(
+        zero.validate(),
+        Err(WorldError::InvalidTraining(_))
+    ));
+    let mut place = w.clone();
+    place.training[0].locations = vec!["nowhere".into()];
+    assert!(matches!(
+        place.validate(),
+        Err(WorldError::InvalidTraining(_))
+    ));
+    // 장소 제한이 있으면 그 장소에서만 열린다.
+    w.training[0].locations = vec![w.start_location.0.clone()];
+    w.validate().unwrap();
+    assert!(w.training[0].open_at(&w.start_location.0));
+    assert!(!w.training[0].open_at("elsewhere"));
+}

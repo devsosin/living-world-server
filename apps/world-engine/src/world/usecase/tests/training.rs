@@ -11,6 +11,7 @@ use living_world_protocol::{ActionId, ErrorCode, EventBody, EventSeq};
 use super::fixture::{Fixture, fixture, go, request};
 use super::outcome::{fight, world};
 use crate::world::errors::WorldError;
+use crate::world::repository::ClientSignal;
 use crate::world::types::WorldState;
 use crate::world::usecase::outcome::apply;
 use crate::world::usecase::snapshot;
@@ -239,4 +240,83 @@ fn training_state_survives_a_save_and_load() {
     let loaded: Character = serde_json::from_str(&json).unwrap();
     assert_eq!(loaded.training, state.character.training);
     assert_eq!(loaded.trained, state.character.trained);
+}
+
+/// 접속 표식을 켠 상태: 신호가 없으면 접속이 아니다 (design/34 D-144).
+async fn track_presence(f: &Fixture) {
+    let clock = f.clock.clone();
+    f.store
+        .run(move |state| state.signal = ClientSignal::tracked(clock))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn battle_activity_counts_only_while_connected() {
+    use crate::world::usecase::activity::{Activity, apply as record};
+    let f = fixture();
+    let clock = f.clock.clone();
+    let (disconnected, connected, hits_passive) = f
+        .store
+        .run(move |state| {
+            state.signal = ClientSignal::tracked(clock);
+            // 접속이 끊긴 전투(자동 조종)의 회피·피격은 수련도 단련도 올리지 않는다.
+            record(state, Activity::Evades { count: 10 });
+            record(state, Activity::HitsTaken { hits: 10 });
+            let disconnected = state.character.training.agility.progress
+                + state.character.training.vitality.progress;
+            state.signal.touch();
+            record(state, Activity::Evades { count: 10 });
+            record(state, Activity::HitsTaken { hits: 10 });
+            (
+                disconnected,
+                state.character.training.agility.progress,
+                state.character.passives.toughness_hits,
+            )
+        })
+        .await
+        .unwrap();
+    assert_eq!(disconnected, 0);
+    assert_eq!(connected, 10 * 2_400);
+    assert_eq!(hits_passive, 10);
+}
+
+#[tokio::test]
+async fn travel_counts_only_the_time_that_overlaps_a_connected_span() {
+    let f = fixture();
+    f.set_encounter(false).await;
+    track_presence(&f).await;
+    // 출발 순간의 신호는 120 실제 초 × 배율만큼의 게임 시간을 덮는다: 걸은 1800 게임 초 중 720 초만 센다.
+    f.store.run(|s| s.signal.touch()).await.unwrap();
+    f.act(go("north_forest", 1, "a")).await.unwrap();
+    f.time.advance_seconds(300);
+    f.settle().await;
+    let (progress, minutes) = f
+        .store
+        .run(|s| {
+            (
+                s.character.training.vitality.progress,
+                s.character.passives.walking_minutes(),
+            )
+        })
+        .await
+        .unwrap();
+    assert_eq!(progress, 720 * 5);
+    assert_eq!(minutes, 12);
+}
+
+#[tokio::test]
+async fn travel_without_any_signal_trains_nothing() {
+    let f = fixture();
+    f.set_encounter(false).await;
+    track_presence(&f).await;
+    f.act(go("north_forest", 1, "a")).await.unwrap();
+    f.time.advance_seconds(300);
+    f.settle().await;
+    let progress = f
+        .store
+        .run(|s| s.character.training.vitality.progress)
+        .await
+        .unwrap();
+    assert_eq!(progress, 0);
 }

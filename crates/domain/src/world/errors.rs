@@ -48,6 +48,8 @@ pub enum WorldError {
     InvalidTavern(String),
     #[error("유닛 직업 표가 올바르지 않다: {0}")]
     InvalidUnitJob(String),
+    #[error("수련 활동표가 올바르지 않다: {0}")]
+    InvalidTraining(String),
     #[error("NPC 데이터가 올바르지 않다: {0}")]
     InvalidNpc(String),
     #[error("던전·숨은 장소가 올바르지 않다: {0}")]

@@ -6,7 +6,7 @@ pub mod constants;
 mod ledger;
 mod profile;
 
-pub use chance::capture_chance;
+pub use chance::{capture_chance, timidity_capture_modifier};
 pub use ledger::{TameLedger, TamedMonster};
 pub use profile::TameProfile;
 

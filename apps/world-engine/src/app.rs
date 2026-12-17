@@ -143,10 +143,12 @@ impl AppState {
     /// `playable_with` 에 스케줄러 종류를 고른다: 엔진 안 태스크(기본) 또는 바깥 scheduler-worker 의 명령 큐.
     pub fn playable_scheduled(
         clock: Arc<dyn Clock>,
-        state: WorldState,
+        mut state: WorldState,
         persister: Option<Persister>,
         scheduler: Scheduler,
     ) -> AppState {
+        // 접속 판정은 운영 경로에서만 켠다: 직접 만든 시험·헤드리스 월드는 늘 접속 중이다.
+        state.signal = world::ClientSignal::tracked(Arc::clone(&clock));
         let engage = state.engage.clone();
         let store = WorldStore::spawn_with(state, persister.clone());
         world::start_scheduler(scheduler, store.clone(), Arc::clone(&clock));
@@ -209,10 +211,14 @@ impl AppState {
         &self.ai
     }
 
+    /// 월드 손잡이. 월드 요청마다 부르므로 클라이언트 신호(접속 표식)도 여기서 남긴다.
     pub(crate) fn world(&self, id: &str) -> Result<&WorldStore, WorldError> {
-        self.worlds
+        let store = self
+            .worlds
             .get(id)
-            .ok_or_else(|| WorldError::NotFound(id.to_owned()))
+            .ok_or_else(|| WorldError::NotFound(id.to_owned()))?;
+        store.touch();
+        Ok(store)
     }
 
     /// 월드의 구독자에게 전투 프레임·스냅샷을 보낸다 (`seq` 없음, 재전송 없음; 틱 루프는 `battle` 모듈이 낸다).
