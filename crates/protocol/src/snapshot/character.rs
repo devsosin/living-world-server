@@ -8,8 +8,8 @@ use living_world_domain::time::Position;
 use serde::{Deserialize, Serialize};
 
 use crate::growth::{
-    CharacterJob, ClassOption, PassiveView, SkillProgress, StartingWeaponOption, TrainingView,
-    WeaponProficiency,
+    AutoTrainingView, CharacterJob, ClassOption, PassiveView, SkillProgress, StartingWeaponOption,
+    TrainingView, WeaponProficiency,
 };
 use crate::item::{EquipmentView, InventoryView};
 
@@ -59,6 +59,9 @@ pub struct CharacterView {
     /// 수련 진행: 힘·체력·민첩·지능 4개 (design/33 수련). 서버 계산값이고 항상 4개다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub training: Vec<TrainingView>,
+    /// 켜져 있는 자동 수련 세션 (design/34 C). 없으면 빠진다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_training: Option<AutoTrainingView>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equipment: Option<EquipmentView>,
     /// 장비·무기 숙련을 반영한 능력치 (서버 계산값).
@@ -107,6 +110,7 @@ impl From<&Character> for CharacterView {
             weapon_proficiency: Vec::new(),
             passives: Vec::new(),
             training: Vec::new(),
+            auto_training: None,
             equipment: None,
             effective_stats: None,
             skill_progress: Vec::new(),

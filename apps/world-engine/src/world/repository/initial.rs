@@ -68,6 +68,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         ai: AiTelemetry::default(),
         proposals: ProposalLedger::new(),
         signal: ClientSignal::default(),
+        auto_training: None,
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
             species: world.species,

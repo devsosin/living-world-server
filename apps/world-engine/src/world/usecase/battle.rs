@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use living_world_domain::time::GameTime;
+use living_world_protocol::TrainingStopReason;
 use living_world_protocol::{
     BattleEndInfo, BattlePlace, BattleResult, BattleSide, BattleStartInfo, ErrorCode, EventBody,
     RestEndReason,
@@ -16,7 +17,7 @@ use super::emit::emit;
 use super::place;
 use super::settle::settle_due;
 use super::text;
-use super::{narration, nearby, outcome, recovery, rest, resume};
+use super::{auto_train, narration, nearby, outcome, recovery, rest, resume};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::faction;
@@ -52,6 +53,7 @@ pub async fn begin_battle(
                 .filter_map(|unit| unit.variant.as_ref()?.title.clone())
                 .collect();
             state.battle = Some(start.battle_id);
+            auto_train::stop(state, TrainingStopReason::BattleStarted);
             state.engaging = false;
             start.place = place::battle_place(state);
             emit(
