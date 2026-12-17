@@ -1,6 +1,7 @@
 //! 월드 use case: 규칙(`rules`)을 불러 검증하고, 액터 안에서 상태 변경·이벤트 기록·응답 조립을 한다.
 
 mod act;
+mod activity;
 mod allocation_preview;
 mod army;
 mod bag;

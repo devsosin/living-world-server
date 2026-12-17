@@ -66,7 +66,7 @@ pub use explore::{
 };
 pub use formation::{FormationGrid, FormationRequest, FormationView};
 pub use growth::{
-    CharacterJob, ClassOption, MasteryFill, SkillDef, SkillKind, SkillProgress,
+    CharacterJob, ClassOption, MasteryFill, PassiveView, SkillDef, SkillKind, SkillProgress,
     StartingWeaponOption, StatKey, WeaponProficiency,
 };
 pub use ids::{CandidateId, DungeonId, PlaceId, RoomId, ShopId, TavernId, TrailId};

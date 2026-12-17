@@ -223,6 +223,7 @@ fn effective_stats_is_deterministic_and_applies_the_proficiency_hook() {
         ProficiencyBonus {
             attack_percent: 30,
             accuracy_percent: 6,
+            ..Default::default()
         },
     );
     let base = hero.effective_stats(&items, none);

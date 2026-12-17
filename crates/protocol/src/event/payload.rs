@@ -262,6 +262,11 @@ pub enum EventBody {
         unspent_points: u32,
         changes: Vec<AttributeChange>,
     },
+    /// 단련(걷기·맷집)의 단계가 올랐다 (design/33). `passive` 는 `walking`·`toughness`. 무기 숙련은 `weapon_proficiency_up` 이 그대로 알린다.
+    PassiveLevelUp {
+        passive: String,
+        level: u32,
+    },
     /// 흔적 단서가 늘었다.
     TrailProgressed {
         trail_id: TrailId,

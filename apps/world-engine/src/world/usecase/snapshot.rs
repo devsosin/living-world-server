@@ -118,6 +118,7 @@ fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
     view.taming = skills::taming_mastery(&character);
     view.skill_progress = skills::progress_view(&character);
     view.weapon_proficiency = skills::proficiency_view(&character);
+    view.passives = skills::passives_view(&character);
     view.starting_weapon_chosen = character.starting_weapon_chosen;
     view.starting_weapon_options = growth::weapon_options(state);
     view.class_options = growth::class_options(state);

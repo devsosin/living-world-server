@@ -60,6 +60,14 @@
       "weapon_type": "bow"
     }
   ],
+  "passives": [
+    { "id": "walking", "level": 2, "progress": 640, "next_at": 1800 },
+    { "id": "toughness", "level": 1, "progress": 12, "next_at": 40 },
+    { "id": "weapon_sword", "level": 5, "progress": 150 },
+    { "id": "weapon_staff", "level": 1, "progress": 0, "next_at": 10 },
+    { "id": "weapon_dagger", "level": 1, "progress": 0, "next_at": 10 },
+    { "id": "weapon_bow", "level": 1, "progress": 0, "next_at": 10 }
+  ],
   "equipment": {
     "weapon": "worn_sword",
     "armor": "chain_mail",

@@ -87,6 +87,7 @@ pub fn character_at(location: &str) -> Character {
         learn_counters: Vec::new(),
         weapon_proficiency: Vec::new(),
         discovery_counters: Default::default(),
+        passives: Default::default(),
         trail_progress: Vec::new(),
         exploration: Default::default(),
         special_offers: Vec::new(),

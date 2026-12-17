@@ -16,6 +16,7 @@ pub mod growth;
 pub mod item;
 pub mod loot;
 pub mod movement;
+pub mod passive;
 pub mod perception;
 pub mod probability;
 pub mod quest;
