@@ -1,3 +1,4 @@
+mod ally_flee;
 mod autopilot;
 mod core;
 mod enemy_skills;

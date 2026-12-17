@@ -12,6 +12,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::stats::BaseStats;
 
+use super::constants::{
+    JOB_TIMIDITY_MAGIC, JOB_TIMIDITY_SCOUT, JOB_TIMIDITY_SHIELD, JOB_TIMIDITY_SWORD,
+};
+
 /// 직업 라인 (D-139 B 의 첫 4개).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -68,4 +72,16 @@ fn is_zero(value: &u32) -> bool {
 /// ID 로 직업 행을 찾는다.
 pub fn unit_job<'a>(jobs: &'a [UnitJobDef], id: &str) -> Option<&'a UnitJobDef> {
     jobs.iter().find(|job| job.id == id)
+}
+
+impl JobLine {
+    /// 이 라인 유닛의 겁 (도주 확률 곱 = 겁 ÷ 50, D-158 A).
+    pub fn timidity(self) -> u32 {
+        match self {
+            JobLine::Sword => JOB_TIMIDITY_SWORD,
+            JobLine::Shield => JOB_TIMIDITY_SHIELD,
+            JobLine::Scout => JOB_TIMIDITY_SCOUT,
+            JobLine::Magic => JOB_TIMIDITY_MAGIC,
+        }
+    }
 }

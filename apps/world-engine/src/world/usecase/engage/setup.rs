@@ -6,7 +6,7 @@ use living_world_domain::character::Character;
 use living_world_domain::item::WeaponType;
 use living_world_domain::map::{BattleTerrain, MapPoint};
 use living_world_domain::monster::{MonsterSpecies, SPEED_PERCENT_BASE, Variant};
-use living_world_domain::unit::{Tactic, Unit, UnitKind};
+use living_world_domain::unit::{JOB_TIMIDITY_DEFAULT, Tactic, Unit, UnitKind, unit_job};
 use living_world_protocol::Encounter;
 use living_world_rules::army::{battle_ready, morale_stats};
 use living_world_rules::attributes::combat_derived;
@@ -144,6 +144,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_variants(state, &hostile, &foe_variants, &mut setup);
     add_speeds(state, &hostile, &mut setup);
     add_temper(&hostile, &mut setup);
+    add_ally_temper(state, &mut setup);
     add_player_combat(state, &mut setup);
     add_unit_combat(state, &mut setup);
     setup.terrain = terrain(state);
@@ -203,6 +204,39 @@ fn add_temper(hostile: &[(EntityId, &MonsterSpecies)], setup: &mut BattleSetup) 
         ));
     }
 }
+/// 출전하는 부대 유닛의 겁과 평균 사기를 싣는다 (D-158 A, 규칙 22 부터 아군 도주에 쓴다). 포획 몬스터는 종 겁, 용병·병사는 직업 라인 겁이다.
+fn add_ally_temper(state: &WorldState, setup: &mut BattleSetup) {
+    let mut morale_sum = 0u32;
+    let mut count = 0u32;
+    for unit in ready_units(state) {
+        morale_sum += unit.upkeep.morale_or_default();
+        count += 1;
+        setup.unit_temper.push((
+            unit.id,
+            Temper {
+                timidity: ally_timidity(state, unit),
+                provoked: false,
+            },
+        ));
+    }
+    setup.army_morale = morale_sum.checked_div(count);
+}
+
+fn ally_timidity(state: &WorldState, unit: &Unit) -> u32 {
+    match &unit.kind {
+        UnitKind::CapturedMonster { species } => state
+            .catalog
+            .species(species)
+            .map_or(JOB_TIMIDITY_DEFAULT, MonsterSpecies::timidity),
+        UnitKind::Mercenary | UnitKind::Soldier => unit
+            .sheet
+            .job
+            .as_deref()
+            .and_then(|id| unit_job(&state.catalog.unit_jobs, id))
+            .map_or(JOB_TIMIDITY_DEFAULT, |job| job.line.timidity()),
+    }
+}
+
 /// 종이 정한 이동 속도를 싣는다 (D-056): 적은 조우 종, 출전한 포획 몬스터는 자기 종의 값. 플레이어·용병·병사는 기준값이다.
 fn add_speeds(
     state: &WorldState,

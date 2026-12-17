@@ -10,11 +10,12 @@ use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
 use super::constants::{
-    GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
-    UNIT_STAT_INPUT_RULE_VERSION,
+    ALLY_FLEE_RULE_VERSION, GUARD_DEFENSE_BONUS, MORALE_MAX, STAT_INPUT_RULE_VERSION,
+    TIMIDITY_RULE_VERSION, UNIT_STAT_INPUT_RULE_VERSION,
 };
 use super::counters::BattleCounters;
 use super::errors::BattleError;
+use super::flee::{army_morale_multiplier, leadership_multiplier};
 use super::formation::place_allied;
 use super::geometry::Vec2;
 use super::input::BattleCommand;
@@ -85,6 +86,8 @@ pub struct Combatant {
     pub timidity: u32,
     /// 자극받은 중립 태도인가 (도주 임계 35%).
     pub provoked: bool,
+    /// 아군 도주 확률에 곱하는 보정 (부대 사기 × 통솔, 22 부터). 적·플레이어는 1.
+    pub flee_scale: f64,
     /// 해금한 고유 스킬(자동 발동, design/26). 포획 몬스터 아군에게만 있다.
     pub unit_skills: Vec<Ability>,
     /// 포획 몬스터 아군의 레벨 (표시용, 규칙에 영향 없음).
@@ -261,6 +264,8 @@ struct PerUnit<'a> {
     unit_traits: &'a [(EntityId, TraitEffects)],
     unit_combat: &'a [(EntityId, UnitCombat)],
     unit_temper: &'a [(EntityId, Temper)],
+    army_morale: Option<u32>,
+    leadership: Option<u32>,
     formation: &'a [FormationCell],
 }
 
@@ -280,6 +285,8 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_traits: &setup.unit_traits,
             unit_combat: &setup.unit_combat,
             unit_temper: &setup.unit_temper,
+            army_morale: setup.army_morale,
+            leadership: setup.leadership,
             formation: &setup.formation,
         },
     )?;
@@ -337,6 +344,8 @@ fn place(
         unit_traits,
         unit_combat,
         unit_temper,
+        army_morale,
+        leadership,
         formation,
     } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
@@ -364,6 +373,7 @@ fn place(
                 .map_or((x, y), |at| (at.x, at.y));
             let combat = combat_of(unit_combat, p.id, p.is_player_character, config);
             let temper = temper_of(unit_temper, p.id, config);
+            let flee_scale = flee_scale_of(config, &p, (army_morale, leadership));
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -399,6 +409,7 @@ fn place(
                 fleeing: false,
                 timidity: temper.timidity,
                 provoked: temper.provoked,
+                flee_scale,
                 unit_skills: unit_skills
                     .iter()
                     .find(|(id, _)| *id == p.id)
@@ -483,4 +494,19 @@ fn slot(config: &BattleConfig, edge: f64, inward: f64, index: usize, total: usiz
     let row = index % ROWS_PER_COLUMN + 1;
     let x = edge + inward * COLUMN_GAP * column as f64;
     (x, config.map_height * row as f64 / (in_column + 1) as f64)
+}
+
+/// 아군 비플레이어 유닛의 도주 확률 보정 (부대 사기 보정 × 통솔 보정). 22 미만이거나 적·플레이어면 1이다.
+fn flee_scale_of(
+    config: &BattleConfig,
+    p: &BattleParticipant,
+    (army_morale, leadership): (Option<u32>, Option<u32>),
+) -> f64 {
+    if config.rule_version < ALLY_FLEE_RULE_VERSION
+        || p.side != Side::Allied
+        || p.is_player_character
+    {
+        return 1.0;
+    }
+    army_morale_multiplier(army_morale) * leadership_multiplier(leadership)
 }

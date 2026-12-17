@@ -27,8 +27,8 @@ fn percent(version: u32, accuracy: u32, evasion: u32) -> f64 {
 }
 
 #[test]
-fn the_current_version_is_20_and_the_legacy_boundary_is_16() {
-    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (20, 16));
+fn the_current_version_is_22_and_the_legacy_boundary_is_16() {
+    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (22, 16));
     assert_eq!(BattleConfig::default().rule_version, RULE_VERSION);
 }
 
@@ -80,7 +80,7 @@ fn a_config_without_a_rule_version_reads_as_the_legacy_version() {
 
 #[test]
 fn a_battle_starts_with_the_version_of_its_config_and_both_replay() {
-    for version in [LEGACY_RULE_VERSION, 17, 18, RULE_VERSION] {
+    for version in [LEGACY_RULE_VERSION, 17, 18, 20, 21, RULE_VERSION] {
         let participants = vec![
             participant(1, Side::Allied, true, stats(60, 9, 6)),
             participant(2, Side::Hostile, false, stats(60, 9, 6)),

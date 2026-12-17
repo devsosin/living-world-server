@@ -1,6 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 22: 아군 비플레이어 유닛(용병·병사·포획 몬스터)도 적과 같은 겁 곱 도주 식을 쓴다 — 시작 임계는 정책 `retreat_below` 그대로, 틱당 확률 `0.06 × 압력 × (timidity ÷ 50) × 부대 사기 보정 × 통솔 보정`(상한 0.09). 부대 사기 보정 `clamp(1 + (60 − 평균) ÷ 100, 0.7, 1.4)`, 통솔 보정은 결정(D-157) 전까지 1.0 (D-158 A, 소유자 2026-12-17). 21 이하 기록은 옛 아군 도주 식(상한 0.4)으로 재생한다 (`ALLY_FLEE_RULE_VERSION`). 21 은 다른 작업(숨은 단련치)이 쓴다: 이 브랜치에서 21 은 20 과 같게 동작하고 병합 순서가 최종 번호를 정한다.
 /// 20: 적 도주를 종별 겁(`timidity`)·태도로 가른다 — 임계 적대 15%·자극받은 중립 35%, 틱당 확률 `0.06 × 압력 × (timidity ÷ 50)`(상한 0.06), 포획 성공률에 `(50 − timidity) × 0.002`(±0.10) 보정 (D-142·D-143, 소유자 2026-12-17). 후퇴 속도의 이동 능력치 곱은 그대로(D-148). 19 이하 기록은 옛 도주·포획 식으로 재생한다 (`TIMIDITY_RULE_VERSION`).
 /// 19: 부대 유닛(용병·병사·포획 몬스터, 스탯 시트가 있는 것)에도 능력치 전투 입력을 싣는다(D-138 식·상한 그대로, 소유자 2026-12-17). 18 이하 기록은 유닛의 입력을 무시해 0/100/100 으로 재생한다 (`UNIT_STAT_INPUT_RULE_VERSION`).
 /// 18: 능력치 전투 입력(`UnitCombat`): 치명타 확률(민첩, 상한 45%)·일반 공격 속도(민첩·무기 숙련, 상한 125%)·전투 이동 속도(`unit_speeds`, 민첩, 상한 125%). 17 이하 기록은 `UnitCombat` 을 무시한다 (`STAT_INPUT_RULE_VERSION`).
@@ -8,14 +9,14 @@
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 20;
+pub const RULE_VERSION: u32 = 22;
 
 /// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
 /// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
 pub const LEGACY_RULE_VERSION: u32 = 16;
 
 /// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
-pub const REPLAYABLE_RULE_VERSIONS: [u32; 5] = [16, 17, 18, 19, 20];
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 7] = [16, 17, 18, 19, 20, 21, 22];
 
 /// 능력치 전투 입력(`UnitCombat`: 치명타·공격 속도)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력이 있어도 무시해 옛 결과 그대로 재생한다.
 pub const STAT_INPUT_RULE_VERSION: u32 = 18;
@@ -162,3 +163,12 @@ pub const TIMIDITY_BASE: u32 = 50;
 /// v20 도주 판정이 시작되는 HP 비율 (적 태도별, 가설): 적대, 자극받은 중립.
 pub const FLEE_BELOW_HOSTILE: f64 = 0.15;
 pub const FLEE_BELOW_PROVOKED: f64 = 0.35;
+
+/// 아군 유닛에게 겁 곱 도주 식을 쓰는 첫 규칙 버전 (D-158 A). 이보다 낮은 기록은 옛 식(`FLEE_MAX_CHANCE_PER_TICK`)으로 재생한다.
+pub const ALLY_FLEE_RULE_VERSION: u32 = 22;
+/// 아군 틱당 도주 확률의 상한 (가설, 적 기준 상한 0.06 보다 높다: 보정이 곱해져도 이 값을 넘지 않는다).
+pub const FLEE_MAX_CHANCE_PER_TICK_ALLY: f64 = 0.09;
+/// 부대 사기 보정 `clamp(1 + (기준 − 평균) ÷ 100, 최소, 최대)` 의 기준 평균 사기(0~100)와 한도 (가설).
+pub const ARMY_MORALE_PIVOT: f64 = 60.0;
+pub const ARMY_MORALE_FLEE_MIN: f64 = 0.7;
+pub const ARMY_MORALE_FLEE_MAX: f64 = 1.4;
