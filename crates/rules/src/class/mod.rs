@@ -8,7 +8,7 @@ mod weapon;
 
 pub use choose::{ClassChange, ClassError, advance_class, choose_class};
 pub use offers::{OpenOffer, open_offers};
-pub use options::{advance_options, basic_options, locked_options};
+pub use options::{advance_options, basic_options};
 pub use weapon::{STARTING_WEAPONS, StartingWeaponError, choose_starting_weapon, starting_weapons};
 
 #[cfg(test)]
