@@ -10,6 +10,7 @@ use super::clock::WorldClock;
 use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
+use super::players::PlayerView;
 use super::scene::SceneView;
 use crate::action::ActionId;
 use crate::ai::AiView;
@@ -113,4 +114,8 @@ pub struct Snapshot {
     /// AI 상태 (PHASE 3). 없으면 생략 = "AI 없음"(옛 서버).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<AiView>,
+    /// 이 수신자에게 보이는 다른 플레이어 (D-191): 파티원은 정확히, 비파티는 지각 반경 안만 굵게. 수신자별로 서버가 거른다
+    /// (`visible_players`). 없으면 생략 = 다른 플레이어가 없거나 옛 서버.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub players: Vec<PlayerView>,
 }
