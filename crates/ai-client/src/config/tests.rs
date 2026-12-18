@@ -204,3 +204,32 @@ fn the_provider_report_says_only_whether_a_key_is_present() {
     assert_eq!(report, expected);
     assert!(!format!("{report:?}").contains("fake-not-a-secret"));
 }
+
+#[test]
+fn tiers_default_to_all_and_can_be_narrowed() {
+    assert_eq!(read(&[]).tiers.len(), 3);
+    let config = read(&[("AI_TIERS", " NPC , chief")]);
+    assert!(config.tier_enabled(AiLayer::Individual));
+    assert!(config.tier_enabled(AiLayer::Chief));
+    assert!(!config.tier_enabled(AiLayer::World));
+    let error = AiConfig::from_lookup(lookup(&[("AI_TIERS", "npc,orc")])).unwrap_err();
+    assert!(matches!(error, AiConfigError::InvalidLimit("AI_TIERS", _)));
+}
+
+#[test]
+fn spend_cap_reads_usd_without_floats() {
+    assert_eq!(read(&[]).spend_cap_micro_usd, None);
+    for (raw, micro) in [("0.30", 300_000), ("2", 2_000_000), ("0.000001", 1)] {
+        assert_eq!(
+            read(&[("AI_BUDGET_USD", raw)]).spend_cap_micro_usd,
+            Some(micro)
+        );
+    }
+    for raw in ["x", "-1", "0.1234567", "1.2.3", ".5"] {
+        let error = AiConfig::from_lookup(lookup(&[("AI_BUDGET_USD", raw)])).unwrap_err();
+        assert!(matches!(
+            error,
+            AiConfigError::InvalidLimit("AI_BUDGET_USD", _)
+        ));
+    }
+}

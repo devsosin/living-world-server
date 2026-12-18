@@ -1,6 +1,6 @@
 //! 설정 타입과 환경변수 읽기.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
@@ -22,6 +22,12 @@ pub const PRICE_TABLE_KEY: &str = "AI_PRICE_TABLE";
 
 /// 월드별 24시간 토큰 예산 환경변수 키 (선택). 정수.
 pub const AI_TOKEN_BUDGET_KEY: &str = "AI_TOKEN_BUDGET";
+
+/// 호출을 허용할 계층 환경변수 키 (선택): `world,chief,npc` 중 쉼표로 고른다. 없으면 모두. 고르지 않은 계층은 호출 없이 템플릿으로 간다.
+pub const AI_TIERS_KEY: &str = "AI_TIERS";
+
+/// 프로세스당 실호출 비용 상한(USD) 환경변수 키 (선택, 예: `0.30`). 이 프로세스가 쓴 비용이 닿으면 더 부르지 않고 템플릿으로 간다.
+pub const AI_BUDGET_USD_KEY: &str = "AI_BUDGET_USD";
 
 /// 공급자 키 환경변수 이름 (가칭, D-103). 값은 읽지 않고 있는지만 본다.
 pub const PROVIDER_KEY_NAMES: [&str; 2] = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"];
@@ -182,6 +188,10 @@ pub struct AiConfig {
     /// 단가 파일 (선택).
     pub price_table: Option<PathBuf>,
     pub budget: BudgetConfig,
+    /// 호출을 허용한 계층 (`AI_TIERS`, 기본 모두). 나머지는 `Fallback::Disabled` 로 템플릿에 남는다.
+    pub tiers: BTreeSet<AiLayer>,
+    /// 프로세스당 실호출 비용 상한, micro-USD (`AI_BUDGET_USD`, 기본 없음). 단가 파일이 없으면 비용을 못 세므로 상한도 듣지 않는다.
+    pub spend_cap_micro_usd: Option<u64>,
     pub breaker: BreakerConfig,
     pub limits: LimitConfig,
 }
@@ -205,6 +215,12 @@ impl AiConfig {
                 .map_err(|_| AiConfigError::InvalidBudget(value))?;
         }
         read_limits(&lookup, &mut config)?;
+        if let Some(value) = lookup(AI_TIERS_KEY).filter(|value| !value.trim().is_empty()) {
+            config.tiers = parse_tiers(&value)?;
+        }
+        if let Some(value) = lookup(AI_BUDGET_USD_KEY).filter(|value| !value.trim().is_empty()) {
+            config.spend_cap_micro_usd = Some(parse_usd_micro(&value)?);
+        }
         let present = |name: &str| lookup(name).filter(|value| !value.trim().is_empty());
         let has_key = PROVIDER_KEY_NAMES
             .iter()
@@ -222,6 +238,11 @@ impl AiConfig {
             config.downgraded_from = Some(requested);
         }
         Ok(config)
+    }
+
+    /// 이 계층의 호출을 허용했는가 (`AI_TIERS`).
+    pub fn tier_enabled(&self, layer: AiLayer) -> bool {
+        self.tiers.contains(&layer)
     }
 
     /// 계층별 호출 타임아웃.
@@ -255,6 +276,8 @@ impl Default for AiConfig {
                 total: DEFAULT_TOKEN_BUDGET,
                 shares: DEFAULT_SHARES,
             },
+            tiers: AiLayer::ALL.into_iter().collect(),
+            spend_cap_micro_usd: None,
             breaker: BreakerConfig {
                 max_failures: BREAKER_FAILURES,
                 open_for: Duration::from_secs(BREAKER_OPEN_SECS),
@@ -337,6 +360,35 @@ fn parse_mode(value: &str) -> Result<AiMode, AiConfigError> {
         "live" => Ok(AiMode::Live),
         _ => Err(AiConfigError::InvalidMode(value.to_owned())),
     }
+}
+
+/// `npc,chief` → 계층 집합. 이름은 `world`·`chief`·`npc`(= `individual`), 대소문자 무시.
+fn parse_tiers(value: &str) -> Result<BTreeSet<AiLayer>, AiConfigError> {
+    value
+        .split(',')
+        .map(|part| match part.trim().to_ascii_lowercase().as_str() {
+            "world" => Ok(AiLayer::World),
+            "chief" => Ok(AiLayer::Chief),
+            "npc" | "individual" => Ok(AiLayer::Individual),
+            _ => Err(AiConfigError::InvalidLimit(AI_TIERS_KEY, value.to_owned())),
+        })
+        .collect()
+}
+
+/// `0.30` → `300000` (micro-USD). 소수점 아래 6자리까지, 부동소수점 없이 읽는다.
+fn parse_usd_micro(value: &str) -> Result<u64, AiConfigError> {
+    let invalid = || AiConfigError::InvalidLimit(AI_BUDGET_USD_KEY, value.to_owned());
+    let trimmed = value.trim();
+    let (whole, frac) = trimmed.split_once('.').unwrap_or((trimmed, ""));
+    if frac.len() > 6 || !frac.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(invalid());
+    }
+    let whole: u64 = whole.parse().map_err(|_| invalid())?;
+    let frac: u64 = format!("{frac:0<6}").parse().map_err(|_| invalid())?;
+    whole
+        .checked_mul(1_000_000)
+        .and_then(|micro| micro.checked_add(frac))
+        .ok_or_else(invalid)
 }
 
 fn number<T: FromStr>(
