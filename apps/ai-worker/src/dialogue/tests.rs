@@ -1,6 +1,6 @@
 use std::slice::from_ref;
 
-use living_world_domain::npc::{AffinityBand, Talkativeness};
+use living_world_domain::npc::{AffinityBand, START_NODE, Talkativeness};
 use living_world_domain::world::static_world;
 use living_world_protocol::EventSeq;
 use living_world_protocol::{DialogueText, StateVersion};
@@ -320,5 +320,56 @@ fn only_the_first_call_of_a_conversation_carries_a_topic_and_every_brief_knows_t
     if let Some((brief, _)) = memory.batch(&[later]) {
         assert!(brief.topic.is_none());
         assert_eq!(brief.places, vec!["성문".to_owned()]);
+    }
+}
+
+#[test]
+fn the_template_greeting_body_rotates_per_conversation_and_only_on_the_first_call() {
+    let mut memory = memory();
+    let world = static_world().unwrap();
+    let marta = world
+        .npcs
+        .iter()
+        .find(|npc| npc.id.0 == "gate_innkeeper")
+        .unwrap();
+    let bodies = &marta.persona.as_ref().unwrap().greeting_bodies;
+    let start = &marta.node(START_NODE).unwrap().text;
+    let mut last: Option<String> = None;
+    for n in 1..=6 {
+        let mut event = line(
+            n,
+            &format!("dlg_{n}"),
+            "gate_innkeeper",
+            LineSource::Template,
+        );
+        set_text(&mut event, start);
+        let (brief, count) = memory.batch(from_ref(&event)).unwrap();
+        assert!(bodies.contains(&brief.lines[0]), "dlg_{n}");
+        assert_ne!(Some(&brief.lines[0]), last.as_ref(), "dlg_{n}");
+        last = Some(brief.lines[0].clone());
+        memory.absorb(&event);
+        memory.count_staged(&event, count);
+        // 같은 대화의 뒷줄은 템플릿 그대로다.
+        let mut later = line(
+            n + 100,
+            &format!("dlg_{n}"),
+            "gate_innkeeper",
+            LineSource::Template,
+        );
+        set_text(&mut later, "다른 말이다.");
+        if let Some((brief, _)) = memory.batch(&[later]) {
+            assert_eq!(brief.lines[0], "다른 말이다.");
+        }
+    }
+    // 시작 노드 문구가 아닌 첫 줄(구간 인사 등)과 본문 후보가 없는 NPC 는 그대로다.
+    let mut other = line(50, "dlg_x", "gate_innkeeper", LineSource::Template);
+    set_text(&mut other, "구간 인사다.");
+    assert_eq!(memory.batch(&[other]).unwrap().0.lines[0], "구간 인사다.");
+}
+
+/// 대사 이벤트의 템플릿 문구를 바꾼다.
+fn set_text(event: &mut WorldEvent, text: &str) {
+    if let EventBody::DialogueLine { line, .. } = &mut event.body {
+        line.text = text.to_owned();
     }
 }

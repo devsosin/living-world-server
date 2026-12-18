@@ -9,7 +9,7 @@ use living_world_ai_client::{
     DialogueBrief, MAX_DIALOGUE_LINES, QuestBrief, QuestOptionBrief, trim_memory,
 };
 use living_world_domain::ids::NpcId;
-use living_world_domain::npc::{NpcDef, NpcMemory, Opening, Topic};
+use living_world_domain::npc::{NpcDef, NpcMemory, Opening, START_NODE, Topic};
 use living_world_protocol::{EventBody, LineSource, WorldEvent};
 use living_world_rules::quest::TEMPLATES;
 use living_world_storage::NpcMemoryRecord;
@@ -73,7 +73,11 @@ impl DialogueMemory {
         if room == 0 {
             return None;
         }
-        let mut lines = vec![line.text.clone()];
+        let first = (used == 0)
+            .then(|| self.greeting_body_of(npc, dialogue_id, &line.text))
+            .flatten()
+            .unwrap_or_else(|| line.text.clone());
+        let mut lines = vec![first];
         for event in rest.iter().take(room - 1) {
             match &event.body {
                 EventBody::DialogueLine {
@@ -120,6 +124,15 @@ impl DialogueMemory {
     fn opening_of(&self, npc: &NpcDef, dialogue_id: &str) -> Option<Opening> {
         let persona = npc.persona.as_ref()?;
         persona.opening_for(&npc.id.0, self.ordinal_of(npc, dialogue_id))
+    }
+
+    /// 첫 줄이 시작 노드 문구 그대로(= 호감도 구간 인사가 아님)이고 NPC 에게 인사 본문 후보가 있으면, 이 대화 순번의 본문 (AI 에게 주는 템플릿 첫 줄을 돌린다).
+    fn greeting_body_of(&self, npc: &NpcDef, dialogue_id: &str, text: &str) -> Option<String> {
+        let persona = npc.persona.as_ref()?;
+        (npc.node(START_NODE)?.text == text).then_some(())?;
+        persona
+            .body_for(&npc.id.0, self.ordinal_of(npc, dialogue_id))
+            .map(|body| body.current)
     }
 
     /// 이 대화의 화제 씨앗과 직전 대화의 화제 (첫마디와 같은 대화 순번을 쓴다).

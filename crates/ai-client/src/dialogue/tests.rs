@@ -98,6 +98,7 @@ fn persona(talkativeness: Talkativeness) -> NpcPersona {
         habits: vec!["어서 와요! 하고 반긴다".into()],
         facts: vec!["저쪽 자리에 일감을 찾는 용병들이 앉아 있다".into()],
         openings: vec![],
+        greeting_bodies: vec![],
     }
 }
 
