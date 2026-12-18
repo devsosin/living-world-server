@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use super::pathing::{PathSample, TravelPath};
 use super::timeline::ModeChange;
 
+/// 달리기 소모를 깎지 않은 기준 배율 (%).
+pub const FULL_RUN_DRAIN_PERCENT: u32 = 100;
+
 /// 이동의 종류. 위치 표현과 도착 처리가 다르다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TravelKind {
@@ -41,17 +44,6 @@ pub struct Travel {
     /// 달리기 스태미나 소모 배율 (%, 기본 100). 걷기 단련이 깎는다 (design/33): 출발·재개 때 캐릭터에서 정한다.
     #[serde(default = "full_run_drain", skip_serializing_if = "is_full_run_drain")]
     pub run_drain_percent: u32,
-}
-
-/// 달리기 소모를 깎지 않은 기준 배율 (%).
-pub const FULL_RUN_DRAIN_PERCENT: u32 = 100;
-
-fn full_run_drain() -> u32 {
-    FULL_RUN_DRAIN_PERCENT
-}
-
-fn is_full_run_drain(percent: &u32) -> bool {
-    *percent == FULL_RUN_DRAIN_PERCENT
 }
 
 impl Travel {
@@ -100,4 +92,12 @@ impl Travel {
         let work = self.work_at(now.seconds_since(self.departed_at));
         (work / self.path.total_seconds() as f64).clamp(0.0, 1.0)
     }
+}
+
+fn full_run_drain() -> u32 {
+    FULL_RUN_DRAIN_PERCENT
+}
+
+fn is_full_run_drain(percent: &u32) -> bool {
+    *percent == FULL_RUN_DRAIN_PERCENT
 }
