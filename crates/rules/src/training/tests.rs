@@ -286,11 +286,11 @@ fn four_points_are_one_strength_added_into_the_existing_formula() {
     assert_eq!(HIDDEN_POINTS_PER_STAT, 4);
     assert_eq!(character.stat_totals(10).strength, before.strength + 10);
     assert_eq!(character.stat_totals(10).vitality, before.vitality);
-    // 구성에는 숨은 값이 없다: 합계만 오르고 수련(trained)은 그대로다.
+    // 구성에는 숨은 값이 없다: 합계만 오르고 구성 합(직업·성장·배분)은 그대로다.
     let entry = stat_entries(&character)
         .into_iter()
         .find(|entry| entry.id == StatId::Str)
         .unwrap();
     assert_eq!(entry.total, before.strength + 10);
-    assert_eq!(entry.trained, 0);
+    assert_eq!(entry.base + entry.growth + entry.allocated, before.strength);
 }

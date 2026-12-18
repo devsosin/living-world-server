@@ -230,7 +230,7 @@ fn train(
     }
     let def = training_def(&state.catalog.training, source)?.clone();
     let before = attributes(state);
-    let Trained { stat, gained } = training::credit(&mut state.character, day, &def, amount)?;
+    let Trained { stat, .. } = training::credit(&mut state.character, day, &def, amount)?;
     let after = attributes(state);
     let changes = before
         .iter()
@@ -249,7 +249,7 @@ fn train(
         ),
         EventBody::StatTrained {
             stat,
-            trained: gained,
+            total: state.character.stat_totals(state.character.level).get(stat),
             changes,
         },
     ))

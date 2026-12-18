@@ -143,7 +143,7 @@ async fn the_snapshot_shows_a_coarse_tier_and_phrase_and_never_the_number() {
             "stage_id"
         ]
     );
-    // 점수·내역은 어느 곳에도 없다: 수련 구성(`trained`)에는 보이는 수련만 있고 합계에만 +3(14점 = 힘 3) 이 녹아 있다.
+    // 점수·내역은 어느 곳에도 없다: 구성에는 수련 줄(`trained`)이 없고 보이는 수련 +1 과 숨은 단련 +3(14점 = 힘 3)이 합계에만 녹아 있다.
     let text = json.to_string();
     assert!(!text.contains("hidden_str") && !text.contains("day_points"));
     let strength = view
@@ -152,10 +152,10 @@ async fn the_snapshot_shows_a_coarse_tier_and_phrase_and_never_the_number() {
         .iter()
         .find(|entry| entry.id == StatId::Str)
         .unwrap();
-    assert_eq!(strength.trained, 1, "보이는 수련은 따로 오른다");
+    assert!(!text.contains("\"trained\""), "스탯 구성에 수련 줄이 없다");
     assert_eq!(
         strength.total,
-        strength.base + strength.growth + strength.allocated + strength.trained + 3
+        strength.base + strength.growth + strength.allocated + 1 + 3
     );
     let parts: i64 = view
         .character

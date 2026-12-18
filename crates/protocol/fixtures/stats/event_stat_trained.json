@@ -5,7 +5,7 @@
   "kind": "stat_trained",
   "payload": {
     "stat": "str",
-    "trained": 1,
+    "total": 14,
     "changes": [
       { "id": "attack", "before": 19, "after": 20 }
     ]

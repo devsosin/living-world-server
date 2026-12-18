@@ -65,7 +65,7 @@ async fn a_hundred_dummy_strikes_give_one_strength_once_a_day_and_never_past_the
     let events = f.store.run(|s| s.events.since(EventSeq(0))).await.unwrap();
     assert!(events.iter().any(|e| matches!(
         &e.body,
-        EventBody::StatTrained { stat: StatId::Str, trained: 1, changes } if !changes.is_empty()
+        EventBody::StatTrained { stat: StatId::Str, total: _, changes } if !changes.is_empty()
     )));
     // 레벨 1 의 상한은 +1 이고 같은 날 하루 +1 이다: 30번을 더 쳐도 막대가 차지 않는다.
     let (progress, trained) = f
