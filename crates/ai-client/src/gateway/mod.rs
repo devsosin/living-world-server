@@ -280,6 +280,7 @@ impl AiGateway {
     fn fell_back(&self, layer: AiLayer, fallback: Fallback) -> Fallback {
         if fallback != Fallback::Disabled {
             self.telemetry.record_fallback(layer);
+            tracing::info!(?layer, %fallback, "AI 폴백 (오류 분류 이름만, 본문·키 없음)");
         }
         fallback
     }

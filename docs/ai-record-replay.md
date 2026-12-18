@@ -46,3 +46,15 @@ AI_LLM_CONFIG=config/llm.toml scripts/ai-record.sh 15
 `AI_LLM_CONFIG` 파일 없이 `LLM_<WORLD|CHIEF|NPC>_PROVIDER` 와 `_MODEL` 만으로 등급을 정할 수 있다(`openai|gemini|anthropic`). 파일이 있으면 같은 이름의 환경변수가 파일 값을 덮어쓴다. 키는 `OPENAI_API_KEY`·`GOOGLE_API_KEY`·`ANTHROPIC_API_KEY`. 키가 없는 공급자의 등급은 시작 로그에 `AI 등급을 쓸 수 없다` 로 남고(키 값은 없다) 그 계층만 템플릿으로 내려간다. ai-worker 는 시작할 때 공급자별 `key_present=yes|no` 를 남기고, `GET /api/ai/status` 의 `providers` 에도 같은 값을 싣는다.
 
 `replay` 도 `LLM_<등급>_PROVIDER`·`_MODEL`(또는 라우팅 파일)이 있으면 같은 공급자·모델을 요청 해시에 넣는다. 실공급자로 `record` 한 스냅샷은 같은 `LLM_*` 설정으로 `replay` 해야 맞는다. 모의로 녹화한 스냅샷(`ai-snapshots/e2e/`)은 `LLM_*` 를 비워 두고 재생한다.
+
+## 모델 비교 도구 (`tools/ai-compare`, #299)
+
+같은 사례(정적 월드에서 서버가 만드는 것과 같은 입력 요약·요청)를 공급자·모델별로 보내 스키마 통과, 서버 검증 통과, 지연, 토큰, 비용을 잰다. 사례는 World 4, Chief 4, NPC 5(대사 2·연출 2·의뢰 1)이고 응답은 서버와 같은 `parse_*`·`validate` 로 판정한다.
+
+```sh
+# 키는 환경변수로만 준다 (값을 파일·기록에 남기지 않는다). 단가 파일: AI_PRICE_TABLE (config/llm-prices.example.toml 형식)
+cargo run -p ai-compare --release -- 결과.jsonl \
+  world=anthropic:claude-fable-5-2 chief=openai:<모델> npc=gemini:<모델>:level
+```
+
+인자는 `등급=공급자:모델[:thinking모드]` 이고, 결과는 호출 하나당 한 줄 JSON(응답 원문 포함, 키 없음)이다. 호출 실패의 오류 본문(`invalid request: …`)도 그대로 남아 스키마·모델 이름 문제를 바로 볼 수 있다. 실호출이라 비용이 든다(사례 13개 × 모델 수).

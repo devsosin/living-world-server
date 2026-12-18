@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "ai-compare"
+version = "0.1.0"
+dependencies = [
+ "living-world-ai-client",
+ "living-world-domain",
+ "living-world-protocol",
+ "living-world-rules",
+ "llmapi",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "ai-scenario"
 version = "0.1.0"
 dependencies = [
@@ -1004,8 +1017,8 @@ dependencies = [
 
 [[package]]
 name = "llmapi"
-version = "0.3.0"
-source = "git+https://github.com/devsosin/LLMAPI?tag=v0.3.0#ca8a2a93826955d5f630f647f9973bc0a72c91ff"
+version = "0.3.1"
+source = "git+https://github.com/devsosin/LLMAPI?tag=v0.3.1#3cef8271713975e7f9e0fe0db070d80ea79770db"
 dependencies = [
  "async-trait",
  "reqwest",

@@ -20,6 +20,9 @@ use crate::usage::row_of;
 
 pub use mock::{MockBehavior, MockLlm};
 
+/// 출력 상한에 더하는 생각(reasoning) 몫. 생각 토큰도 출력 상한에 들어가서, 작은 상한이면 생각만 하다 빈 응답으로 끝난다 (실호출 비교에서 확인).
+pub const THINKING_HEADROOM_TOKENS: u32 = 1500;
+
 /// 클라이언트를 만들 수 없을 때. 메시지에 키 값은 없다.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum BuildError {
