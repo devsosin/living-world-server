@@ -206,7 +206,7 @@ pub fn disband(book: &mut PartyBook, leader: EntityId) -> Result<Vec<PartyChange
 }
 
 /// 파티장이 이끄는 파티.
-fn led_party(book: &PartyBook, leader: EntityId) -> Result<&Party, PartyError> {
+pub(super) fn led_party(book: &PartyBook, leader: EntityId) -> Result<&Party, PartyError> {
     let party = book.party_of(leader).ok_or(PartyError::NotInParty)?;
     if party.is_leader(leader) {
         Ok(party)

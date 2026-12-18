@@ -390,3 +390,178 @@ fn ids_keep_counting_so_a_new_party_never_reuses_an_old_number() {
         }]
     );
 }
+
+mod ready_check {
+    use living_world_domain::map::MapPoint;
+    use living_world_domain::party::MoveId;
+
+    use super::*;
+
+    const TARGET: MapPoint = MapPoint { x: 3.0, y: 4.0 };
+
+    fn draft(eligible: &[EntityId]) -> Draft {
+        Draft {
+            target: TARGET,
+            run: false,
+            eligible: eligible.to_vec(),
+            speed_kmh: 4.0,
+            slowest: eligible[0],
+        }
+    }
+
+    /// A 파티장, B·C 멤버: A 가 B·C 에게 제안한 직후 (시각 1_000).
+    fn proposed() -> PartyBook {
+        let mut book = party_of(&[B, C]);
+        propose(&mut book, A, draft(&[A, B, C]), 1_000).unwrap();
+        book
+    }
+
+    #[test]
+    fn the_proposer_is_ready_and_the_check_ends_in_thirty_seconds() {
+        let mut book = party_of(&[B]);
+        let outcome = propose(&mut book, A, draft(&[A, B]), 1_000).unwrap();
+        assert_eq!(
+            outcome.changes,
+            vec![PartyChange::MoveProposed {
+                party: PartyId(1),
+                proposal: MoveId(1)
+            }]
+        );
+        let found = book.move_of(PartyId(1)).unwrap();
+        assert_eq!(found.ready, vec![A]);
+        assert_eq!(found.deadline_ms, 1_000 + READY_CHECK_MS);
+    }
+
+    #[test]
+    fn only_the_leader_proposes_and_only_one_check_runs_at_a_time() {
+        let mut book = party_of(&[B]);
+        assert_eq!(
+            propose(&mut book, B, draft(&[A, B]), 0).unwrap_err(),
+            PartyError::NotPartyLeader
+        );
+        assert_eq!(
+            propose(&mut book, D, draft(&[A, B]), 0).unwrap_err(),
+            PartyError::NotInParty
+        );
+        assert_eq!(
+            propose(&mut book, A, draft(&[A]), 0).unwrap_err(),
+            PartyError::NoOneToGo
+        );
+        assert!(book.moves.is_empty());
+        propose(&mut book, A, draft(&[A, B]), 0).unwrap();
+        assert_eq!(
+            propose(&mut book, A, draft(&[A, B]), 0).unwrap_err(),
+            PartyError::MoveInProgress
+        );
+        assert_eq!(
+            open_party(&book, A).unwrap_err(),
+            PartyError::MoveInProgress
+        );
+    }
+
+    #[test]
+    fn everyone_ready_departs_at_once() {
+        let mut book = proposed();
+        let first = answer(&mut book, B, MoveId(1), true, 2_000).unwrap();
+        assert!(first.departure.is_none());
+        let last = answer(&mut book, C, MoveId(1), true, 3_000).unwrap();
+        let departure = last.departure.expect("전원이 준비했다");
+        assert_eq!(departure.travellers, vec![A, B, C]);
+        assert!(departure.stayed.is_empty());
+        assert!(book.moves.is_empty());
+    }
+
+    #[test]
+    fn an_answer_can_change_until_the_deadline() {
+        let mut book = proposed();
+        answer(&mut book, B, MoveId(1), true, 2_000).unwrap();
+        answer(&mut book, B, MoveId(1), false, 3_000).unwrap();
+        assert_eq!(book.move_of(PartyId(1)).unwrap().ready, vec![A]);
+        // 마감 시각부터는 답할 수 없다 (틱이 마감한다).
+        let late = 1_000 + READY_CHECK_MS;
+        assert_eq!(
+            answer(&mut book, B, MoveId(1), true, late).unwrap_err(),
+            PartyError::MoveNotFound
+        );
+        assert_eq!(
+            answer(&mut book, B, MoveId(9), true, 2_000).unwrap_err(),
+            PartyError::MoveNotFound
+        );
+    }
+
+    #[test]
+    fn at_the_deadline_only_the_ready_depart_and_the_rest_stay_in_the_party() {
+        let mut book = proposed();
+        answer(&mut book, B, MoveId(1), true, 2_000).unwrap();
+        assert!(settle(&mut book, 1_000 + READY_CHECK_MS - 1).is_empty());
+        let outcomes = settle(&mut book, 1_000 + READY_CHECK_MS);
+        let departure = outcomes[0].departure.clone().expect("준비한 멤버가 있다");
+        assert_eq!(departure.travellers, vec![A, B]);
+        assert_eq!(departure.stayed, vec![C]);
+        assert_eq!(members(&book), vec![A, B, C]);
+        assert!(book.moves.is_empty());
+    }
+
+    #[test]
+    fn an_offline_member_does_not_hold_the_party_and_does_not_travel() {
+        let mut book = proposed();
+        set_offline(&mut book, C, 1_500);
+        let outcome = answer(&mut book, B, MoveId(1), true, 2_000).unwrap();
+        let departure = outcome.departure.expect("접속 중인 멤버는 모두 준비했다");
+        assert_eq!(departure.travellers, vec![A, B]);
+        assert_eq!(departure.stayed, vec![C]);
+    }
+
+    #[test]
+    fn only_members_who_were_eligible_can_answer() {
+        let mut book = party_of(&[B, C]);
+        propose(&mut book, A, draft(&[A, B]), 0).unwrap();
+        assert_eq!(
+            answer(&mut book, C, MoveId(1), true, 1).unwrap_err(),
+            PartyError::NotEligible
+        );
+        assert_eq!(
+            answer(&mut book, D, MoveId(1), true, 1).unwrap_err(),
+            PartyError::NotInParty
+        );
+    }
+
+    #[test]
+    fn a_check_with_nobody_left_to_go_is_cancelled() {
+        let mut book = proposed();
+        answer(&mut book, B, MoveId(1), true, 2_000).unwrap();
+        // 제안자가 나가면 확인이 거둬진다.
+        let changes = leave(&mut book, A).unwrap();
+        assert!(changes.contains(&PartyChange::MoveCancelled {
+            party: PartyId(1),
+            proposal: MoveId(1)
+        }));
+        assert!(book.moves.is_empty());
+    }
+
+    #[test]
+    fn a_member_who_leaves_is_dropped_from_the_check_and_a_disband_ends_it() {
+        let mut book = proposed();
+        leave(&mut book, C).unwrap();
+        let found = book.move_of(PartyId(1)).unwrap();
+        assert_eq!(found.eligible, vec![A, B]);
+        disband(&mut book, A).unwrap();
+        assert!(book.moves.is_empty());
+    }
+
+    #[test]
+    fn a_deadline_with_nobody_travelling_cancels() {
+        let mut book = proposed();
+        set_offline(&mut book, A, 1_500);
+        let outcomes = settle(&mut book, 1_000 + READY_CHECK_MS);
+        assert_eq!(outcomes.len(), 1);
+        assert!(outcomes[0].departure.is_none());
+        assert_eq!(
+            outcomes[0].changes,
+            vec![PartyChange::MoveCancelled {
+                party: PartyId(1),
+                proposal: MoveId(1)
+            }]
+        );
+    }
+}

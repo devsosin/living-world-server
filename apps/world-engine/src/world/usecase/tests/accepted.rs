@@ -20,6 +20,7 @@ fn request(key: &str, version: u64) -> ActionRequest {
         kind: None,
         amount: None,
         continue_after_battle: None,
+        ready: None,
         slot: None,
         count: None,
         choice: None,

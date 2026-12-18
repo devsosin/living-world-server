@@ -26,7 +26,7 @@ use crate::growth::{
 };
 use crate::ids::{DungeonId, RoomId, TrailId};
 use crate::item::{EquipSlot, ItemRarity, ItemSource, WeaponType};
-use crate::party::{InviteEnd, PartyInviteView, PartyView};
+use crate::party::{InviteEnd, MoveEnd, PartyInviteView, PartyMoveView, PartyView};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
 use crate::pause::PauseReason;
 use crate::rest::{RestEndReason, RestPlace};
@@ -515,6 +515,28 @@ pub enum EventBody {
     PartyInviteEnded {
         invite_id: u64,
         reason: InviteEnd,
+    },
+    /// 파티장이 공동 이동을 제안했다 (D-187). 준비 확인은 실시간 30초: 마감까지 `party_ready` 로 답한다.
+    PartyMoveProposed {
+        #[serde(rename = "move")]
+        travel: PartyMoveView,
+    },
+    /// 멤버가 준비 여부를 답했다 (같은 사람이 마감 전에 바꿀 수 있다).
+    PartyMoveReady {
+        move_id: String,
+        member: EntityId,
+        ready: bool,
+    },
+    /// 준비한 멤버가 출발했다. `stayed` 는 파티에 남은 채 제자리에 머무는 멤버. 출발한 멤버에게는 이어서 `move_started` 가 온다.
+    PartyMoveDeparted {
+        #[serde(rename = "move")]
+        travel: PartyMoveView,
+        stayed: Vec<EntityId>,
+    },
+    /// 공동 이동이 내 몫으로 끝났다: 취소됐거나, 따로 가기로 빠졌거나, 파티 조우로 멈췄다.
+    PartyMoveEnded {
+        move_id: String,
+        reason: MoveEnd,
     },
 }
 

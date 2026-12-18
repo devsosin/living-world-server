@@ -4,4 +4,5 @@ mod continuation;
 mod encounter;
 mod flow;
 mod free;
+mod party;
 mod run;

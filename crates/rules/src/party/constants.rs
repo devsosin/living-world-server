@@ -14,3 +14,6 @@ pub const LEADER_GRACE_MS: u64 = 120_000;
 
 /// 멤버가 이만큼 끊겨 있으면 자동 탈퇴한다: 30분.
 pub const AUTO_LEAVE_MS: u64 = 30 * 60 * 1000;
+
+/// 공동 이동 준비 확인이 끝나기까지: 30초 (D-187).
+pub const READY_CHECK_MS: u64 = 30_000;

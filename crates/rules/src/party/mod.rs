@@ -8,12 +8,16 @@ mod constants;
 mod errors;
 mod events;
 mod membership;
+mod travel;
 mod upkeep;
 
 pub use commands::{accept, create, decline, disband, invite, kick, leave, transfer};
-pub use constants::{AUTO_LEAVE_MS, CAPACITY, INVITE_TTL_MS, LEADER_GRACE_MS, MIN_GROUP};
+pub use constants::{
+    AUTO_LEAVE_MS, CAPACITY, INVITE_TTL_MS, LEADER_GRACE_MS, MIN_GROUP, READY_CHECK_MS,
+};
 pub use errors::PartyError;
 pub use events::{DisbandReason, LeaderReason, LeaveReason, PartyChange};
+pub use travel::{Departure, Draft, MoveOutcome, answer, due, open_party, propose, settle};
 pub use upkeep::{set_offline, set_online, tick};
 
 #[cfg(test)]

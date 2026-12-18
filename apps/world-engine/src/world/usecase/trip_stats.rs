@@ -18,6 +18,8 @@ pub(super) enum TripEnd {
     LowHpPause,
     /// 이동 중 조우로 멈췄다.
     Encounter(EncounterSource),
+    /// 같이 가던 파티원의 조우로 멈췄다 (판정은 파티 단위로 한 번이다).
+    PartyEncounter,
 }
 
 /// 이동 구간이 시작됐다 (`after_interruption` 은 조우·전투로 끊긴 이동 뒤에 이어 간 구간).
@@ -39,13 +41,17 @@ pub(super) fn ended(travel: &Travel, at: GameTime, end: TripEnd) {
     let minutes = at.seconds_since(travel.departed_at) / SECONDS_PER_MINUTE;
     let source = match end {
         TripEnd::Arrived(Some(source)) | TripEnd::Encounter(source) => Some(source_name(source)),
-        TripEnd::Arrived(None) | TripEnd::Cancelled | TripEnd::LowHpPause => None,
+        TripEnd::Arrived(None)
+        | TripEnd::Cancelled
+        | TripEnd::LowHpPause
+        | TripEnd::PartyEncounter => None,
     };
     let how = match end {
         TripEnd::Arrived(_) => "arrived",
         TripEnd::Cancelled => "cancelled",
         TripEnd::LowHpPause => "low_hp_pause",
         TripEnd::Encounter(_) => "encounter",
+        TripEnd::PartyEncounter => "party_encounter",
     };
     tracing::info!(
         target: "trip",

@@ -15,9 +15,9 @@ pub fn spawn(store: WorldStore, clock: Arc<dyn Clock>) {
         let mut every = interval(Duration::from_secs(PARTY_TICK_SECONDS));
         loop {
             every.tick().await;
-            let now_ms = clock.now().server_time_ms;
+            let now = clock.now();
             if store
-                .run(move |state| party_tick(state, now_ms))
+                .run(move |state| party_tick(state, now))
                 .await
                 .is_err()
             {

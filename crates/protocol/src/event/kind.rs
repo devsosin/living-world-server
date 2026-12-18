@@ -83,6 +83,10 @@ pub enum EventKind {
     PartyUpdated,
     PartyInviteReceived,
     PartyInviteEnded,
+    PartyMoveProposed,
+    PartyMoveReady,
+    PartyMoveDeparted,
+    PartyMoveEnded,
 }
 
 impl EventBody {
@@ -164,6 +168,10 @@ impl EventBody {
             EventBody::PartyUpdated { .. } => EventKind::PartyUpdated,
             EventBody::PartyInviteReceived { .. } => EventKind::PartyInviteReceived,
             EventBody::PartyInviteEnded { .. } => EventKind::PartyInviteEnded,
+            EventBody::PartyMoveProposed { .. } => EventKind::PartyMoveProposed,
+            EventBody::PartyMoveReady { .. } => EventKind::PartyMoveReady,
+            EventBody::PartyMoveDeparted { .. } => EventKind::PartyMoveDeparted,
+            EventBody::PartyMoveEnded { .. } => EventKind::PartyMoveEnded,
         }
     }
 }
