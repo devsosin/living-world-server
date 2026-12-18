@@ -8,7 +8,7 @@ use std::time::Duration;
 use std::{env, fs, process};
 
 use living_world_domain::world::static_world;
-use living_world_protocol::{AiLayer, AiMode, ProposalBody};
+use living_world_protocol::{AiLayer, AiMode, ProposalBody, ProviderAuth};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -348,4 +348,152 @@ fn walk_files(dir: &Path) -> Vec<PathBuf> {
         }
     }
     out
+}
+
+fn anthropic_body(text: &str) -> String {
+    json!({
+        "stop_reason": "end_turn",
+        "content": [{"type": "text", "text": text}],
+        "usage": {"input_tokens": 100, "output_tokens": 30}
+    })
+    .to_string()
+}
+
+/// Chief 등급: 주 = Anthropic(모의 서버 `primary`), 폴백 = OpenAI(모의 서버 `backup`). 쿨다운은 짧게 둔다.
+fn skip_client(
+    primary: &str,
+    backup: &str,
+    cooldown: Duration,
+    tag: &str,
+) -> (Arc<dyn LlmClient>, AiTelemetry) {
+    let dir = env::temp_dir().join(format!("lw-ai-http-{}-{tag}", process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("llm.toml");
+    fs::write(
+        &file,
+        format!(
+            "[tiers.chief]\nprovider = \"anthropic\"\nmodel = \"primary-model\"\n\n[tiers.chief.fallback]\nprovider = \"openai\"\nmodel = \"backup-model\"\n\n[providers.anthropic]\nbase_url = \"{primary}\"\n\n[providers.openai]\nbase_url = \"{backup}\"\n"
+        ),
+    )
+    .unwrap();
+    let config = AiConfig {
+        mode: AiMode::Live,
+        llm_config: Some(file),
+        limits: LimitConfig {
+            auth_cooldown: cooldown,
+            ..AiConfig::default().limits
+        },
+        ..AiConfig::default()
+    };
+    let lookup = |name: &str| {
+        matches!(name, "OPENAI_API_KEY" | "ANTHROPIC_API_KEY").then(|| FAKE_KEY.to_owned())
+    };
+    let telemetry = AiTelemetry::from_config(&config);
+    let client = build_client(&config, lookup, &telemetry).unwrap().unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    (client, telemetry)
+}
+
+async fn chief(client: &Arc<dyn LlmClient>) -> Result<llmapi::LlmResponse, llmapi::LlmError> {
+    client.complete(chief_request(&brief())).await
+}
+
+fn hits(server: &Server) -> usize {
+    server.hits.load(Ordering::SeqCst)
+}
+
+#[tokio::test]
+async fn a_rejected_primary_is_skipped_for_the_cooldown_then_retried_once() {
+    let text = valid_text().await;
+    let primary = serve(vec![
+        Reply::new(401, r#"{"error":{"message":"bad key"}}"#),
+        Reply::new(401, r#"{"error":{"message":"bad key"}}"#),
+    ])
+    .await;
+    let backup = serve(vec![Reply::new(200, &openai_body(&text))]).await;
+    let (client, telemetry) = skip_client(
+        &primary.url,
+        &backup.url,
+        Duration::from_millis(600),
+        "skip",
+    );
+
+    // 첫 호출: 주 공급자가 401 → 폴백이 답한다. 쿨다운이 시작되고 상태에 건너뛰기가 보인다.
+    assert!(chief(&client).await.is_ok());
+    assert_eq!((hits(&primary), hits(&backup)), (1, 1));
+    let status = telemetry.status();
+    assert_eq!(status.provider_auth["anthropic"], ProviderAuth::Rejected);
+    assert!(status.provider_skip["anthropic"] >= 1);
+    assert!(!status.provider_skip.contains_key("openai"));
+
+    // 쿨다운 동안: 주 공급자에는 요청이 가지 않고 폴백으로 바로 간다.
+    assert!(chief(&client).await.is_ok());
+    assert!(chief(&client).await.is_ok());
+    assert_eq!((hits(&primary), hits(&backup)), (1, 3));
+
+    // 쿨다운이 끝나면 한 번 다시 시도하고, 또 거부되면 쿨다운이 새로 시작한다.
+    sleep(Duration::from_millis(700)).await;
+    assert!(chief(&client).await.is_ok());
+    assert_eq!((hits(&primary), hits(&backup)), (2, 4));
+    assert!(chief(&client).await.is_ok());
+    assert_eq!((hits(&primary), hits(&backup)), (2, 5));
+    assert!(telemetry.status().provider_skip.contains_key("anthropic"));
+}
+
+#[tokio::test]
+async fn a_primary_that_passes_after_the_cooldown_stops_being_skipped() {
+    let text = valid_text().await;
+    let primary = serve(vec![
+        Reply::new(403, r#"{"error":{"message":"forbidden"}}"#),
+        Reply::new(200, &anthropic_body(&text)),
+    ])
+    .await;
+    let backup = serve(vec![Reply::new(200, &openai_body(&text))]).await;
+    let (client, telemetry) = skip_client(
+        &primary.url,
+        &backup.url,
+        Duration::from_millis(400),
+        "recover",
+    );
+
+    assert!(chief(&client).await.is_ok());
+    assert_eq!((hits(&primary), hits(&backup)), (1, 1));
+    sleep(Duration::from_millis(500)).await;
+    // 다시 시도한 호출이 통과하면 건너뛰기가 풀린다.
+    assert!(chief(&client).await.is_ok());
+    assert_eq!((hits(&primary), hits(&backup)), (2, 1));
+    let status = telemetry.status();
+    assert_eq!(status.provider_auth["anthropic"], ProviderAuth::Ok);
+    assert!(status.provider_skip.is_empty());
+    assert!(chief(&client).await.is_ok());
+    assert_eq!((hits(&primary), hits(&backup)), (3, 1));
+}
+
+#[tokio::test]
+async fn a_tier_without_a_fallback_still_calls_its_rejected_provider() {
+    let primary = serve(vec![Reply::new(401, r#"{"error":{"message":"bad key"}}"#)]).await;
+    let dir = env::temp_dir().join(format!("lw-ai-http-{}-nofb", process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("llm.toml");
+    fs::write(
+        &file,
+        format!(
+            "[tiers.chief]\nprovider = \"anthropic\"\nmodel = \"primary-model\"\n\n[providers.anthropic]\nbase_url = \"{}\"\n",
+            primary.url
+        ),
+    )
+    .unwrap();
+    let config = AiConfig {
+        mode: AiMode::Live,
+        llm_config: Some(file),
+        ..AiConfig::default()
+    };
+    let lookup = |name: &str| (name == "ANTHROPIC_API_KEY").then(|| FAKE_KEY.to_owned());
+    let telemetry = AiTelemetry::from_config(&config);
+    let client = build_client(&config, lookup, &telemetry).unwrap().unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    assert!(chief(&client).await.is_err());
+    assert!(chief(&client).await.is_err());
+    // 건너뛸 폴백이 없으니 매번 호출한다 (거부 상태는 그대로 보인다).
+    assert_eq!(hits(&primary), 2);
 }

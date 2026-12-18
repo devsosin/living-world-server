@@ -86,6 +86,8 @@ pub const AI_TIMEOUT_INDIVIDUAL_SECS_KEY: &str = "AI_TIMEOUT_INDIVIDUAL_SECS";
 pub const AI_INTERVAL_CHIEF_SECS_KEY: &str = "AI_INTERVAL_CHIEF_SECS";
 /// World 호출 간격 하한 (초).
 pub const AI_INTERVAL_WORLD_SECS_KEY: &str = "AI_INTERVAL_WORLD_SECS";
+/// 키가 거부(401/403)된 공급자를 건너뛰는 시간 (초). 지나면 한 번 다시 시도한다.
+pub const AI_AUTH_COOLDOWN_SECS_KEY: &str = "AI_AUTH_COOLDOWN_SECS";
 /// 동시에 진행하는 호출 상한 (프로세스당).
 pub const AI_MAX_CONCURRENT_KEY: &str = "AI_MAX_CONCURRENT";
 
@@ -103,6 +105,9 @@ const TIMEOUT_INDIVIDUAL_SECS: u64 = 8;
 /// 직전 호출과의 실시간 간격 하한 기본값 (가설: Chief 60초, World 300초, 개별은 없음 — D-108).
 const INTERVAL_CHIEF_SECS: u64 = 60;
 const INTERVAL_WORLD_SECS: u64 = 300;
+
+/// 거부된 공급자 건너뛰기 기본값 (가설: 10분).
+const AUTH_COOLDOWN_SECS: u64 = 600;
 
 /// 동시 호출 상한 기본값 (가설: 4).
 const MAX_CONCURRENT: usize = 4;
@@ -157,6 +162,8 @@ pub struct LimitConfig {
     pub interval_world: Duration,
     /// 동시에 진행하는 호출 상한.
     pub max_concurrent: usize,
+    /// 키가 거부된 공급자를 건너뛰는 시간.
+    pub auth_cooldown: Duration,
 }
 
 /// AI 설정 전체.
@@ -258,6 +265,7 @@ impl Default for AiConfig {
                 interval_chief: Duration::from_secs(INTERVAL_CHIEF_SECS),
                 interval_world: Duration::from_secs(INTERVAL_WORLD_SECS),
                 max_concurrent: MAX_CONCURRENT,
+                auth_cooldown: Duration::from_secs(AUTH_COOLDOWN_SECS),
             },
         }
     }
@@ -300,6 +308,7 @@ fn read_limits(
         AI_INTERVAL_WORLD_SECS_KEY,
         &mut config.limits.interval_world,
     )?;
+    secs(AI_AUTH_COOLDOWN_SECS_KEY, &mut config.limits.auth_cooldown)?;
     if let Some(value) = number(lookup, AI_BREAKER_FAILURES_KEY)? {
         config.breaker.max_failures = value;
     }
