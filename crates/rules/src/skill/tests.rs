@@ -283,6 +283,33 @@ fn fireball_is_discovered_at_mastery_one_for_the_starting_character() {
     assert_eq!(mastery_fill(0), Some(0.0));
 }
 
+#[test]
+fn skill_family_attack_swaps_only_the_main_stat_formula() {
+    let world = static_world().unwrap();
+    let sword = world
+        .items
+        .iter()
+        .find(|i| i.weapon_type == Some(WeaponType::Sword))
+        .unwrap();
+    let mut character = hero();
+    character.level = 10;
+    character.allocated.intellect += 30;
+    character.equipment.weapon = Some(sword.id.clone());
+    let own = effective_stats(&character, &world.items).attack;
+    let sword_family = skill_family_attack(&character, &world.items, WeaponType::Sword);
+    let staff_family = skill_family_attack(&character, &world.items, WeaponType::Staff);
+    assert_eq!(sword_family, own, "장착 계열과 같으면 그대로");
+    assert!(
+        staff_family > own,
+        "지능을 올린 검사의 화염구는 지능 식: {staff_family} > {own}"
+    );
+    assert_eq!(
+        skill_family_attack(&character, &world.items, WeaponType::Staff),
+        staff_family,
+        "결정적"
+    );
+}
+
 mod learn {
     use living_world_domain::attributes::Attributes;
     use living_world_domain::character::{
@@ -435,31 +462,4 @@ mod learn {
         assert!(!learn_met(&mut hero, &none, &context()));
         assert!(serde_json::from_str::<LearnCondition>(r#"{"type":"nope"}"#).is_err());
     }
-}
-
-#[test]
-fn skill_family_attack_swaps_only_the_main_stat_formula() {
-    let world = static_world().unwrap();
-    let sword = world
-        .items
-        .iter()
-        .find(|i| i.weapon_type == Some(WeaponType::Sword))
-        .unwrap();
-    let mut character = hero();
-    character.level = 10;
-    character.allocated.intellect += 30;
-    character.equipment.weapon = Some(sword.id.clone());
-    let own = effective_stats(&character, &world.items).attack;
-    let sword_family = skill_family_attack(&character, &world.items, WeaponType::Sword);
-    let staff_family = skill_family_attack(&character, &world.items, WeaponType::Staff);
-    assert_eq!(sword_family, own, "장착 계열과 같으면 그대로");
-    assert!(
-        staff_family > own,
-        "지능을 올린 검사의 화염구는 지능 식: {staff_family} > {own}"
-    );
-    assert_eq!(
-        skill_family_attack(&character, &world.items, WeaponType::Staff),
-        staff_family,
-        "결정적"
-    );
 }
