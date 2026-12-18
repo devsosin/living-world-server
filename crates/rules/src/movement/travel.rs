@@ -38,6 +38,20 @@ pub struct Travel {
     /// 출발 시점의 스태미나. 없으면 가득 찬 것으로 본다 (옛 저장분).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_stamina: Option<Stamina>,
+    /// 달리기 스태미나 소모 배율 (%, 기본 100). 걷기 단련이 깎는다 (design/33): 출발·재개 때 캐릭터에서 정한다.
+    #[serde(default = "full_run_drain", skip_serializing_if = "is_full_run_drain")]
+    pub run_drain_percent: u32,
+}
+
+/// 달리기 소모를 깎지 않은 기준 배율 (%).
+pub const FULL_RUN_DRAIN_PERCENT: u32 = 100;
+
+fn full_run_drain() -> u32 {
+    FULL_RUN_DRAIN_PERCENT
+}
+
+fn is_full_run_drain(percent: &u32) -> bool {
+    *percent == FULL_RUN_DRAIN_PERCENT
 }
 
 impl Travel {

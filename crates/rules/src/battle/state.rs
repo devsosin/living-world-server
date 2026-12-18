@@ -11,7 +11,7 @@ use living_world_domain::unit::{FormationCell, Tactic};
 use super::config::BattleConfig;
 use super::constants::{
     ALLY_FLEE_RULE_VERSION, ALLY_SKILL_RULE_VERSION, GUARD_DEFENSE_BONUS, LEADERSHIP_RULE_VERSION,
-    MORALE_MAX, RANGE_RULE_VERSION, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
+    MORALE_MAX, RANGE_QUARTER, RANGE_RULE_VERSION, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
     UNIT_STAT_INPUT_RULE_VERSION,
 };
 use super::counters::BattleCounters;
@@ -143,6 +143,16 @@ impl Combatant {
             .iter()
             .find(|grant| grant.ability == ability)?
             .attack
+    }
+
+    /// 로드아웃이 실은 이 스킬의 사거리 보정 (단위, 28 부터 읽는다).
+    pub fn skill_range_bonus(&self, ability: Ability) -> f64 {
+        let quarters = self
+            .loadout
+            .as_ref()
+            .and_then(|loadout| loadout.grants.iter().find(|grant| grant.ability == ability))
+            .map_or(0, |grant| grant.range_quarters);
+        f64::from(quarters) * RANGE_QUARTER
     }
 
     /// 이 능력의 숙련 단계. 미발견(또는 스킬이 아님)이면 `InvalidSkill`, 스탯 요건 미달이면 `RequirementNotMet`.

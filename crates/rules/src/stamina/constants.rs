@@ -8,3 +8,12 @@ pub const WALK_RECOVERY_PER_MINUTE: u32 = 1;
 
 /// 멈춰 쉬는 동안 게임 분당 차오르는 양.
 pub const IDLE_RECOVERY_PER_MINUTE: u32 = 3;
+
+/// 달리기 소모를 깎지 않은 기준 배율 (%).
+pub const FULL_RUN_DRAIN_PERCENT: u32 = 100;
+
+/// 퍼센트 배율의 100% (정수 계산 단위).
+pub const PERCENT: u32 = 100;
+
+/// 소수 부분까지 센 스태미나 1점의 단위 수: 분당 비율 × 초(60) × 퍼센트(100).
+pub const UNITS_PER_POINT: u64 = 6_000;
