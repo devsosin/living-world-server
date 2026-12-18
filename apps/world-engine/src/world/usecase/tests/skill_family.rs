@@ -5,10 +5,11 @@ use living_world_domain::item::WeaponType;
 use living_world_rules::battle::Ability;
 
 use super::outcome::world;
+use crate::world::types::WorldState;
 use crate::world::usecase::effective;
 use crate::world::usecase::skills::loadout;
 
-fn grant_attack(state: &crate::world::types::WorldState, ability: Ability) -> Option<Option<u32>> {
+fn grant_attack(state: &WorldState, ability: Ability) -> Option<Option<u32>> {
     loadout(state)
         .grants
         .iter()
