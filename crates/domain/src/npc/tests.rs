@@ -169,3 +169,32 @@ fn the_instructor_greets_by_affinity_band_and_strangers_get_the_start_node() {
         None
     );
 }
+
+#[test]
+fn every_key_npc_has_a_valid_persona_with_one_tone_and_facts() {
+    let world = world();
+    for npc in &world.npcs {
+        let persona = npc
+            .persona
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", npc.id.0));
+        persona.validate().unwrap();
+        assert_ne!(persona.tone, SpeechTone::Dialect, "{}", npc.id.0);
+    }
+    let innkeeper = npc(&world, "gate_innkeeper").persona.as_ref().unwrap();
+    assert_eq!(innkeeper.talkativeness, Talkativeness::High);
+    let captain = npc(&world, "gate_captain").persona.as_ref().unwrap();
+    assert_eq!(captain.talkativeness, Talkativeness::Low);
+}
+
+#[test]
+fn a_persona_without_facts_or_with_blank_entries_is_invalid() {
+    let mut persona = npc(&world(), "gate_captain").persona.clone().unwrap();
+    persona.facts.clear();
+    assert!(persona.validate().is_err());
+    persona.facts = vec!["  ".into()];
+    assert!(persona.validate().is_err());
+    persona.facts = vec!["사실".into()];
+    persona.tone_note = String::new();
+    assert!(persona.validate().is_err());
+}

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use living_world_ai_client::{AiConfig, AiGateway, AiTelemetry, MockBehavior, MockLlm};
+use living_world_ai_client::{AiConfig, AiGateway, AiTelemetry, LlmError, MockBehavior, MockLlm};
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventBody, StateVersion, WorldEvent};
 use living_world_storage::{MemoryStorage, PersistedWorld};
@@ -459,4 +459,39 @@ async fn different_dialogues_are_separate_calls() {
     .unwrap();
     assert_eq!(llm.calls(), 2);
     assert_eq!(pass.submitted, 3);
+}
+
+#[tokio::test]
+async fn an_errored_or_disabled_ai_leaves_every_template_line_untouched() {
+    let events = [npc_line(1, "dlg_1", "gate_captain")];
+    let storage = stored(&events).await;
+    let off = AiConfig {
+        mode: AiMode::Off,
+        ..AiConfig::default()
+    };
+    let disabled = AiGateway::new(None, off.clone(), AiTelemetry::from_config(&off));
+    for gw in [
+        gateway(MockBehavior::Fail(LlmError::Auth("x".into()))),
+        disabled,
+    ] {
+        let pass = stage_new_events(
+            &gw,
+            &storage,
+            &storage,
+            "dev",
+            EventSeq(0),
+            &mut key_npcs(),
+            0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(pass.submitted, 0);
+    }
+    assert!(
+        storage
+            .claim("dev", "engine", 100, 0)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }

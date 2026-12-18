@@ -16,6 +16,11 @@ impl NpcDef {
         if self.node(START_NODE).is_none() {
             return Err(format!("{}: 시작 노드 {START_NODE} 가 없다", self.id.0));
         }
+        if let Some(persona) = &self.persona {
+            persona
+                .validate()
+                .map_err(|reason| format!("{}: 성격 데이터 {reason}", self.id.0))?;
+        }
         let mut node_ids = HashSet::new();
         for node in &self.dialogue {
             if !node_ids.insert(node.id.as_str()) {
