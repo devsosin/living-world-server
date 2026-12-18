@@ -30,14 +30,6 @@ pub struct NpcPersona {
     pub openings: Vec<String>,
 }
 
-/// 이번 대화의 첫마디와 직전 대화의 첫마디 (`NpcPersona::opening_for`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Opening {
-    pub current: String,
-    /// 직전 대화가 있었을 때만 있다. 항상 `current` 와 다르다.
-    pub previous: Option<String>,
-}
-
 impl NpcPersona {
     /// 비어 있는 칸이 없고 사실 수가 상한 안인지 본다.
     ///
@@ -99,6 +91,14 @@ fn seed_of(text: &str) -> u64 {
     text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
     })
+}
+
+/// 이번 대화의 첫마디와 직전 대화의 첫마디 (`NpcPersona::opening_for`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Opening {
+    pub current: String,
+    /// 직전 대화가 있었을 때만 있다. 항상 `current` 와 다르다.
+    pub previous: Option<String>,
 }
 
 /// 말수 단계 (가설: 3단계, open-questions 224).
