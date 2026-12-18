@@ -78,6 +78,8 @@ pub enum ErrorCode {
     ClassRequirementNotMet,
     /// 전투 중이라 할 수 없는 행동 (422, 스탯 배분 등).
     InBattle,
+    /// 다른 전투가 이미 잠근 개체라 다가가거나 싸울 수 없다 (422, D-190). 최신 행동 목록을 함께 준다.
+    EncounterLocked,
     /// 배분할 미배분 스탯 포인트가 모자라거나 수량이 0 (422).
     NoUnspentPoints,
     /// 세션이 가리키는 캐릭터가 아닌 다른 캐릭터를 건드리려 함 (403, D-185).
@@ -133,6 +135,7 @@ impl ErrorCode {
             | ErrorCode::PartyFull
             | ErrorCode::AlreadyInParty
             | ErrorCode::InviteExpired
+            | ErrorCode::EncounterLocked
             | ErrorCode::NoUnspentPoints => 422,
         }
     }

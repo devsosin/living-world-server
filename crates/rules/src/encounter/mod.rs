@@ -4,6 +4,7 @@ mod backdrop;
 mod constants;
 mod depth;
 mod group;
+mod lock;
 
 pub use backdrop::battle_terrain;
 pub use constants::{
@@ -12,6 +13,7 @@ pub use constants::{
 };
 pub use depth::{DepthTier, depth_at, leader_stats, scaled_reward};
 pub use group::{GroupInput, PackPick, group_size, power};
+pub use lock::{LockError, acquire, check_access, release_battle};
 
 #[cfg(test)]
 mod tests;

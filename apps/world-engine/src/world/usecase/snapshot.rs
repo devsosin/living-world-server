@@ -139,6 +139,8 @@ pub(super) fn build(state: &WorldState, now: ClockReading, delivery: CatalogDeli
         ai: Some(state.ai.view()),
         party: party::party_view(state, state.character.id.0),
         party_invites: party::invites(state, state.character.id.0, now.server_time_ms),
+        // 다른 플레이어는 수신자별 스냅샷(#512)이 `visible_players` 로 채운다. 캐릭터 하나인 지금은 없다.
+        players: Vec::new(),
     }
 }
 

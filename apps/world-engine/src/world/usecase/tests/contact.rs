@@ -43,7 +43,7 @@ fn roamer(id: u32, at: &str, attitude: Attitude) -> Roamer {
 }
 
 /// 개체는 주어진 것뿐이고 경로 위험도 0 (기습 없음), 숲은 성문에서 2 km.
-fn world(seed: u64, roamers: Vec<Roamer>) -> WorldState {
+pub(super) fn world(seed: u64, roamers: Vec<Roamer>) -> WorldState {
     let mut state = builtin_state().unwrap();
     state.map.locations[1].point.y = 68.0;
     for route in &mut state.map.routes {
@@ -57,7 +57,7 @@ fn world(seed: u64, roamers: Vec<Roamer>) -> WorldState {
     state
 }
 
-fn fixture_with(state: WorldState) -> Fixture {
+pub(super) fn fixture_with(state: WorldState) -> Fixture {
     let time = Arc::new(ManualTime::new());
     let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
     Fixture {

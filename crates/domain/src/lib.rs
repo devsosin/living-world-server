@@ -16,6 +16,7 @@ pub mod stats;
 pub mod territory;
 pub mod time;
 pub mod unit;
+pub mod visibility;
 pub mod world;
 
 pub use ids::EntityId;

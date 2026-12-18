@@ -14,6 +14,7 @@ use living_world_rules::movement::cooldown_until;
 use super::contact;
 use super::dungeon;
 use super::emit::emit;
+use super::encounter_lock;
 use super::place;
 use super::settle::settle_due;
 use super::text;
@@ -74,6 +75,8 @@ pub async fn abort_engaging(store: &WorldStore) -> Result<(), WorldError> {
     store
         .run_battle(|state| {
             state.engaging = false;
+            // 시작하지 못한 전투가 잡은 개체 잠금도 푼다.
+            encounter_lock::release(state, state.last_battle);
             state.roster.end_battle();
         })
         .await?;
@@ -113,7 +116,9 @@ where
     end.place = place::battle_place(state);
     let victory = matches!(end.result, BattleResult::Victory { .. });
     let result = end.result.clone();
-    state.battle = None;
+    if let Some(battle) = state.battle.take() {
+        encounter_lock::release(state, battle.0);
+    }
     state.battle_seed = None;
     state.roster.end_battle();
     state.encounter_cooldown_until = Some(cooldown_until(now));
