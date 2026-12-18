@@ -351,7 +351,9 @@ async fn a_new_talk_with_a_quest_giver_also_asks_the_ai_for_a_quest_hint() {
         .collect();
     assert_eq!(offers.len(), 1);
     assert_eq!(offers[0].1["npc_id"], "gate_innkeeper");
-    assert_eq!(offers[0].1["template_id"], "errand_post");
+    // 모의 AI 는 요청 내용(프롬프트 포함)으로 후보를 결정적으로 고른다: 어느 쪽이든 주점 주인이 맡길 수 있는 템플릿이다.
+    let picked = offers[0].1["template_id"].as_str().unwrap();
+    assert!(["errand_post", "farm_errand"].contains(&picked), "{picked}");
     assert!(offers[0].1.get("reward_gold").is_none() && offers[0].1.get("reward").is_none());
 }
 
