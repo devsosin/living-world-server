@@ -47,5 +47,6 @@
       }
     }
   ],
-  "slots_cap": 4
+  "slots_cap": 4,
+  "leadership_tier": 0
 }

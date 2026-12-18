@@ -233,7 +233,10 @@ async fn snapshot_and_events_never_reveal_undiscovered_skills() {
     let fill = &snap.character.skill_progress;
     assert_eq!((fill.len(), fill[0].mastery), (1, 1));
     assert_eq!(snap.character.skills, vec![skill("fireball")]);
-    let json = serde_json::to_string(&snap).unwrap();
+    // 통솔 단계 필드 `army.leadership_tier` 는 스킬 ID 가 아니다 (D-162).
+    let json = serde_json::to_string(&snap)
+        .unwrap()
+        .replace("leadership_tier", "");
     for hidden in [
         "guard",
         "power_strike",

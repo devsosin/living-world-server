@@ -37,6 +37,7 @@ fn settle(army: &Army, gold: u32, food: u32) -> UpkeepOutcome {
         gold,
         food,
         leadership: 0,
+        led: 0.0,
         day: 0,
     })
 }
@@ -75,6 +76,7 @@ fn leadership_adds_to_the_gain_and_morale_caps_at_100() {
         gold: 0,
         food: 5,
         leadership: 2,
+        led: 0.0,
         day: 0,
     });
     assert_eq!(out.army.get(EntityId(1)).unwrap().upkeep.morale, Some(100));
@@ -164,10 +166,30 @@ fn morale_scales_only_attack_defense_accuracy() {
 #[test]
 fn battle_results_move_morale() {
     let mut a = wolf(1, 70, 0);
-    assert_eq!(apply_battle_morale(&mut a, BattleMorale::Won), 3);
-    assert_eq!(apply_battle_morale(&mut a, BattleMorale::Lost), -10);
+    assert_eq!(apply_battle_morale(&mut a, BattleMorale::Won, 0.0), 3);
+    assert_eq!(apply_battle_morale(&mut a, BattleMorale::Lost, 0.0), -10);
     let mut loyal = wolf(2, 70, 100);
-    assert_eq!(apply_battle_morale(&mut loyal, BattleMorale::Lost), -5);
+    assert_eq!(apply_battle_morale(&mut loyal, BattleMorale::Lost, 0.0), -5);
     let mut top = wolf(3, 99, 0);
-    assert_eq!(apply_battle_morale(&mut top, BattleMorale::Won), 1);
+    assert_eq!(apply_battle_morale(&mut top, BattleMorale::Won, 0.0), 1);
+}
+
+#[test]
+fn leadership_raises_hired_recovery_and_softens_their_defeat_but_not_wolves() {
+    let mut merc = merc(5, 0, 50);
+    let army = army(vec![merc.clone(), wolf(1, 50, 0)]);
+    let out = settle_upkeep(UpkeepInput {
+        army: &army,
+        gold: 100,
+        food: 5,
+        leadership: 0,
+        led: 1.0,
+        day: 0,
+    });
+    // 용병 +5 → +7 (×1.5 버림), 늑대는 그대로 +5.
+    assert_eq!(out.army.get(EntityId(5)).unwrap().upkeep.morale, Some(57));
+    assert_eq!(out.army.get(EntityId(1)).unwrap().upkeep.morale, Some(55));
+    assert_eq!(apply_battle_morale(&mut merc, BattleMorale::Lost, 1.0), -7);
+    let mut wolf = wolf(2, 70, 0);
+    assert_eq!(apply_battle_morale(&mut wolf, BattleMorale::Lost, 1.0), -10);
 }

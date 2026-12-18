@@ -3,9 +3,10 @@
 
 use living_world_protocol::{EventBody, MoraleReason};
 use living_world_rules::army::{BattleMorale, apply_battle_morale};
-use living_world_rules::battle::{BattleOutcome, Side};
+use living_world_rules::battle::{BattleOutcome, Combatant, Side};
 
 use super::super::emit::emit;
+use super::super::leadership;
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
@@ -16,14 +17,17 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport, won: bool) {
         Some(BattleOutcome::Defeat(_)) => (BattleMorale::Lost, MoraleReason::BattleLost),
         _ => return,
     };
-    for fighter in report.state.units.iter().filter(|unit| {
+    let fighters = |unit: &&Combatant| {
         unit.side == Side::Allied && !unit.is_player_character && !unit.is_withdrawn()
-    }) {
+    };
+    // 통솔 효과는 이번 전투가 값을 바꾸기 전의 값으로 읽는다 (`leadership::settle` 가 뒤에 온다).
+    let led = leadership::led(state, report.state.units.iter().filter(fighters).count());
+    for fighter in report.state.units.iter().filter(fighters) {
         let Some(unit) = state.army.get_mut(fighter.id) else {
             continue;
         };
         let name = unit.name.clone();
-        let delta = apply_battle_morale(unit, result);
+        let delta = apply_battle_morale(unit, result, led);
         let morale = unit.upkeep.morale_or_default();
         if delta == 0 {
             continue;

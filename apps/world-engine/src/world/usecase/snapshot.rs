@@ -15,9 +15,9 @@ use living_world_rules::variant::describe;
 use super::settle::settle_due;
 use super::upkeep::SECONDS_PER_DAY;
 use super::{
-    auto_train, dialogue, discover, dungeon, effective, explore, feed, formation, growth, nearby,
-    npc, quest, recovery, rest, resume, shop, skills, special, stage, stats, tavern, unit_combat,
-    unit_skill_order, upkeep, view,
+    auto_train, dialogue, discover, dungeon, effective, explore, feed, formation, growth,
+    leadership, nearby, npc, quest, recovery, rest, resume, shop, skills, special, stage, stats,
+    tavern, unit_combat, unit_skill_order, upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -69,6 +69,7 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
         }
     }
     view.upkeep_preview = upkeep::preview(state);
+    view.leadership_tier = leadership::tier(state);
     view
 }
 

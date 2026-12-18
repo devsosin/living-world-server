@@ -301,6 +301,11 @@ pub enum EventBody {
         stage_id: String,
         reason: TrainingWindowCloseReason,
     },
+    /// 부대 통솔의 거친 단계가 바뀌었다 (design/34 H-2, D-162): 경계에서 2 이상 넘어야 바뀌어 깜빡이지 않는다. 단계 번호만 싣고 값은 싣지 않는다. `tier`·`previous` 는 0~4.
+    LeadershipTierChanged {
+        tier: u8,
+        previous: u8,
+    },
     /// 단련(걷기·맷집)의 단계가 올랐다 (design/33). `passive` 는 `walking`·`toughness`. 무기 숙련은 `weapon_proficiency_up` 이 그대로 알린다.
     PassiveLevelUp {
         passive: String,

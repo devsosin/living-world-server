@@ -22,5 +22,6 @@
       "bond": 100, "skills": ["pack_hunt"]
     }
   ],
-  "slots_cap": 4
+  "slots_cap": 4,
+  "leadership_tier": 0
 }

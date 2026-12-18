@@ -86,9 +86,3 @@ pub(super) fn army_morale_multiplier(average: Option<u32>) -> f64 {
     let average = average.map_or(ARMY_MORALE_PIVOT, f64::from);
     (1.0 + (ARMY_MORALE_PIVOT - average) / 100.0).clamp(ARMY_MORALE_FLEE_MIN, ARMY_MORALE_FLEE_MAX)
 }
-
-/// 플레이어 통솔(0~100)에 따른 아군 도주 보정. 통솔의 정의(D-157)가 소유자 결정 대기라 지금은 항상 1이다.
-/// 결정되면 여기만 `1.3 − 0.6 × 통솔 ÷ 100` (0.7~1.3) 으로 채운다.
-pub(super) fn leadership_multiplier(_leadership: Option<u32>) -> f64 {
-    1.0
-}
