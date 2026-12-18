@@ -269,3 +269,57 @@ fn bad_openings_are_invalid() {
     persona.openings = vec!["가".into(), "나".into()];
     persona.validate().unwrap();
 }
+
+#[test]
+fn topics_come_from_the_facts_in_turn_and_the_previous_one_is_never_repeated() {
+    let persona = npc(&world(), "gate_innkeeper").persona.clone().unwrap();
+    assert!(persona.facts.len() >= 2);
+    let mut last: Option<String> = None;
+    let mut seen = HashSet::new();
+    for ordinal in 1..=persona.facts.len() as u32 * 2 {
+        let topic = persona.topic_for("gate_innkeeper", ordinal).unwrap();
+        assert!(persona.facts.contains(&topic.current));
+        assert_eq!(topic.previous, last, "ordinal {ordinal}");
+        if let Some(previous) = &topic.previous {
+            assert_ne!(previous, &topic.current);
+        }
+        // 같은 입력이면 같은 결과다.
+        assert_eq!(
+            persona.topic_for("gate_innkeeper", ordinal),
+            Some(topic.clone())
+        );
+        seen.insert(topic.current.clone());
+        last = Some(topic.current);
+    }
+    assert_eq!(seen.len(), persona.facts.len());
+}
+
+#[test]
+fn a_single_fact_has_a_topic_but_no_previous_one() {
+    let mut persona = npc(&world(), "gate_captain").persona.clone().unwrap();
+    persona.facts = vec!["성문을 지킨다".into()];
+    let topic = persona.topic_for("gate_captain", 3).unwrap();
+    assert_eq!(topic.current, "성문을 지킨다");
+    assert!(topic.previous.is_none());
+}
+
+#[test]
+fn greeting_bodies_rotate_without_repeating_the_previous_and_bad_pools_are_invalid() {
+    let mut persona = npc(&world(), "gate_innkeeper").persona.clone().unwrap();
+    assert!(persona.greeting_bodies.len() >= MIN_PERSONA_OPENINGS);
+    persona.validate().unwrap();
+    let mut last: Option<String> = None;
+    for ordinal in 1..=7 {
+        let body = persona.body_for("gate_innkeeper", ordinal).unwrap();
+        assert!(persona.greeting_bodies.contains(&body.current));
+        assert_eq!(body.previous, last, "ordinal {ordinal}");
+        last = Some(body.current);
+    }
+    persona.greeting_bodies = vec!["하나뿐".into()];
+    assert!(persona.validate().is_err());
+    persona.greeting_bodies = vec!["같다".into(), "같다".into()];
+    assert!(persona.validate().is_err());
+    persona.greeting_bodies.clear();
+    assert!(persona.body_for("gate_innkeeper", 1).is_none());
+    persona.validate().unwrap();
+}

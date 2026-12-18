@@ -184,8 +184,18 @@ async fn dialogue_memory<S>(storage: &S, world_id: &str) -> DialogueMemory
 where
     S: WorldStorage + CharacterRegistry + NpcMemoryStore,
 {
-    let mut memory =
-        DialogueMemory::new(static_world().map(|world| world.npcs).unwrap_or_default());
+    let mut memory = match static_world() {
+        Ok(world) => {
+            let places = world
+                .map
+                .locations
+                .iter()
+                .map(|place| place.name.clone())
+                .collect();
+            DialogueMemory::new(world.npcs).with_places(places)
+        }
+        Err(_) => DialogueMemory::default(),
+    };
     match storage.npc_memories(world_id).await {
         Ok(records) if !records.is_empty() => {
             memory.restore(records);

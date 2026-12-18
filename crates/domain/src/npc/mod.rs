@@ -11,8 +11,8 @@ pub use affinity::{AFFINITY_MAX, AffinityBand, BAND_STARTS, BondGreeting, NpcAff
 pub use def::{ChoiceAction, DialogueChoice, DialogueNode, NpcDef, NpcRole, START_NODE};
 pub use memory::{MAX_NOTE_CHARS, MAX_NOTES, NpcMemory};
 pub use persona::{
-    MAX_PERSONA_FACTS, MAX_PERSONA_OPENINGS, MIN_PERSONA_OPENINGS, NpcPersona, Opening, SpeechTone,
-    Talkativeness,
+    MAX_PERSONA_FACTS, MAX_PERSONA_OPENINGS, MIN_PERSONA_OPENINGS, NpcPersona, Opening, Pick,
+    SpeechTone, Talkativeness, Topic,
 };
 
 #[cfg(test)]
