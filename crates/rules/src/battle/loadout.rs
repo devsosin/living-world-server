@@ -11,6 +11,9 @@ pub struct AbilityGrant {
     /// 숙련 단계 1~5.
     pub mastery: u32,
     pub unmet: Option<RequirementUnmet>,
+    /// 이 스킬의 계열 공격 식으로 계산한 공격값 (28 부터, `scales_as`). 없으면 유닛의 공격력 그대로다.
+    #[serde(default)]
+    pub attack: Option<u32>,
 }
 
 /// 발견한 전투 스킬 목록. 미발견 스킬은 없다.

@@ -1,8 +1,11 @@
 //! 플레이어 명령 적용과 직접 이동. 검증을 통과한 명령만 상태를 바꾼다.
 
 use living_world_domain::EntityId;
+use living_world_domain::attributes::Attributes;
 
-use super::constants::{DIRECT_HOLD_RULE_VERSION, GUARD_DURATION_TICKS, RANGE_EPSILON};
+use super::constants::{
+    DIRECT_HOLD_RULE_VERSION, GUARD_DURATION_TICKS, RANGE_EPSILON, SKILL_FAMILY_RULE_VERSION,
+};
 use super::events::BattleEvent;
 use super::geometry::Vec2;
 use super::input::Accepted;
@@ -128,9 +131,10 @@ pub(super) fn strike(
     skill: Ability,
     mastery: u32,
 ) -> u32 {
+    let attacker = skill_attacker(state, player, skill);
     let dealt = strike_damage_at(
         state.rule_version,
-        &state.units[player].stats,
+        &attacker,
         &state.units[foe].effective_stats(),
         skill.power_percent(mastery),
     )
@@ -143,6 +147,18 @@ pub(super) fn strike(
         state.units[foe].counters.hits_taken += 1;
     }
     dealt
+}
+
+/// 피해 스킬을 쓰는 유닛의 능력치: 28 부터 로드아웃이 스킬 계열 공격값을 실었으면 공격력만 그 값이다 (`scales_as`).
+fn skill_attacker(state: &BattleState, unit: usize, skill: Ability) -> Attributes {
+    let unit = &state.units[unit];
+    let mut stats = unit.stats;
+    if state.rule_version >= SKILL_FAMILY_RULE_VERSION
+        && let Some(attack) = unit.skill_attack(skill)
+    {
+        stats.attack = attack;
+    }
+    stats
 }
 
 /// MP·재사용 대기·행동 슬롯(일반 공격 간격)을 치른다.

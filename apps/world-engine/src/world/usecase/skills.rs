@@ -17,7 +17,7 @@ use living_world_rules::movement::resting_point;
 use living_world_rules::passive::passive_progress;
 use living_world_rules::skill::{
     LearnContext, SkillEvent, apply_event, check_requirements, learn_met, mastery_fill,
-    proficiency_progress, train_skill,
+    proficiency_progress, skill_family_attack, train_skill,
 };
 
 use super::activity::{self, Activity};
@@ -226,14 +226,28 @@ pub(super) fn loadout(state: &WorldState) -> SkillLoadout {
             .iter()
             .find(|def| def.id == id)
             .and_then(|def| check_requirements(def, &stats).err());
+        let attack = family_attack(state, &id);
         Some(AbilityGrant {
             ability,
             mastery,
             unmet,
+            attack,
         })
     })
     .collect();
     SkillLoadout { grants }
+}
+
+/// 스킬이 계열(`scales_as`)을 지정하고 그 계열 공격값이 유닛의 공격력과 다를 때만 값을 싣는다 (28 부터, design/33).
+fn family_attack(state: &WorldState, id: &SkillId) -> Option<u32> {
+    let family = state
+        .catalog
+        .skills
+        .iter()
+        .find(|def| &def.id == id)?
+        .scales_as?;
+    let attack = skill_family_attack(&state.character, &state.catalog.items, family);
+    (attack != effective::stats(state).attack).then_some(attack)
 }
 
 /// 전투 결과를 스킬·무기 숙련에 반영한다 (`battle_ended` 뒤, 한 번의 상태 변경):

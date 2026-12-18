@@ -16,6 +16,7 @@ fn grant(ability: Ability, mastery: u32) -> AbilityGrant {
         ability,
         mastery,
         unmet: None,
+        attack: None,
     }
 }
 
@@ -151,4 +152,46 @@ fn the_same_setup_and_commands_replay_identically_with_a_loadout() {
     let a = replay(setup.clone(), &log).unwrap();
     let b = replay(setup, &log).unwrap();
     assert_eq!(a.0.units, b.0.units);
+}
+
+/// 위력 고정(숙련 1)의 강타를 `attack` 입력과 규칙 버전별로 쏜 피해.
+fn power_strike_damage(version: u32, attack: Option<u32>) -> u32 {
+    let mut family = grant(Ability::PowerStrike, 1);
+    family.attack = attack;
+    let mut setup = BattleSetup::new(BattleId(1), 3, duel(stats(300, 10, 0), stats(300, 10, 0)));
+    setup.config.rule_version = version;
+    setup.loadout = Some(SkillLoadout {
+        grants: vec![family],
+    });
+    let mut state = start_battle(setup).unwrap();
+    state.units[0].position = Vec2::new(6.0, 8.0);
+    state.units[1].position = Vec2::new(7.0, 8.0);
+    step(&mut state, &[(1, cast(Ability::PowerStrike))]).unwrap();
+    300 - state.units[1].hp
+}
+
+#[test]
+fn a_skill_uses_its_family_attack_from_version_28() {
+    let own = power_strike_damage(28, None);
+    let family = power_strike_damage(28, Some(40));
+    assert!(
+        family > own,
+        "계열 공격값 40 이 유닛 공격 10 보다 세다: {family} > {own}"
+    );
+    // 위력 160%: 40 × 1.6 − 방어 2 = 62.
+    assert_eq!(family, 62);
+}
+
+#[test]
+fn family_attack_is_ignored_before_version_28() {
+    let own = power_strike_damage(27, None);
+    assert_eq!(power_strike_damage(27, Some(40)), own);
+    assert_eq!(power_strike_damage(28, None), own);
+}
+
+#[test]
+fn a_loadout_recorded_before_28_still_reads_without_the_attack_field() {
+    let json = r#"{"grants":[{"ability":"PowerStrike","mastery":2,"unmet":null}]}"#;
+    let loadout: SkillLoadout = serde_json::from_str(json).unwrap();
+    assert_eq!(loadout.grants[0].attack, None);
 }

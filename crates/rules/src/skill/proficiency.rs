@@ -27,6 +27,14 @@ pub fn effective_stats(character: &Character, catalog: &[Item]) -> Attributes {
     character.effective_stats(catalog, proficiency_bonus(character, weapon))
 }
 
+/// 스킬 계열(`scales_as`)의 공격 식으로 계산한 공격값: 장비 가산과 장착 무기의 숙련·단련 보정은 그대로 두고 주 스탯 식만 `family` 계열로 바꾼다.
+pub fn skill_family_attack(character: &Character, catalog: &[Item], family: WeaponType) -> u32 {
+    let weapon = character.weapon_type(catalog);
+    character
+        .effective_stats_as(catalog, proficiency_bonus(character, weapon), Some(family))
+        .attack
+}
+
 /// 무기 숙련의 다음 단계까지 진행(0~1, 최고 단계는 1). 스킬과 달리 정확한 값이 화면에 보인다 (D-038).
 pub fn proficiency_progress(counter: u32) -> f64 {
     let level = level_for_counter(counter) as usize;
