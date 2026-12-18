@@ -158,3 +158,9 @@ fn retired_definitions_stay_for_saved_references_but_not_shops_taverns_or_dungeo
         assert_eq!(ids, ["a"], "{table}");
     }
 }
+
+#[test]
+fn short_hash_is_the_first_twelve_hex_digits_of_sha256() {
+    // sha256("abc") = ba7816bf8f01cfea414140de5dae2223…
+    assert_eq!(super::short_hash(b"abc"), "ba7816bf8f01");
+}

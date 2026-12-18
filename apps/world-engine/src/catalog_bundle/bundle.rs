@@ -3,17 +3,12 @@
 //! 내용이 같으면 해시도 같다 (정규화 JSON = 필드 순서가 고정된 `ItemDef` 목록, 아이템 ID 순).
 //! 번들 값은 표시용 사본이다 — 착용·가격·사용 판정은 계속 서버가 계산한다.
 
-use std::fmt::Write;
-
 use axum::body::Bytes;
 use living_world_domain::item::Item;
 use living_world_protocol::{CatalogIndex, ItemDef, PROTOCOL_VERSION};
 use living_world_rules::battle::constants::RULE_VERSION;
+use living_world_storage::short_hash;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
-
-/// 해시 앞에서 쓰는 바이트 수 (16진수 12자리).
-const HASH_BYTES: usize = 6;
 
 /// 번들 본문: 아이템 정의 목록.
 #[derive(Serialize)]
@@ -68,17 +63,6 @@ impl ItemBundle {
     pub fn index(&self) -> &Bytes {
         &self.index
     }
-}
-
-/// SHA-256 앞 12자리 (16진수).
-fn short_hash(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .take(HASH_BYTES)
-        .fold(String::new(), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
 }
 
 #[cfg(test)]
