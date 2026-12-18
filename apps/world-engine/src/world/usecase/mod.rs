@@ -87,6 +87,7 @@ pub(in crate::world) use offers::{
 };
 pub(super) use preview::path_preview;
 pub(in crate::world) use proposal::evaluate as evaluate_proposal;
+pub(crate) use proposal::evaluate_approved;
 pub(in crate::world) use quest::{
     apply as apply_quest_offer, observe as observe_quests, trigger as quest_trigger,
 };

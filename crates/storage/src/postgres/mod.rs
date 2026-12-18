@@ -8,11 +8,12 @@ mod commands;
 mod events;
 mod npc_memory;
 mod numbers;
+mod review;
 mod snapshot;
 
 use async_trait::async_trait;
 use living_world_domain::world::CatalogRows;
-use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, WorldEvent};
+use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, ReviewStatus, WorldEvent};
 use serde_json::Value;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -24,7 +25,10 @@ use crate::model::NpcMemoryRecord;
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 use crate::port::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CommandQueue,
-    NpcMemoryStore, WorldStorage,
+    NpcMemoryStore, ProposalReviewStore, WorldStorage,
+};
+use crate::review::{
+    NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
 };
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
@@ -259,5 +263,47 @@ impl AiWorkerStatusStore for PgStorage {
         world_id: &str,
     ) -> Result<Option<(u64, AiStatus)>, StorageError> {
         ai_worker_status::get(&self.pool, world_id).await
+    }
+}
+
+#[async_trait]
+impl ProposalReviewStore for PgStorage {
+    async fn submit_review(
+        &self,
+        review: NewReview,
+        now_ms: u64,
+    ) -> Result<ReviewSubmitted, StorageError> {
+        review::submit(&self.pool, review, now_ms).await
+    }
+
+    async fn list_reviews(
+        &self,
+        world_id: &str,
+        status: Option<ReviewStatus>,
+        limit: u32,
+    ) -> Result<Vec<ReviewRecord>, StorageError> {
+        review::list(&self.pool, world_id, status, limit).await
+    }
+
+    async fn review(&self, world_id: &str, id: u64) -> Result<Option<ReviewRecord>, StorageError> {
+        review::get(&self.pool, world_id, id).await
+    }
+
+    async fn review_audit(
+        &self,
+        world_id: &str,
+        id: u64,
+    ) -> Result<Vec<ReviewAuditRecord>, StorageError> {
+        review::audit(&self.pool, world_id, id).await
+    }
+
+    async fn transition_review(
+        &self,
+        world_id: &str,
+        id: u64,
+        transition: ReviewTransition,
+        now_ms: u64,
+    ) -> Result<ReviewChange, StorageError> {
+        review::transition(&self.pool, world_id, id, transition, now_ms).await
     }
 }

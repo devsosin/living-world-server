@@ -34,7 +34,7 @@ pub(super) async fn add(
         )
         .bind(world_id)
         .bind(&row.day)
-        .bind(layer_name(row.layer))
+        .bind(row.layer.as_str())
         .bind(&row.provider)
         .bind(&row.model)
         .bind(&row.mode)
@@ -78,8 +78,8 @@ pub(super) async fn range(
 
 fn read(row: &PgRow) -> Result<AiUsageRow, StorageError> {
     let layer: String = row.try_get("layer")?;
-    let layer = serde_json::from_value::<AiLayer>(serde_json::Value::String(layer))
-        .map_err(|error| StorageError::Corrupt(error.to_string()))?;
+    let layer = AiLayer::parse(&layer)
+        .ok_or_else(|| StorageError::Corrupt(format!("모르는 AI 계층 {layer}")))?;
     let n = |column: &str| -> Result<u64, StorageError> { from_db(row.try_get(column)?) };
     Ok(AiUsageRow {
         day: row.try_get("day")?,
@@ -100,12 +100,4 @@ fn read(row: &PgRow) -> Result<AiUsageRow, StorageError> {
             latency_ms_max: n("latency_ms_max")?,
         },
     })
-}
-
-fn layer_name(layer: AiLayer) -> &'static str {
-    match layer {
-        AiLayer::World => "world",
-        AiLayer::Chief => "chief",
-        AiLayer::Individual => "individual",
-    }
 }

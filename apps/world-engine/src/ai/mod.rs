@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 
 use axum::extract::{ConnectInfo, Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::{Extension, Json, Router};
 use living_world_ai_client::{day_of, month_of, month_range, now_unix_secs};
@@ -16,6 +16,7 @@ use living_world_protocol::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::admin::{bearer, same_secret};
 use crate::app::AppState;
 use crate::world::DEV_WORLD_ID;
 
@@ -150,11 +151,7 @@ fn admin_only(
 ) -> Result<(), StatusCode> {
     match app.admin_token() {
         Some(token) => {
-            let given = headers
-                .get(header::AUTHORIZATION)
-                .and_then(|value| value.to_str().ok())
-                .and_then(|value| value.strip_prefix("Bearer "));
-            if given.is_some_and(|given| same_secret(given, token)) {
+            if bearer(headers).is_some_and(|given| same_secret(given, token)) {
                 Ok(())
             } else {
                 Err(StatusCode::UNAUTHORIZED)
@@ -165,16 +162,6 @@ fn admin_only(
             _ => Err(StatusCode::FORBIDDEN),
         },
     }
-}
-
-/// 길이가 같으면 모든 바이트를 비교해 시간 차로 값을 짐작하지 못하게 한다.
-fn same_secret(given: &str, expected: &str) -> bool {
-    given.len() == expected.len()
-        && given
-            .bytes()
-            .zip(expected.bytes())
-            .fold(0u8, |diff, (a, b)| diff | (a ^ b))
-            == 0
 }
 
 async fn proposals(
