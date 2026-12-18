@@ -19,7 +19,7 @@ fn set_mode(mode: MoveMode, version: u64, key: &str) -> ActionRequest {
 }
 
 async fn arrival(f: &super::fixture::Fixture) -> u64 {
-    snapshot(&f.store, f.clock.clone())
+    snapshot(&f.store, f.clock.clone(), Default::default())
         .await
         .unwrap()
         .movement
@@ -47,7 +47,9 @@ async fn toggling_to_run_mid_move_shortens_only_the_remaining_leg() {
     // 남은 900 걷기 초가 ÷1.5 = 600 초.
     assert_eq!(arrival(&f).await, START + 900 + 600);
     assert_eq!(f.version().await, StateVersion(3));
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let movement = snap.movement.unwrap();
     assert_eq!(movement.mode, MoveMode::Run);
     assert_eq!(movement.progress, 0.5);
@@ -112,7 +114,9 @@ async fn running_out_of_stamina_falls_back_to_walking_without_rejection() {
     run.mode = Some(MoveMode::Run);
     f.act(run).await.unwrap();
     // 스태미나 10 은 달리기 5 분(300 초)이면 바닥난다: 그동안 450 걷기 초를 간다.
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let movement = snap.movement.unwrap();
     assert_eq!(movement.mode, MoveMode::Run);
     assert_eq!(
@@ -145,7 +149,9 @@ async fn running_out_of_stamina_falls_back_to_walking_without_rejection() {
         [(MoveMode::Walk, MoveModeReason::StaminaDepleted, 0)]
     );
     assert_eq!(f.version().await, StateVersion(3));
-    let after = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let after = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(after.movement.unwrap().mode, MoveMode::Walk);
 }
 
@@ -192,7 +198,9 @@ async fn stamina_is_spent_while_running_and_recovers_while_resting() {
     f.act(run).await.unwrap();
     f.time.advance_seconds(200);
     f.settle().await;
-    let spent = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let spent = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     // 달린 1200 초 = 20 분 × 분당 2 = 40 소모.
     assert_eq!(
         spent.character.stamina,
@@ -203,7 +211,9 @@ async fn stamina_is_spent_while_running_and_recovers_while_resting() {
     );
     // 멈춰 있으면 분당 3 씩 찬다 (15 분 = 45).
     f.time.advance_seconds(150);
-    let rested = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let rested = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(
         rested.character.stamina,
         Some(Stamina {
@@ -224,7 +234,9 @@ async fn cancel_keeps_the_spent_stamina() {
     f.act(request(ActionId::CancelMove, None, 2, "b"))
         .await
         .unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     // 600 초 = 10 분 × 2 = 20 소모, 멈춘 순간이라 회복 전.
     assert_eq!(
         snap.character.stamina,

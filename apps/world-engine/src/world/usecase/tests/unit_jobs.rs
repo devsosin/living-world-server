@@ -119,7 +119,7 @@ async fn events(fx: &Fixture) -> Vec<EventBody> {
 }
 
 async fn view_of(fx: &Fixture, id: u64) -> UnitView {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .army
@@ -130,7 +130,7 @@ async fn view_of(fx: &Fixture, id: u64) -> UnitView {
 }
 
 async fn tavern_view(fx: &Fixture) -> TavernView {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .tavern
@@ -138,7 +138,7 @@ async fn tavern_view(fx: &Fixture) -> TavernView {
 }
 
 async fn can_promote_listed(fx: &Fixture) -> bool {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .available_actions

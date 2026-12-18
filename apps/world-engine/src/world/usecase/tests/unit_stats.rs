@@ -116,7 +116,7 @@ async fn events(fx: &Fixture) -> Vec<EventBody> {
 }
 
 async fn view_of(fx: &Fixture, id: u64) -> UnitView {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .army
@@ -169,7 +169,7 @@ async fn allocating_spends_one_point_updates_the_cache_and_emits_the_event() {
     let points = before.unspent_points.unwrap();
     assert!(points > 0);
     assert!(
-        snapshot(&fx.store, fx.clock.clone())
+        snapshot(&fx.store, fx.clock.clone(), Default::default())
             .await
             .unwrap()
             .available_actions
@@ -328,7 +328,9 @@ async fn allocation_is_refused_in_battle_and_in_a_dungeon_run() {
         ErrorCode::InvalidAction
     );
     // 던전 안에서는 가능한 행동 목록에도 없다.
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(!snap.available_actions.contains(&ActionId::AllocateUnitStat));
 }
 

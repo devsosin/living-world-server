@@ -80,7 +80,9 @@ async fn a_hundred_dummy_strikes_give_one_strength_once_a_day_and_never_past_the
         .unwrap();
     assert_eq!((progress, trained), (0, 1));
     // 스냅샷에는 수련 카운터·임계·상한·남은 횟수가 없다 (D-160).
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let json = serde_json::to_value(&snap.character).unwrap();
     assert!(json.get("training").is_none());
 }
@@ -125,7 +127,9 @@ async fn training_ground_actions_are_special_actions_only_while_standing_at_the_
             .map(|a| a.id.clone())
             .collect()
     };
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(ids(&snap), ["sa_train_dummy", "sa_start_training"]);
     // 알림 이벤트는 없다 (장소에 묶인 상시 행동).
     let events = f.store.run(|s| s.events.since(EventSeq(0))).await.unwrap();
@@ -142,7 +146,9 @@ async fn training_ground_actions_are_special_actions_only_while_standing_at_the_
     ))
     .await
     .unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(ids(&snap), ["sa_stop_training"]);
     f.act(request(
         ActionId::StopTraining,
@@ -152,11 +158,15 @@ async fn training_ground_actions_are_special_actions_only_while_standing_at_the_
     ))
     .await
     .unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     f.act(go("north_forest", snap.state_version.0, "m"))
         .await
         .unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(ids(&snap).is_empty());
 }
 
@@ -164,12 +174,16 @@ async fn training_ground_actions_are_special_actions_only_while_standing_at_the_
 async fn the_dummy_is_only_offered_in_a_settlement_and_not_while_moving() {
     let f = fixture();
     f.set_encounter(false).await;
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.available_actions.contains(&ActionId::TrainDummy));
     f.act(go("north_forest", snap.state_version.0, "m"))
         .await
         .unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(!snap.available_actions.contains(&ActionId::TrainDummy));
     let version = snap.state_version.0;
     let error = f

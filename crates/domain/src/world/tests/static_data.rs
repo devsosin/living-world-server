@@ -6,10 +6,11 @@ use crate::character::{
 };
 use crate::ids::{EncounterTableId, ItemId, LocationId, RegionId, RouteId, SkillId};
 use crate::item::ShopEntry;
-use crate::map::MapError;
+use crate::map::{MapError, Terrain};
 use crate::stats::StatId;
 use crate::time::{CalendarTime, Position};
 use crate::unit::{JobLine, UnitJobDef, UnitRarity, unit_job};
+use crate::world::SceneUse;
 
 fn world() -> StaticWorld {
     static_world().unwrap()
@@ -768,4 +769,34 @@ fn unit_job_timidity_comes_from_the_seed_with_the_values_it_had_as_constants() {
         assert_eq!(rows.len(), 3);
         assert!(rows.iter().all(|job| job.timidity == want), "{line:?}");
     }
+}
+
+#[test]
+fn the_scene_table_names_candidates_for_every_terrain_and_validates_rows() {
+    let w = world();
+    for terrain in Terrain::ALL {
+        assert!(
+            w.scenes
+                .iter()
+                .any(|rule| rule.usage == SceneUse::Scene && rule.terrain == Some(terrain)),
+            "{terrain:?} 장면 행이 없다"
+        );
+    }
+    let broken = |edit: fn(&mut StaticWorld)| {
+        let mut copy = w.clone();
+        edit(&mut copy);
+        matches!(copy.validate(), Err(WorldError::InvalidScene(_)))
+    };
+    assert!(broken(|w| w.scenes[0].art.clear()));
+    assert!(broken(|w| w.scenes[0].art = vec!["Bad Name".into()]));
+    assert!(broken(
+        |w| w.scenes[0].art = vec!["a_01".into(), "a_01".into()]
+    ));
+    assert!(broken(|w| w.scenes[0].region = Some("nowhere".into())));
+    let mut duplicate = w.clone();
+    duplicate.scenes.push(w.scenes[0].clone());
+    assert!(matches!(
+        duplicate.validate(),
+        Err(WorldError::Duplicate { .. })
+    ));
 }

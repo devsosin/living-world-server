@@ -277,13 +277,13 @@ async fn approaching_something_unseen_is_target_not_found() {
 #[tokio::test]
 async fn approach_nearby_is_offered_only_while_something_can_be_approached() {
     let near = fixture_with(world(1, vec![roamer(1, "north_forest", Attitude::Hostile)]));
-    let ids = snapshot(&near.store, near.clock.clone())
+    let ids = snapshot(&near.store, near.clock.clone(), Default::default())
         .await
         .unwrap()
         .available_actions;
     assert!(ids.contains(&ActionId::ApproachNearby), "{ids:?}");
     let empty = fixture_with(world(1, Vec::new()));
-    let ids = snapshot(&empty.store, empty.clock.clone())
+    let ids = snapshot(&empty.store, empty.clock.clone(), Default::default())
         .await
         .unwrap()
         .available_actions;

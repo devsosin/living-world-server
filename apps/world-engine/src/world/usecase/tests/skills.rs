@@ -220,7 +220,9 @@ async fn snapshot_and_events_never_reveal_undiscovered_skills() {
         })
         .await
         .unwrap();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let ids: Vec<_> = snap
         .catalog
         .as_ref()
@@ -281,7 +283,9 @@ fn code(result: Result<(), WorldError>) -> ErrorCode {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_starting_weapon_is_chosen_once_equips_and_keeps_the_job() {
     let fx = fixture();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(
         snap.available_actions
             .contains(&ActionId::ChooseStartingWeapon)
@@ -289,7 +293,9 @@ async fn the_starting_weapon_is_chosen_once_equips_and_keeps_the_job() {
     assert_eq!(snap.character.starting_weapon_options.len(), 4);
     assert!(!snap.character.starting_weapon_chosen);
     act_result(&fx, ActionId::ChooseStartingWeapon, "hunting_bow", "w1").unwrap();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.character.starting_weapon_chosen);
     assert!(snap.character.starting_weapon_options.is_empty());
     assert_eq!(snap.character.job, CharacterJob::Adventurer);
@@ -335,7 +341,9 @@ async fn a_non_starting_weapon_is_item_not_found() {
 async fn a_class_is_only_selectable_after_proficiency_and_skill_and_only_once() {
     let fx = fixture();
     // 요건 미충족: 후보도 없고 요청도 거절된다. 요건 내용은 알리지 않는다.
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.character.class_options.is_empty());
     assert!(!snap.available_actions.contains(&ActionId::ChooseClass));
     assert_eq!(
@@ -352,7 +360,9 @@ async fn a_class_is_only_selectable_after_proficiency_and_skill_and_only_once() 
         })
         .await
         .unwrap();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.available_actions.contains(&ActionId::ChooseClass));
     assert_eq!(snap.character.class_options.len(), 1);
     assert_eq!(snap.character.class_options[0].job, CharacterJob::Warrior);
@@ -363,7 +373,9 @@ async fn a_class_is_only_selectable_after_proficiency_and_skill_and_only_once() 
     );
     let level = snap.character.level;
     act_result(&fx, ActionId::ChooseClass, "warrior", "c2").unwrap();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snap.character.job, CharacterJob::Warrior);
     assert_eq!(snap.character.level, level);
     let table = Job::Warrior.growth();

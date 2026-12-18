@@ -14,7 +14,7 @@ use crate::world::errors::WorldError;
 use crate::world::usecase::snapshot;
 
 async fn here(fx: &super::fixture::Fixture) -> Vec<NpcHere> {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .npcs_here
@@ -134,7 +134,9 @@ async fn unlock_warrior(fx: &Fixture) {
 async fn talking_opens_a_dialogue_without_changing_the_state_version() {
     let fx = fixture();
     let before = fx.version().await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.available_actions.contains(&ActionId::TalkNpc));
     assert!(!snap.available_actions.contains(&ActionId::DialogueChoose));
     act(&fx, talk("gate_captain", "t1")).await.unwrap();
@@ -152,7 +154,9 @@ async fn talking_opens_a_dialogue_without_changing_the_state_version() {
         ]
     );
     assert!(!ends);
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.available_actions.contains(&ActionId::DialogueChoose));
     assert!(snap.available_actions.contains(&ActionId::DialogueEnd));
     assert!(id.starts_with("dlg_"));
@@ -294,7 +298,9 @@ async fn picking_a_class_in_dialogue_is_the_same_as_choose_class() {
     assert_eq!(choices, ["pick_warrior", "back"]);
     let before = fx.version().await;
     act(&fx, choose(&id, "pick_warrior", "c2")).await.unwrap();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snap.character.job, CharacterJob::Warrior);
     assert!(fx.version().await > before);
     let all = events(&fx).await;
@@ -377,7 +383,12 @@ async fn the_snapshot_carries_the_open_dialogue_and_drops_it_when_closed() {
     let fx = fixture();
     let open = |fx: &Fixture| {
         let (store, clock) = (fx.store.clone(), fx.clock.clone());
-        async move { snapshot(&store, clock).await.unwrap().dialogue }
+        async move {
+            snapshot(&store, clock, Default::default())
+                .await
+                .unwrap()
+                .dialogue
+        }
     };
     assert!(open(&fx).await.is_none());
     act(&fx, talk("gate_captain", "t1")).await.unwrap();
@@ -420,7 +431,7 @@ async fn a_late_ai_line_replaces_only_the_wording_of_the_open_line() {
         .await
         .unwrap()
         .unwrap();
-    let view = snapshot(&fx.store, fx.clock.clone())
+    let view = snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .dialogue
@@ -451,7 +462,7 @@ async fn a_late_ai_line_replaces_only_the_wording_of_the_open_line() {
     assert_eq!(line.source, LineSource::Ai);
     // 다음 노드의 대사는 다시 템플릿으로 시작한다.
     act(&fx, choose(&id, "about_road", "c1")).await.unwrap();
-    let next = snapshot(&fx.store, fx.clock.clone())
+    let next = snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .dialogue

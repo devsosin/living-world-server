@@ -47,12 +47,16 @@ async fn snapshot_settles_due_jobs_and_shows_progress() {
     f.set_encounter(false).await;
     f.act(go("north_forest", 1, "a")).await.unwrap();
     f.time.advance_seconds(150);
-    let mid = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let mid = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let movement = mid.movement.unwrap();
     assert_eq!(movement.progress, 0.5);
     assert_eq!(mid.clock.game_time_seconds, GameTime(START + 900));
     f.time.advance_seconds(150);
-    let done = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let done = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(done.movement.is_none());
     assert_eq!(done.state_version, StateVersion(3));
 }
@@ -113,7 +117,9 @@ async fn arrival_with_certain_encounter_emits_encounter_event() {
     f.set_encounter(true).await;
     f.act(go("north_forest", 1, "a")).await.unwrap();
     f.time.advance_seconds(300);
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(f.kinds().await, ["started", "completed", "encounter"]);
     let encounter = snap.encounter.unwrap();
     assert!(["wolf", "forest_boar"].contains(&encounter.species.0.as_str()));
@@ -127,7 +133,9 @@ async fn next_move_clears_the_encounter() {
     f.act(go("north_forest", 1, "a")).await.unwrap();
     f.time.advance_seconds(300);
     f.act(go("gate", 3, "b")).await.unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.encounter.is_none());
 }
 

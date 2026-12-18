@@ -10,7 +10,8 @@ use crate::squad::UnitSkillDef;
 /// 정적 정의 묶음. `skills` 는 **발견한 스킬만** 담는다 (D-035).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Catalog {
-    #[serde(default)]
+    /// 아이템 정의. 요청에 `X-Catalog-Version` 이 있으면(번들 로더가 있는 클라이언트) 생략한다 (design/30 4절).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<ItemDef>,
     #[serde(default)]
     pub skills: Vec<SkillDef>,

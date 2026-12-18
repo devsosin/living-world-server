@@ -24,7 +24,9 @@ fn drain(rx: &mut Receiver<NearbyMessage>) -> Vec<NearbyView> {
 }
 
 async fn snap(f: &Fixture) -> Snapshot {
-    snapshot(&f.store, f.clock.clone()).await.unwrap()
+    snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap()
 }
 
 /// 위험도 0 의 긴 이동(100 분)이라 조우 없이 판정만 지나간다.

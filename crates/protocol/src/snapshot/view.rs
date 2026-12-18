@@ -10,6 +10,7 @@ use super::clock::WorldClock;
 use super::encounter::Encounter;
 use super::movement::Movement;
 use super::nearby::NearbyView;
+use super::scene::SceneView;
 use crate::action::ActionId;
 use crate::ai::AiView;
 use crate::dialogue::{ClassOffer, NpcHere, OpenDialogue};
@@ -61,6 +62,12 @@ pub struct Snapshot {
     /// PHASE 2 정의 묶음(아이템·발견한 스킬). 없으면 생략.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub catalog: Option<Catalog>,
+    /// 정의 번들 버전 (design/30 4절, `GET /catalog/index.json` 의 `catalog_version`). 클라이언트가 가진 번들과 다르면 인덱스를 다시 받는다. 없으면 생략(옛 서버).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_version: Option<String>,
+    /// 지금 선 곳의 장면 배경 자산 이름 (design/30 1절). 장면 표에 맞는 행이 없으면 생략 — 클라이언트가 지금처럼 종류·지형으로 고른다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<SceneView>,
     /// 가방이 가득 차 보류된 전리품 (최대 5). 없으면 빈 목록.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pending_loot: Vec<PendingLoot>,

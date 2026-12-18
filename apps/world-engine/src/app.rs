@@ -22,12 +22,13 @@ use tokio::sync::watch;
 use crate::ai;
 use crate::battle::{self, BattleRegistry, StartBattle};
 use crate::boot;
+use crate::catalog_bundle;
 use crate::clock::Clock;
 use crate::config::Config;
 use crate::health;
 use crate::world::{
-    self, DEV_WORLD_ID, Persister, Scheduler, Subscription, WorldError, WorldState, WorldStore,
-    builtin_state, playable_state,
+    self, CatalogDelivery, DEV_WORLD_ID, Persister, Scheduler, Subscription, WorldError,
+    WorldState, WorldStore, builtin_state, playable_state,
 };
 use crate::ws;
 
@@ -170,8 +171,9 @@ impl AppState {
         &self,
         world_id: &str,
         resume_from: Option<EventSeq>,
+        delivery: CatalogDelivery,
     ) -> Result<Subscription, WorldError> {
-        world::subscribe(self.world(world_id)?, self.clock(), resume_from).await
+        world::subscribe(self.world(world_id)?, self.clock(), resume_from, delivery).await
     }
 
     /// AI 설정대로 계측 손잡이를 바꿔 끼운다: 스냅샷 `ai` 와 `GET /api/ai/status` 가 같은 값을 본다
@@ -337,6 +339,7 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
 pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .merge(health::router())
+        .merge(catalog_bundle::router().with_state(state.clone()))
         .merge(ai::router().with_state(state.clone()))
         .merge(battle::router().with_state(state.clone()))
         .merge(world::router().with_state(state.clone()))

@@ -72,7 +72,7 @@ async fn hint(fx: &Fixture, npc: &str, template: &str, text: &str) -> Result<(),
 }
 
 async fn quest_count(fx: &Fixture) -> usize {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .quests
@@ -123,7 +123,9 @@ async fn asking_without_ai_offers_the_first_template_and_accepting_records_it() 
     let before = fx.version().await;
     act(&fx, choose(&id, "quest_accept", "c2")).await.unwrap();
     assert_eq!(fx.version().await.0, before.0 + 1);
-    let view = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let view = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(view.quests.len(), 1);
     assert_eq!(view.quests[0].quest_id, "patrol_beasts");
     assert_eq!((view.quests[0].progress, view.quests[0].goal), (0, 3));
@@ -193,10 +195,14 @@ async fn a_valid_ai_hint_changes_only_the_wording_and_numbers_still_come_from_th
     act(&fx, choose(&id, "quest_ask", "c1")).await.unwrap();
     let (_, source, text, _) = last_line(&fx).await;
     assert_eq!((source, text.as_str()), (LineSource::Ai, ai_text));
-    let view = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let view = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(view.dialogue.unwrap().line.source, LineSource::Ai);
     act(&fx, choose(&id, "quest_accept", "c2")).await.unwrap();
-    let view = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let view = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(
         (view.quests[0].quest_id.as_str(), view.quests[0].goal),
         ("errand_post", 1)

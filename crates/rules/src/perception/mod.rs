@@ -15,12 +15,13 @@ pub use constants::{
 };
 pub use contact::{approach_reached, notices, respawn_at};
 pub use labels::{far_label, sign_label, trail_sign_label};
+pub use living_world_domain::time::DayPhase;
 pub use perceive::{
     Perception, SightKind, Sighting, Subject, Viewpoint, perceive, perceive_scaled, perceive_with,
     roamer_tier, round_for,
 };
 pub use position::roamer_point;
-pub use radius::{DayPhase, effective_radius_km, effective_radius_scaled, terrain_multiplier};
+pub use radius::{effective_radius_km, effective_radius_scaled, terrain_multiplier};
 pub use trace::{trace_discovered, trace_discovery_factor};
 
 #[cfg(test)]

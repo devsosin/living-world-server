@@ -2472,6 +2472,7 @@ dependencies = [
  "living-world-storage",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "thiserror",
  "tokio",

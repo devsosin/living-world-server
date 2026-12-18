@@ -21,6 +21,7 @@ use tokio::time::timeout;
 use tower::ServiceExt;
 use world_engine::AppState;
 use world_engine::clock::{ManualTime, ScaledClock};
+use world_engine::world::CatalogDelivery;
 use world_engine::world::{DEV_WORLD_ID, Persister, WorldState, playable_state};
 
 const FRAME_WAIT: Duration = Duration::from_secs(2);
@@ -113,7 +114,10 @@ impl Play {
             Some(records) => app.with_records(records),
             None => app,
         };
-        let sub = app.subscribe("dev", None).await.unwrap();
+        let sub = app
+            .subscribe("dev", None, CatalogDelivery::Inline)
+            .await
+            .unwrap();
         Play {
             router: world_engine::router(app.clone()),
             app,
@@ -296,7 +300,10 @@ impl Play {
         let app = world_engine::persisted(Arc::clone(storage), time.clone(), SCALE, Some(seed))
             .await
             .unwrap();
-        let sub = app.subscribe("dev", None).await.unwrap();
+        let sub = app
+            .subscribe("dev", None, CatalogDelivery::Inline)
+            .await
+            .unwrap();
         Play {
             router: world_engine::router(app.clone()),
             app,

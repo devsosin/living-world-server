@@ -1,0 +1,17 @@
+[
+{"id":"nearby_caravan","art":["nearby_caravan"],"kind":"caravan","use":"nearby"},
+{"id":"nearby_monster_group","art":["nearby_monster_group"],"kind":"monster_group","use":"nearby"},
+{"id":"nearby_patrol","art":["nearby_patrol"],"kind":"patrol","use":"nearby"},
+{"id":"nearby_sign","art":["nearby_sign"],"kind":"sign","use":"nearby"},
+{"id":"nearby_traveller","art":["nearby_traveller"],"kind":"traveller","use":"nearby"},
+{"id":"scene_dungeon","art":["scene_terrain_dungeon_01"],"kind":"dungeon","priority":5,"use":"scene"},
+{"id":"scene_kingdom_outskirts","art":["scene_kingdom_outskirts_01","scene_kingdom_outskirts_02"],"priority":10,"region":"arden_kingdom","use":"scene"},
+{"id":"scene_kingdom_outskirts_dusk","art":["scene_kingdom_outskirts_02"],"period":"dusk","priority":10,"region":"arden_kingdom","use":"scene"},
+{"id":"scene_terrain_forest","art":["scene_terrain_forest_01"],"terrain":"forest","use":"scene"},
+{"id":"scene_terrain_hills","art":["scene_terrain_hills_01"],"terrain":"hills","use":"scene"},
+{"id":"scene_terrain_mountains","art":["scene_terrain_mountains_01"],"terrain":"mountains","use":"scene"},
+{"id":"scene_terrain_plain","art":["scene_terrain_plain_01"],"terrain":"plain","use":"scene"},
+{"id":"scene_terrain_swamp","art":["scene_terrain_swamp_01"],"terrain":"swamp","use":"scene"},
+{"id":"scene_terrain_water","art":["scene_terrain_waterside_01"],"terrain":"water","use":"scene"},
+{"id":"scene_trade_road","art":["scene_terrain_trade_road_01"],"kind":"trade_road","priority":5,"use":"scene"}
+]

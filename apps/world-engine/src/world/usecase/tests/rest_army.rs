@@ -48,7 +48,9 @@ async fn setup(f: &Fixture, character_hp: u32, unit_hp: u32) {
 }
 
 async fn snap(f: &Fixture) -> Snapshot {
-    snapshot(&f.store, f.clock.clone()).await.unwrap()
+    snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap()
 }
 
 fn rest(version: u64) -> living_world_protocol::ActionRequest {

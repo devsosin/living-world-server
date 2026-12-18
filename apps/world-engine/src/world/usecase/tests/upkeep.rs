@@ -155,7 +155,9 @@ async fn unpaid_and_starving_units_desert_at_zero() {
 async fn the_snapshot_previews_the_next_settlement() {
     let f = fixture();
     world_with(&f, 4, 0, vec![mercenary(1, 10, 70)]).await;
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let preview = snap.army.upkeep_preview.unwrap();
     assert_eq!((preview.wage_total, preview.food_needed), (10, 1));
     assert_eq!((preview.shortfall.wage, preview.shortfall.food), (6, 1));

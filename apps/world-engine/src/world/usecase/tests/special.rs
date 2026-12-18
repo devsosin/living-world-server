@@ -52,7 +52,9 @@ async fn at_hidden_first_point(fx: &Fixture) {
 async fn reaching_an_exposed_waypoint_offers_one_hidden_special_action() {
     let fx = fixture();
     at_hidden_first_point(&fx).await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snap.special_actions.len(), 1);
     let action = &snap.special_actions[0];
     assert_eq!(action.kind, SpecialActionKind::Hidden);
@@ -63,7 +65,9 @@ async fn reaching_an_exposed_waypoint_offers_one_hidden_special_action() {
     assert!(snap.available_actions.contains(&action.action_id));
     // 이벤트는 새 항목에만 한 번.
     assert_eq!(offered(&fx).await, 1);
-    snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(offered(&fx).await, 1);
 }
 
@@ -76,7 +80,9 @@ async fn an_ordinary_visible_waypoint_is_a_discovery_and_a_far_one_is_not_offere
         .await
         .unwrap();
     // 드러나지 않은 체인에는 후보가 없다.
-    let hidden = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let hidden = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(hidden.special_actions.is_empty());
     fx.store
         .run(|state| {
@@ -86,7 +92,9 @@ async fn an_ordinary_visible_waypoint_is_a_discovery_and_a_far_one_is_not_offere
         .await
         .unwrap();
     stand_at(&fx, 28.2, 63.0).await; // 1 km 떨어짐: 0.5 km 밖
-    let far = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let far = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(far.special_actions.is_empty());
 }
 
@@ -94,12 +102,18 @@ async fn an_ordinary_visible_waypoint_is_a_discovery_and_a_far_one_is_not_offere
 async fn leaving_removes_the_item_and_coming_back_offers_it_again() {
     let fx = fixture();
     at_hidden_first_point(&fx).await;
-    snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     stand_at(&fx, 28.2, 70.0).await;
-    let away = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let away = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(away.special_actions.is_empty());
     stand_at(&fx, 28.2, 62.0).await;
-    let back = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let back = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(back.special_actions.len(), 1);
     assert_eq!(offered(&fx).await, 2);
 }
@@ -108,20 +122,28 @@ async fn leaving_removes_the_item_and_coming_back_offers_it_again() {
 async fn an_expired_item_is_offered_again_once_per_expiry_while_the_condition_holds() {
     let fx = fixture();
     at_hidden_first_point(&fx).await;
-    let first = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let first = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let expires = first.special_actions[0].expires_at_seconds.unwrap();
     // 만료 전에 몇 번을 읽어도 알림은 한 번이다.
     fx.time.advance_seconds(60);
-    snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(offered(&fx).await, 1);
     // 게임 3시간 = 실제 30분(6배속): 만료돼 같은 자리에서 한 번 다시 알린다.
     fx.time.advance_seconds(30 * 60);
-    let later = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let later = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(later.clock.game_time_seconds > expires);
     assert_eq!(later.special_actions.len(), 1);
     assert!(later.special_actions[0].expires_at_seconds.unwrap() > expires);
     assert_eq!(offered(&fx).await, 2, "만료마다 한 번 다시 알린다");
-    snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(offered(&fx).await, 2, "다시 알린 뒤 중복은 없다");
     assert!(later.available_actions.contains(&ActionId::InvestigateSign));
 }
@@ -139,7 +161,9 @@ async fn arriving_at_a_discovered_entrance_offers_enter_dungeon() {
         .await
         .unwrap();
     stand_at(&fx, 18.2, 52.0).await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let action = snap
         .special_actions
         .iter()
@@ -156,7 +180,9 @@ async fn the_offer_record_survives_a_save_and_load() {
     // 알린 기록은 캐릭터 문서에 들어 있어 복원해도 같은 값이다 (재시작 뒤 재알림 없음).
     let fx = fixture();
     at_hidden_first_point(&fx).await;
-    snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let json = fx
         .store
         .run(|state| serde_json::to_string(&state.character).unwrap())
