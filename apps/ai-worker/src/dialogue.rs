@@ -146,6 +146,7 @@ impl DialogueMemory {
                 speaker: npc.name.clone(),
                 role: role_code(npc),
                 traits: npc.traits.clone(),
+                persona: npc.persona.clone(),
                 memory: trim_memory(memory.unwrap_or_default()),
                 options,
             },

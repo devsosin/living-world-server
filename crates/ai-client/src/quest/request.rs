@@ -1,15 +1,20 @@
 //! 의뢰 제안 요청 만들기와 응답 검증.
 
+use living_world_domain::npc::NpcPersona;
 use living_world_protocol::{AiLayer, RejectReason};
 use living_world_rules::quest::{offer_text_ok, template};
 use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::dialogue::persona_prompt;
 use crate::llm::{THINKING_HEADROOM_TOKENS, tier_of};
 
 /// 의뢰 프롬프트 버전 (녹화 키의 일부이므로 프롬프트가 바뀌면 올린다).
-pub const PROMPT_QUEST: &str = "npc-quest-v1";
+pub const PROMPT_QUEST: &str = "npc-quest-v2";
+
+/// 의뢰 제안 프롬프트의 머리말. 뒤에 대사와 같은 공통 규칙과 NPC 별 지침이 붙는다.
+const QUEST_INTRO: &str = "너는 주어진 성격의 NPC 다. 후보 의뢰 중 지금 플레이어에게 어울리는 하나를 골라 template_id 로 답하고, 그 의뢰를 성격에 맞는 말투로 제안한다. 후보의 문구(offer)에 있는 사실(숫자·장소)만 쓴다.";
 
 /// 출력 토큰 상한.
 const MAX_OUTPUT_TOKENS: u32 = 260;
@@ -29,6 +34,9 @@ pub struct QuestBrief {
     pub speaker: String,
     pub role: String,
     pub traits: Vec<String>,
+    /// 성격 데이터 (SRV-492). 프롬프트의 NPC 별 지침을 만드는 재료이고 입력 JSON 에는 따로 싣지 않는다.
+    #[serde(skip)]
+    pub persona: Option<NpcPersona>,
     pub memory: Vec<String>,
     pub options: Vec<QuestOptionBrief>,
 }
@@ -50,7 +58,11 @@ struct QuestBody {
 /// 의뢰 요청 (개별 등급: 짧은 지연·작은 모델, 계층 `Individual` 의 예산을 쓴다).
 pub fn quest_request(brief: &QuestBrief) -> LlmRequest {
     LlmRequest::new(tier_of(AiLayer::Individual))
-        .system("너는 주어진 성격의 NPC 다. 후보 의뢰 중 지금 플레이어에게 어울리는 하나를 골라 template_id 로 답하고, 그 의뢰를 성격에 맞는 말투로 한두 문장으로 제안한다. 후보의 문구에 있는 사실(숫자·장소)만 쓰고 새 수치·새 보상을 만들지 않는다.")
+        .system(persona_prompt(
+            QUEST_INTRO,
+            "의뢰 문구",
+            brief.persona.as_ref(),
+        ))
         .user(serde_json::to_string(brief).unwrap_or_default())
         .json_schema(JsonSchema::new(PROMPT_QUEST, schema(brief)))
         .max_output_tokens(MAX_OUTPUT_TOKENS + THINKING_HEADROOM_TOKENS)

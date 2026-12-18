@@ -279,6 +279,7 @@ fn quest_case() -> Case {
         speaker: "경비 대장 브란".into(),
         role: "watch".into(),
         traits: vec!["과묵함".into()],
+        persona: None,
         memory: vec!["플레이어는 전투 경험이 적은 초보 모험가다.".into()],
         options,
     };

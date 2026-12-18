@@ -9,5 +9,7 @@ pub use request::{
     parse_dialogue_lines, trim_memory,
 };
 
+pub(crate) use request::persona_prompt;
+
 #[cfg(test)]
 mod tests;
