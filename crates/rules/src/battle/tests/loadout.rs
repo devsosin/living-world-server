@@ -2,6 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::character::StatKind;
+use living_world_domain::item::WeaponType;
 
 use super::fixtures::*;
 use crate::actions::{ActionOption, CombatAction, CombatOption, battle_options};
@@ -17,6 +18,7 @@ fn grant(ability: Ability, mastery: u32) -> AbilityGrant {
         mastery,
         unmet: None,
         attack: None,
+        requires_weapon: None,
     }
 }
 
@@ -194,4 +196,21 @@ fn a_loadout_recorded_before_28_still_reads_without_the_attack_field() {
     let json = r#"{"grants":[{"ability":"PowerStrike","mastery":2,"unmet":null}]}"#;
     let loadout: SkillLoadout = serde_json::from_str(json).unwrap();
     assert_eq!(loadout.grants[0].attack, None);
+    assert_eq!(loadout.grants[0].requires_weapon, None);
+}
+
+#[test]
+fn a_weapon_technique_without_its_weapon_is_refused_but_other_grants_are_not() {
+    let mut strike = grant(Ability::PowerStrike, 1);
+    strike.requires_weapon = Some(WeaponType::Sword);
+    let state = state_with(vec![strike, grant(Ability::Fireball, 1)]);
+    assert_eq!(
+        state.units[0].mastery_of(Ability::PowerStrike),
+        Err(CommandError::WeaponRequired {
+            weapon: WeaponType::Sword
+        })
+    );
+    assert_eq!(state.units[0].mastery_of(Ability::Fireball), Ok(1));
+    // 후보로는 계속 보인다 (회색 처리용).
+    assert!(state.units[0].knows(Ability::PowerStrike));
 }

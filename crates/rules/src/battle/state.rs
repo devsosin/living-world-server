@@ -162,6 +162,9 @@ impl Combatant {
             .iter()
             .find(|grant| grant.ability == ability)
             .ok_or(CommandError::InvalidSkill)?;
+        if let Some(weapon) = grant.requires_weapon {
+            return Err(CommandError::WeaponRequired { weapon });
+        }
         match grant.unmet {
             Some(unmet) => Err(CommandError::RequirementNotMet {
                 stat: unmet.stat,
