@@ -129,6 +129,11 @@ impl AiTelemetry {
         self.lock().ledger.restore(rows);
     }
 
+    /// 이 프로세스가 쓴 실호출 비용 (micro-USD, 단가 파일로 계산한 값만). 비용 상한(`AI_BUDGET_USD`)이 본다.
+    pub fn spent_micro_usd(&self) -> u64 {
+        self.lock().ledger.cost_micro_usd()
+    }
+
     /// 차단기 상태를 바꾼다 (차단기 로직은 호출 경로가 가진다).
     pub fn set_breaker(&self, breaker: Breaker) {
         self.lock().breaker_open = breaker == Breaker::Open;

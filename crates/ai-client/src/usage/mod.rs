@@ -65,6 +65,14 @@ impl Ledger {
             .unwrap_or_default()
     }
 
+    /// 이 프로세스가 쌓은 실호출 비용 전체 (micro-USD, 모든 계층·날짜).
+    pub(crate) fn cost_micro_usd(&self) -> u64 {
+        self.daily
+            .values()
+            .map(|totals| totals.cost_micro_usd)
+            .sum()
+    }
+
     /// 계층의 `month`(`YYYY-MM`) 한 달 합계.
     pub(crate) fn month_total(&self, month: &str, layer: AiLayer) -> UsageTotals {
         let mut total = UsageTotals::default();

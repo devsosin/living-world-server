@@ -34,6 +34,9 @@ pub enum Fallback {
     /// 계층 토큰 예산이 바닥났다.
     #[error("토큰 예산이 바닥났다")]
     BudgetExhausted,
+    /// 이 프로세스의 실호출 비용이 상한(`AI_BUDGET_USD`)에 닿았다.
+    #[error("비용 상한에 닿았다")]
+    SpendCapReached,
     /// 연속 실패로 서킷이 열려 있다.
     #[error("서킷 차단 중이다")]
     BreakerOpen,
@@ -172,7 +175,7 @@ impl AiGateway {
         let Some(client) = self
             .client
             .as_ref()
-            .filter(|_| self.config.mode != AiMode::Off)
+            .filter(|_| self.config.mode != AiMode::Off && self.config.tier_enabled(layer))
         else {
             return Err(Fallback::Disabled);
         };
@@ -212,6 +215,12 @@ impl AiGateway {
             // 열린 시간이 지났다: 반쯤 열어 한 번 시험한다 (실패하면 다시 열린다).
             state.open_until_ms = None;
             self.telemetry.set_breaker(Breaker::Closed);
+        }
+        if let Some(cap) = self.config.spend_cap_micro_usd
+            && self.telemetry.spent_micro_usd() >= cap
+        {
+            drop(state);
+            return Err(self.fell_back(layer, Fallback::SpendCapReached));
         }
         let used = self.telemetry.layer_tokens(layer);
         if used >= self.config.budget.layer_limit(layer) {

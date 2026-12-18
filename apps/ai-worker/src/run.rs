@@ -71,7 +71,7 @@ pub async fn run(config: Config) -> Result<(), RunError> {
             spawn_flusher(telemetry.clone(), store, config.world_id.clone()),
         )
     });
-    tracing::info!(mode = ?config.ai.mode, world = %config.world_id, ?gateway, "ai-worker 대기 중");
+    tracing::info!(mode = ?config.ai.mode, tiers = ?config.ai.tiers, spend_cap_micro_usd = ?config.ai.spend_cap_micro_usd, world = %config.world_id, ?gateway, "ai-worker 대기 중");
     match queue {
         Some(storage) if config.ai.mode != AiMode::Off => {
             tokio::select! {

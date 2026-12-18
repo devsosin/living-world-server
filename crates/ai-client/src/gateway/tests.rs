@@ -266,3 +266,46 @@ async fn calls_over_the_concurrency_cap_fall_back_as_busy_without_using_the_inte
             .is_ok()
     );
 }
+
+#[tokio::test]
+async fn a_tier_outside_ai_tiers_is_not_called_and_not_a_fallback() {
+    let config = AiConfig {
+        tiers: [AiLayer::Individual].into_iter().collect(),
+        ..mock_config()
+    };
+    let gw = gateway(MockBehavior::Valid, config);
+    let result = gw.propose(AiLayer::Chief, chief_request(&brief()), 0).await;
+    assert_eq!(result, Err(Fallback::Disabled));
+    let status = gw.telemetry().status();
+    assert_eq!(status.by_layer[&AiLayer::Chief].fallbacks, 0);
+    assert_eq!(status.by_layer[&AiLayer::Chief].calls, 0);
+    assert!(gw.stage(staging(), TEMPLATE, 0).await.is_ok());
+}
+
+#[tokio::test]
+async fn reaching_the_spend_cap_falls_back_without_calling() {
+    let config = AiConfig {
+        spend_cap_micro_usd: Some(1_000),
+        ..mock_config()
+    };
+    let gw = gateway(MockBehavior::Valid, config);
+    assert!(gw.stage(staging(), TEMPLATE, 0).await.is_ok());
+    gw.telemetry()
+        .record_usage(living_world_protocol::AiUsageRow {
+            day: "2026-12-18".into(),
+            layer: AiLayer::Individual,
+            provider: "openai".into(),
+            model: "m".into(),
+            mode: "live".into(),
+            totals: living_world_protocol::UsageTotals {
+                cost_micro_usd: 1_000,
+                ..Default::default()
+            },
+        });
+    let result = gw.stage(staging(), TEMPLATE, 0).await;
+    assert_eq!(result, Err(Fallback::SpendCapReached));
+    assert_eq!(
+        gw.telemetry().status().by_layer[&AiLayer::Individual].fallbacks,
+        1
+    );
+}
