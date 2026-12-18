@@ -134,3 +134,69 @@ fn a_new_character_starts_at_the_kingdom_start_and_leaves_the_others_alone() {
     );
     assert_eq!(fresh.doc["character"]["level"], template.character.level);
 }
+
+#[test]
+fn every_character_and_their_job_owner_survive_a_restart() {
+    use crate::world::roster::Personal;
+    use crate::world::scheduler::JobKind;
+    use living_world_domain::time::GameTime;
+
+    let mut state = changed();
+    let first = state.character.id.0;
+    let mut other = base();
+    other.character.id = EntityId(2_000_001);
+    other.character.gold = 77;
+    other.state_version = living_world_protocol::StateVersion(3);
+    assert!(state.admit(Personal::of(other), None));
+    state.activate(2_000_001);
+    state.jobs.schedule(GameTime(9_500), JobKind::RestEnd);
+    state.focus_primary();
+    let saved = capture(&state, NOW).unwrap();
+    assert_eq!(saved.characters.len(), 2);
+    let restored = restore(base(), &saved, state.events.since(EventSeq(0))).unwrap();
+    assert_eq!(restored.roster.primary(), first);
+    assert_eq!(
+        restored.roster.ids().collect::<Vec<_>>(),
+        [first, 2_000_001]
+    );
+    let mut restored = restored;
+    assert!(restored.activate(2_000_001));
+    assert_eq!(restored.character.gold, 77);
+    assert_eq!(
+        restored.state_version,
+        living_world_protocol::StateVersion(3)
+    );
+    assert!(
+        restored
+            .jobs
+            .entries()
+            .iter()
+            .any(|job| job.kind == JobKind::RestEnd && job.owner == Some(2_000_001))
+    );
+    restored.focus_primary();
+    assert!(same_state(&capture(&restored, NOW).unwrap(), &saved));
+}
+
+#[test]
+fn a_party_survives_a_restart_with_every_member_offline() {
+    use living_world_domain::party::Presence;
+    use living_world_rules::party::{PartyChange, accept, create, invite};
+
+    let mut state = changed();
+    let (leader, guest) = (EntityId(1), EntityId(2));
+    create(&mut state.parties, leader).unwrap();
+    let sent = invite(&mut state.parties, leader, guest, 1_000).unwrap();
+    let PartyChange::InviteSent { invite, .. } = sent[0] else {
+        panic!("초대가 가야 한다");
+    };
+    accept(&mut state.parties, guest, invite, 2_000).unwrap();
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, vec![]).unwrap();
+    let party = &restored.parties.parties[0];
+    assert_eq!(party.members.len(), 2);
+    assert!(party.members.iter().all(|member| matches!(
+        member.presence,
+        Presence::Offline { since_ms } if since_ms == NOW.server_time_ms
+    )));
+    assert_eq!(restored.parties.last_invite, state.parties.last_invite);
+}

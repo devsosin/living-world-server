@@ -24,7 +24,7 @@ pub(crate) fn spawn(app: AppState, world_id: String, store: WorldStore, notify: 
 
 /// 조우를 전투로 잇는다. 시작에 실패하면 잠금을 풀고 조우는 상태로 남긴다.
 async fn engage(app: &AppState, world_id: &str, store: &WorldStore) -> Result<(), WorldError> {
-    let Some(request) = store.run(prepare).await? else {
+    let Some(request) = store.run_battle(prepare).await? else {
         return Ok(());
     };
     if let Err(error) = app.start_battle(world_id, request).await {

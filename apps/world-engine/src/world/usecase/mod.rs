@@ -22,6 +22,7 @@ mod dungeon;
 mod effective;
 pub(in crate::world) mod emit;
 mod encounter;
+mod encounter_lock;
 mod engage;
 mod explore;
 mod feed;
@@ -39,6 +40,7 @@ mod nearby;
 mod npc;
 mod offers;
 mod outcome;
+mod party;
 mod place;
 mod preview;
 pub(in crate::world) mod proposal;
@@ -76,7 +78,7 @@ mod view;
 
 pub(super) use act::{act, malformed};
 pub(super) use allocation_preview::allocation_preview;
-pub use battle::{abort_engaging, begin_battle, character_id, current_battle_place, finish_battle};
+pub use battle::{abort_engaging, begin_battle, current_battle_place, finish_battle};
 pub use catch_up::{CatchUpReport, catch_up};
 pub(super) use codex::{backfill as backfill_codex, observe as observe_codex};
 pub(super) use codex_view::{index as codex_index, table as codex_table};
@@ -85,6 +87,10 @@ pub use interrupted::{InterruptedReport, resolve_interrupted};
 pub(in crate::world) use nearby::character_point;
 pub(in crate::world) use offers::{
     reconcile as reconcile_offers, reevaluates as reevaluates_offers,
+};
+pub use party::{
+    TICK_SECONDS as PARTY_TICK_SECONDS, connect as party_connect, disconnect as party_disconnect,
+    restored as party_restored, tick as party_tick,
 };
 pub(super) use preview::path_preview;
 pub(in crate::world) use proposal::evaluate as evaluate_proposal;

@@ -8,7 +8,8 @@ use living_world_domain::character::{Character, Codex, TrainingSource};
 use living_world_domain::ids::{LocationId, NpcId};
 use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
-use living_world_domain::roamer::{Roamer, RoamerId};
+use living_world_domain::party::PartyBook;
+use living_world_domain::roamer::{EncounterLocks, Roamer, RoamerId};
 use living_world_domain::stats::StatId;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
@@ -26,6 +27,7 @@ use super::faction::Politics;
 use super::repository::{
     Catalog, ClientSignal, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog,
 };
+use super::roster::Roster;
 use super::scheduler::JobQueue;
 use super::usecase::{
     observe_codex, observe_quests, quest_trigger, reconcile_offers, reevaluates_offers,
@@ -49,6 +51,10 @@ pub struct AutoTraining {
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
 pub struct WorldState {
+    /// 월드에 있는 캐릭터들과 소유 장부 (D-185). 아래 개인 필드는 지금 활성인 캐릭터의 값이다 (`activate` 가 바꾼다).
+    pub roster: Roster,
+    /// 월드의 파티와 초대 (실시간 기준, D-186). 캐릭터 사이의 관계라 개인 상태가 아니다.
+    pub parties: PartyBook,
     pub map: GameMap,
     pub character: Character,
     pub army: Army,
@@ -120,6 +126,8 @@ pub struct WorldState {
     pub approach: Option<RoamerId>,
     /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).
     pub contact: Option<RoamerId>,
+    /// 조우 잠금 (D-190): 전투가 쥔 개체. 저장하지 않는다.
+    pub locks: EncounterLocks,
     /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
     pub last_trade: Option<String>,
     /// 마지막으로 시작한 던전 런 번호 (런 ID 는 방 구성·함정 난수를 재현하는 시드의 일부, SRV-97).

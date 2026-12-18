@@ -63,6 +63,9 @@ fn sample() -> Snapshot {
         dialogue: None,
         quests: Vec::new(),
         ai: None,
+        party: None,
+        party_invites: Vec::new(),
+        players: Vec::new(),
     }
 }
 
@@ -298,4 +301,25 @@ fn snapshot_carries_scene_and_catalog_version_and_a_bundled_catalog_has_no_items
     assert_eq!(value["catalog_version"], "a3f09c1d7e42");
     assert!(value["catalog"].get("items").is_none());
     assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
+}
+
+#[test]
+fn players_are_omitted_when_empty_and_carried_when_present() {
+    let mut snapshot = sample();
+    assert!(
+        serde_json::to_value(&snapshot)
+            .unwrap()
+            .get("players")
+            .is_none()
+    );
+    snapshot.players.push(PlayerView::Nearby(NearbyPlayerView {
+        name: "낯선이".to_owned(),
+        job: "전사".to_owned(),
+        bearing: Bearing::E,
+        distance_km: 3.0,
+    }));
+    let value = serde_json::to_value(&snapshot).unwrap();
+    assert_eq!(value["players"][0]["visibility"], "nearby");
+    let back: Snapshot = serde_json::from_value(value).unwrap();
+    assert_eq!(back, snapshot);
 }

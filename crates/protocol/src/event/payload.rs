@@ -26,6 +26,7 @@ use crate::growth::{
 };
 use crate::ids::{DungeonId, RoomId, TrailId};
 use crate::item::{EquipSlot, ItemRarity, ItemSource, WeaponType};
+use crate::party::{InviteEnd, PartyInviteView, PartyView};
 use crate::path::{ModeSwitch, MoveMode, MoveModeReason, PathView};
 use crate::pause::PauseReason;
 use crate::rest::{RestEndReason, RestPlace};
@@ -501,6 +502,19 @@ pub enum EventBody {
         /// 보상 아이템 (서버 표, 가방에 못 넣은 것은 보류 전리품으로 간다). 숨은 점수 같은 숨은 보상은 싣지 않는다.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         reward_items: Vec<ItemStack>,
+    },
+    /// 내 파티가 바뀌었다 (멤버·역할·오프라인). `party` 가 `null` 이면 이제 파티가 없다 (떠났거나 내보내졌거나 해산). 전체 모습이라 클라이언트는 통째로 바꾼다.
+    PartyUpdated {
+        party: Option<PartyView>,
+    },
+    /// 파티 초대를 받았다. 실시간 60초 뒤 만료한다.
+    PartyInviteReceived {
+        invite: PartyInviteView,
+    },
+    /// 받은 초대가 더는 유효하지 않다 (만료·거절·파티 해산).
+    PartyInviteEnded {
+        invite_id: u64,
+        reason: InviteEnd,
     },
 }
 

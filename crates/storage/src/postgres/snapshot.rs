@@ -48,7 +48,7 @@ pub(super) async fn load(
     };
     let state: Json<serde_json::Value> = row.try_get("state")?;
     let jobs = query(
-        "SELECT ordinal, due, kind FROM scheduler_jobs WHERE world_id = $1 ORDER BY due, ordinal",
+        "SELECT ordinal, due, kind, owner_character_id FROM scheduler_jobs WHERE world_id = $1 ORDER BY due, ordinal",
     )
     .bind(world_id)
     .fetch_all(pool)
@@ -59,6 +59,10 @@ pub(super) async fn load(
             ordinal: from_db(job.try_get("ordinal")?)?,
             due: from_db(job.try_get("due")?)?,
             kind: job.try_get("kind")?,
+            owner: job
+                .try_get::<Option<i64>, _>("owner_character_id")?
+                .map(from_db)
+                .transpose()?,
         })
     })
     .collect::<Result<Vec<_>, StorageError>>()?;
@@ -170,13 +174,17 @@ pub(super) async fn replace(
         .execute(&mut *conn)
         .await?;
     for job in &world.jobs {
-        query("INSERT INTO scheduler_jobs (world_id, ordinal, due, kind) VALUES ($1, $2, $3, $4)")
-            .bind(world_id)
-            .bind(to_db(job.ordinal)?)
-            .bind(to_db(job.due)?)
-            .bind(&job.kind)
-            .execute(&mut *conn)
-            .await?;
+        query(
+            "INSERT INTO scheduler_jobs (world_id, ordinal, due, kind, owner_character_id) \
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(world_id)
+        .bind(to_db(job.ordinal)?)
+        .bind(to_db(job.due)?)
+        .bind(&job.kind)
+        .bind(job.owner.map(to_db).transpose()?)
+        .execute(&mut *conn)
+        .await?;
     }
     query("DELETE FROM roamer_states WHERE world_id = $1")
         .bind(world_id)

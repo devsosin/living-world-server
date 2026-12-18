@@ -80,6 +80,9 @@ pub enum EventKind {
     QuestAccepted,
     QuestProgressed,
     QuestCompleted,
+    PartyUpdated,
+    PartyInviteReceived,
+    PartyInviteEnded,
 }
 
 impl EventBody {
@@ -158,6 +161,9 @@ impl EventBody {
             EventBody::QuestAccepted { .. } => EventKind::QuestAccepted,
             EventBody::QuestProgressed { .. } => EventKind::QuestProgressed,
             EventBody::QuestCompleted { .. } => EventKind::QuestCompleted,
+            EventBody::PartyUpdated { .. } => EventKind::PartyUpdated,
+            EventBody::PartyInviteReceived { .. } => EventKind::PartyInviteReceived,
+            EventBody::PartyInviteEnded { .. } => EventKind::PartyInviteEnded,
         }
     }
 }

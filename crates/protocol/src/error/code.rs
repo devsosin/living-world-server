@@ -78,14 +78,27 @@ pub enum ErrorCode {
     ClassRequirementNotMet,
     /// 전투 중이라 할 수 없는 행동 (422, 스탯 배분 등).
     InBattle,
+    /// 다른 전투가 이미 잠근 개체라 다가가거나 싸울 수 없다 (422, D-190). 최신 행동 목록을 함께 준다.
+    EncounterLocked,
     /// 배분할 미배분 스탯 포인트가 모자라거나 수량이 0 (422).
     NoUnspentPoints,
+    /// 세션이 가리키는 캐릭터가 아닌 다른 캐릭터를 건드리려 함 (403, D-185).
+    Forbidden,
+    /// 파티 정원이 찼다 (422).
+    PartyFull,
+    /// 이미 파티에 속해 있다 (422).
+    AlreadyInParty,
+    /// 초대가 만료됐다 (422).
+    InviteExpired,
+    /// 파티장만 할 수 있다 (403).
+    NotPartyLeader,
 }
 
 impl ErrorCode {
     /// 이 코드가 돌려줄 HTTP 상태 코드.
     pub fn http_status(self) -> u16 {
         match self {
+            ErrorCode::Forbidden | ErrorCode::NotPartyLeader => 403,
             ErrorCode::StaleStateVersion | ErrorCode::BattleEnded => 409,
             ErrorCode::TargetNotFound | ErrorCode::BattleNotFound | ErrorCode::ItemNotFound => 404,
             ErrorCode::IdempotencyKeyConflict
@@ -119,6 +132,10 @@ impl ErrorCode {
             | ErrorCode::SkillWeaponRequired
             | ErrorCode::ClassRequirementNotMet
             | ErrorCode::InBattle
+            | ErrorCode::PartyFull
+            | ErrorCode::AlreadyInParty
+            | ErrorCode::InviteExpired
+            | ErrorCode::EncounterLocked
             | ErrorCode::NoUnspentPoints => 422,
         }
     }

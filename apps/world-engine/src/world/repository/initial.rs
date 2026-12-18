@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use living_world_ai_client::AiTelemetry;
 use living_world_domain::character::Codex;
+use living_world_domain::party::PartyBook;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::{StaticWorld, WorldError, static_world};
@@ -23,6 +24,7 @@ use super::proposals::ProposalLedger;
 use super::signal::ClientSignal;
 use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
+use crate::world::roster::Roster;
 use crate::world::scheduler::{JobKind, JobQueue};
 use crate::world::types::{DialogueSession, WorldState};
 use crate::world::usecase::{backfill_codex, next_midnight};
@@ -45,7 +47,11 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         GameTime(world.start_time.0 + EXPLORE_TICK_MINUTES * SECONDS_PER_MINUTE),
         JobKind::ExplorationTick,
     );
+    let roster = Roster::new(world.character.id.0);
+    jobs.adopt(world.character.id.0);
     let mut state = WorldState {
+        roster,
+        parties: PartyBook::default(),
         map: world.map,
         character: world.character,
         army: world.army,
@@ -114,6 +120,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         vitals_mark: world.start_time,
         approach: None,
         contact: None,
+        locks: Default::default(),
         last_trade: None,
         last_run: 0,
         codex: Codex::default(),

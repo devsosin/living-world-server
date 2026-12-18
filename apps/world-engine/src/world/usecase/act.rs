@@ -14,25 +14,27 @@ use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
     army, auto_train, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation,
-    growth, investigate, mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern,
-    travel_log, unit_jobs, unit_skill_order, unit_stats, view,
+    growth, investigate, mode, moves, nearby, party, recovery, rest, resume, shop, stamina, stats,
+    tavern, travel_log, unit_jobs, unit_skill_order, unit_stats, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::{Lookup, WorldStore};
+use crate::world::roster::Seat;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
 /// 행동 하나를 액터에서 처리한다. 상태가 바뀌는 길은 여기뿐이다.
 pub(in crate::world) async fn act(
-    store: &WorldStore,
+    seat: impl Into<Seat>,
     clock: Arc<dyn Clock>,
     request: ActionRequest,
 ) -> Result<ActionAccepted, WorldError> {
-    let accepted = store
+    let seat: Seat = seat.into();
+    let accepted = seat
         .run(move |state| apply(state, clock.now(), &request))
         .await?;
-    store.wake();
+    seat.store().wake();
     accepted
 }
 
@@ -205,6 +207,7 @@ fn direct_apply(
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
         action if dummy::handles(action) => Some(dummy::apply(state, now, request)),
         action if auto_train::handles(action) => Some(auto_train::apply(state, now, request)),
+        action if party::handles(action) => Some(party::apply(state, now, request)),
         _ => None,
     }
 }

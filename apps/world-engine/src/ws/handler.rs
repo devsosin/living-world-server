@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use super::session::{self, Joined};
 use crate::app::AppState;
-use crate::world::{CatalogDelivery, WorldError};
+use crate::world::{CatalogDelivery, Player, WorldError};
 
 /// 요청 헤더 (브라우저 WebSocket 은 헤더를 못 붙이므로 쿼리 `catalog_version` 이 같은 뜻이다).
 const CATALOG_VERSION_HEADER: &str = "x-catalog-version";
@@ -20,6 +20,8 @@ pub(super) struct ResumeQuery {
     resume_from: Option<u64>,
     /// 가진 카탈로그 번들 해시 (design/30 4절). 없거나 `none` 이면 스냅샷에 아이템 정의를 싣는다.
     catalog_version: Option<String>,
+    /// 따를 캐릭터 (브라우저 WebSocket 은 헤더를 못 붙이므로 쿼리가 `x-character-id` 와 같은 뜻이다).
+    character_id: Option<u64>,
 }
 
 pub(super) async fn subscribe(
@@ -29,6 +31,10 @@ pub(super) async fn subscribe(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, WorldError> {
+    let mut player = Player::from_headers(app.sessions(), &headers)?;
+    if query.character_id.is_some() {
+        player.character = query.character_id;
+    }
     let store = app.world(&world_id)?.clone();
     let clock = app.clock();
     let battles = app.battles().clone();
@@ -46,6 +52,7 @@ pub(super) async fn subscribe(
             Joined {
                 world_id,
                 store,
+                player,
                 clock,
                 battles,
             },
