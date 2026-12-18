@@ -14,6 +14,8 @@ use living_world_rules::quest::template as quest_template;
 use llmapi::LlmRequest;
 use serde_json::Value;
 
+const NOW: GameTime = GameTime(10_000_000);
+
 /// 사례 하나: 등급, 이름, 보낼 요청, 응답 판정.
 pub struct Case {
     pub tier: &'static str,
@@ -28,8 +30,6 @@ pub struct Verdict {
     pub server_valid: bool,
     pub reason: Option<String>,
 }
-
-const NOW: GameTime = GameTime(10_000_000);
 
 pub fn all_cases() -> Vec<Case> {
     let world = static_world().expect("내장 월드");
