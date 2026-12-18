@@ -39,6 +39,7 @@ pub async fn build(config: &Config) -> Result<AppState, Box<dyn Error>> {
     tracing::info!(mode = ?config.ai.mode, "AI 모드");
     app.set_ai(AiTelemetry::from_config(&config.ai)).await?;
     app.set_admin_token(config.admin_token.clone());
+    app.set_signup(config.signup).await?;
     if config.ai.mode != AiMode::Off {
         app.set_ai_chief(config.ai_chief.clone()).await?;
     }
@@ -82,8 +83,9 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     .with_records(records)
     .with_ai_usage(ai_usage)
     .with_ai_worker_status(ai_worker_status)
-    .with_reviews(reviews);
-    app.sync_owners(registry.as_ref()).await?;
+    .with_reviews(reviews)
+    .with_characters(Arc::clone(&registry));
+    app.sync_owners().await?;
     Ok(app)
 }
 

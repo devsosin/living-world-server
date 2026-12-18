@@ -1,6 +1,7 @@
 //! 관리자 경로 `/admin/*` (SRV-179, D-194): `WORLD_ADMIN_TOKEN` 이 있을 때만 켜지고(없으면 경로가 없어 404), 모든 요청은 `Authorization: Bearer <토큰>` 이 맞아야 한다.
 //! 역할은 하나(관리자 토큰)이고 계정이 없다. 토큰 값은 로그·응답 어디에도 쓰지 않는다. 일반 클라이언트가 쓰는 경로가 아니다.
 
+mod claim;
 mod proposals;
 
 use axum::Json;
@@ -51,6 +52,10 @@ pub fn router(app: &AppState) -> Router {
         )
         .route("/admin/proposals/{id}/approve", post(proposals::approve))
         .route("/admin/proposals/{id}/reject", post(proposals::reject))
+        .route(
+            "/admin/accounts/{id}/claim-character",
+            post(claim::claim_character),
+        )
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token))
         .with_state(app.clone())
 }

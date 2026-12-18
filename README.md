@@ -52,6 +52,8 @@ WORLD_ENGINE_ADDR=127.0.0.1:8080 cargo run -p world-engine
 | `WORLD_ENGINE_SEED` | 아니오 | 개발용 고정 난수 시드(정수). 정하면 조우 판정·상대 종·전투 시드가 모두 같은 수열을 따르므로 같은 입력이면 같은 판이 나옵니다. 없으면 서버 기본 시드를 씁니다 |
 | `DATABASE_URL` | 아니오 | PostgreSQL 접속 URL. 있으면 영속 모드(시작 때 마이그레이션 적용·복원), 없으면 메모리 모드 |
 | `WORLD_ADMIN_TOKEN` | 아니오 | 관리자 읽기 경로(`/api/ai/usage`·`/api/ai/proposals`) 보호 토큰(`Authorization: Bearer`). 없으면 루프백 접속만 허용합니다. 옛 이름 `WORLD_ENGINE_ADMIN_TOKEN` 은 폐기 예정으로, 새 이름이 없을 때만 대신 읽고 시작할 때 경고합니다 |
+| `WORLD_MAX_PLAYERS` | 아니오 | 월드 캐릭터 정원 (1 이상의 정수, 기본 50). 찬 뒤 새 가입은 `WORLD_FULL` 로 거절합니다 ([docs/admin-claim-character.md](docs/admin-claim-character.md)) |
+| `WORLD_SIGNUP_OPEN` | 아니오 | 가입 스위치 (`true`/`false`, 기본 켜짐). 꺼지면 새 가입은 `SIGNUP_CLOSED` 로 거절합니다 |
 
 이동이 끝나거나 이동 중 조우가 나면 같은 월드에서 전투가 자동으로 시작되고, 끝나면 결과(보상·후송·편입)가 월드에 반영됩니다. `DATABASE_URL` 이 없으면 DB 없이 메모리 월드 `dev` 한 개를 들고 있어 재시작하면 초기 상태로 돌아갑니다. 있으면 PostgreSQL 에 저장하고 재시작 때 복원합니다 (아래 "영속"). 엔드포인트: `GET /health`, `GET /worlds/dev/snapshot`, `POST /worlds/dev/actions`.
 

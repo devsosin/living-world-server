@@ -17,7 +17,7 @@ use living_world_domain::ids::AccountId;
 use living_world_protocol::{EventSeq, WorldEvent};
 
 use crate::error::StorageError;
-use crate::model::{CharacterEvent, PersistedWorld};
+use crate::model::{AuditEntry, CharacterEvent, PersistedWorld};
 use crate::port::WorldStorage;
 
 pub use ai_usage::MemoryAiUsage;
@@ -33,6 +33,7 @@ pub struct MemoryStorage {
     catalog: Mutex<catalog::MemoryCatalog>,
     commands: Mutex<commands::MemoryCommands>,
     owners: Mutex<HashMap<(String, u64), AccountId>>,
+    audit: Mutex<Vec<(String, AuditEntry)>>,
 }
 
 impl MemoryStorage {
@@ -42,6 +43,12 @@ impl MemoryStorage {
 
     fn lock_owners(&self) -> MutexGuard<'_, HashMap<(String, u64), AccountId>> {
         self.owners
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn lock_audit(&self) -> MutexGuard<'_, Vec<(String, AuditEntry)>> {
+        self.audit
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
