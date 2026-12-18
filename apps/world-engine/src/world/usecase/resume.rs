@@ -23,8 +23,7 @@ pub(super) fn action(state: &WorldState, now: GameTime) -> Result<Change, Reject
         .as_ref()
         .filter(|resume| resume.paused.is_some())
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "이어 갈 멈춘 이동이 없다"))?;
-    let travel = plan(state, now, resume)
-        .map_err(|error| Rejection::new(ErrorCode::from(&error), error.to_string()))?;
+    let travel = plan(state, now, resume).map_err(|error| Rejection::from(&error))?;
     Ok(moves::started(state, travel))
 }
 

@@ -32,7 +32,7 @@ pub(super) fn set(
     }
     let changed = travel
         .with_mode(now, wanted)
-        .map_err(|error| Rejection::new(ErrorCode::from(&error), error.to_string()))?;
+        .map_err(|error| Rejection::from(&error))?;
     let mode = changed.mode_at(now);
     let reason = match (wanted, mode) {
         (MovementMode::Run, MovementMode::Walk) => MoveModeReason::StaminaDepleted,
