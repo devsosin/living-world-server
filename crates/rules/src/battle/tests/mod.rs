@@ -9,6 +9,7 @@ mod flee_balance;
 mod formation;
 mod group_balance;
 mod hidden_balance;
+mod initiative;
 mod input;
 mod layout;
 mod loadout;
