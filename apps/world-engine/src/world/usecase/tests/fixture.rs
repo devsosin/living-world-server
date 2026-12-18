@@ -137,6 +137,7 @@ pub(super) fn request(
         kind: None,
         amount: None,
         continue_after_battle: None,
+        ready: None,
         slot: None,
         count: None,
         choice: None,

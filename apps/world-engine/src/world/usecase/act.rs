@@ -223,6 +223,20 @@ fn commit(
     request: &ActionRequest,
     change: Change,
 ) -> ActionAccepted {
+    let continue_after_battle = continue_flag(state, request);
+    let accepted = apply_change(state, now, continue_after_battle, change);
+    state.idempotency.record(request.clone(), accepted.clone());
+    nearby::flush(state, now.game_time);
+    accepted
+}
+
+/// 변경을 상태에 올린다: 위치, `state_version` + 1, 이벤트, 응답. 요청 없이 시작하는 이동(파티 공동 이동)도 이 길을 쓴다.
+pub(super) fn apply_change(
+    state: &mut WorldState,
+    now: ClockReading,
+    continue_after_battle: bool,
+    change: Change,
+) -> ActionAccepted {
     state.character.position = change.position;
     let roster_changed = change.roster.is_some();
     if let Some(roster) = change.roster {
@@ -248,7 +262,7 @@ fn commit(
     let moves = !matches!(change.job, JobEffect::None);
     match change.job {
         JobEffect::StartTravel(travel) => {
-            let resume = ResumeMove::from_travel(&travel, continue_flag(state, request));
+            let resume = ResumeMove::from_travel(&travel, continue_after_battle);
             start_travel(state, now.game_time, travel, None, Some(resume));
         }
         // 개체를 쫓는 이동은 전투 뒤 이어 가지 않는다 (상대가 이미 쓰러졌거나 움직였다).
@@ -269,7 +283,7 @@ fn commit(
         state.append_event(text, body);
     }
     auto_train::enforce(state, now.game_time);
-    let accepted = ActionAccepted {
+    ActionAccepted {
         action_job_id: ActionJobId(format!("job_{}", state.last_job)),
         game_start_seconds: change.timing.map(|(start, _)| start),
         game_end_seconds: change.timing.map(|(_, end)| end),
@@ -278,10 +292,7 @@ fn commit(
         }),
         state_version: state.state_version,
         available_actions: view::available_ids(state, now.game_time),
-    };
-    state.idempotency.record(request.clone(), accepted.clone());
-    nearby::flush(state, now.game_time);
-    accepted
+    }
 }
 
 /// 진행 중인 이동을 지금 보간 지점에서 접는다: 서술·통계·스태미나를 확정하고 이동 상태와 예약을 지운다. 이동 중이 아니면 아무것도 안 한다.

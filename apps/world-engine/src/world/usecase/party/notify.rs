@@ -5,9 +5,10 @@ use std::collections::BTreeSet;
 
 use living_world_domain::EntityId;
 use living_world_domain::party::PartyBook;
-use living_world_protocol::{EventBody, InviteEnd, PartyInviteView};
+use living_world_protocol::{EventBody, InviteEnd, MoveEnd, PartyInviteView};
 use living_world_rules::party::{LeaveReason, PartyChange};
 
+use super::travel::{announce as announce_members, party_members, proposal_view};
 use super::view::view_of;
 use crate::world::types::WorldState;
 use crate::world::usecase::emit::emit;
@@ -23,7 +24,7 @@ pub(super) fn announce(state: &mut WorldState, before: &PartyBook, changes: &[Pa
         let party = state
             .parties
             .party_of(EntityId(id))
-            .map(|party| view_of(state, party));
+            .map(|party| view_of(state, party, id));
         let text = text.clone();
         state.with_character(id, |state| {
             emit(state, text, EventBody::PartyUpdated { party });
@@ -31,6 +32,66 @@ pub(super) fn announce(state: &mut WorldState, before: &PartyBook, changes: &[Pa
     }
     for change in changes {
         invite_notice(state, change);
+    }
+    moves(state, changes);
+}
+
+/// 공동 이동 준비 확인의 변화를 파티원 모두에게 알린다 (제안·답·취소). 출발은 `travel::depart` 가 알린다.
+pub(super) fn moves(state: &mut WorldState, changes: &[PartyChange]) {
+    for change in changes {
+        match *change {
+            PartyChange::MoveProposed { party, proposal } => {
+                let Some(found) = state
+                    .parties
+                    .moves
+                    .iter()
+                    .find(|p| p.id == proposal)
+                    .cloned()
+                else {
+                    continue;
+                };
+                let who = state
+                    .character_name(found.proposed_by.0)
+                    .unwrap_or("누군가");
+                let text =
+                    format!("{who} 님이 파티 이동을 제안했다. 30초 안에 준비를 마쳐야 한다.");
+                let body = EventBody::PartyMoveProposed {
+                    travel: proposal_view(state, &found),
+                };
+                announce_members(state, &party_members(state, party), &text, &body);
+            }
+            PartyChange::MoveAnswered {
+                party,
+                proposal,
+                member,
+                ready,
+            } => {
+                let who = state.character_name(member.0).unwrap_or("누군가");
+                let text = format!(
+                    "{who} 님이 이동 준비를 {}.",
+                    if ready { "마쳤다" } else { "취소했다" }
+                );
+                let body = EventBody::PartyMoveReady {
+                    move_id: format!("pm_{}", proposal.0),
+                    member,
+                    ready,
+                };
+                announce_members(state, &party_members(state, party), &text, &body);
+            }
+            PartyChange::MoveCancelled { party, proposal } => {
+                let body = EventBody::PartyMoveEnded {
+                    move_id: format!("pm_{}", proposal.0),
+                    reason: MoveEnd::Cancelled,
+                };
+                announce_members(
+                    state,
+                    &party_members(state, party),
+                    "파티 이동이 취소되었다.",
+                    &body,
+                );
+            }
+            _ => {}
+        }
     }
 }
 

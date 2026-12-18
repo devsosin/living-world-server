@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::EntityId;
+use crate::map::MapPoint;
 
 /// 파티 식별자.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -13,6 +14,10 @@ pub struct PartyId(pub u64);
 /// 초대 식별자.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct InviteId(pub u64);
+
+/// 공동 이동 제안 식별자 (D-187). 파티 안에서 겹치지 않는다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct MoveId(pub u64);
 
 /// 멤버의 접속 상태. 끊긴 멤버는 파티에 남지만 "오프라인" 으로 보이고 파티 이동·전투에서 빠진다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,14 +76,40 @@ pub struct Invite {
     pub expires_at_ms: u64,
 }
 
+/// 진행 중인 공동 이동 준비 확인 (D-187): 파티장이 목적지를 제안하고 멤버가 실시간 30초 안에 준비한다.
+/// 파티마다 하나. 전원이 준비하거나 `deadline_ms` 가 되면 `rules::party` 가 거두고 출발 명단을 돌려준다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MoveProposal {
+    pub id: MoveId,
+    pub party: PartyId,
+    pub proposed_by: EntityId,
+    pub target: MapPoint,
+    /// 달리기로 가자는 제안인가 (아니면 걷기).
+    pub run: bool,
+    /// 준비를 답할 수 있는 멤버 (제안 때 접속 중이고 파티장과 같은 자리의 쉬는 사람, 가입 순서).
+    pub eligible: Vec<EntityId>,
+    /// 지금 준비한 멤버 (제안자는 제안과 함께 준비한다).
+    pub ready: Vec<EntityId>,
+    /// 준비 확인이 끝나는 실시간(Unix ms).
+    pub deadline_ms: u64,
+    /// 제안 때 계산한 파티 속도 (km/h, 가장 느린 멤버 기준)와 그 멤버: 보여 주기용이고 출발 때 다시 계산한다.
+    pub speed_kmh: f64,
+    pub slowest: EntityId,
+}
+
 /// 월드의 모든 파티와 초대, 번호 발급 상태.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PartyBook {
     pub parties: Vec<Party>,
     pub invites: Vec<Invite>,
-    /// 마지막으로 발급한 파티·초대 번호 (재시작해도 번호가 겹치지 않는다).
+    /// 진행 중인 공동 이동 준비 확인 (파티마다 하나).
+    #[serde(default)]
+    pub moves: Vec<MoveProposal>,
+    /// 마지막으로 발급한 파티·초대·이동 제안 번호 (재시작해도 번호가 겹치지 않는다).
     pub last_party: u64,
     pub last_invite: u64,
+    #[serde(default)]
+    pub last_move: u64,
 }
 
 impl PartyBook {
@@ -89,6 +120,11 @@ impl PartyBook {
 
     pub fn party(&self, id: PartyId) -> Option<&Party> {
         self.parties.iter().find(|p| p.id == id)
+    }
+
+    /// 파티의 진행 중인 준비 확인.
+    pub fn move_of(&self, party: PartyId) -> Option<&MoveProposal> {
+        self.moves.iter().find(|m| m.party == party)
     }
 
     pub fn invite(&self, id: InviteId) -> Option<&Invite> {
@@ -125,8 +161,21 @@ mod tests {
                 ],
             }],
             invites: vec![],
+            moves: vec![MoveProposal {
+                id: MoveId(1),
+                party: PartyId(1),
+                proposed_by: EntityId(7),
+                target: MapPoint { x: 1.0, y: 2.0 },
+                run: false,
+                eligible: vec![EntityId(7)],
+                ready: vec![EntityId(7)],
+                deadline_ms: 30_000,
+                speed_kmh: 4.0,
+                slowest: EntityId(7),
+            }],
             last_party: 1,
             last_invite: 0,
+            last_move: 1,
         };
         let json = serde_json::to_string(&book).unwrap();
         assert_eq!(serde_json::from_str::<PartyBook>(&json).unwrap(), book);

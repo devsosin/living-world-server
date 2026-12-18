@@ -4,16 +4,17 @@ use living_world_domain::EntityId;
 use living_world_domain::party::{Party, Presence};
 use living_world_protocol::{PartyInviteView, PartyMemberView, PartyView};
 
+use super::travel::view as travel_view;
 use crate::world::types::WorldState;
 
 /// `character` 가 속한 파티.
 pub(in crate::world) fn party_view(state: &WorldState, character: u64) -> Option<PartyView> {
     let party = state.parties.party_of(EntityId(character))?;
-    Some(view_of(state, party))
+    Some(view_of(state, party, character))
 }
 
-/// 파티 하나의 모습 (이름은 명부에서).
-pub(super) fn view_of(state: &WorldState, party: &Party) -> PartyView {
+/// 파티 하나의 모습 (이름은 명부에서). `viewer` 는 보는 멤버: 함께 가는 이동은 그 멤버가 짝일 때만 보인다.
+pub(super) fn view_of(state: &WorldState, party: &Party, viewer: u64) -> PartyView {
     PartyView {
         id: party.id.0,
         leader: party.leader,
@@ -29,6 +30,7 @@ pub(super) fn view_of(state: &WorldState, party: &Party) -> PartyView {
                 online: member.presence == Presence::Online,
             })
             .collect(),
+        travel: travel_view(state, party, viewer),
     }
 }
 

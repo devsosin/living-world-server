@@ -8,8 +8,8 @@ use living_world_rules::movement::{Travel, TravelKind};
 
 use super::trip_stats::{self, TripEnd};
 use super::{
-    auto_train, encounter, explore, mode, nearby, rest, special, stamina, text, travel_log, upkeep,
-    view,
+    auto_train, convoy, encounter, explore, mode, nearby, rest, special, stamina, text, travel_log,
+    upkeep, view,
 };
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
@@ -72,7 +72,21 @@ pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Opt
 }
 
 /// 도착 확정: 위치를 목적지로, `state_version` + 1, `move_completed`, 조우가 나오면 `encounter_started`.
+/// 파티가 함께 가고 있으면 도착 판정은 파티 단위로 한 번이다: 짝 중 첫 멤버가 굴리고(조우도 그 멤버가 받는다)
+/// 같이 도착한 파티원은 판정 없이 함께 도착한다.
 fn arrive(state: &mut WorldState) {
+    let party = convoy::of(state, state.character.id.0);
+    if party.first() != Some(&state.character.id.0) {
+        return;
+    }
+    arrive_member(state, true);
+    for member in party.into_iter().skip(1) {
+        state.with_character(member, |state| arrive_member(state, false));
+    }
+}
+
+/// 캐릭터 한 명의 도착 확정. `roll` 이 거짓이면 도착 지점 접촉·기습을 굴리지 않는다.
+fn arrive_member(state: &mut WorldState, roll: bool) {
     // 도착 직전까지 지나온 길의 서술을 도착 이벤트보다 먼저 남긴다.
     if let Some(arrives_at) = state.travel.as_ref().map(Travel::arrives_at) {
         travel_log::evaluate(state, arrives_at);
@@ -90,7 +104,12 @@ fn arrive(state: &mut WorldState) {
     };
     state.resume = None;
     nearby::request(state, true);
-    let found = encounter::arrival_contact(state, &travel);
+    let found = if roll {
+        encounter::arrival_contact(state, &travel)
+    } else {
+        state.approach = None;
+        None
+    };
     trip_stats::ended(
         &travel,
         travel.arrives_at(),

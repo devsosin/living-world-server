@@ -31,4 +31,16 @@ pub enum PartyError {
     /// 대상이 우리 파티의 멤버가 아니다 (`INVALID_ACTION`).
     #[error("파티 멤버가 아니다")]
     NotAMember,
+    /// 이미 진행 중인 공동 이동 준비 확인이 있다 (`INVALID_ACTION`).
+    #[error("이미 진행 중인 파티 이동이 있다")]
+    MoveInProgress,
+    /// 함께 갈 사람이 없다: 같은 자리의 접속 중인 파티원이 파티장 말고 없다 (`INVALID_ACTION`).
+    #[error("함께 갈 수 있는 파티원이 없다")]
+    NoOneToGo,
+    /// 그 준비 확인이 없거나 이미 끝났다 (`TARGET_NOT_FOUND`).
+    #[error("준비 확인이 이미 끝났다")]
+    MoveNotFound,
+    /// 이 준비 확인에 답할 수 없는 멤버다: 제안 때 같은 자리의 접속 중인 사람이 아니었다 (`INVALID_ACTION`).
+    #[error("이 이동에 함께할 수 없는 자리다")]
+    NotEligible,
 }

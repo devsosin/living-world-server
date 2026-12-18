@@ -15,6 +15,7 @@ mod codex;
 mod codex_view;
 mod contact;
 mod contribute;
+mod convoy;
 mod dialogue;
 mod discover;
 mod dummy;

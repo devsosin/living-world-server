@@ -6,16 +6,20 @@ use std::sync::Arc;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
-use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, WorldEvent};
+use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, SessionMessage, WorldEvent};
 use tokio::sync::{broadcast, watch};
 use tokio::time::{Instant, interval, timeout};
 
-use super::constants::{CLOSE_GOING_AWAY, CLOSE_POLICY, PING_INTERVAL, PONG_TIMEOUT, RESUME_WAIT};
-use super::frame::{ClientMessage, encode_battle, encode_event, encode_nearby, encode_snapshot};
+use super::constants::{
+    CLOSE_GOING_AWAY, CLOSE_POLICY, CLOSE_REPLACED, PING_INTERVAL, PONG_TIMEOUT, RESUME_WAIT,
+};
+use super::frame::{
+    ClientMessage, encode_battle, encode_event, encode_nearby, encode_session, encode_snapshot,
+};
 use super::outbound::{Outbound, Queued};
 use crate::battle::{self, BattleRegistry};
 use crate::clock::Clock;
-use crate::world::{self, CatalogDelivery, Player, Seat, Start, WorldStore};
+use crate::world::{self, CatalogDelivery, Lease, Player, Seat, Start, WorldStore};
 
 /// 연결이 끝난 이유 (close 코드를 정한다).
 /// 접속한 월드와 그 월드의 전투 손잡이들.
@@ -33,6 +37,8 @@ struct Feeds {
     live: broadcast::Receiver<WorldEvent>,
     battle: broadcast::Receiver<BattleMessage>,
     nearby: broadcast::Receiver<NearbyMessage>,
+    /// 이 연결의 자리표 (남의 캐릭터라 연결을 못 얹었으면 없다).
+    lease: Option<Lease>,
 }
 
 enum Ending {
@@ -41,6 +47,8 @@ enum Ending {
     Shutdown,
     Slow,
     Silent,
+    /// 같은 캐릭터로 새 연결이 열렸다 (D-183).
+    Replaced,
 }
 
 /// 소켓 하나를 끝까지 돌린다. `resume` 은 쿼리로 받은 값이다.
@@ -63,10 +71,11 @@ pub async fn run(
         }
     }
     // 파티원에게 접속으로 보인다 (이 캐릭터의 첫 연결일 때). 남의 캐릭터면 구독이 거절되므로 여기서는 무시한다.
-    let character = world::party_connect(seat.clone(), Arc::clone(&clock))
-        .await
-        .ok();
-    serve(socket, joined, shutdown, resume, delivery).await;
+    let (character, lease) = match world::party_connect(seat.clone(), Arc::clone(&clock)).await {
+        Ok((character, lease)) => (Some(character), Some(lease)),
+        Err(_) => (None, None),
+    };
+    serve(socket, joined, shutdown, resume, delivery, lease).await;
     if let Some(character) = character
         && let Err(error) = world::party_disconnect(&store, character, Arc::clone(&clock)).await
     {
@@ -85,6 +94,7 @@ async fn serve(
     mut shutdown: watch::Receiver<bool>,
     resume: Option<EventSeq>,
     delivery: CatalogDelivery,
+    lease: Option<Lease>,
 ) {
     let (sink, mut inbound) = socket.split();
     let Joined {
@@ -134,6 +144,7 @@ async fn serve(
             live: subscription.live,
             battle: subscription.battle,
             nearby: subscription.nearby,
+            lease,
         },
     )
     .await;
@@ -142,6 +153,13 @@ async fn serve(
         Ending::Shutdown => outbound.close(CLOSE_GOING_AWAY, "server shutdown").await,
         Ending::Slow => outbound.close(CLOSE_POLICY, "slow consumer").await,
         Ending::Silent => outbound.close(CLOSE_POLICY, "ping timeout").await,
+        Ending::Replaced => {
+            // 닫기 전에 이유를 알린다: 클라이언트는 이 알림 뒤 자동으로 다시 붙지 않는다.
+            if let Some(text) = encode_session(&SessionMessage::replaced()) {
+                let _ = outbound.push_wait(Message::text(text)).await;
+            }
+            outbound.close(CLOSE_REPLACED, "session replaced").await;
+        }
     }
 }
 
@@ -208,12 +226,14 @@ async fn pump(
         mut live,
         mut battle,
         mut nearby,
+        mut lease,
     } = feeds;
     let mut ping = interval(PING_INTERVAL);
     let mut last_seen = Instant::now();
     loop {
         let queued = tokio::select! {
             () = wait_shutdown(shutdown) => return Ending::Shutdown,
+            () = superseded(&mut lease) => return Ending::Replaced,
             event = live.recv() => match event {
                 Ok(event) => push_text(outbound, encode_event(&event)),
                 Err(broadcast::error::RecvError::Lagged(_)) => return Ending::Slow,
@@ -260,6 +280,14 @@ async fn pump(
 
 fn push_text(outbound: &Outbound, frame: Option<String>) -> Queued {
     frame.map_or(Queued::Ok, |text| outbound.push(Message::text(text)))
+}
+
+/// 더 새 연결이 이 캐릭터를 이어받을 때까지 기다린다 (자리표가 없으면 영원히).
+async fn superseded(lease: &mut Option<Lease>) {
+    match lease {
+        Some(lease) => lease.superseded().await,
+        None => pending::<()>().await,
+    }
 }
 
 async fn wait_shutdown(shutdown: &mut watch::Receiver<bool>) {

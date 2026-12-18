@@ -25,7 +25,7 @@ pub(super) fn cancel_invites_of(book: &mut PartyBook, party: PartyId, out: &mut 
     });
 }
 
-/// 파티를 없앤다 (초대도 함께 거둔다).
+/// 파티를 없앤다 (초대와 준비 확인도 함께 거둔다).
 pub(super) fn dissolve(
     book: &mut PartyBook,
     party: PartyId,
@@ -33,6 +33,7 @@ pub(super) fn dissolve(
     out: &mut Vec<PartyChange>,
 ) {
     cancel_invites_of(book, party, out);
+    drop_move(book, party, out);
     book.parties.retain(|p| p.id != party);
     out.push(PartyChange::Disbanded { party, reason });
 }
@@ -59,6 +60,8 @@ pub(super) fn remove_member(
         member,
         reason,
     });
+    forget_in_move(book, party, member, out);
+    let entry = &mut book.parties[at];
     if entry.members.len() < MIN_GROUP {
         dissolve(book, party, DisbandReason::TooFew, out);
         return;
@@ -86,5 +89,36 @@ pub(super) fn offline_since(presence: Presence) -> Option<u64> {
     match presence {
         Presence::Online => None,
         Presence::Offline { since_ms } => Some(since_ms),
+    }
+}
+
+/// 파티의 준비 확인을 거두고 알린다 (없으면 아무것도 안 한다).
+pub(super) fn drop_move(book: &mut PartyBook, party: PartyId, out: &mut Vec<PartyChange>) {
+    book.moves.retain(|proposal| {
+        let keep = proposal.party != party;
+        if !keep {
+            out.push(PartyChange::MoveCancelled {
+                party,
+                proposal: proposal.id,
+            });
+        }
+        keep
+    });
+}
+
+/// 빠진 멤버를 준비 확인에서 지운다. 제안자가 빠졌거나 함께 갈 사람이 둘보다 적게 남으면 확인을 거둔다.
+pub(super) fn forget_in_move(
+    book: &mut PartyBook,
+    party: PartyId,
+    member: EntityId,
+    out: &mut Vec<PartyChange>,
+) {
+    let Some(proposal) = book.moves.iter_mut().find(|p| p.party == party) else {
+        return;
+    };
+    proposal.eligible.retain(|&id| id != member);
+    proposal.ready.retain(|&id| id != member);
+    if proposal.proposed_by == member || proposal.eligible.len() < MIN_GROUP {
+        drop_move(book, party, out);
     }
 }

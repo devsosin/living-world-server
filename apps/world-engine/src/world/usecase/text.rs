@@ -53,6 +53,11 @@ pub(super) fn rest_ended(reason: RestEndReason) -> String {
     .to_owned()
 }
 
+/// 파티 공동 이동 문장 (D-187).
+pub(super) fn party_stopped() -> String {
+    "같이 가던 파티가 조우로 멈췄다.".to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

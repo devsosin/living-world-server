@@ -2,7 +2,10 @@
 //! 시각은 실시간 밀리초(Unix epoch)다: 초대 만료·접속 끊김은 게임 시계가 아니라 사람의 시간이다.
 
 use living_world_domain::EntityId;
+use living_world_domain::map::MapPoint;
 use serde::{Deserialize, Serialize};
+
+use crate::path::MoveMode;
 
 /// 파티 멤버 한 명 (스냅샷 `party.members`: 이름표·접속 여부만, 파티 구성 표시용).
 ///
@@ -19,12 +22,15 @@ pub struct PartyMemberView {
 }
 
 /// 내가 속한 파티. `members` 는 가입 순서이고 파티장도 그 안에 있다.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PartyView {
     pub id: u64,
     /// 파티장의 캐릭터 참조.
     pub leader: EntityId,
     pub members: Vec<PartyMemberView>,
+    /// 진행 중인 공동 이동 (D-187): 준비 확인 중이거나 함께 가는 중. 없으면 생략한다.
+    #[serde(rename = "move", default, skip_serializing_if = "Option::is_none")]
+    pub travel: Option<PartyMoveView>,
 }
 
 /// 내가 받은 유효한 초대.
@@ -35,6 +41,56 @@ pub struct PartyInviteView {
     pub from_name: String,
     /// 이 실시간(Unix ms)에 만료된다.
     pub expires_at_ms: u64,
+}
+
+/// 공동 이동의 단계.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartyMoveState {
+    /// 파티장이 제안했고 멤버가 실시간 30초 안에 준비 여부를 답하는 중.
+    ReadyCheck,
+    /// 준비한 멤버가 출발했다 (함께 가는 중).
+    Departed,
+}
+
+/// 공동 이동 한 건 (스냅샷 `party.move`, 이벤트 `party_move_proposed`·`party_move_departed`). 단계마다 쓰는 필드가 다르다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PartyMoveView {
+    /// 이동 번호. `party_ready`·`party_split` 의 `target_id` 로 쓴다. 출발하면 번호가 바뀐다 (`pm_` + 출발 게임 초).
+    pub move_id: String,
+    pub state: PartyMoveState,
+    pub target: MapPoint,
+    /// 목적지가 장소 좌표면 그 이름.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_name: Option<String>,
+    pub proposed_by: EntityId,
+    /// 제안한 이동 수단.
+    pub mode: MoveMode,
+    /// `ready_check` 만: 준비 확인이 끝나는 실시간(Unix ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline_ms: Option<u64>,
+    /// `ready_check` 만: 준비한 멤버.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready: Option<Vec<EntityId>>,
+    /// 파티 속도 (km/h, 평균): 가장 느린 멤버를 따른다.
+    pub speed_kmh: f64,
+    /// 파티를 늦추는 멤버.
+    pub slowest: EntityId,
+    /// `departed` 만: 함께 가는 멤버.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub participants: Option<Vec<EntityId>>,
+}
+
+/// 공동 이동이 내 몫으로 끝난 이유 (`party_move_ended`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MoveEnd {
+    /// 출발 없이 취소됐다 (제안자가 나갔거나 갈 사람이 없다).
+    Cancelled,
+    /// 내가 "따로 가기"로 빠졌다 (그 자리에 남는다).
+    Split,
+    /// 파티 조우로 멈췄다 (판정은 파티 단위로 한 번이다).
+    Encounter,
 }
 
 /// 초대가 더는 유효하지 않은 이유.

@@ -62,8 +62,8 @@ pub use discovery::{ExplorationHint, ExplorationView, SpecialAction, SpecialActi
 pub use error::{ApiError, ErrorCode};
 pub use event::{
     CatchUp, CatchUpReason, EncounterSource, EventBody, EventKind, EventsPage, EventsQuery,
-    Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, SkillSeenSource,
-    StateChangeCause, WorldEvent,
+    Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, SessionMessage,
+    SkillSeenSource, StateChangeCause, WorldEvent,
 };
 pub use explore::{
     DiscoveredPlace, DungeonEntrance, DungeonStatus, DungeonSummary, DungeonView, PlaceKind,
@@ -83,7 +83,9 @@ pub use item::{
 pub use job::{Command, CommandOutcome, JobId, JobTarget};
 pub use living_world_domain::monster::{Rarity, StatRolls, TraitInfo, UnitTraitDef, Variant};
 pub use living_world_domain::unit::{FormationCell, GridCell};
-pub use party::{InviteEnd, PartyInviteView, PartyMemberView, PartyView};
+pub use party::{
+    InviteEnd, MoveEnd, PartyInviteView, PartyMemberView, PartyMoveState, PartyMoveView, PartyView,
+};
 pub use path::{
     ModeSwitch, MoveMode, MoveModeReason, PathPreview, PathPreviewQuery, PathPreviewResponse,
     PathSegment, PathView,

@@ -206,17 +206,59 @@ async fn a_client_ahead_of_the_server_gets_a_snapshot() {
 }
 
 #[tokio::test]
-async fn every_subscriber_sees_the_same_events_in_order() {
+async fn a_new_connection_replaces_the_old_one_for_the_same_character() {
     let mut server = Server::start().await;
     let mut first = server.connect("/worlds/dev/ws?resume_from=0").await;
     let mut second = server.connect("/worlds/dev/ws?resume_from=0").await;
     for _ in 0..20 {
         server.step().await;
     }
+    // 새 연결은 모든 이벤트를 순서대로 받는다.
     for expected in 1..=20 {
-        assert_eq!(seq(&recv(&mut first).await), expected);
         assert_eq!(seq(&recv(&mut second).await), expected);
     }
+    // 이전 연결은 `session_replaced` 를 받고 4001 로 닫힌다 (그 전에 온 이벤트는 순서를 지킨다).
+    let mut last = 0;
+    loop {
+        match timeout(WAIT, first.next()).await.unwrap() {
+            Some(Ok(Message::Text(text))) => {
+                let frame: Value = serde_json::from_str(text.as_str()).unwrap();
+                match frame["kind"].as_str().unwrap() {
+                    "session_replaced" => {
+                        assert_eq!(frame["payload"]["code"], "SESSION_REPLACED");
+                        assert!(frame.get("seq").is_none());
+                    }
+                    "nearby_updated" => {}
+                    _ => {
+                        assert_eq!(seq(&frame), last + 1);
+                        last = seq(&frame);
+                    }
+                }
+            }
+            Some(Ok(Message::Close(Some(frame)))) => {
+                assert_eq!(u16::from(frame.code), 4001);
+                break;
+            }
+            Some(Ok(_)) => {}
+            other => panic!("close 프레임이 와야 한다: {other:?}"),
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_replaced_client_resumes_from_its_last_seq_on_the_new_connection() {
+    let mut server = Server::start().await;
+    let mut first = server.connect("/worlds/dev/ws?resume_from=0").await;
+    server.step().await;
+    server.step().await;
+    assert_eq!(seq(&recv(&mut first).await), 1);
+    assert_eq!(seq(&recv(&mut first).await), 2);
+    server.step().await;
+    // 다른 기기에서 마지막으로 본 seq 2 부터 이어 붙는다 (`after_seq` 는 `resume_from` 의 별칭).
+    let mut second = server.connect("/worlds/dev/ws?after_seq=2").await;
+    assert_eq!(seq(&recv(&mut second).await), 3);
+    server.step().await;
+    assert_eq!(seq(&recv(&mut second).await), 4);
 }
 
 #[tokio::test]
