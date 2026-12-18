@@ -25,3 +25,6 @@ pub const CLOSE_GOING_AWAY: u16 = 1001;
 
 /// close 코드: 정책 위반 — 느린 구독자·응답 없음. 클라이언트는 `resume_from` 으로 다시 붙는다.
 pub const CLOSE_POLICY: u16 = 1008;
+
+/// close 코드: 같은 캐릭터의 새 연결에 밀려났다 (D-183, 앱 정의 범위). 클라이언트는 이 코드로 닫히면 자동으로 다시 붙지 않는다.
+pub const CLOSE_REPLACED: u16 = 4001;
