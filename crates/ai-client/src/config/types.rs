@@ -24,12 +24,11 @@ pub const PRICE_TABLE_KEY: &str = "AI_PRICE_TABLE";
 pub const AI_TOKEN_BUDGET_KEY: &str = "AI_TOKEN_BUDGET";
 
 /// 공급자 키 환경변수 이름 (가칭, D-103). 값은 읽지 않고 있는지만 본다.
-pub const PROVIDER_KEY_NAMES: [&str; 3] = ["OPENAI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY"];
+pub const PROVIDER_KEY_NAMES: [&str; 2] = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"];
 
 /// 공급자 이름과 그 키 환경변수 이름 (`PROVIDER_KEY_NAMES` 와 같은 순서). 상태 보고용.
-pub const PROVIDERS: [(&str, &str); 3] = [
+pub const PROVIDERS: [(&str, &str); 2] = [
     ("openai", "OPENAI_API_KEY"),
-    ("gemini", "GOOGLE_API_KEY"),
     ("anthropic", "ANTHROPIC_API_KEY"),
 ];
 
@@ -40,12 +39,33 @@ pub const TIER_PROVIDER_KEYS: [&str; 3] = [
     "LLM_NPC_PROVIDER",
 ];
 
-/// 등급별 기본 라우팅 `(등급, 공급자, 모델, 생각 모드)` (소유자 결정 2026-12-18, 8702 모델 비교 결과).
+/// 등급별 기본 라우팅 (소유자 결정 2026-12-18): 주 = Anthropic, 폴백 = OpenAI. Gemini 는 쓰지 않는다.
 /// 라우팅 파일이 없고 그 등급의 `LLM_<등급>_PROVIDER`·`_MODEL` 환경변수도 없을 때만 쓴다.
-pub const DEFAULT_TIER_ROUTING: [(&str, &str, &str, &str); 3] = [
-    ("WORLD", "anthropic", "claude-opus-5-5", "level"),
-    ("CHIEF", "anthropic", "claude-opus-5-5", "level"),
-    ("NPC", "anthropic", "claude-haiku-5-5", "level"),
+pub const DEFAULT_TIER_ROUTING: [TierRouting; 3] = [
+    TierRouting {
+        tier: "WORLD",
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        thinking_mode: "level",
+        fallback_provider: "openai",
+        fallback_model: "gpt-6.3-astra",
+    },
+    TierRouting {
+        tier: "CHIEF",
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        thinking_mode: "level",
+        fallback_provider: "openai",
+        fallback_model: "gpt-6.2-sol",
+    },
+    TierRouting {
+        tier: "NPC",
+        provider: "anthropic",
+        model: "claude-haiku-5-5",
+        thinking_mode: "level",
+        fallback_provider: "openai",
+        fallback_model: "gpt-6-luna",
+    },
 ];
 
 /// 기본 토큰 예산 (24시간, 가설: 측정 전, open-questions 27번).
@@ -86,6 +106,19 @@ const INTERVAL_WORLD_SECS: u64 = 300;
 
 /// 동시 호출 상한 기본값 (가설: 4).
 const MAX_CONCURRENT: usize = 4;
+
+/// 등급 하나의 기본 라우팅: 주 공급자·모델과 폴백 공급자·모델.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TierRouting {
+    /// 등급 이름 (`WORLD`·`CHIEF`·`NPC`, 환경변수 이름의 가운데).
+    pub tier: &'static str,
+    pub provider: &'static str,
+    pub model: &'static str,
+    pub thinking_mode: &'static str,
+    /// 주 공급자 키가 없거나 거부(401/403)될 때 쓰는 공급자·모델 (`LLM_<등급>_FALLBACK_*`).
+    pub fallback_provider: &'static str,
+    pub fallback_model: &'static str,
+}
 
 /// 토큰 예산.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

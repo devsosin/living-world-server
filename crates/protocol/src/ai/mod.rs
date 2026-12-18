@@ -1,7 +1,7 @@
 //! PHASE 3 AI 계약 (design/15 "PHASE 3 계약", SRV-166): AI 상태, 연출 서술, 제안 기록.
 //!
 //! 모두 선택 필드·새 경로라 `PROTOCOL_VERSION` 은 그대로다. 필드가 없으면 클라이언트는 "AI 없음" 으로 본다.
-//! 키 값은 어떤 응답에도 들어가지 않는다 (공급자별 "키가 있는가" 만 `AiStatus.providers` 에 싣는다).
+//! 키 값은 어떤 응답에도 들어가지 않는다 (공급자별 "키가 있는가" 는 `AiStatus.providers`, 마지막 인증 결과는 `provider_auth` 에 싣는다).
 
 mod proposal;
 
@@ -139,6 +139,19 @@ pub struct AiUsageRow {
     pub totals: UsageTotals,
 }
 
+/// 공급자 키의 마지막 인증 결과 (`GET /api/ai/status`). 키 값은 담지 않는다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderAuth {
+    /// 마지막 호출이 인증을 통과했다.
+    Ok,
+    /// 마지막 호출이 401/403 으로 거부됐다 (키가 만료·폐기됐을 수 있다).
+    Rejected,
+    /// 아직 그 공급자를 호출한 적이 없다.
+    #[default]
+    Unknown,
+}
+
 /// `GET /api/ai/status` 응답 (읽기 전용, 운영·개발용, 인증 없음). `by_layer` 는 호출이 없어도 세 계층을 모두 0 으로 싣는다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiStatus {
@@ -149,6 +162,9 @@ pub struct AiStatus {
     /// 공급자별 "키가 있는가" (키 값은 아니다). ai-worker 가 보고하며 비어 있으면 생략한다.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub providers: BTreeMap<String, bool>,
+    /// 공급자별 마지막 인증 결과 (`ok`·`rejected`·`unknown`): 키가 만료돼 거부되면 `rejected` 로 보인다. 키 값은 아니다.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub provider_auth: BTreeMap<String, ProviderAuth>,
     /// ai-worker 보고를 합쳤을 때만 있다 (SRV-345). 보고가 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worker: Option<WorkerReport>,
@@ -170,6 +186,7 @@ impl AiStatus {
             self.breaker = Breaker::Open;
         }
         self.providers.clone_from(&worker.providers);
+        self.provider_auth.clone_from(&worker.provider_auth);
         self.budget.used += worker.budget.used;
         self.budget.limit = self.budget.limit.max(worker.budget.limit);
         for (layer, theirs) in &worker.by_layer {

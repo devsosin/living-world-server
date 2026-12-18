@@ -1,7 +1,7 @@
 //! 같은 사례(월드 입력 요약)를 모델 목록에 차례로 보내 스키마·서버 검증 통과, 지연, 토큰, 비용을 잰다.
 //!
 //! 사용: `ai-compare <결과.jsonl> <등급=공급자:모델[:thinking모드]>...` (등급: world|chief|npc).
-//! 키는 `OPENAI_API_KEY`·`GOOGLE_API_KEY`·`ANTHROPIC_API_KEY` 환경변수로만 읽고 어디에도 쓰지 않는다.
+//! 키는 `OPENAI_API_KEY`·`ANTHROPIC_API_KEY` 환경변수로만 읽고 어디에도 쓰지 않는다.
 //! 단가는 `AI_PRICE_TABLE` 파일(없으면 비용 0 으로 센다). 응답 원문은 결과 파일에 들어가므로 키는 없다.
 
 mod cases;
