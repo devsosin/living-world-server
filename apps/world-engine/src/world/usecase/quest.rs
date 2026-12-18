@@ -14,8 +14,8 @@ use living_world_protocol::{
 };
 use living_world_rules::affinity::stage_of;
 use living_world_rules::quest::{
-    COOLDOWN_SECONDS, Conditions, QuestEvent, QuestKind, QuestTemplate, counts, day_of, eligible,
-    offer_text_ok, part_time_gold, template,
+    COOLDOWN_SECONDS, Conditions, PART_TIME_DAILY_JOBS, QuestEvent, QuestKind, QuestTemplate,
+    counts, day_of, eligible, offer_text_ok, part_time_gold, template,
 };
 use living_world_rules::training::{grant_hidden, open_stage};
 use thiserror::Error;
@@ -167,8 +167,8 @@ pub(super) fn closing(accepted: bool) -> &'static str {
     }
 }
 
-/// 스냅샷 `quests`: 진행 중인 의뢰.
-pub(super) fn views(state: &WorldState) -> Vec<QuestView> {
+/// 스냅샷 `quests`: 진행 중인 의뢰. 아르바이트는 반복 가능 여부와 하루 한도·오늘 끝낸 건수도 싣는다.
+pub(super) fn views(state: &WorldState, now: GameTime) -> Vec<QuestView> {
     state
         .character
         .quests
@@ -182,6 +182,11 @@ pub(super) fn views(state: &WorldState) -> Vec<QuestView> {
                 npc_id: active.npc.clone(),
                 progress: active.progress,
                 goal: active.goal,
+                repeatable: template.part_time,
+                daily_limit: template.part_time.then_some(PART_TIME_DAILY_JOBS),
+                done_today: template
+                    .part_time
+                    .then(|| state.character.quests.part_time_today(day_of(now)).0),
             })
         })
         .collect()

@@ -231,3 +231,15 @@ async fn the_allocation_preview_matches_the_real_allocation_and_changes_nothing(
         assert_eq!(preview.unspent_points, 4 - index as u32);
     }
 }
+
+#[test]
+fn stat_gain_text_is_the_result_sentence_with_a_real_josa() {
+    for (stat, text) in [
+        (StatId::Str, "힘이 1 올랐습니다."),
+        (StatId::Vit, "체력이 1 올랐습니다."),
+        (StatId::Agi, "민첩이 1 올랐습니다."),
+        (StatId::Int, "지능이 1 올랐습니다."),
+    ] {
+        assert_eq!(super::super::stats::stat_gain_text(stat), text);
+    }
+}

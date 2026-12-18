@@ -1,1 +1,4 @@
-[ { "quest_id": "patrol_beasts", "title": "성문 밖 사냥", "npc_id": "gate_captain", "progress": 1, "goal": 3 } ]
+[
+  { "quest_id": "patrol_beasts", "title": "성문 밖 사냥", "npc_id": "gate_captain", "progress": 1, "goal": 3 },
+  { "quest_id": "farm_errand", "title": "농장 심부름", "npc_id": "gate_innkeeper", "progress": 0, "goal": 1, "repeatable": true, "daily_limit": 3, "done_today": 2 }
+]

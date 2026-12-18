@@ -19,7 +19,7 @@ use living_world_ai_client::{
 };
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventSeq};
-use living_world_storage::{CommandQueue, MemoryStorage, WorldStorage};
+use living_world_storage::{CommandQueue, MemoryReviews, MemoryStorage, WorldStorage};
 use llmapi::{LlmClient, RecordReplayClient, ReplayMode};
 use scheduler_worker::{Config as SchedulerConfig, submit_tick};
 use serde_json::{Value, json};
@@ -107,6 +107,7 @@ impl Rig {
             queue: Arc::clone(&storage) as Arc<dyn CommandQueue>,
             world_id: WORLD.to_owned(),
             consumer: "scenario-engine".to_owned(),
+            reviews: Arc::new(MemoryReviews::new()),
         });
         let mut app = persisted_using(
             world,

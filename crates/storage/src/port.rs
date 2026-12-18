@@ -5,7 +5,7 @@ use std::fmt::Debug;
 use async_trait::async_trait;
 use living_world_domain::ids::AccountId;
 use living_world_domain::world::CatalogRows;
-use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, WorldEvent};
+use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, ReviewStatus, WorldEvent};
 use serde_json::Value;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
@@ -14,6 +14,9 @@ use crate::error::StorageError;
 use crate::model::{
     AssignOutcome, BattleRecord, BattleRecordMeta, CharacterOwnership, NpcMemoryRecord,
     PersistedWorld, RetentionLimits,
+};
+use crate::review::{
+    NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
 };
 
 /// 월드 저장소. 쓰기는 `commit` 하나뿐이고 이벤트와 저장본이 한 트랜잭션이다.
@@ -298,4 +301,58 @@ pub trait CharacterRegistry: Send + Sync + Debug {
         character_id: u64,
         owner: &AccountId,
     ) -> Result<AssignOutcome, StorageError>;
+}
+
+/// AI 제안 검토 큐 (SRV-179, D-111): 제안을 쌓고 관리자의 결정을 상태 전이로 남긴다. 모든 전이는 한 트랜잭션에서 감사 기록과 함께 쓰이고,
+/// 현재 상태가 `from` 일 때만 일어나 같은 항목을 두 번 결정할 수 없다.
+#[async_trait]
+pub trait ProposalReviewStore: Send + Sync + Debug {
+    /// 대기 상태로 넣고 `submitted` 감사 기록을 남긴다. 같은 월드·제안 ID 가 이미 있으면 아무것도 넣지 않는다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn submit_review(
+        &self,
+        review: NewReview,
+        now_ms: u64,
+    ) -> Result<ReviewSubmitted, StorageError>;
+
+    /// 항목 목록 (`status` 가 있으면 그 상태만), 오래된 것부터 최대 `limit` 개.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn list_reviews(
+        &self,
+        world_id: &str,
+        status: Option<ReviewStatus>,
+        limit: u32,
+    ) -> Result<Vec<ReviewRecord>, StorageError>;
+
+    /// 항목 하나.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn review(&self, world_id: &str, id: u64) -> Result<Option<ReviewRecord>, StorageError>;
+
+    /// 항목의 감사 기록 (시간순).
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn review_audit(
+        &self,
+        world_id: &str,
+        id: u64,
+    ) -> Result<Vec<ReviewAuditRecord>, StorageError>;
+
+    /// 상태를 한 번 바꾼다 (`transition.from` 일 때만). 바뀌면 새 항목을 돌려준다.
+    ///
+    /// # Errors
+    /// DB 오류. 실패하면 아무것도 쓰이지 않는다.
+    async fn transition_review(
+        &self,
+        world_id: &str,
+        id: u64,
+        transition: ReviewTransition,
+        now_ms: u64,
+    ) -> Result<ReviewChange, StorageError>;
 }
