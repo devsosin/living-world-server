@@ -40,6 +40,18 @@ pub struct BattleDigest {
     pub day: u64,
 }
 
+/// 적 구성 키: 종 ID 와 마릿수의 FNV-1a 해시 (같은 싸움 반복 판정, 저장된 키는 재시작 뒤에도 같다).
+pub fn enemy_key(species: &str, count: u32) -> u64 {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    species
+        .bytes()
+        .chain(count.to_le_bytes())
+        .fold(OFFSET, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(PRIME)
+        })
+}
+
 /// 레벨 차 배수 `f(d)` (design/34 F 절). `d` = 적 레벨 − 플레이어 레벨.
 pub fn level_factor(gap: i64) -> f64 {
     if gap >= 0 {
@@ -124,16 +136,4 @@ fn weight_of(state: &Leadership, digest: &BattleDigest) -> f64 {
         1.0
     };
     units * level_factor(gap) * fresh * length
-}
-
-/// 적 구성 키: 종 ID 와 마릿수의 FNV-1a 해시 (같은 싸움 반복 판정, 저장된 키는 재시작 뒤에도 같다).
-pub fn enemy_key(species: &str, count: u32) -> u64 {
-    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0000_0100_0000_01b3;
-    species
-        .bytes()
-        .chain(count.to_le_bytes())
-        .fold(OFFSET, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(PRIME)
-        })
 }
