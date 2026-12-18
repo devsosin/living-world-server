@@ -75,12 +75,13 @@ fn live_needs_a_key_and_a_routing_file() {
         assert_eq!(config.mode, AiMode::Live);
         assert_eq!(config.downgraded_from, None);
     }
+    // 라우팅 파일·환경변수가 없어도 키만 있으면 기본 라우팅으로 켜진다.
     let no_file = read(&[("AI_MODE", "live"), ("OPENAI_API_KEY", "x")]);
-    assert_eq!(no_file.mode, AiMode::Off);
+    assert_eq!(no_file.mode, AiMode::Live);
 }
 
 #[test]
-fn record_needs_key_routing_file_and_recording_dir() {
+fn record_needs_key_and_recording_dir() {
     let all = [
         ("AI_MODE", "record"),
         ("OPENAI_API_KEY", "x"),
@@ -88,7 +89,7 @@ fn record_needs_key_routing_file_and_recording_dir() {
         ("LLM_REPLAY_DIR", "/rec"),
     ];
     assert_eq!(read(&all).mode, AiMode::Record);
-    for skip in 1..all.len() {
+    for skip in [1, 3] {
         let partial: Vec<_> = all
             .iter()
             .enumerate()
