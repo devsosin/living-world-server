@@ -9,26 +9,6 @@ use llmapi::{LlmClient, LlmError, LlmRequest, LlmResponse, Router, RouterConfig,
 use super::layer_of;
 use crate::telemetry::AiTelemetry;
 
-/// 주 공급자 대신 폴백 공급자를 주 공급자로 삼은 라우터 설정. 폴백이 없는 등급은 뺀다 (그 등급은 건너뛸 곳이 없다).
-fn promote_fallbacks(config: &RouterConfig) -> RouterConfig {
-    let mut promoted = RouterConfig {
-        providers: config.providers.clone(),
-        ..RouterConfig::default()
-    };
-    for (tier, tier_config) in &config.tiers {
-        let Some(fallback) = &tier_config.fallback else {
-            continue;
-        };
-        let mut next = tier_config.clone();
-        next.provider = fallback.provider;
-        next.model = fallback.model.clone();
-        next.thinking_mode = fallback.thinking_mode;
-        next.fallback = None;
-        promoted.tiers.insert(*tier, next);
-    }
-    promoted
-}
-
 /// 평소에는 `primary` 라우터가 답하고, 그 등급의 주 공급자가 쿨다운 중이면 `fallbacks` 라우터가 답한다.
 #[derive(Debug)]
 pub(super) struct AuthSkipClient {
@@ -70,6 +50,26 @@ impl LlmClient for AuthSkipClient {
         }
         self.primary.complete(req).await
     }
+}
+
+/// 주 공급자 대신 폴백 공급자를 주 공급자로 삼은 라우터 설정. 폴백이 없는 등급은 뺀다 (그 등급은 건너뛸 곳이 없다).
+fn promote_fallbacks(config: &RouterConfig) -> RouterConfig {
+    let mut promoted = RouterConfig {
+        providers: config.providers.clone(),
+        ..RouterConfig::default()
+    };
+    for (tier, tier_config) in &config.tiers {
+        let Some(fallback) = &tier_config.fallback else {
+            continue;
+        };
+        let mut next = tier_config.clone();
+        next.provider = fallback.provider;
+        next.model = fallback.model.clone();
+        next.thinking_mode = fallback.thinking_mode;
+        next.fallback = None;
+        promoted.tiers.insert(*tier, next);
+    }
+    promoted
 }
 
 fn log_skip(layer: AiLayer) {

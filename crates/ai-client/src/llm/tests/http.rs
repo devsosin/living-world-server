@@ -27,6 +27,10 @@ struct Server {
     hits: Arc<AtomicUsize>,
 }
 
+fn hits(server: &Server) -> usize {
+    server.hits.load(Ordering::SeqCst)
+}
+
 struct Reply {
     status: u16,
     body: String,
@@ -396,10 +400,6 @@ fn skip_client(
 
 async fn chief(client: &Arc<dyn LlmClient>) -> Result<llmapi::LlmResponse, llmapi::LlmError> {
     client.complete(chief_request(&brief())).await
-}
-
-fn hits(server: &Server) -> usize {
-    server.hits.load(Ordering::SeqCst)
 }
 
 #[tokio::test]

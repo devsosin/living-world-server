@@ -8,7 +8,6 @@ use std::time::Duration;
 use living_world_protocol::{
     AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiView, Breaker, LayerStats, ProviderAuth,
 };
-
 use tokio::time::Instant;
 
 use crate::config::AiConfig;
