@@ -25,7 +25,8 @@ use living_world_rules::random::RandomSource;
 use living_world_rules::variant::{TraitEffects, resolve_effects, scaled_xp, variant_stats};
 
 use super::super::{
-    dungeon, effective, formation, leadership, outcome, skills, unit_combat, unit_skill_order,
+    dungeon, effective, encounter_lock, formation, leadership, outcome, skills, unit_combat,
+    unit_skill_order,
 };
 use super::variants;
 use crate::battle::StartBattle;
@@ -63,10 +64,17 @@ fn build(state: &mut WorldState) -> Option<StartBattle> {
     }
     let encounter = state.encounter.as_ref()?;
     state.catalog.species(&encounter.species)?;
-    state.last_battle += 1;
+    let battle = state.last_battle + 1;
+    if encounter_lock::lock_contact(state, battle).is_err() {
+        return None;
+    }
+    state.last_battle = battle;
     let seed = (state.rng.next_unit() * (1u64 << SEED_BITS) as f64) as u64;
     state.battle_seed = Some(seed);
-    let setup = setup_for(state, BattleId(state.last_battle), seed)?;
+    let Some(setup) = setup_for(state, BattleId(battle), seed) else {
+        encounter_lock::release(state, battle);
+        return None;
+    };
     Some(StartBattle::new(setup).on_end(Box::new(outcome::apply)))
 }
 

@@ -114,6 +114,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         vitals_mark: world.start_time,
         approach: None,
         contact: None,
+        locks: Default::default(),
         last_trade: None,
         last_run: 0,
         codex: Codex::default(),

@@ -8,7 +8,7 @@ use living_world_domain::character::{Character, Codex, TrainingSource};
 use living_world_domain::ids::{LocationId, NpcId};
 use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
-use living_world_domain::roamer::{Roamer, RoamerId};
+use living_world_domain::roamer::{EncounterLocks, Roamer, RoamerId};
 use living_world_domain::stats::StatId;
 use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Army, FormationCell, PendingTamed, Tactic};
@@ -120,6 +120,8 @@ pub struct WorldState {
     pub approach: Option<RoamerId>,
     /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).
     pub contact: Option<RoamerId>,
+    /// 조우 잠금 (D-190): 전투가 쥔 개체. 저장하지 않는다.
+    pub locks: EncounterLocks,
     /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
     pub last_trade: Option<String>,
     /// 마지막으로 시작한 던전 런 번호 (런 ID 는 방 구성·함정 난수를 재현하는 시드의 일부, SRV-97).
