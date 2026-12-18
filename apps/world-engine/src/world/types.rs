@@ -23,11 +23,12 @@ use living_world_rules::random::SeededRandom;
 use living_world_rules::recovery::RestState;
 use tokio::sync::Notify;
 
+use super::constants::INITIAL_STATE_VERSION;
 use super::faction::Politics;
 use super::repository::{
     Catalog, ClientSignal, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog,
 };
-use super::roster::Roster;
+use super::roster::{Roster, world_state};
 use super::scheduler::JobQueue;
 use super::usecase::{
     observe_codex, observe_quests, quest_trigger, reconcile_offers, reevaluates_offers,
@@ -48,108 +49,117 @@ pub struct AutoTraining {
     pub reported_gained: usize,
 }
 
-/// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
-#[derive(Debug)]
-pub struct WorldState {
-    /// 월드에 있는 캐릭터들과 소유 장부 (D-185). 아래 개인 필드는 지금 활성인 캐릭터의 값이다 (`activate` 가 바꾼다).
-    pub roster: Roster,
-    /// 월드의 파티와 초대 (실시간 기준, D-186). 캐릭터 사이의 관계라 개인 상태가 아니다.
-    pub parties: PartyBook,
-    pub map: GameMap,
-    pub character: Character,
-    pub army: Army,
-    pub pending: PendingTamed,
-    /// 가방이 가득 차 보류된 전리품 (최대 5묶음, `claim_loot` 로 가져온다).
-    pub pending_loot: Vec<PendingLoot>,
-    pub tactic: Tactic,
-    /// 전술 진형 (design/28): 유닛별 칸. 비어 있으면 자동 배치. 편성에서 빠진 유닛의 항목이 남아 있을 수 있다.
-    pub formation: Vec<FormationCell>,
-    pub state_version: StateVersion,
-    /// 마지막으로 발급한 행동 작업 번호.
-    pub last_job: u64,
-    pub events: EventLog,
-    pub idempotency: IdempotencyLog,
-    /// 완료 예정 작업 (이동 도착).
-    pub jobs: JobQueue,
-    /// 진행 중인 이동 (경로·출발 시각). 이동 중일 때만 있고, 도착·취소·조우로 멈추면 비운다.
-    /// 노선 이동도 지점 이동도 같은 `Travel` 이라 판정·취소·진행률이 한 코드다.
-    pub travel: Option<Travel>,
-    /// 도착에서 맞닥뜨린 상대. 다음 이동을 시작하면 사라진다 (전투 연결은 server#13).
-    pub encounter: Option<Encounter>,
-    /// 진행 중인 전투 (한 월드에 하나). 있는 동안 월드 시계는 멈추고 월드 행동은 거절한다.
-    pub battle: Option<BattleId>,
-    /// 진행 중인 전투의 시드. 전투 시작 때 정해 저장하고, 재시작 뒤 같은 전투를 재현하는 데 쓴다 (전투가 끝나면 비운다).
-    pub battle_seed: Option<u64>,
-    /// 조우 판정·종 선택용 난수원 (서버 하나, 시드 고정).
-    pub rng: SeededRandom,
-    pub catalog: Catalog,
-    /// 세력·영토·사건 (SRV-39). 바꾸는 길은 세력 틱·사건 기여·종결 usecase 뿐이다.
-    pub politics: Politics,
-    /// 마지막으로 발급한 조우 상대 개체 번호.
-    pub last_entity: u64,
-    /// 마지막으로 발급한 전투 번호.
-    pub last_battle: u64,
-    /// 패배 후송지 (시작 거점).
-    pub home: LocationId,
-    /// 승리 보상을 이미 준 전투 (전투 ID 당 한 번).
-    pub rewards: RewardLedger,
-    /// 이미 지급한 포획 개체.
-    pub tames: TameLedger,
-    /// 조우를 전투로 잇는 출발점: 있으면 조우가 생길 때 알리고 `engaging` 을 켠다 (없으면 조우만 남는다).
-    pub engage: Option<Arc<Notify>>,
-    /// 조우에서 전투 시작까지의 사이. 켜져 있는 동안 월드 행동을 거절한다.
-    pub engaging: bool,
-    /// 전투 뒤 조우 쿨다운이 풀리는 게임 시각 (D-006). 그 전까지 이동 중 조우 판정을 건너뛴다.
-    pub encounter_cooldown_until: Option<GameTime>,
-    /// 배회 개체 (D-010): 정의와 생존 상태(`respawn_at`)만 든다. 위치는 `world_seed` 와 게임 시각에서 계산한다.
-    pub roamers: Vec<Roamer>,
-    /// 개체 위치·지각 계산용 월드 시드 (같은 시드·같은 시각이면 같은 주변).
-    pub world_seed: u64,
-    /// 주변 갱신 발행 장부 (비버전 메시지).
-    pub nearby: NearbyBus,
-    /// 이동 서술 기록 (빈도 제한·이미 말한 것).
-    pub travel_log: TravelLog,
-    /// 활동 처리(`activity`)가 쓰는 지금의 게임 시각: 시계를 받지 못하는 전투 정산 길이 전투 종료 때 채운다 (저장하지 않는다).
-    pub activity_time: GameTime,
-    /// 재시작 따라잡기 중인가. 켜져 있으면 수련(스탯 +1)을 올리지 않는다: 접속 없이 쌓이는 카운터는 없다 (저장하지 않는다).
-    pub catching_up: bool,
-    /// `character.stamina` 를 마지막으로 확정한 게임 시각 (멈춰 있는 동안의 회복은 여기서부터 센다).
-    pub stamina_mark: GameTime,
-    /// 진행 중인 휴식 (SRV-61). 이동·전투로 끊기거나 가득 차면 비운다.
-    pub rest: Option<RestState>,
-    /// 이어 갈 수 있는 이동 (SRV-62): 이동을 시작할 때 기록하고, 도착·취소·새 이동으로 지운다.
-    /// 조우로 끊긴 이동은 남아 전투 뒤 이어 가거나(`continue_after_battle`) 멈춰 선택을 기다린다.
-    pub resume: Option<ResumeMove>,
-    /// `character.hp`·`mp` 를 마지막으로 확정한 게임 시각 (자연 회복·휴식은 여기서부터 센다).
-    pub vitals_mark: GameTime,
-    /// 접근(`approach_nearby`) 중인 개체. 이동이 끝나거나 취소·조우로 멈추면 비운다.
-    pub approach: Option<RoamerId>,
-    /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).
-    pub contact: Option<RoamerId>,
-    /// 조우 잠금 (D-190): 전투가 쥔 개체. 저장하지 않는다.
-    pub locks: EncounterLocks,
-    /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
-    pub last_trade: Option<String>,
-    /// 마지막으로 시작한 던전 런 번호 (런 ID 는 방 구성·함정 난수를 재현하는 시드의 일부, SRV-97).
-    pub last_run: u64,
-    /// 도감 발견 기록 (design/27, SRV-129). 저장본에 함께 저장된다.
-    pub codex: Codex,
-    /// 흔적 조사에 매인 시각 (조사 20분, 저장하지 않는다). 그 전까지 이동·휴식·조사를 거절한다.
-    pub investigating_until: Option<GameTime>,
-    /// 접속이 모두 끊긴 때의 표식 (재접속 요약용, 저장하지 않는다).
-    pub away: Option<AwayMark>,
-    /// 열려 있는 NPC 대화와 직전 선택 (규칙 기반 대화, 저장하지 않는다. 다시 접속하면 NPC 에게 다시 말을 건다).
-    pub dialogue: DialogueSession,
-    /// 알린 직업 제안 (design/21): 시간 제한이 없고 요건을 잃을 때만 빠진다. 저장본에 함께 저장된다.
-    pub offers: Vec<ClassOffer>,
-    /// AI 계측·상태 손잡이 (스냅샷 `ai`). 저장하지 않는다. 시작 조립이 설정대로 바꿔 끼운다.
-    pub ai: AiTelemetry,
-    /// 평가한 AI 제안 장부 (중복 거부, 서버 전용 `proposal_decided` 기록). 저장하지 않는다.
-    pub proposals: ProposalLedger,
-    /// 클라이언트 신호 (접속 판정, design/34 D-144). 저장하지 않는다.
-    pub signal: ClientSignal,
-    /// 켜진 자동 수련 세션 (design/34 C). 저장하지 않는다.
-    pub auto_training: Option<AutoTraining>,
+world_state! {
+    /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
+    ///
+    /// 개인 필드(캐릭터마다 하나)와 월드 공유 필드를 한 곳에서 적는다. 개인 필드 목록에서 `Personal`(접힌 캐릭터)·
+    /// `PersonalRef`(저장용 빌린 모습)·필드 교환이 만들어지므로 필드를 더할 곳은 여기 한 곳이다.
+    /// 개인 필드는 지금 활성인 캐릭터의 값이다 (`activate` 가 바꾼다).
+    pub struct WorldState {
+        shared {
+            /// 월드에 있는 캐릭터들과 소유 장부 (D-185). 아래 개인 필드는 지금 활성인 캐릭터의 값이다 (`activate` 가 바꾼다).
+            pub roster: Roster,
+            /// 월드의 파티와 초대 (실시간 기준, D-186). 캐릭터 사이의 관계라 개인 상태가 아니다.
+            pub parties: PartyBook,
+            pub map: GameMap,
+            /// 마지막으로 발급한 행동 작업 번호.
+            pub last_job: u64,
+            /// 완료 예정 작업 (이동 도착).
+            pub jobs: JobQueue,
+            /// 조우 판정·종 선택용 난수원 (서버 하나, 시드 고정).
+            pub rng: SeededRandom,
+            pub catalog: Catalog,
+            /// 세력·영토·사건 (SRV-39). 바꾸는 길은 세력 틱·사건 기여·종결 usecase 뿐이다.
+            pub politics: Politics,
+            /// 마지막으로 발급한 조우 상대 개체 번호.
+            pub last_entity: u64,
+            /// 마지막으로 발급한 전투 번호.
+            pub last_battle: u64,
+            /// 패배 후송지 (시작 거점).
+            pub home: LocationId,
+            /// 조우를 전투로 잇는 출발점: 있으면 조우가 생길 때 알리고 `engaging` 을 켠다 (없으면 조우만 남는다).
+            pub engage: Option<Arc<Notify>>,
+            /// 배회 개체 (D-010): 정의와 생존 상태(`respawn_at`)만 든다. 위치는 `world_seed` 와 게임 시각에서 계산한다.
+            pub roamers: Vec<Roamer>,
+            /// 개체 위치·지각 계산용 월드 시드 (같은 시드·같은 시각이면 같은 주변).
+            pub world_seed: u64,
+            /// 활동 처리(`activity`)가 쓰는 지금의 게임 시각: 시계를 받지 못하는 전투 정산 길이 전투 종료 때 채운다 (저장하지 않는다).
+            pub activity_time: GameTime,
+            /// 재시작 따라잡기 중인가. 켜져 있으면 수련(스탯 +1)을 올리지 않는다: 접속 없이 쌓이는 카운터는 없다 (저장하지 않는다).
+            pub catching_up: bool,
+            /// 조우 잠금 (D-190): 전투가 쥔 개체. 저장하지 않는다.
+            pub locks: EncounterLocks,
+            /// AI 계측·상태 손잡이 (스냅샷 `ai`). 저장하지 않는다. 시작 조립이 설정대로 바꿔 끼운다.
+            pub ai: AiTelemetry,
+            /// 평가한 AI 제안 장부 (중복 거부, 서버 전용 `proposal_decided` 기록). 저장하지 않는다.
+            pub proposals: ProposalLedger,
+            /// 클라이언트 신호 (접속 판정, design/34 D-144). 저장하지 않는다.
+            pub signal: ClientSignal,
+        }
+        personal blank(character: Character, now: GameTime) {
+            pub character: Character = character,
+            pub army: Army = Army::empty(),
+            pub pending: PendingTamed = PendingTamed::empty(),
+            /// 가방이 가득 차 보류된 전리품 (최대 5묶음, `claim_loot` 로 가져온다).
+            pub pending_loot: Vec<PendingLoot> = Vec::new(),
+            pub tactic: Tactic = Tactic::default(),
+            /// 전술 진형 (design/28): 유닛별 칸. 비어 있으면 자동 배치. 편성에서 빠진 유닛의 항목이 남아 있을 수 있다.
+            pub formation: Vec<FormationCell> = Vec::new(),
+            pub state_version: StateVersion = StateVersion(INITIAL_STATE_VERSION),
+            pub events: EventLog = EventLog::new(),
+            pub idempotency: IdempotencyLog = IdempotencyLog::new(),
+            /// 진행 중인 이동 (경로·출발 시각). 이동 중일 때만 있고, 도착·취소·조우로 멈추면 비운다.
+            /// 노선 이동도 지점 이동도 같은 `Travel` 이라 판정·취소·진행률이 한 코드다.
+            pub travel: Option<Travel> = None,
+            /// 도착에서 맞닥뜨린 상대. 다음 이동을 시작하면 사라진다 (전투 연결은 server#13).
+            pub encounter: Option<Encounter> = None,
+            /// 진행 중인 전투 (한 월드에 하나). 있는 동안 월드 시계는 멈추고 월드 행동은 거절한다.
+            pub battle: Option<BattleId> = None,
+            /// 진행 중인 전투의 시드. 전투 시작 때 정해 저장하고, 재시작 뒤 같은 전투를 재현하는 데 쓴다 (전투가 끝나면 비운다).
+            pub battle_seed: Option<u64> = None,
+            /// 승리 보상을 이미 준 전투 (전투 ID 당 한 번).
+            pub rewards: RewardLedger = RewardLedger::default(),
+            /// 이미 지급한 포획 개체.
+            pub tames: TameLedger = TameLedger::default(),
+            /// 조우에서 전투 시작까지의 사이. 켜져 있는 동안 월드 행동을 거절한다.
+            pub engaging: bool = false,
+            /// 전투 뒤 조우 쿨다운이 풀리는 게임 시각 (D-006). 그 전까지 이동 중 조우 판정을 건너뛴다.
+            pub encounter_cooldown_until: Option<GameTime> = None,
+            /// 주변 갱신 발행 장부 (비버전 메시지).
+            pub nearby: NearbyBus = NearbyBus::new(),
+            /// 이동 서술 기록 (빈도 제한·이미 말한 것).
+            pub travel_log: TravelLog = TravelLog::default(),
+            /// `character.stamina` 를 마지막으로 확정한 게임 시각 (멈춰 있는 동안의 회복은 여기서부터 센다).
+            pub stamina_mark: GameTime = now,
+            /// 진행 중인 휴식 (SRV-61). 이동·전투로 끊기거나 가득 차면 비운다.
+            pub rest: Option<RestState> = None,
+            /// 이어 갈 수 있는 이동 (SRV-62): 이동을 시작할 때 기록하고, 도착·취소·새 이동으로 지운다.
+            /// 조우로 끊긴 이동은 남아 전투 뒤 이어 가거나(`continue_after_battle`) 멈춰 선택을 기다린다.
+            pub resume: Option<ResumeMove> = None,
+            /// `character.hp`·`mp` 를 마지막으로 확정한 게임 시각 (자연 회복·휴식은 여기서부터 센다).
+            pub vitals_mark: GameTime = now,
+            /// 접근(`approach_nearby`) 중인 개체. 이동이 끝나거나 취소·조우로 멈추면 비운다.
+            pub approach: Option<RoamerId> = None,
+            /// 지금 조우가 개체에서 온 것이면 그 개체 (전투가 끝나면 비운다).
+            pub contact: Option<RoamerId> = None,
+            /// 마지막 거래의 종류·아이템 (같은 거래를 되풀이해도 `trade_sense` 누적에 세지 않는다, design/23).
+            pub last_trade: Option<String> = None,
+            /// 마지막으로 시작한 던전 런 번호 (런 ID 는 방 구성·함정 난수를 재현하는 시드의 일부, SRV-97).
+            pub last_run: u64 = 0,
+            /// 도감 발견 기록 (design/27, SRV-129). 저장본에 함께 저장된다.
+            pub codex: Codex = Codex::default(),
+            /// 흔적 조사에 매인 시각 (조사 20분, 저장하지 않는다). 그 전까지 이동·휴식·조사를 거절한다.
+            pub investigating_until: Option<GameTime> = None,
+            /// 접속이 모두 끊긴 때의 표식 (재접속 요약용, 저장하지 않는다).
+            pub away: Option<AwayMark> = None,
+            /// 열려 있는 NPC 대화와 직전 선택 (규칙 기반 대화, 저장하지 않는다. 다시 접속하면 NPC 에게 다시 말을 건다).
+            pub dialogue: DialogueSession = DialogueSession::default(),
+            /// 알린 직업 제안 (design/21): 시간 제한이 없고 요건을 잃을 때만 빠진다. 저장본에 함께 저장된다.
+            pub offers: Vec<ClassOffer> = Vec::new(),
+            /// 켜진 자동 수련 세션 (design/34 C). 저장하지 않는다.
+            pub auto_training: Option<AutoTraining> = None,
+        }
+    }
 }
 
 impl WorldState {
