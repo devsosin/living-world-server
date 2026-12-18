@@ -108,7 +108,7 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         exploration: explore::view(state, now.game_time),
         npcs_here: npc::view(state),
         class_offers: state.offers.clone(),
-        quests: quest::views(state),
+        quests: quest::views(state, now.game_time),
         dialogue: dialogue::open_view(state, now.game_time),
         ai: Some(state.ai.view()),
     }
