@@ -242,3 +242,47 @@ fn the_quest_brief_carries_the_same_persona_as_the_dialogue_brief() {
             .any(|npc| npc.persona.is_some() && memory.quest_ask(&npc.id).is_some())
     );
 }
+
+fn opening_of(memory: &DialogueMemory, dialogue_id: &str, npc: &str) -> Option<String> {
+    memory
+        .batch(&[line(1, dialogue_id, npc, LineSource::Template)])
+        .and_then(|(brief, _)| brief.opening)
+        .map(|opening| opening.current)
+}
+
+#[test]
+fn conversations_get_openings_in_turn_and_the_previous_one_is_never_repeated() {
+    let mut memory = memory();
+    let mut seen = Vec::new();
+    for n in 1..=6 {
+        let dialogue_id = format!("dlg_{n}");
+        let event = line(n, &dialogue_id, "gate_innkeeper", LineSource::Template);
+        let (brief, _) = memory.batch(from_ref(&event)).unwrap();
+        let opening = brief.opening.expect("첫 호출에는 첫마디가 있다");
+        // 기억에 대화를 센 뒤에 다시 만들어도 같은 대화에는 같은 첫마디다.
+        memory.absorb(&event);
+        let again = opening_of(&memory, &dialogue_id, "gate_innkeeper").unwrap();
+        assert_eq!(again, opening.current, "dlg_{n}");
+        if let Some(last) = seen.last() {
+            assert_ne!(last, &opening.current);
+            assert_eq!(opening.previous.as_ref(), Some(last));
+        } else {
+            assert!(opening.previous.is_none());
+        }
+        seen.push(opening.current);
+    }
+}
+
+#[test]
+fn only_the_first_call_of_a_conversation_carries_an_opening() {
+    let mut memory = memory();
+    let first = line(1, "dlg_1", "gate_innkeeper", LineSource::Template);
+    let (_, count) = memory.batch(from_ref(&first)).unwrap();
+    memory.absorb(&first);
+    memory.count_staged(&first, count);
+    // 같은 대화의 뒷줄 호출에는 첫마디 지침이 없다.
+    let later = line(2, "dlg_1", "gate_innkeeper", LineSource::Template);
+    if let Some((brief, _)) = memory.batch(&[later]) {
+        assert!(brief.opening.is_none());
+    }
+}

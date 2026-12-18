@@ -76,6 +76,7 @@ fn persona() -> NpcPersona {
         tone_note: "~다, ~라 로 끝나는 딱딱한 평어".into(),
         habits: vec!["흠.".into()],
         facts: vec!["성문 경비를 맡고 있다.".into()],
+        openings: vec![],
     }
 }
 

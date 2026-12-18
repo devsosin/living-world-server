@@ -1,10 +1,16 @@
 //! NPC 성격 데이터 (design/07 "NPC 성격 데이터와 대사 공통 규칙", SRV-479): NPC 마다의 말수·어조·말버릇·말해도 되는 배경 사실.
 //! 대사 프롬프트를 만드는 재료이고 상태를 바꾸지 않는 표시용 정의다. 성격 키워드는 `NpcDef::traits` 가 맡는다.
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 /// 말해도 되는 배경 사실 개수 상한 (프롬프트 길이를 지킨다).
 pub const MAX_PERSONA_FACTS: usize = 8;
+
+/// 첫마디 후보 개수 범위 (SRV-499). 둘 이상이어야 직전 대화와 다른 것을 고를 수 있다.
+pub const MIN_PERSONA_OPENINGS: usize = 2;
+pub const MAX_PERSONA_OPENINGS: usize = 8;
 
 /// NPC 하나의 성격 데이터.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +25,9 @@ pub struct NpcPersona {
     pub habits: Vec<String>,
     /// 말해도 되는 배경 사실. 이 밖의 경험·소유물·사건은 지어내지 않는다.
     pub facts: Vec<String>,
+    /// 대화를 여는 첫마디 후보 (인사 변주, SRV-499). 비어 있으면 변주하지 않는다. 있으면 `MIN_PERSONA_OPENINGS` 이상이고 서로 달라야 한다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub openings: Vec<String>,
 }
 
 impl NpcPersona {
@@ -39,8 +48,57 @@ impl NpcPersona {
         if blank(&self.facts) || blank(&self.habits) {
             return Err("비어 있는 사실·말버릇이 있다".to_owned());
         }
+        self.validate_openings()
+    }
+
+    fn validate_openings(&self) -> Result<(), String> {
+        if self.openings.is_empty() {
+            return Ok(());
+        }
+        let count = self.openings.len();
+        if !(MIN_PERSONA_OPENINGS..=MAX_PERSONA_OPENINGS).contains(&count) {
+            return Err(format!(
+                "첫마디는 {MIN_PERSONA_OPENINGS}~{MAX_PERSONA_OPENINGS}개여야 한다"
+            ));
+        }
+        let mut seen = HashSet::new();
+        for opening in &self.openings {
+            if opening.trim().is_empty() || !seen.insert(opening.trim()) {
+                return Err("첫마디가 비었거나 겹친다".to_owned());
+            }
+        }
         Ok(())
     }
+
+    /// `ordinal` 번째 대화(1부터)의 첫마디. NPC ID 로 시작 위치를 정하고 대화마다 한 칸씩 넘어가서, 같은 입력이면 같은 결과이고
+    /// 연속한 두 대화는 항상 다른 첫마디를 쓴다 (직전 대화의 것이 `previous`). 후보가 없으면 `None`.
+    pub fn opening_for(&self, npc_id: &str, ordinal: u32) -> Option<Opening> {
+        let count = u64::try_from(self.openings.len()).ok().filter(|n| *n > 0)?;
+        let at = |n: u32| {
+            let slot = seed_of(npc_id).wrapping_add(u64::from(n)) % count;
+            usize::try_from(slot).unwrap_or_default()
+        };
+        let previous = (ordinal > 1 && count > 1).then(|| self.openings[at(ordinal - 1)].clone());
+        Some(Opening {
+            current: self.openings[at(ordinal)].clone(),
+            previous,
+        })
+    }
+}
+
+/// 시작 위치용 안정 해시 (FNV-1a): 표준 해시는 버전마다 달라질 수 있어 쓰지 않는다.
+fn seed_of(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// 이번 대화의 첫마디와 직전 대화의 첫마디 (`NpcPersona::opening_for`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Opening {
+    pub current: String,
+    /// 직전 대화가 있었을 때만 있다. 항상 `current` 와 다르다.
+    pub previous: Option<String>,
 }
 
 /// 말수 단계 (가설: 3단계, open-questions 224).
