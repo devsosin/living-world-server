@@ -3,12 +3,13 @@
 use super::ally_skill;
 use super::attack::{damage_at, hit_chance_at};
 use super::autopilot;
-use super::constants::{CERTAIN_BASIS_POINTS, CRITICAL_DAMAGE_PERCENT};
+use super::constants::{CERTAIN_BASIS_POINTS, CRITICAL_DAMAGE_PERCENT, INITIATIVE_RULE_VERSION};
 use super::direct;
 use super::enemy_skill;
 use super::errors::BattleError;
 use super::events::{BattleEvent, TickResult, UnitFrame};
 use super::flee::roll_flee;
+use super::initiative;
 use super::input::{BattleCommand, validate_command};
 use super::outcome::judge;
 use super::policy::{Action, decide};
@@ -22,7 +23,7 @@ use crate::random::RandomSource;
 
 /// 전투를 한 틱 진행한다. `commands` 중 이번 틱에 붙은 것만 플레이어 캐릭터의 입력으로 검증해
 /// 적용·기록한다 (거부된 것은 `rejected` 에만 남는다). 명령은 유닛 행동보다 먼저 적용한다.
-/// 유닛은 목록 순서대로 행동하고, 난수는 일반 공격마다 한 번 뽑는다.
+/// 유닛은 민첩 순(26 부터, 동률은 시드 해시. 25 이하는 목록 순서)으로 행동하고, 난수는 일반 공격마다 한 번 뽑는다.
 pub fn step(
     state: &mut BattleState,
     commands: &[(Tick, BattleCommand)],
@@ -49,7 +50,12 @@ pub fn step(
     }
     autopilot::act(state, &mut events);
     state.spatial.rebuild(&state.units);
-    for index in 0..state.units.len() {
+    let order = if state.rule_version >= INITIATIVE_RULE_VERSION {
+        initiative::order(state)
+    } else {
+        (0..state.units.len()).collect()
+    };
+    for index in order {
         act(state, index, &mut events);
     }
     state.spatial.retire();

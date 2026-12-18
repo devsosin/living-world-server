@@ -15,6 +15,7 @@ mod events;
 mod flee;
 mod formation;
 mod geometry;
+mod initiative;
 mod input;
 mod loadout;
 mod look;

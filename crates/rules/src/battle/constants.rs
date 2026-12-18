@@ -1,6 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 26: 틱 안 유닛 행동 순서가 목록 순서가 아니라 민첩(이동 속도 능력치) 순이고, 동률은 `(전투 시드, 틱, 유닛 id)` 해시로 틱마다 결정적으로 깬다 — 같은 능력치 대결에서 목록 앞 유닛이 먼저 쳐 승률이 쏠리던 것을 없앤다 (D-166 D, 소유자 2026-12-18, #472). 난수 흐름은 그대로다. 25 이하 기록은 옛 목록 순서로 재생한다 (`INITIATIVE_RULE_VERSION`).
 /// 25: 직접 이동 중인 유닛이 공격 대기 중이고 대상이 사거리 안이면 대상에게 더 다가가는 걸음을 멈춘다 (멀어지는 걸음은 허용). 24 이하 기록은 옛 동작(대기 중에도 목표까지 걸음)으로 재생한다 (`DIRECT_HOLD_RULE_VERSION`, #461).
 /// 24: 일반 공격 사거리가 유닛마다 다르다 — 무기 계열(검·단검 1.5, 지팡이 3.0, 활 5.0, 아이템 `attack_range` 가 우선)·부대 직업 라인(척후 5.0, 마법 3.0, 그 밖 1.5)·몬스터 1.5. 사거리가 긴 유닛은 사거리까지만 다가가고, 근접 적이 붙으면 공격 대기 중에만 한 걸음씩 물러난다 (D-901~D-903, #450). 23 이하 기록은 모두 근접 사거리로 재생한다 (`RANGE_RULE_VERSION`).
 /// 23: 아군 비플레이어 유닛(용병·병사 라인 유닛)이 카탈로그 스킬(마법 `fireball`·검 `power_strike`·척후 `aimed_shot`·방패 `guard`)을 전투 중 쓴다 — 유닛별 순서 목록에서 틱마다 처음 쓸 수 있는 스킬(MP·재사용 대기·적 스킬과 같은 조건)을 쓰고 없으면 일반 공격, MP 는 스킬 비용만큼 줄어든다 (D-159 A, 소유자 2026-12-17). 22 이하 기록은 아군 스킬 입력을 무시한다 (`ALLY_SKILL_RULE_VERSION`). 22 는 아군 도주(SRV-428)다: 병합 순서가 최종 번호를 정한다.
@@ -13,14 +14,14 @@
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 25;
+pub const RULE_VERSION: u32 = 26;
 
 /// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
 /// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
 pub const LEGACY_RULE_VERSION: u32 = 16;
 
 /// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
-pub const REPLAYABLE_RULE_VERSIONS: [u32; 10] = [16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 11] = [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26];
 
 /// 능력치 전투 입력(`UnitCombat`: 치명타·공격 속도)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력이 있어도 무시해 옛 결과 그대로 재생한다.
 pub const STAT_INPUT_RULE_VERSION: u32 = 18;
@@ -172,6 +173,8 @@ pub const FLEE_BELOW_PROVOKED: f64 = 0.35;
 pub const RANGE_RULE_VERSION: u32 = 24;
 /// 직접 이동이 사거리 안·공격 대기 중에 대상에게 다가가지 않게 하는 규칙 버전. 이보다 낮은 기록은 옛 동작으로 재생한다.
 pub const DIRECT_HOLD_RULE_VERSION: u32 = 25;
+/// 틱 안 행동 순서를 민첩 순(동률은 시드 해시)으로 바꾼 첫 규칙 버전. 이보다 낮은 기록은 목록 순서로 재생한다.
+pub const INITIATIVE_RULE_VERSION: u32 = 26;
 /// 무기 계열 기본 일반 공격 사거리 (단위, D-901 가설). 아이템의 `attack_range` 가 있으면 그것이 우선한다.
 pub const SWORD_ATTACK_RANGE: f64 = MELEE_RANGE;
 pub const DAGGER_ATTACK_RANGE: f64 = MELEE_RANGE;
