@@ -198,3 +198,72 @@ fn a_persona_without_facts_or_with_blank_entries_is_invalid() {
     persona.tone_note = String::new();
     assert!(persona.validate().is_err());
 }
+
+#[test]
+fn every_key_npc_has_several_distinct_openings() {
+    let world = world();
+    for npc in &world.npcs {
+        let persona = npc.persona.as_ref().unwrap();
+        assert!(persona.openings.len() >= 3, "{}", npc.id.0);
+    }
+    // 마르타의 말버릇은 특정 인사말을 못 박지 않는다 (첫마디는 openings 가 정한다).
+    let innkeeper = npc(&world, "gate_innkeeper").persona.as_ref().unwrap();
+    assert!(
+        innkeeper
+            .habits
+            .iter()
+            .all(|habit| !habit.contains("어서 와요"))
+    );
+}
+
+#[test]
+fn openings_are_deterministic_and_consecutive_conversations_never_repeat() {
+    let world = world();
+    for npc in &world.npcs {
+        let persona = npc.persona.as_ref().unwrap();
+        let id = npc.id.0.as_str();
+        let mut last: Option<String> = None;
+        for ordinal in 1..=25 {
+            let opening = persona.opening_for(id, ordinal).unwrap();
+            assert_eq!(Some(opening.clone()), persona.opening_for(id, ordinal));
+            assert_eq!(opening.previous, last, "{id} {ordinal}");
+            if let Some(previous) = &opening.previous {
+                assert_ne!(previous, &opening.current, "{id} {ordinal}");
+            }
+            last = Some(opening.current);
+        }
+    }
+}
+
+#[test]
+fn different_npcs_start_at_different_openings_and_a_single_opening_cannot_avoid_itself() {
+    let world = world();
+    let starts: std::collections::HashSet<usize> = world
+        .npcs
+        .iter()
+        .map(|npc| {
+            let persona = npc.persona.as_ref().unwrap();
+            let first = persona.opening_for(&npc.id.0, 1).unwrap().current;
+            persona.openings.iter().position(|o| *o == first).unwrap()
+        })
+        .collect();
+    assert!(starts.len() > 1, "NPC 마다 시작 위치가 같다: {starts:?}");
+    let mut persona = npc(&world, "gate_captain").persona.clone().unwrap();
+    persona.openings = vec![];
+    assert!(persona.opening_for("gate_captain", 1).is_none());
+    persona.openings = vec!["한 가지뿐".into()];
+    assert!(persona.validate().is_err());
+}
+
+#[test]
+fn bad_openings_are_invalid() {
+    let mut persona = npc(&world(), "gate_captain").persona.clone().unwrap();
+    persona.openings = vec!["같다".into(), "같다".into()];
+    assert!(persona.validate().is_err());
+    persona.openings = vec!["가".into(), " ".into()];
+    assert!(persona.validate().is_err());
+    persona.openings = (0..9).map(|n| format!("첫마디 {n}")).collect();
+    assert!(persona.validate().is_err());
+    persona.openings = vec!["가".into(), "나".into()];
+    persona.validate().unwrap();
+}

@@ -191,6 +191,7 @@ fn dialogue_cases(world: &StaticWorld) -> Vec<Case> {
             role: role.into(),
             traits: npc.traits.clone(),
             persona: npc.persona.clone(),
+            opening: None,
             memory: memory.into_iter().map(str::to_owned).collect(),
             lines: lines.into_iter().map(str::to_owned).collect(),
         };

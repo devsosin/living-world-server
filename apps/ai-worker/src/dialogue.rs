@@ -9,7 +9,7 @@ use living_world_ai_client::{
     DialogueBrief, MAX_DIALOGUE_LINES, QuestBrief, QuestOptionBrief, trim_memory,
 };
 use living_world_domain::ids::NpcId;
-use living_world_domain::npc::{NpcDef, NpcMemory};
+use living_world_domain::npc::{NpcDef, NpcMemory, Opening};
 use living_world_protocol::{EventBody, LineSource, WorldEvent};
 use living_world_rules::quest::TEMPLATES;
 use living_world_storage::NpcMemoryRecord;
@@ -88,6 +88,9 @@ impl DialogueMemory {
             speaker: npc.name.clone(),
             role: role_code(npc),
             persona: npc.persona.clone(),
+            opening: (used == 0)
+                .then(|| self.opening_of(npc, dialogue_id))
+                .flatten(),
             // 호감도 구간의 말투 힌트는 성격 키워드 뒤에 한 줄로 붙는다 (값은 없고 거리감만, design/35 D-155 B).
             traits: npc
                 .traits
@@ -99,6 +102,22 @@ impl DialogueMemory {
             lines,
         };
         Some((brief, count))
+    }
+
+    /// 이 대화의 첫마디 후보와 직전 대화의 첫마디 (SRV-499). 몇 번째 대화인지는 기억의 대화 횟수에서 정해서, 같은 NPC·같은 플레이어의 연속한 대화는 서로 다른 첫마디를 받고 다시 시작해도 같은 결과다.
+    fn opening_of(&self, npc: &NpcDef, dialogue_id: &str) -> Option<Opening> {
+        let persona = npc.persona.as_ref()?;
+        let talks = self.memories.get(&npc.id).map_or(0, |memory| memory.talks);
+        let counted = self
+            .counted
+            .get(&npc.id)
+            .is_some_and(|id| id == dialogue_id);
+        let ordinal = if counted {
+            talks
+        } else {
+            talks.saturating_add(1)
+        };
+        persona.opening_for(&npc.id.0, ordinal.max(1))
     }
 
     /// `batch` 로 AI 에게 보낸 줄 수를 그 대화의 상한에 센다 (실제로 부르기로 한 뒤에만).
