@@ -10,7 +10,9 @@ use living_world_ai_client::{
 };
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventSeq};
-use living_world_storage::{AiUsageStore, NpcMemoryStore, PgStorage, StorageError, WorldStorage};
+use living_world_storage::{
+    AiUsageStore, CharacterRegistry, NpcMemoryStore, PgStorage, StorageError, WorldStorage,
+};
 use thiserror::Error;
 use tokio::signal;
 use tokio::time::sleep;
@@ -18,7 +20,7 @@ use tokio::time::sleep;
 use crate::chief::{ChiefMemory, propose_chiefs};
 use crate::config::Config;
 use crate::dialogue::DialogueMemory;
-use crate::staging::stage_new_events;
+use crate::staging::{Story, stage_new_events};
 use crate::usage::{flush, report_status, spawn_flusher};
 use crate::world::{WorldMemory, propose_world};
 
@@ -98,30 +100,33 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
     let mut world_memory = WorldMemory::default();
     let mut dialogue_memory = dialogue_memory(storage.as_ref(), world_id).await;
     save_dialogue_memory(storage.as_ref(), world_id, &mut dialogue_memory).await;
-    let mut cursor = match storage.recent_events(world_id, 1).await {
-        Ok(events) => events.last().map_or(EventSeq(0), |event| event.seq),
-        Err(error) => {
-            tracing::warn!(%error, "이벤트 끝 순번을 읽지 못했다: 연출 서술을 쉬고 다시 본다");
-            EventSeq(0)
-        }
-    };
+    // 이야기 흐름은 기본 캐릭터의 기록이다 (엔진이 서술을 입히는 쪽). 캐릭터가 생길 때까지는 쉰다.
+    let mut story = story_end(storage.as_ref(), world_id).await;
     loop {
         sleep(STAGING_POLL).await;
         report_status(gateway.telemetry(), storage.as_ref(), world_id, now_ms()).await;
-        match stage_new_events(
-            gateway,
-            storage.as_ref(),
-            storage.as_ref(),
-            world_id,
-            cursor,
-            &mut dialogue_memory,
-            now_ms(),
-        )
-        .await
-        {
-            Ok(pass) => cursor = pass.cursor,
-            Err(error) => {
-                tracing::warn!(%error, "연출 서술을 확인하지 못했다 (템플릿 서술로 계속한다)")
+        if story.is_none() {
+            story = story_end(storage.as_ref(), world_id).await;
+        }
+        if let Some((character, cursor)) = story.as_mut() {
+            match stage_new_events(
+                gateway,
+                storage.as_ref(),
+                storage.as_ref(),
+                Story {
+                    world_id,
+                    character: *character,
+                },
+                *cursor,
+                &mut dialogue_memory,
+                now_ms(),
+            )
+            .await
+            {
+                Ok(pass) => *cursor = pass.cursor,
+                Err(error) => {
+                    tracing::warn!(%error, "연출 서술을 확인하지 못했다 (템플릿 서술로 계속한다)")
+                }
             }
         }
         save_dialogue_memory(storage.as_ref(), world_id, &mut dialogue_memory).await;
@@ -153,11 +158,31 @@ async fn drive(gateway: &AiGateway, storage: &Arc<PgStorage>, config: &Config) {
     }
 }
 
+/// 이야기 흐름(기본 캐릭터)과 그 기록의 끝 순번: 시작 시점 이후의 사건만 다루려고 지금의 끝을 잡는다. 아직 없으면 `None`.
+async fn story_end<S>(storage: &S, world_id: &str) -> Option<(u64, EventSeq)>
+where
+    S: WorldStorage + CharacterRegistry,
+{
+    let result = async {
+        let Some(character) = storage.primary_character(world_id).await? else {
+            return Ok(None);
+        };
+        let events = storage.recent_events(world_id, character, 1).await?;
+        let end = events.last().map_or(EventSeq(0), |event| event.seq);
+        Ok::<_, StorageError>(Some((character, end)))
+    }
+    .await;
+    result.unwrap_or_else(|error| {
+        tracing::warn!(%error, "이벤트 끝 순번을 읽지 못했다: 연출 서술을 쉬고 다시 본다");
+        None
+    })
+}
+
 /// 주요 NPC 의 기억을 되살린다: 저장본이 있으면 그것을, 없으면(처음 켜거나 읽지 못하면) 최근 이벤트로 채우고 저장 대상으로 표시한다.
 /// 읽지 못해도 빈 기억으로 시작한다: 대사는 기억 없이도 만들어진다.
 async fn dialogue_memory<S>(storage: &S, world_id: &str) -> DialogueMemory
 where
-    S: WorldStorage + NpcMemoryStore,
+    S: WorldStorage + CharacterRegistry + NpcMemoryStore,
 {
     let mut memory =
         DialogueMemory::new(static_world().map(|world| world.npcs).unwrap_or_default());
@@ -171,7 +196,15 @@ where
             tracing::warn!(%error, "저장된 NPC 기억을 읽지 못했다 (최근 이벤트로 채운다)")
         }
     }
-    match storage.recent_events(world_id, MEMORY_SEED_EVENTS).await {
+    let seed = async {
+        let Some(character) = storage.primary_character(world_id).await? else {
+            return Ok(Vec::new());
+        };
+        storage
+            .recent_events(world_id, character, MEMORY_SEED_EVENTS)
+            .await
+    };
+    match seed.await {
         Ok(events) => events.iter().for_each(|event| {
             memory.absorb(event);
         }),

@@ -1,18 +1,23 @@
 mod characters;
+mod events;
 mod scenario;
 mod war;
+
+use std::collections::BTreeMap;
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::NpcId;
 use living_world_domain::ids::TrailId;
 use living_world_domain::stats::derive;
 use living_world_domain::time::GameTime;
-use living_world_protocol::{CatchUpReason, EventBody, EventSeq, StateVersion};
+use living_world_protocol::{CatchUpReason, EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_rules::battle::{BattleId, RewardLedger};
 use living_world_rules::capture::TameLedger;
 use living_world_rules::random::{RandomSource, SeededRandom};
+use living_world_storage::{CharacterEvent, PersistedWorld};
 
-use super::doc::{capture, restore, same_state};
+use super::doc::{self, capture, character_ids, same_state};
+use super::errors::PersistError;
 use crate::clock::ClockReading;
 use crate::world::repository::builtin_state;
 use crate::world::scheduler::JobKind;
@@ -24,6 +29,27 @@ const NOW: ClockReading = ClockReading {
     time_scale: 6.0,
     server_time_ms: 123,
 };
+
+/// 기본 캐릭터(번호가 가장 작은 캐릭터)의 이벤트만 넘겨 되살린다 (시험 대부분은 캐릭터 한 명이다).
+fn restore(
+    base: WorldState,
+    saved: &PersistedWorld,
+    events: Vec<WorldEvent>,
+) -> Result<WorldState, PersistError> {
+    let primary = character_ids(saved)?[0];
+    doc::restore(base, saved, BTreeMap::from([(primary, events)]))
+}
+
+/// 이벤트들을 한 캐릭터의 기록으로 묶어 저장소에 넣을 모양으로 만든다.
+fn own(character_id: u64, events: Vec<WorldEvent>) -> Vec<CharacterEvent> {
+    events
+        .into_iter()
+        .map(|event| CharacterEvent {
+            character_id,
+            event,
+        })
+        .collect()
+}
 
 fn base() -> WorldState {
     builtin_state().unwrap()
@@ -331,19 +357,11 @@ fn a_battle_in_progress_is_saved_as_id_and_seed_and_keeps_the_encounter() {
     assert_eq!(restored.encounter, state.encounter);
 }
 
-#[tokio::test]
-async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
-    use std::sync::Arc;
-
+/// 전투 중에 저장된 것처럼 만든다 (전투 3번·시드 4242, 늑대 조우): 재시작하면 자동 조종으로 끝까지 다시 돌려 확정한다.
+fn interrupted_battle(state: &mut WorldState) {
     use living_world_domain::EntityId;
     use living_world_protocol::{BattleId as WireBattleId, Encounter};
-    use living_world_storage::{MemoryStorage, WorldStorage};
 
-    use crate::boot::persisted;
-    use crate::clock::ManualTime;
-    use crate::world::DEV_WORLD_ID;
-
-    let mut state = base();
     state.battle = Some(WireBattleId(3));
     state.last_battle = 3;
     state.battle_seed = Some(4242);
@@ -370,6 +388,20 @@ async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
         depth: 0,
         level: 1,
     });
+}
+
+#[tokio::test]
+async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
+    use std::sync::Arc;
+
+    use living_world_storage::{MemoryStorage, WorldStorage};
+
+    use crate::boot::persisted;
+    use crate::clock::ManualTime;
+    use crate::world::DEV_WORLD_ID;
+
+    let mut state = base();
+    interrupted_battle(&mut state);
     let saved = capture(&state, NOW).unwrap();
     let storage: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
     storage.commit(DEV_WORLD_ID, &[], &saved).await.unwrap();
@@ -414,7 +446,11 @@ async fn a_restart_during_a_battle_finishes_it_before_catching_up() {
     assert!(summary.highlights.iter().any(|h| h.seq.is_some()));
     // 끝난 전투의 이벤트가 저장소에도 쓰였다 (따라잡기 전에 이미 저장소에 있던 순번 뒤부터).
     app.close_persistence().await;
-    let stored = storage.recent_events(DEV_WORLD_ID, 50).await.unwrap();
+    let primary = saved.characters[0].character_id;
+    let stored = storage
+        .recent_events(DEV_WORLD_ID, primary, 50)
+        .await
+        .unwrap();
     assert!(
         stored
             .iter()

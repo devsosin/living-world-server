@@ -3,7 +3,8 @@
 use living_world_domain::time::GameTime;
 use living_world_protocol::EventSeq;
 
-use super::super::doc::{capture, restore};
+use super::super::doc::capture;
+use super::restore;
 use crate::clock::ClockReading;
 use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::builtin_state;

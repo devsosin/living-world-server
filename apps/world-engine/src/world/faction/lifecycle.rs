@@ -20,7 +20,7 @@ use super::state::Politics;
 use super::text::{self, Names};
 use super::view::summary;
 use crate::world::types::WorldState;
-use crate::world::usecase::emit::emit;
+use crate::world::usecase::emit::emit_world;
 use crate::world::war::{self, Shift};
 
 /// 사건을 열고(제안 → 활성) `world_event_started` 를 확정한다.
@@ -49,11 +49,10 @@ pub(in crate::world) fn start(
         .territory(&event.region)
         .map_or(0, |t| t.garrison);
     let line = text::started(names(state), &event, garrison);
-    let body = EventBody::WorldEventStarted {
-        event: summary(&event, state.character.id),
-    };
     state.politics.events.push(event.clone());
-    emit(state, line, body);
+    emit_world(state, &line, |viewer| EventBody::WorldEventStarted {
+        event: summary(&event, viewer),
+    });
     // 국경전이면 양측 병력을 편성해 전쟁을 시작한다 (단계 예약 포함).
     if template.is_conflict {
         war::start(state, &event, now);
@@ -114,11 +113,10 @@ fn conclude(
         }
     };
     let line = text::resolved(names(state), event, closing.outcome, closing.conflict);
-    let body = EventBody::WorldEventResolved {
-        event: summary(event, state.character.id),
+    emit_world(state, &line, |viewer| EventBody::WorldEventResolved {
+        event: summary(event, viewer),
         outcome: wire_outcome(closing.outcome),
-    };
-    emit(state, line, body);
+    });
     if let Some(shift) = shift {
         announce_shift(state, &event.id, shift);
     }
@@ -199,10 +197,9 @@ pub(super) fn assist(state: &mut WorldState, faction: &FactionId, food: u32, now
     }
     let event = event.clone();
     let line = text::supplied(names(state), &event, food);
-    let body = EventBody::WorldEventUpdated {
-        event: summary(&event, state.character.id),
-    };
-    emit(state, line, body);
+    emit_world(state, &line, |viewer| EventBody::WorldEventUpdated {
+        event: summary(&event, viewer),
+    });
     close_if_due(state, &id, now);
 }
 
@@ -253,16 +250,12 @@ fn spawn_followup(state: &mut WorldState, event: &WorldEvent, next: Followup, no
 
 fn announce_shift(state: &mut WorldState, cause: &EventId, shift: Shift) {
     let line = text::territory_changed(names(state), &shift.region, &shift.from, &shift.to);
-    emit(
-        state,
-        line,
-        EventBody::TerritoryChanged {
-            region_id: shift.region,
-            from: shift.from,
-            to: shift.to,
-            cause: Some(WorldEventId(cause.0.clone())),
-        },
-    );
+    emit_world(state, &line, |_| EventBody::TerritoryChanged {
+        region_id: shift.region.clone(),
+        from: shift.from.clone(),
+        to: shift.to.clone(),
+        cause: Some(WorldEventId(cause.0.clone())),
+    });
 }
 
 fn names(state: &WorldState) -> Names<'_> {

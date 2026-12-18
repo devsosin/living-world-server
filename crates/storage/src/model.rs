@@ -1,6 +1,7 @@
 //! 저장 레코드. SQL 도 도메인 타입도 모른다: 월드 상태는 엔진이 만든 JSON 문서로 받는다.
 
 use living_world_domain::ids::AccountId;
+use living_world_protocol::WorldEvent;
 use serde_json::Value;
 
 /// 월드 한 개의 저장본: 시계·상태 문서·예약 작업·배회 개체 상태.
@@ -27,6 +28,13 @@ pub struct PersistedWorld {
     pub incidents: Vec<DocRecord>,
     /// 캐릭터별 개인 상태 (D-185: 월드 공유 상태는 `state`, 개인 상태는 여기). 옛 저장본에는 없어 비어 있다.
     pub characters: Vec<CharacterRecord>,
+}
+
+/// 캐릭터 한 명의 기록에 남은 이벤트 하나. 순번은 캐릭터마다 따로 이어진다 (월드 사건은 캐릭터마다 한 줄씩 있다).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CharacterEvent {
+    pub character_id: u64,
+    pub event: WorldEvent,
 }
 
 /// 캐릭터 한 명의 개인 상태 문서. 소유 계정은 여기 없다: 소유는 `CharacterRegistry` 가 따로 쥐어

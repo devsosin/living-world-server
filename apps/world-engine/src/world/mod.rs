@@ -35,8 +35,8 @@ pub use scheduler::{CommandSource, Scheduler, spawn as spawn_scheduler, start as
 pub use types::{AwayMark, WorldState};
 pub use usecase::{
     CatalogDelivery, CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging,
-    away_mark, begin_battle, catch_up, current_battle_place, finish_battle, note_away,
-    party_connect, party_disconnect, resolve_interrupted, subscribe, summarize, welcome_back,
+    away_marks, begin_battle, catch_up, current_battle_place, finish_battle, note_away,
+    party_connect, party_disconnect, resolve_interrupted, subscribe, summarize_all, welcome_back,
 };
 pub(crate) use usecase::{evaluate_approved as evaluate_approved_proposal, spawn_launcher};
 

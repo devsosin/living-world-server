@@ -1,5 +1,7 @@
 //! 월드 상태 ↔ 저장 문서. 정적 데이터(지도·카탈로그·배회 개체 정의)는 담지 않고 가변 상태만 담는다.
 
+use std::collections::BTreeMap;
+
 use living_world_domain::EntityId;
 use living_world_domain::character::{Character, Codex};
 use living_world_domain::event::WorldEvent as Incident;
@@ -125,6 +127,10 @@ struct CharacterDoc {
     /// 이 캐릭터의 확정 상태 버전 (SRV-512). 기본 캐릭터는 월드 저장본의 값을 쓰므로 비어 있어도 된다.
     #[serde(default)]
     state_version: Option<u64>,
+    /// 이 캐릭터 이벤트 기록의 마지막 순번 (SRV-516): 캐릭터마다 순번이 따로 이어진다. 옛 저장본에는 없다
+    /// (기본 캐릭터는 월드 저장본의 `last_seq`, 나머지는 기록이 없던 것이라 0).
+    #[serde(default)]
+    last_seq: Option<u64>,
 }
 
 impl CharacterDoc {
@@ -156,11 +162,20 @@ impl CharacterDoc {
             codex: view.codex.clone(),
             offers: view.offers.to_vec(),
             state_version: Some(view.state_version.0),
+            last_seq: Some(view.events.last_seq().0),
         }
     }
 
-    /// 문서를 활성 캐릭터의 필드에 쓴다 (`saved_at` 은 시각이 없던 옛 저장본이 쓰는 저장 게임 시각).
-    fn apply(self, state: &mut WorldState, saved_at: GameTime) {
+    /// 문서와 그 캐릭터의 저장된 이벤트(순번 순)를 활성 캐릭터의 필드에 쓴다 (`saved_at` 은 시각이 없던 옛 저장본이 쓰는 저장 게임 시각,
+    /// `legacy_seq` 는 `last_seq` 가 없던 옛 문서의 마지막 순번).
+    fn apply(
+        self,
+        state: &mut WorldState,
+        saved_at: GameTime,
+        events: Vec<WorldEvent>,
+        legacy_seq: u64,
+    ) {
+        state.events = EventLog::restore(events, EventSeq(self.last_seq.unwrap_or(legacy_seq)));
         state.character = self.character;
         // PHASE 1 저장본은 `skill_progress` 가 없다: `skills` 를 발견한 스킬로 옮긴다 (SRV-95, #145).
         state.character.migrate_skills();
@@ -351,15 +366,28 @@ fn read_doc(saved: &PersistedWorld) -> Result<StateDoc, PersistError> {
     Ok(doc)
 }
 
+/// 저장본에 든 캐릭터들의 번호 (번호 순). 캐릭터 행이 없는 옛 저장본은 월드 문서의 캐릭터 하나다.
+///
+/// # Errors
+/// 문서가 깨졌을 때.
+pub(super) fn character_ids(saved: &PersistedWorld) -> Result<Vec<u64>, PersistError> {
+    if saved.characters.is_empty() {
+        return Ok(vec![CharacterDoc::pick(saved)?.character.id.0]);
+    }
+    let mut ids: Vec<u64> = saved.characters.iter().map(|r| r.character_id).collect();
+    ids.sort_unstable();
+    Ok(ids)
+}
+
 /// 저장본에서 상태를 되살린다. `base` 는 같은 정적 월드로 새로 만든 상태(지도·카탈로그·알림 채널)이고
-/// `events` 는 저장소의 최근 이벤트(순번 순)다.
+/// `events` 는 캐릭터마다 저장소의 최근 이벤트(순번 순)다.
 ///
 /// # Errors
 /// 문서가 깨졌거나 모르는 작업 종류일 때.
 pub(super) fn restore(
     mut base: WorldState,
     saved: &PersistedWorld,
-    events: Vec<WorldEvent>,
+    mut events: BTreeMap<u64, Vec<WorldEvent>>,
 ) -> Result<WorldState, PersistError> {
     let doc = read_doc(saved)?;
     let me = CharacterDoc::pick(saved)?;
@@ -379,7 +407,12 @@ pub(super) fn restore(
     let primary = me.character.id.0;
     base.roster = Roster::new(primary);
     let saved_at = GameTime(saved.game_time);
-    me.apply(&mut base, saved_at);
+    me.apply(
+        &mut base,
+        saved_at,
+        events.remove(&primary).unwrap_or_default(),
+        saved.last_seq,
+    );
     base.state_version = StateVersion(saved.state_version);
     base.last_job = doc.last_job;
     base.last_entity = doc.last_entity;
@@ -445,9 +478,8 @@ pub(super) fn restore(
     if let Some(rng) = doc.politics_rng {
         base.politics.rng = SeededRandom::from_state(rng);
     }
-    base.events = EventLog::restore(events, EventSeq(saved.last_seq));
     base.events.apply_stagings(doc.stagings);
-    fold_in_others(&mut base, saved, primary, map_old)?;
+    fold_in_others(&mut base, saved, primary, map_old, events)?;
     Ok(base)
 }
 
@@ -457,6 +489,7 @@ fn fold_in_others(
     saved: &PersistedWorld,
     primary: u64,
     map_old: bool,
+    mut events: BTreeMap<u64, Vec<WorldEvent>>,
 ) -> Result<(), PersistError> {
     let saved_at = GameTime(saved.game_time);
     for record in saved
@@ -469,17 +502,21 @@ fn fold_in_others(
         let version = doc.state_version.unwrap_or(saved.state_version);
         base.admit(Personal::blank(doc.character.clone(), saved_at), None);
         base.activate(record.character_id);
-        doc.apply(base, saved_at);
+        doc.apply(
+            base,
+            saved_at,
+            events.remove(&record.character_id).unwrap_or_default(),
+            0,
+        );
         base.state_version = StateVersion(version);
     }
-    for id in base.roster.ids().collect::<Vec<_>>() {
-        base.activate(id);
+    base.for_each_character(|state| {
         if map_old {
-            relocate(base);
+            relocate(state);
         }
-        backfill_codex(base);
-        reconcile_offers(base);
-    }
+        backfill_codex(state);
+        reconcile_offers(state);
+    });
     base.focus_primary();
     Ok(())
 }

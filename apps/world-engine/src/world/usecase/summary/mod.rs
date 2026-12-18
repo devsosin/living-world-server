@@ -5,6 +5,8 @@ mod presence;
 mod rank;
 mod text;
 
+use std::collections::BTreeMap;
+
 use living_world_domain::time::GameTime;
 use living_world_protocol::{CatchUp, CatchUpReason, EventBody};
 
@@ -21,6 +23,29 @@ pub fn mark(state: &WorldState, now: GameTime) -> AwayMark {
         level: state.character.level,
         exp: state.character.exp,
     }
+}
+
+/// 모든 캐릭터의 지금 기준 표식 (재시작 따라잡기 전에 잡는다).
+pub fn mark_all(state: &mut WorldState, now: GameTime) -> BTreeMap<u64, AwayMark> {
+    let mut marks = BTreeMap::new();
+    state.for_each_character(|state| {
+        marks.insert(state.character.id.0, mark(state, now));
+    });
+    marks
+}
+
+/// `marks` 가 있는 캐릭터마다 그 뒤의 일을 요약한다 (캐릭터마다 자기 기록에서 센다).
+pub fn summarize_all(
+    state: &mut WorldState,
+    marks: &BTreeMap<u64, AwayMark>,
+    reason: CatchUpReason,
+    now: GameTime,
+) {
+    state.for_each_character(|state| {
+        if let Some(&from) = marks.get(&state.character.id.0) {
+            summarize(state, from, reason, now);
+        }
+    });
 }
 
 /// `from` 이후의 일을 요약한 이벤트를 남긴다. 중요한 일이 없으면 아무것도 남기지 않고 `false`.

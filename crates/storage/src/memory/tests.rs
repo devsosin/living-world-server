@@ -5,7 +5,7 @@ use living_world_protocol::{EventBody, StateVersion};
 use serde_json::json;
 
 use super::*;
-use crate::model::{DocRecord, JobRecord, RoamerRecord};
+use crate::model::{CharacterEvent, DocRecord, JobRecord, RoamerRecord};
 use crate::port::CatalogStore;
 
 fn event(seq: u64) -> WorldEvent {
@@ -18,6 +18,16 @@ fn event(seq: u64) -> WorldEvent {
             location: None,
             point: None,
         },
+    }
+}
+
+/// 시험 캐릭터 (기록의 주인).
+const CHARACTER: u64 = 1;
+
+fn stored(seq: u64) -> CharacterEvent {
+    CharacterEvent {
+        character_id: CHARACTER,
+        event: event(seq),
     }
 }
 
@@ -60,7 +70,7 @@ async fn empty_world_loads_none() {
 async fn commit_then_load_round_trips() {
     let storage = MemoryStorage::new();
     storage
-        .commit("w", &[event(1), event(2)], &world(2))
+        .commit("w", &[stored(1), stored(2)], &world(2))
         .await
         .unwrap();
     assert_eq!(storage.load("w").await.unwrap(), Some(world(2)));
@@ -71,20 +81,41 @@ async fn commit_then_load_round_trips() {
 async fn events_page_by_seq_and_ignore_duplicates() {
     let storage = MemoryStorage::new();
     storage
-        .commit("w", &[event(1), event(2), event(3)], &world(3))
+        .commit("w", &[stored(1), stored(2), stored(3)], &world(3))
         .await
         .unwrap();
     storage
-        .commit("w", &[event(3), event(4)], &world(4))
+        .commit("w", &[stored(3), stored(4)], &world(4))
         .await
         .unwrap();
-    let after = storage.events_after("w", EventSeq(1), 2).await.unwrap();
+    let after = storage
+        .events_after("w", CHARACTER, EventSeq(1), 2)
+        .await
+        .unwrap();
     assert_eq!(after.iter().map(|e| e.seq.0).collect::<Vec<_>>(), [2, 3]);
-    let recent = storage.recent_events("w", 3).await.unwrap();
+    let recent = storage.recent_events("w", CHARACTER, 3).await.unwrap();
     assert_eq!(
         recent.iter().map(|e| e.seq.0).collect::<Vec<_>>(),
         [2, 3, 4]
     );
+}
+
+#[tokio::test]
+async fn each_character_has_its_own_event_stream() {
+    let storage = MemoryStorage::new();
+    let other = |seq| CharacterEvent {
+        character_id: 2,
+        event: event(seq),
+    };
+    storage
+        .commit("w", &[stored(1), other(1), other(2)], &world(1))
+        .await
+        .unwrap();
+    let mine = storage.recent_events("w", CHARACTER, 10).await.unwrap();
+    assert_eq!(mine, vec![event(1)]);
+    let theirs = storage.events_after("w", 2, EventSeq(0), 10).await.unwrap();
+    assert_eq!(theirs, vec![event(1), event(2)]);
+    assert!(storage.recent_events("w", 3, 10).await.unwrap().is_empty());
 }
 
 #[tokio::test]

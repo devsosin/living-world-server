@@ -6,8 +6,8 @@
 
 | 위치 | 역할 |
 |---|---|
-| `crates/storage` | 포트 `WorldStorage`(load / commit / events_after / recent_events), PostgreSQL 어댑터 `PgStorage`, 시험용 `MemoryStorage`. SQL 은 이 crate 안에만 있다 |
-| `migrations/` | sqlx 마이그레이션 (`world_events` 추가 전용, `world_snapshots`, `scheduler_jobs`, `roamer_states`). 적용한 파일은 고치지 않고 새 번호를 더한다 |
+| `crates/storage` | 포트 `WorldStorage`(load / commit / events_after(캐릭터) / recent_events(캐릭터)), PostgreSQL 어댑터 `PgStorage`, 시험용 `MemoryStorage`. SQL 은 이 crate 안에만 있다 |
+| `migrations/` | sqlx 마이그레이션 (`world_events` 추가 전용(캐릭터별 기록: PK `(world_id, character_id, seq)`), `world_snapshots`, `scheduler_jobs`, `roamer_states`). 적용한 파일은 고치지 않고 새 번호를 더한다 |
 | `apps/world-engine/src/world/persist/` | 상태 ↔ 저장 문서(`doc.rs`), 쓰기 길(`persister.rs`), 시작 복원(`start.rs`) |
 | `apps/world-engine/src/boot.rs` | 시작 순서: 연결 → 마이그레이션 → 카탈로그 시드 적용 → 복원 → 시계 → 저장 태스크 → 수신 |
 
@@ -36,13 +36,13 @@ docker exec living-world-test-db psql -U world -d world -c \
 
 ## 저장하는 것 / 안 하는 것
 
-- 저장: 캐릭터·부대·보류 포획·전술, 진행 중 이동(경로·출발 시각), 조우·쿨다운, 난수 상태(`rng`)·시드, 번호표(`last_*`), 보상·포획 장부, 예약 작업 큐(만기·등록 번호·종류), 배회 개체의 `respawn_at`, 시계(게임 시각·저장 시각·배율·흐름 여부), `state_version`·마지막 이벤트 `seq`, 최근 이벤트.
+- 저장: 캐릭터·부대·보류 포획·전술, 진행 중 이동(경로·출발 시각), 조우·쿨다운, 난수 상태(`rng`)·시드, 번호표(`last_*`), 보상·포획 장부, 예약 작업 큐(만기·등록 번호·종류), 배회 개체의 `respawn_at`, 시계(게임 시각·저장 시각·배율·흐름 여부), `state_version`, 최근 이벤트. **이벤트 기록은 캐릭터마다 따로** 저장한다(순번은 캐릭터마다 1 부터, 캐릭터 문서의 `last_seq` 가 마지막 순번): 월드 사건(세력 소식·사건·전쟁 보고)은 모든 캐릭터의 기록에 한 줄씩 남는다. 월드 저장본의 `last_seq` 는 기본 캐릭터의 것이고, AI 연출 서술(ai-worker)은 기본 캐릭터의 기록을 따른다.
 - 저장 안 함: 정적 월드 데이터(지도·카탈로그·개체 정의 — 시작 때 코드에서 다시 만든다), 멱등 키 기록, 이동 서술 장부(`TravelLog`), 주변 갱신 장부(`NearbyBus`). 재시작 뒤 서술 빈도 제한이 새로 시작하고 같은 멱등 키가 다시 오면 새 요청으로 본다.
 - 진행 중이던 전투는 이어지지 않는다: 저장본에 전투를 담지 않고 그 조우도 버린다(시계는 멈춘 채로 저장).
 
 ## 복원
 
-`load` 로 가장 최근 저장본을, `recent_events` 로 최근 이벤트를 읽어 이벤트 로그를 되살린다. 저장본 뒤에 이벤트가 더 있으면(수동 복구 등) 이어 붙인다. 저장본과 이벤트가 한 트랜잭션이라 보통은 없다. `state_version`·`seq` 는 저장본에서 이어진다.
+`load` 로 가장 최근 저장본을, 캐릭터마다 `recent_events` 로 최근 이벤트를 읽어 이벤트 로그를 되살린다. 저장본 뒤에 이벤트가 더 있으면(수동 복구 등) 이어 붙인다. 저장본과 이벤트가 한 트랜잭션이라 보통은 없다. `state_version`·`seq` 는 저장본에서 이어진다.
 
 ## 재시작 따라잡기 (D-009, SRV-35)
 
@@ -52,6 +52,7 @@ docker exec living-world-test-db psql -U world -d world -c \
 - 밀린 예약 작업(이동 도착·10분 조우 판정)은 일반 확정 경로로 만기 순서대로 처리한다. 이동은 도착·조우 판정까지 진행한다. 난수는 저장된 시드 상태에서 이어지므로 **같은 저장본·같은 경과 시간이면 같은 결과**다.
 - 조우가 나와도 전투는 시작하지 않고 조우 상태로 남긴다(접속한 플레이어가 이어 간다. 부재중 자동 전투를 만들지 않는다). 저장 당시 전투 중이던 시계(멈춤)는 따라잡지 않고 그 전투는 끊긴 것으로 버린다.
 - 따라잡은 이벤트·상태는 보통 쓰기 길로 저장된다. 따라잡기 완료 이벤트(`catch_up_completed`)는 계약(protocol)에 없어 만들지 않았다: 필요하면 docs 먼저. 지금은 시작 로그(`tracing`)에만 남는다.
+- 끊긴 전투의 종결(D-018)·따라잡기·재시작 요약(`catch_up_completed`)은 **캐릭터마다** 한다: 전투가 끊긴 캐릭터는 자동 조종으로 끝까지 다시 돌려 확정하고(멈춘 시계는 다시 돌린 틱 수의 합만큼 미룬다), 요약은 캐릭터마다 자기 기록에서 센다.
 - 저장본의 `saved_at_ms` 는 마지막 *변경* 시각이다. 그 뒤 변경 없이 흐른 시간도 같은 배율로 게임 시간에 반영되므로 시계가 어긋나지 않는다(배율을 바꿔 재시작하면 새 배율로 계산한다).
 
 ## 설정

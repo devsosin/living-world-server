@@ -23,7 +23,7 @@ use sqlx::postgres::PgPoolOptions;
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
-use crate::model::{AssignOutcome, CharacterOwnership, NpcMemoryRecord};
+use crate::model::{AssignOutcome, CharacterEvent, CharacterOwnership, NpcMemoryRecord};
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 use crate::port::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CharacterRegistry,
@@ -79,7 +79,7 @@ impl WorldStorage for PgStorage {
     async fn commit(
         &self,
         world_id: &str,
-        events: &[WorldEvent],
+        events: &[CharacterEvent],
         world: &PersistedWorld,
     ) -> Result<(), StorageError> {
         let mut tx = self.pool.begin().await?;
@@ -93,18 +93,20 @@ impl WorldStorage for PgStorage {
     async fn events_after(
         &self,
         world_id: &str,
+        character_id: u64,
         after: EventSeq,
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError> {
-        events::after(&self.pool, world_id, after, limit).await
+        events::after(&self.pool, world_id, character_id, after, limit).await
     }
 
     async fn recent_events(
         &self,
         world_id: &str,
+        character_id: u64,
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError> {
-        events::recent(&self.pool, world_id, limit).await
+        events::recent(&self.pool, world_id, character_id, limit).await
     }
 }
 

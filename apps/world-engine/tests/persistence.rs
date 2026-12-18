@@ -9,7 +9,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use living_world_domain::world::static_world;
-use living_world_storage::{CatalogStore, MemoryStorage, PgStorage, WorldStorage};
+use living_world_storage::{CatalogStore, CharacterEvent, MemoryStorage, PgStorage, WorldStorage};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -201,7 +201,17 @@ async fn same_saved_world_and_same_elapsed_time_give_the_same_result() {
     let source: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
     stopped_mid_move(&source).await;
     let saved = source.load("dev").await.unwrap().unwrap();
-    let events = source.recent_events("dev", 100).await.unwrap();
+    let character = saved.characters[0].character_id;
+    let events: Vec<CharacterEvent> = source
+        .recent_events("dev", character, 100)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|event| CharacterEvent {
+            character_id: character,
+            event,
+        })
+        .collect();
     let copy: Arc<dyn WorldStorage> = Arc::new(MemoryStorage::new());
     copy.commit("dev", &events, &saved).await.unwrap();
     let first = start_after(&source, 20_000).await;

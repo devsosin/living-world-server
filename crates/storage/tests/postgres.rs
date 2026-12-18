@@ -5,8 +5,8 @@ use living_world_domain::ids::AccountId;
 use living_world_domain::world::{seed_rows, static_world, static_world_from_rows};
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_storage::{
-    AssignOutcome, CatalogStore, CharacterRecord, CharacterRegistry, DocRecord, JobRecord,
-    PersistedWorld, PgStorage, RoamerRecord, StorageError, WorldStorage,
+    AssignOutcome, CatalogStore, CharacterEvent, CharacterRecord, CharacterRegistry, DocRecord,
+    JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError, WorldStorage,
 };
 use serde_json::json;
 use sqlx::PgPool;
@@ -21,6 +21,16 @@ fn event(seq: u64) -> WorldEvent {
             location: None,
             point: None,
         },
+    }
+}
+
+/// 시험 캐릭터 (기록의 주인).
+const CHARACTER: u64 = 1;
+
+fn stored(seq: u64) -> CharacterEvent {
+    CharacterEvent {
+        character_id: CHARACTER,
+        event: event(seq),
     }
 }
 
@@ -86,7 +96,13 @@ fn sorted(mut world: PersistedWorld) -> PersistedWorld {
 async fn empty_database_has_no_world(pool: PgPool) {
     let storage = PgStorage::from_pool(pool);
     assert_eq!(storage.load("dev").await.unwrap(), None);
-    assert!(storage.recent_events("dev", 10).await.unwrap().is_empty());
+    assert!(
+        storage
+            .recent_events("dev", CHARACTER, 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -94,7 +110,7 @@ async fn empty_database_has_no_world(pool: PgPool) {
 async fn commit_then_load_gives_the_same_world(pool: PgPool) {
     let storage = PgStorage::from_pool(pool);
     storage
-        .commit("dev", &[event(1), event(2)], &world(2))
+        .commit("dev", &[stored(1), stored(2)], &world(2))
         .await
         .unwrap();
     assert_eq!(storage.load("dev").await.unwrap(), Some(sorted(world(2))));
@@ -105,13 +121,16 @@ async fn commit_then_load_gives_the_same_world(pool: PgPool) {
 #[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
 async fn later_commit_replaces_snapshot_jobs_and_roamers(pool: PgPool) {
     let storage = PgStorage::from_pool(pool);
-    storage.commit("dev", &[event(1)], &world(1)).await.unwrap();
+    storage
+        .commit("dev", &[stored(1)], &world(1))
+        .await
+        .unwrap();
     let mut next = world(2);
     next.jobs.truncate(1);
     next.roamers.clear();
     next.factions[0].doc = json!({"food": 99, "troops": 1});
     next.incidents.clear();
-    storage.commit("dev", &[event(2)], &next).await.unwrap();
+    storage.commit("dev", &[stored(2)], &next).await.unwrap();
     assert_eq!(storage.load("dev").await.unwrap(), Some(sorted(next)));
 }
 
@@ -120,21 +139,24 @@ async fn later_commit_replaces_snapshot_jobs_and_roamers(pool: PgPool) {
 async fn events_come_back_in_seq_order_and_resend_is_harmless(pool: PgPool) {
     let storage = PgStorage::from_pool(pool);
     storage
-        .commit("dev", &[event(1), event(2), event(3)], &world(3))
+        .commit("dev", &[stored(1), stored(2), stored(3)], &world(3))
         .await
         .unwrap();
     // 재시도: 같은 이벤트를 다시 보내도 중복이 생기지 않는다.
     storage
-        .commit("dev", &[event(3), event(4)], &world(4))
+        .commit("dev", &[stored(3), stored(4)], &world(4))
         .await
         .unwrap();
-    let after = storage.events_after("dev", EventSeq(1), 10).await.unwrap();
+    let after = storage
+        .events_after("dev", CHARACTER, EventSeq(1), 10)
+        .await
+        .unwrap();
     assert_eq!(after, vec![event(2), event(3), event(4)]);
-    let recent = storage.recent_events("dev", 2).await.unwrap();
+    let recent = storage.recent_events("dev", CHARACTER, 2).await.unwrap();
     assert_eq!(recent, vec![event(3), event(4)]);
     assert!(
         storage
-            .events_after("dev", EventSeq(4), 10)
+            .events_after("dev", CHARACTER, EventSeq(4), 10)
             .await
             .unwrap()
             .is_empty()
@@ -143,16 +165,49 @@ async fn events_come_back_in_seq_order_and_resend_is_harmless(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 #[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn each_character_has_its_own_event_stream(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool);
+    let other = |seq| CharacterEvent {
+        character_id: 2,
+        event: event(seq),
+    };
+    storage
+        .commit("dev", &[stored(1), other(1), other(2)], &world(1))
+        .await
+        .unwrap();
+    // 같은 순번이 캐릭터마다 있어도 충돌하지 않고, 재전송은 무해하다.
+    storage
+        .commit("dev", &[other(2), other(3)], &world(1))
+        .await
+        .unwrap();
+    assert_eq!(
+        storage.recent_events("dev", CHARACTER, 10).await.unwrap(),
+        vec![event(1)]
+    );
+    assert_eq!(
+        storage
+            .events_after("dev", 2, EventSeq(1), 10)
+            .await
+            .unwrap(),
+        vec![event(2), event(3)]
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
 async fn event_log_is_append_only(pool: PgPool) {
     let storage = PgStorage::from_pool(pool.clone());
-    storage.commit("dev", &[event(1)], &world(1)).await.unwrap();
+    storage
+        .commit("dev", &[stored(1)], &world(1))
+        .await
+        .unwrap();
     let update = sqlx::query("UPDATE world_events SET text = 'x'")
         .execute(&pool)
         .await;
     let delete = sqlx::query("DELETE FROM world_events").execute(&pool).await;
     assert!(update.is_err() && delete.is_err());
     assert_eq!(
-        storage.recent_events("dev", 5).await.unwrap(),
+        storage.recent_events("dev", CHARACTER, 5).await.unwrap(),
         vec![event(1)]
     );
 }
@@ -164,9 +219,15 @@ async fn failed_commit_writes_nothing(pool: PgPool) {
     let mut broken = world(1);
     // bigint 를 넘는 값: 이벤트를 쓴 뒤 저장본 단계에서 실패한다.
     broken.game_time = u64::MAX;
-    let result = storage.commit("dev", &[event(1)], &broken).await;
+    let result = storage.commit("dev", &[stored(1)], &broken).await;
     assert!(matches!(result, Err(StorageError::Corrupt(_))));
-    assert!(storage.recent_events("dev", 5).await.unwrap().is_empty());
+    assert!(
+        storage
+            .recent_events("dev", CHARACTER, 5)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(storage.load("dev").await.unwrap(), None);
 }
 
@@ -301,7 +362,7 @@ async fn a_row_missing_from_the_seed_is_retired_never_deleted(pool: PgPool) {
 #[ignore = "DB 필요: scripts/verify-db.sh"]
 async fn applying_the_catalog_does_not_touch_the_public_schema(pool: PgPool) {
     let storage = PgStorage::from_pool(pool.clone());
-    storage.commit("w1", &[event(1)], &world(1)).await.unwrap();
+    storage.commit("w1", &[stored(1)], &world(1)).await.unwrap();
     let tables = [
         "world_events",
         "world_snapshots",
@@ -475,7 +536,7 @@ fn with_characters(mut world: PersistedWorld, ids: &[u64]) -> PersistedWorld {
 async fn characters_are_saved_and_loaded_one_row_each_without_an_owner(pool: PgPool) {
     let storage = PgStorage::from_pool(pool);
     let saved = with_characters(world(1), &[1_000_001, 1_000_009]);
-    storage.commit("dev", &[event(1)], &saved).await.unwrap();
+    storage.commit("dev", &[stored(1)], &saved).await.unwrap();
     assert_eq!(storage.load("dev").await.unwrap(), Some(sorted(saved)));
     let all = storage.characters("dev").await.unwrap();
     assert_eq!(
@@ -493,7 +554,10 @@ async fn a_world_saved_before_characters_existed_loads_with_none_and_gains_rows_
 ) {
     let storage = PgStorage::from_pool(pool);
     // 옛 엔진의 저장: 개인 상태는 월드 문서 안에 있고 캐릭터 행이 없다.
-    storage.commit("dev", &[event(1)], &world(1)).await.unwrap();
+    storage
+        .commit("dev", &[stored(1)], &world(1))
+        .await
+        .unwrap();
     assert!(
         storage
             .load("dev")
@@ -506,7 +570,7 @@ async fn a_world_saved_before_characters_existed_loads_with_none_and_gains_rows_
     assert!(storage.characters("dev").await.unwrap().is_empty());
     // 새 엔진의 첫 저장이 그 캐릭터를 행으로 옮긴다. 월드 문서는 지워지지 않고 그대로다.
     let next = with_characters(world(2), &[1_000_001]);
-    storage.commit("dev", &[event(2)], &next).await.unwrap();
+    storage.commit("dev", &[stored(2)], &next).await.unwrap();
     assert_eq!(storage.load("dev").await.unwrap(), Some(sorted(next)));
 }
 
@@ -516,7 +580,7 @@ async fn saving_state_again_keeps_the_owner_and_assign_never_takes_over(pool: Pg
     let storage = PgStorage::from_pool(pool);
     let (alice, bob) = (AccountId::new("acc_alice"), AccountId::new("acc_bob"));
     storage
-        .commit("dev", &[event(1)], &with_characters(world(1), &[7, 8]))
+        .commit("dev", &[stored(1)], &with_characters(world(1), &[7, 8]))
         .await
         .unwrap();
     assert_eq!(
@@ -537,7 +601,7 @@ async fn saving_state_again_keeps_the_owner_and_assign_never_takes_over(pool: Pg
     );
     // 상태를 다시 저장해도 소유는 그대로, 소유 없는 캐릭터는 여전히 소유 없음.
     storage
-        .commit("dev", &[event(2)], &with_characters(world(2), &[7, 8]))
+        .commit("dev", &[stored(2)], &with_characters(world(2), &[7, 8]))
         .await
         .unwrap();
     assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);

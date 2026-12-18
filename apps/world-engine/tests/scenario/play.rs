@@ -11,7 +11,7 @@ use http_body_util::BodyExt;
 use living_world_domain::ids::MonsterSpeciesId;
 use living_world_domain::monster::EncounterEntry;
 use living_world_domain::time::GameTime;
-use living_world_protocol::{BattleFrame, BattleMessage, EventSeq};
+use living_world_protocol::{BattleFrame, BattleMessage};
 use living_world_storage::{BattleRecordStore, WorldStorage};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::Receiver;
@@ -105,8 +105,8 @@ impl Play {
         let time = Arc::new(ManualTime::new());
         let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), SCALE));
         let persister = storage.map(|storage| {
-            let last = EventSeq(state.events.last_seq().0);
-            Persister::spawn(DEV_WORLD_ID.to_owned(), storage, clock.clone(), last)
+            let stored = state.event_marks();
+            Persister::spawn(DEV_WORLD_ID.to_owned(), storage, clock.clone(), stored)
         });
         let app = AppState::playable_with(clock, state, persister);
         // 실제 기동(`boot::build_world`)처럼 월드를 만든 뒤에 기록 저장소를 바꿔 끼운다.

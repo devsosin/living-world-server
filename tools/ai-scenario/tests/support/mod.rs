@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ai_worker::{
-    ChiefMemory, DialogueMemory, WorldMemory, propose_chiefs, propose_world, stage_new_events,
+    ChiefMemory, DialogueMemory, Story, WorldMemory, propose_chiefs, propose_world,
+    stage_new_events,
 };
 use axum::Router;
 use axum::body::Body;
@@ -19,7 +20,9 @@ use living_world_ai_client::{
 };
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventSeq};
-use living_world_storage::{CommandQueue, MemoryReviews, MemoryStorage, WorldStorage};
+use living_world_storage::{
+    CharacterRegistry, CommandQueue, MemoryReviews, MemoryStorage, WorldStorage,
+};
 use llmapi::{LlmClient, RecordReplayClient, ReplayMode};
 use scheduler_worker::{Config as SchedulerConfig, submit_tick};
 use serde_json::{Value, json};
@@ -190,16 +193,21 @@ impl Rig {
 
     /// ai-worker 의 한 번 훑기 (`run.rs` 의 `drive` 루프 한 바퀴와 같은 순서).
     pub async fn ai_pass(&mut self, now: u64) {
-        if let Ok(pass) = stage_new_events(
-            &self.gateway,
-            self.storage.as_ref(),
-            self.storage.as_ref(),
-            WORLD,
-            self.cursor,
-            &mut self.dialogue,
-            now,
-        )
-        .await
+        // 이야기 흐름은 기본 캐릭터의 기록이다 (저장된 캐릭터가 아직 없으면 쉰다).
+        if let Some(character) = self.primary().await
+            && let Ok(pass) = stage_new_events(
+                &self.gateway,
+                self.storage.as_ref(),
+                self.storage.as_ref(),
+                Story {
+                    world_id: WORLD,
+                    character,
+                },
+                self.cursor,
+                &mut self.dialogue,
+                now,
+            )
+            .await
         {
             self.cursor = pass.cursor;
         }
@@ -229,10 +237,16 @@ impl Rig {
         self.time.unix_ms()
     }
 
+    /// 월드의 기본 캐릭터 (이야기 흐름의 주인).
+    async fn primary(&self) -> Option<u64> {
+        self.storage.primary_character(WORLD).await.unwrap()
+    }
+
     /// 지금까지 저장된 이벤트 전부 (JSON).
     pub async fn events(&self) -> Vec<Value> {
+        let primary = self.primary().await.expect("저장된 캐릭터");
         self.storage
-            .events_after(WORLD, EventSeq(0), 100_000)
+            .events_after(WORLD, primary, EventSeq(0), 100_000)
             .await
             .unwrap()
             .iter()

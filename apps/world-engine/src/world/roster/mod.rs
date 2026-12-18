@@ -8,9 +8,12 @@ mod seat;
 mod session;
 
 use std::collections::BTreeMap;
+use std::iter::once;
 
 use living_world_domain::ids::AccountId;
+use living_world_protocol::EventSeq;
 
+use super::repository::EventLog;
 use super::types::WorldState;
 
 pub use super::types::{Personal, PersonalRef};
@@ -185,6 +188,34 @@ impl WorldState {
         let result = work(self);
         self.activate(previous);
         Some(result)
+    }
+
+    /// 모든 캐릭터의 이벤트 기록 (활성이 먼저, 그다음 접힌 순). 저장이 읽는다.
+    pub fn event_logs(&self) -> impl Iterator<Item = (u64, &EventLog)> {
+        once((self.roster.active, &self.events)).chain(
+            self.roster
+                .parked()
+                .map(|(id, personal)| (id, &personal.events)),
+        )
+    }
+
+    /// 캐릭터마다 마지막 이벤트 순번.
+    pub fn event_marks(&self) -> BTreeMap<u64, EventSeq> {
+        self.event_logs()
+            .map(|(id, log)| (id, log.last_seq()))
+            .collect()
+    }
+
+    /// 명부의 모든 캐릭터를 번호 순으로 한 번씩 활성으로 올려 `work` 를 돌리고 원래 활성 캐릭터로 돌아온다
+    /// (월드 사건처럼 모든 캐릭터의 기록에 남아야 하는 일, 재시작 때 캐릭터마다 하는 일).
+    pub fn for_each_character(&mut self, mut work: impl FnMut(&mut WorldState)) {
+        let previous = self.roster.active;
+        let ids: Vec<u64> = self.roster.ids().collect();
+        for id in ids {
+            self.activate(id);
+            work(self);
+        }
+        self.activate(previous);
     }
 
     /// 기본 캐릭터를 활성으로 되돌린다 (월드 액터가 작업 하나를 끝낼 때마다).

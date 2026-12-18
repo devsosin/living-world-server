@@ -104,7 +104,7 @@ pub use snapshot::CatalogDelivery;
 pub(super) use snapshot::snapshot;
 pub(in crate::world) use staging::apply as apply_staging;
 pub use subscribe::{Start, Subscription, subscribe};
-pub use summary::{mark as away_mark, note_away, summarize, welcome_back};
+pub use summary::{mark_all as away_marks, note_away, summarize_all, welcome_back};
 pub(super) use upkeep::next_midnight;
 
 #[cfg(test)]

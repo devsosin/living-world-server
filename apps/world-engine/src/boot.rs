@@ -9,7 +9,7 @@ use living_world_ai_client::AiTelemetry;
 use living_world_domain::world::{
     StaticWorld, seed_rows, static_world, static_world_from_rows, static_world_from_seed,
 };
-use living_world_protocol::{AiMode, CatchUpReason, EventSeq};
+use living_world_protocol::{AiMode, CatchUpReason};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CharacterRegistry,
@@ -137,16 +137,16 @@ pub async fn persisted_using(
     let fresh_start = catalog.start_time;
     let base = world::playable_state_from(catalog, seed)?;
     let mut opened = world::open(&storage, DEV_WORLD_ID, base).await?;
-    // 저장소가 이미 가진 마지막 이벤트: 따라잡기·전투 종결로 새로 생기는 이벤트는 이 뒤부터 저장한다.
-    let stored_seq = EventSeq(opened.state.events.last_seq().0);
+    // 저장소가 이미 가진 캐릭터별 마지막 이벤트: 따라잡기·전투 종결로 새로 생기는 이벤트는 이 뒤부터 저장한다.
+    let stored_seq = opened.state.event_marks();
     let start = match opened.saved {
         None => fresh_start,
         Some(saved) => {
-            let from = world::away_mark(&opened.state, saved.game_time);
+            let from = world::away_marks(&mut opened.state, saved.game_time);
             let saved = resolve_interrupted_battle(&mut opened.state, saved);
             let plan = world::plan(saved, source.unix_ms(), time_scale);
             let report = world::catch_up(&mut opened.state, plan.start);
-            world::summarize(&mut opened.state, from, CatchUpReason::Restart, plan.start);
+            world::summarize_all(&mut opened.state, &from, CatchUpReason::Restart, plan.start);
             tracing::info!(
                 offline_real_ms = plan.offline_real_ms,
                 caught_up_game_seconds = plan.game_seconds,

@@ -18,7 +18,7 @@ pub use config::{Config, ConfigError};
 pub use dialogue::DialogueMemory;
 pub use quest::{QuestAsk, offer_quest};
 pub use run::{RunError, run};
-pub use staging::{StagingPass, stage_and_submit, stage_new_events, staged_kind};
+pub use staging::{StagingPass, Story, stage_and_submit, stage_new_events, staged_kind};
 pub use submit::{ProposalJob, SubmitError, propose_and_submit};
 pub use usage::{flush, report_status, spawn_flusher};
 pub use world::{WorldMemory, WorldPass, propose_world};
