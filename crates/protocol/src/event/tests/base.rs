@@ -302,3 +302,14 @@ fn encounter_npc_and_item_rarity_are_optional_fields() {
         EventBody::ItemGained { rarity: None, .. }
     ));
 }
+
+#[test]
+fn old_stat_trained_event_with_trained_count_still_decodes() {
+    // SRV-468 이전에 저장된 이벤트: 합계 `total` 대신 수련 횟수 `trained` 가 들어 있다. 월드를 다시 읽을 때 죽으면 안 된다.
+    let old =
+        json!({"kind": "stat_trained", "payload": {"stat": "vit", "changes": [], "trained": 1}});
+    assert!(matches!(
+        serde_json::from_value::<EventBody>(old).unwrap(),
+        EventBody::StatTrained { total: 1, .. }
+    ));
+}
