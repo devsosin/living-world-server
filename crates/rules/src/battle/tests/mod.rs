@@ -23,6 +23,7 @@ mod spatial;
 mod speed;
 mod stat_balance;
 mod tame;
+mod training_balance;
 mod traits;
 mod unit_skills;
 mod variant_balance;
