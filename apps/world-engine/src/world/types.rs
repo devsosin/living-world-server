@@ -26,6 +26,7 @@ use super::faction::Politics;
 use super::repository::{
     Catalog, ClientSignal, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog,
 };
+use super::roster::Roster;
 use super::scheduler::JobQueue;
 use super::usecase::{
     observe_codex, observe_quests, quest_trigger, reconcile_offers, reevaluates_offers,
@@ -49,6 +50,8 @@ pub struct AutoTraining {
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.
 #[derive(Debug)]
 pub struct WorldState {
+    /// 월드에 있는 캐릭터들과 소유 장부 (D-185). 아래 개인 필드는 지금 활성인 캐릭터의 값이다 (`activate` 가 바꾼다).
+    pub roster: Roster,
     pub map: GameMap,
     pub character: Character,
     pub army: Army,

@@ -10,7 +10,10 @@ pub(crate) use launch::spawn as spawn_launcher;
 
 /// 조우가 막 기록됐다: 전투로 이을 월드면 시작 요청을 건다 (전투 시작 전까지 월드 행동은 거절된다).
 pub(super) fn request(state: &mut WorldState) {
-    if let Some(notify) = &state.engage {
+    let active = state.roster.active();
+    if let Some(notify) = &state.engage
+        && state.roster.try_begin_battle(active)
+    {
         state.engaging = true;
         notify.notify_one();
     }

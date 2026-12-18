@@ -5,7 +5,7 @@ use living_world_rules::battle::constants::RULE_VERSION;
 use living_world_storage::{BattleRecordMeta, BattleRecordStore};
 
 use crate::battle::record::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT};
-use crate::world::{WorldError, WorldStore, character_id};
+use crate::world::{Player, Seat, WorldError, WorldStore};
 
 /// 재생 응답: 압축 본문과 그 기록의 버전.
 #[derive(Debug)]
@@ -21,11 +21,12 @@ pub(crate) struct ReplayBody {
 pub(crate) async fn list(
     world_id: &str,
     store: &WorldStore,
+    player: &Player,
     records: &dyn BattleRecordStore,
     requested: u64,
     query: BattleRecordQuery,
 ) -> Result<BattleRecordList, WorldError> {
-    own(store, requested).await?;
+    own(store, player, requested).await?;
     let limit = query
         .limit
         .unwrap_or(DEFAULT_LIST_LIMIT)
@@ -50,6 +51,7 @@ pub(crate) async fn list(
 pub(crate) async fn replay(
     world_id: &str,
     store: &WorldStore,
+    player: &Player,
     records: &dyn BattleRecordStore,
     battle_id: u64,
 ) -> Result<ReplayBody, WorldError> {
@@ -59,7 +61,9 @@ pub(crate) async fn replay(
         .await
         .map_err(unavailable)?
         .ok_or_else(missing)?;
-    own(store, meta.character_id).await.map_err(|_| missing())?;
+    own(store, player, meta.character_id)
+        .await
+        .map_err(|_| missing())?;
     Ok(ReplayBody {
         payload,
         rule_version: meta.rule_version,
@@ -68,13 +72,16 @@ pub(crate) async fn replay(
     })
 }
 
-/// 요청한 캐릭터가 이 월드의 플레이어 캐릭터인가.
-async fn own(store: &WorldStore, requested: u64) -> Result<(), WorldError> {
-    if character_id(store).await? == requested {
-        Ok(())
-    } else {
-        Err(WorldError::NotFound(format!("character {requested}")))
-    }
+/// 요청한 캐릭터가 요청자의 캐릭터인가 (아니면 있는지도 알려 주지 않는다).
+async fn own(store: &WorldStore, player: &Player, requested: u64) -> Result<(), WorldError> {
+    let by_request = Player {
+        caller: player.caller.clone(),
+        character: Some(requested),
+    };
+    Seat::new(store, &by_request)
+        .run(|_| ())
+        .await
+        .map_err(|_| WorldError::NotFound(format!("character {requested}")))
 }
 
 fn summary(meta: BattleRecordMeta) -> Option<BattleRecordSummary> {

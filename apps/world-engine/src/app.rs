@@ -12,8 +12,8 @@ use living_world_domain::ids::FactionId;
 use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use living_world_storage::{
-    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, MemoryAiUsage, MemoryAiWorkerStatus,
-    MemoryBattleRecords, MemoryReviews, ProposalReviewStore,
+    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CharacterRegistry, MemoryAiUsage,
+    MemoryAiWorkerStatus, MemoryBattleRecords, MemoryReviews, ProposalReviewStore,
 };
 use tokio::net::TcpListener;
 use tokio::signal;
@@ -28,8 +28,9 @@ use crate::clock::Clock;
 use crate::config::Config;
 use crate::health;
 use crate::world::{
-    self, CatalogDelivery, DEV_WORLD_ID, Persister, Scheduler, Subscription, WorldError,
-    WorldState, WorldStore, builtin_state, playable_state,
+    self, CatalogDelivery, DEV_WORLD_ID, LegacySessions, Persister, Player, Scheduler, Seat,
+    SessionResolver, Subscription, WorldError, WorldState, WorldStore, builtin_state,
+    playable_state,
 };
 use crate::ws;
 
@@ -48,6 +49,8 @@ pub struct AppState {
     ai_worker_status: Arc<dyn AiWorkerStatusStore>,
     reviews: Arc<dyn ProposalReviewStore>,
     admin_token: Option<Arc<str>>,
+    /// 요청 헤더 → 요청자 (로그인 방식이 정해지기 전에는 세션 없는 단일 플레이어 계약).
+    sessions: Arc<dyn SessionResolver>,
 }
 
 impl AppState {
@@ -65,7 +68,18 @@ impl AppState {
             ai_worker_status: Arc::new(MemoryAiWorkerStatus::new()),
             reviews: Arc::new(MemoryReviews::new()),
             admin_token: None,
+            sessions: Arc::new(LegacySessions),
         }
+    }
+
+    /// 세션 해석을 바꾼다 (계정·세션 이슈가 끼운다).
+    pub fn with_sessions(mut self, sessions: Arc<dyn SessionResolver>) -> AppState {
+        self.sessions = sessions;
+        self
+    }
+
+    pub(crate) fn sessions(&self) -> &dyn SessionResolver {
+        self.sessions.as_ref()
     }
 
     /// 다시 보기 기록 저장소를 바꾼다 (영속 모드는 PostgreSQL).
@@ -186,7 +200,47 @@ impl AppState {
         resume_from: Option<EventSeq>,
         delivery: CatalogDelivery,
     ) -> Result<Subscription, WorldError> {
-        world::subscribe(self.world(world_id)?, self.clock(), resume_from, delivery).await
+        self.subscribe_as(world_id, &Player::legacy(), resume_from, delivery)
+            .await
+    }
+
+    /// `subscribe` 와 같되 요청자의 캐릭터를 따른다 (소유 검사를 거친다).
+    ///
+    /// # Errors
+    /// 월드가 없거나 액터가 멈췄거나 남의 캐릭터일 때 `WorldError`.
+    pub async fn subscribe_as(
+        &self,
+        world_id: &str,
+        player: &Player,
+        resume_from: Option<EventSeq>,
+        delivery: CatalogDelivery,
+    ) -> Result<Subscription, WorldError> {
+        world::subscribe(
+            Seat::new(self.world(world_id)?, player),
+            self.clock(),
+            resume_from,
+            delivery,
+        )
+        .await
+    }
+
+    /// 저장소의 캐릭터 소유 장부를 월드의 소유 검사에 반영한다 (시작 조립이 월드를 만든 직후, 이후 소유가 바뀌면 다시).
+    ///
+    /// # Errors
+    /// 저장소 오류이거나 월드 액터가 멈췄을 때.
+    pub async fn sync_owners(
+        &self,
+        registry: &dyn CharacterRegistry,
+    ) -> Result<(), Box<dyn Error>> {
+        let owners = registry.characters(DEV_WORLD_ID).await?;
+        self.world(DEV_WORLD_ID)?
+            .run(move |state| {
+                for record in owners {
+                    state.roster.set_owner(record.character_id, record.owner);
+                }
+            })
+            .await?;
+        Ok(())
     }
 
     /// AI 설정대로 계측 손잡이를 바꿔 끼운다: 스냅샷 `ai` 와 `GET /api/ai/status` 가 같은 값을 본다

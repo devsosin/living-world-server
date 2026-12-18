@@ -20,19 +20,21 @@ use super::{
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::repository::{Lookup, WorldStore};
+use crate::world::roster::Seat;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
 /// 행동 하나를 액터에서 처리한다. 상태가 바뀌는 길은 여기뿐이다.
 pub(in crate::world) async fn act(
-    store: &WorldStore,
+    seat: impl Into<Seat>,
     clock: Arc<dyn Clock>,
     request: ActionRequest,
 ) -> Result<ActionAccepted, WorldError> {
-    let accepted = store
+    let seat: Seat = seat.into();
+    let accepted = seat
         .run(move |state| apply(state, clock.now(), &request))
         .await?;
-    store.wake();
+    seat.store().wake();
     accepted
 }
 

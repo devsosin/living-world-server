@@ -22,7 +22,7 @@ use super::{
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
 use crate::world::faction::world_view;
-use crate::world::repository::WorldStore;
+use crate::world::roster::Seat;
 use crate::world::types::WorldState;
 
 /// 번들이 없는 클라이언트가 보내는 `X-Catalog-Version` 값.
@@ -50,17 +50,17 @@ impl CatalogDelivery {
 
 /// 지금의 확정 상태, 가능한 행동, 마지막 이벤트 순번.
 pub(in crate::world) async fn snapshot(
-    store: &WorldStore,
+    seat: impl Into<Seat>,
     clock: Arc<dyn Clock>,
     delivery: CatalogDelivery,
 ) -> Result<Snapshot, WorldError> {
-    store
-        .run(move |state| {
-            let now = clock.now();
-            settle_due(state, now.game_time);
-            build(state, now, delivery)
-        })
-        .await
+    let seat: Seat = seat.into();
+    seat.run(move |state| {
+        let now = clock.now();
+        settle_due(state, now.game_time);
+        build(state, now, delivery)
+    })
+    .await
 }
 
 /// 부대 스냅샷: 포획 몬스터와 스탯 시트가 있는 유닛에는 플레이어 레벨 기준 `level_cap` 을 채운다.

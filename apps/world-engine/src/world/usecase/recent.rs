@@ -4,26 +4,26 @@ use living_world_protocol::{EventsPage, EventsQuery};
 
 use crate::world::constants::{EVENTS_DEFAULT_LIMIT, EVENTS_MAX_LIMIT};
 use crate::world::errors::WorldError;
-use crate::world::repository::WorldStore;
+use crate::world::roster::Seat;
 
 /// 최신순 이벤트 한 쪽. 만기 작업을 정산하지 않고 상태·시계·작업 큐를 건드리지 않는다.
 /// `limit` 은 1~200 으로 맞춘다 (없으면 50).
 pub(in crate::world) async fn recent_events(
-    store: &WorldStore,
+    seat: impl Into<Seat>,
     query: EventsQuery,
 ) -> Result<EventsPage, WorldError> {
+    let seat: Seat = seat.into();
     let limit = query
         .limit
         .map_or(EVENTS_DEFAULT_LIMIT, |limit| limit as usize)
         .clamp(1, EVENTS_MAX_LIMIT);
-    store
-        .run(move |state| {
-            let (events, next_before_seq) = state.events.page(query.before_seq, limit);
-            EventsPage {
-                events,
-                next_before_seq,
-                state_version: state.state_version,
-            }
-        })
-        .await
+    seat.run(move |state| {
+        let (events, next_before_seq) = state.events.page(query.before_seq, limit);
+        EventsPage {
+            events,
+            next_before_seq,
+            state_version: state.state_version,
+        }
+    })
+    .await
 }

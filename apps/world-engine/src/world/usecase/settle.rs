@@ -36,7 +36,18 @@ pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Opt
     state.army.set_level(state.character.level);
     // 활동 처리·의뢰의 하루 장부가 읽는 지금의 게임 시각.
     state.activity_time = now;
-    while let Some(ScheduledJob { due, kind, .. }) = state.jobs.pop_due(now) {
+    // 다른 캐릭터의 작업을 처리하러 옮겨 가도 끝나면 이 요청의 캐릭터로 돌아온다.
+    let home = state.roster.active();
+    while let Some(ScheduledJob {
+        due, kind, owner, ..
+    }) = state.jobs.pop_due(now)
+    {
+        // 개인 작업은 그 캐릭터가, 월드 공유 작업은 기본 캐릭터가 활성인 채로 처리한다.
+        let target = owner.unwrap_or_else(|| state.roster.primary());
+        if !state.activate(target) {
+            // 명부에서 사라진 캐릭터의 낡은 예약.
+            continue;
+        }
         match kind {
             JobKind::MoveArrival => arrive(state),
             JobKind::EncounterCheck => encounter::check(state, due),
@@ -52,6 +63,7 @@ pub(in crate::world) fn settle_due(state: &mut WorldState, now: GameTime) -> Opt
             JobKind::AutoTrainTick => auto_train::tick(state, due, now),
         }
     }
+    state.activate(home);
     // 도착·정지·시간 경과로 달라진 특수 행동 후보를 알리고 사라진 것의 기록을 지운다 (D-099).
     special::refresh(state, now);
     // 만기 작업이 여러 개 지나갔어도 주변 갱신은 최신 시각으로 한 번만 나간다.
