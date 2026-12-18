@@ -5,6 +5,7 @@
 //! 합계는 `Character::effective_stats` 와 같다 (테스트가 확인한다).
 
 mod combat;
+mod stamina;
 
 use living_world_domain::attributes::{
     AttributeChange, AttributeEntry, AttributeId, AttributePart, Attributes, PartSource, StatEntry,
@@ -16,6 +17,7 @@ use living_world_domain::stats::{STAT_IDS, StatId, derive};
 pub use combat::{
     CombatDerived, combat_derived, combat_entries, unit_combat_derived, unit_combat_entries,
 };
+pub use stamina::stamina_entry;
 
 /// 능력치 6종의 순서 (표시 순서).
 const ORDER: [AttributeId; 6] = [
@@ -177,7 +179,10 @@ fn pick(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
         // 파생 3종은 `Attributes` 에 없다 (`combat` 모듈이 만든다). 배분 미리보기는 6종만 돈다.
-        AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => 0,
+        AttributeId::CritChance
+        | AttributeId::MoveSpeed
+        | AttributeId::AttackSpeed
+        | AttributeId::StaminaMax => 0,
     }
 }
 
@@ -189,6 +194,7 @@ fn stat_reference(id: AttributeId, weapon: Option<WeaponType>) -> &'static str {
         AttributeId::Defense => "str+vit",
         AttributeId::Accuracy | AttributeId::Evasion => "agi",
         AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => "agi",
+        AttributeId::StaminaMax => "vit",
         AttributeId::Attack => match weapon {
             Some(WeaponType::Dagger | WeaponType::Bow) => "str+agi",
             Some(WeaponType::Staff) => "int",
