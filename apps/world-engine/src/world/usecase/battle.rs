@@ -14,6 +14,7 @@ use living_world_rules::movement::cooldown_until;
 use super::contact;
 use super::dungeon;
 use super::emit::emit;
+use super::encounter_lock;
 use super::place;
 use super::settle::settle_due;
 use super::text;
@@ -69,7 +70,13 @@ pub async fn begin_battle(
 
 /// 전투 시작 요청이 실패했을 때 조우에서 전투로 가던 잠금을 푼다.
 pub async fn abort_engaging(store: &WorldStore) -> Result<(), WorldError> {
-    store.run(|state| state.engaging = false).await
+    store
+        .run(|state| {
+            state.engaging = false;
+            // 시작하지 못한 전투가 잡은 개체 잠금도 푼다.
+            encounter_lock::release(state, state.last_battle);
+        })
+        .await
 }
 
 /// 전투 종료를 확정한다: `battle_ended` 이벤트, 호출자가 준 결과 반영(`apply`: 보상·위치 복귀·편입),
@@ -103,7 +110,9 @@ where
     end.place = place::battle_place(state);
     let victory = matches!(end.result, BattleResult::Victory { .. });
     let result = end.result.clone();
-    state.battle = None;
+    if let Some(battle) = state.battle.take() {
+        encounter_lock::release(state, battle.0);
+    }
     state.battle_seed = None;
     state.encounter_cooldown_until = Some(cooldown_until(now));
     let foe = state

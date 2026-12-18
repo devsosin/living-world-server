@@ -53,6 +53,8 @@ pub(super) fn fight(state: &mut WorldState, log: &[(Tick, BattleCommand)]) -> Ba
     let (battle, ticks) = replay(request.setup, log).unwrap();
     let last = ticks.last().unwrap();
     let end = BattleEndInfo::from_tick(battle.battle_id, last, battle.tamed()).unwrap();
+    // 전투가 끝났으니 개체 잠금도 풀린다 (같은 상태로 다음 전투를 만들 수 있다).
+    state.locks.remove_battle(battle.battle_id.0);
     BattleReport { end, state: battle }
 }
 

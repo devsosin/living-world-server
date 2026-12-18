@@ -76,6 +76,7 @@ fn scenario(wanted: Rarity) -> (Variant, Vec<(u32, u32)>, Army) {
     meet(&mut state, "wolf", 5_000_001, 1);
     sturdy(&mut state);
     let setup = prepare(&mut state).unwrap().setup;
+    state.locks.remove_battle(state.last_battle); // 설정만 읽고 전투는 시작하지 않는다
     let (lead_id, lead) = setup.unit_variants[0].clone();
     assert_eq!(lead, hinted);
     let wolf = state

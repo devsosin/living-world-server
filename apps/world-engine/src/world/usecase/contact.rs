@@ -12,6 +12,7 @@ use living_world_rules::encounter::{DepthTier, GroupInput, PackPick, depth_at, g
 use living_world_rules::movement::{effective_danger_at, in_cooldown};
 use living_world_rules::perception::{approach_reached, notices, respawn_at, roamer_point};
 
+use super::encounter_lock;
 use super::engage;
 use super::text;
 use crate::world::faction::danger_bonuses;
@@ -117,6 +118,9 @@ fn approached(state: &mut WorldState, point: MapPoint, at: GameTime) -> Option<C
         return None;
     }
     state.approach = None;
+    if encounter_lock::engaged(state, roamer.id) {
+        return None;
+    }
     if hostile_group(&roamer) {
         fight(state, &roamer, point, EncounterSource::Approach)
     } else {
@@ -133,7 +137,7 @@ fn noticed(state: &mut WorldState, point: MapPoint, at: GameTime) -> Option<Cont
     let mut near: Vec<(f64, Roamer)> = state
         .roamers
         .iter()
-        .filter(|roamer| hostile_group(roamer))
+        .filter(|roamer| hostile_group(roamer) && !encounter_lock::engaged(state, roamer.id))
         .filter_map(|roamer| {
             let there = roamer_point(&state.map, roamer, state.world_seed, at)?;
             Some((point.distance(there), roamer.clone()))
