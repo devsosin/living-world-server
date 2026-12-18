@@ -33,6 +33,7 @@ pub mod trade;
 pub mod trail;
 pub mod training;
 pub mod variant;
+pub mod visibility;
 pub mod war;
 
 pub use living_world_domain::EntityId;

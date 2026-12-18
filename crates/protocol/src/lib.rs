@@ -93,7 +93,10 @@ pub use snapshot::{
     Attitude, Bearing, Encounter, Movement, NearbyEntry, NearbyId, NearbyKind, NearbySize,
     NearbyTier, NearbyView, Snapshot, Trend, WorldClock,
 };
-pub use snapshot::{Catalog, CharacterView, SceneView};
+pub use snapshot::{
+    Catalog, CharacterView, NearbyPlayerView, PartyMemberView, PlayerFacts, PlayerView, SceneView,
+    Viewer, visible_players,
+};
 pub use squad::{
     ArmyView, BondReason, DEFAULT_MORALE, JobPromotionView, JobSummary, MoraleReason, PromoteBlock,
     PromotionCount, PromotionProgress, UnitJobView, UnitSkillDef, UnitSkillKind, UnitSkillState,
