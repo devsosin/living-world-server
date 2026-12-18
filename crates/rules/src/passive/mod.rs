@@ -13,7 +13,7 @@ pub use effects::{
     PROFICIENCY_PERCENT_PER_LEVEL, PassiveEffects, capped_crit_basis_points, passive_bonus,
     passive_effects,
 };
-pub use progress::{PassiveProgress, passive_progress};
+pub use progress::{PassiveProgress, passive_phrase, passive_progress};
 pub use record::{PassiveUp, record_hits_taken, record_walk, record_weapon_hits};
 
 #[cfg(test)]

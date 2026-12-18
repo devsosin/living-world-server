@@ -283,10 +283,10 @@ pub enum EventBody {
         gold_spent: u32,
         changes: Vec<AttributeChange>,
     },
-    /// 수련으로 스탯이 +1 올랐다 (design/33, 활동이 막대를 채웠다). `trained` 는 이 스탯의 수련 포인트 합계, `changes` 는 바뀐 능력치의 전후 값이다. 되돌릴 수 없다.
+    /// 수련으로 스탯이 +1 올랐다 (design/33, 활동이 막대를 채웠다). `total` 은 올라간 뒤의 이 스탯 합계(수련 횟수·몫은 싣지 않는다, design/33 가시성 목록), `changes` 는 바뀐 능력치의 전후 값이다. 되돌릴 수 없다.
     StatTrained {
         stat: StatId,
-        trained: u32,
+        total: u32,
         changes: Vec<AttributeChange>,
     },
     /// 자동 수련 요약 (design/34 C, D-149): 타격마다 이벤트를 남기지 않고 시작할 때, `gained` 가 바뀔 때(스탯이 +1 올랐을 때), 멈출 때만 낸다 (D-168 B, 같은 문구 반복 없음). 타격 횟수는 싣지 않는다 (D-160: 수련 수치는 서버만 안다). `gained` 는 그동안 +1 이 난 스탯이다. `stopped` 가 있으면 세션이 끝났다(멈춘 이유).

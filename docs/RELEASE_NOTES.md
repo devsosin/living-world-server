@@ -1,5 +1,11 @@
 # 릴리스 노트
 
+## 스냅샷의 수련·단련 진행 숨김 (#468, 계약 변경)
+- `character.base_stats[]` 에서 `trained` 를 뺐다. `total` 에는 수련·숨은 단련 몫이 그대로 들어 있어 `total >= base + growth + allocated` 이다("그 밖" 줄은 없다). `attributes[].parts` 에는 수련 줄이 원래 없다.
+- `character.passives[]` 는 `{ id, level, phrase }` 만 싣는다 (`progress`·`next_at` 제거, `phrase` = 단계별 거친 문구).
+- `stat_trained` 알림 페이로드의 `trained`(수련 포인트 합계)를 `total`(올라간 뒤 스탯 합계)로 바꿨다.
+- `training_window`(`hidden_tier`·`hidden_phrase`)는 그대로다.
+
 ## 직접 이동의 사거리 안 멈춤 (#461, RULE_VERSION 25) — 전투 규칙 변경
 - 직접 이동(`MoveUnit`) 중인 유닛이 공격 대기 중이고 가장 가까운 적이 사거리 안이면, 그 적에게 더 다가가는 걸음을 하지 않는다(멀어지는 걸음은 허용). 이전에는 대기 중에도 목표까지 걸어 적과 겹쳤다.
 - `RULE_VERSION` 25: 24 이하 기록은 옛 동작으로 그대로 재생한다(`REPLAYABLE_RULE_VERSIONS` 에 25 추가). 자동 모드의 첫 발·물러서기는 바뀌지 않는다.

@@ -40,6 +40,14 @@ pub const TIER_PROVIDER_KEYS: [&str; 3] = [
     "LLM_NPC_PROVIDER",
 ];
 
+/// 등급별 기본 라우팅 `(등급, 공급자, 모델, 생각 모드)` (소유자 결정 2026-12-18, 8702 모델 비교 결과).
+/// 라우팅 파일이 없고 그 등급의 `LLM_<등급>_PROVIDER`·`_MODEL` 환경변수도 없을 때만 쓴다.
+pub const DEFAULT_TIER_ROUTING: [(&str, &str, &str, &str); 3] = [
+    ("WORLD", "anthropic", "claude-opus-5-5", "level"),
+    ("CHIEF", "anthropic", "claude-opus-5-5", "level"),
+    ("NPC", "anthropic", "claude-haiku-5-5", "level"),
+];
+
 /// 기본 토큰 예산 (24시간, 가설: 측정 전, open-questions 27번).
 const DEFAULT_TOKEN_BUDGET: u64 = 200_000;
 
@@ -222,14 +230,13 @@ impl Default for AiConfig {
     }
 }
 
-/// 모드에 필요한 것이 갖춰졌나: `live` 는 키와 라우팅 파일, `record` 는 거기에 녹화 폴더, `replay` 는 녹화 폴더만 있으면 된다.
+/// 모드에 필요한 것이 갖춰졌나: `live` 는 키(라우팅은 파일 → 환경변수 → 기본값), `record` 는 거기에 녹화 폴더, `replay` 는 녹화 폴더만 있으면 된다.
 fn satisfied(mode: AiMode, has_key: bool, config: &AiConfig) -> bool {
-    let routed = config.llm_config.is_some() || config.env_routing;
     match mode {
         AiMode::Off | AiMode::Mock => true,
         AiMode::Replay => config.replay_dir.is_some(),
-        AiMode::Live => has_key && routed,
-        AiMode::Record => has_key && routed && config.replay_dir.is_some(),
+        AiMode::Live => has_key,
+        AiMode::Record => has_key && config.replay_dir.is_some(),
     }
 }
 

@@ -56,7 +56,8 @@ pub struct AttributeEntry {
     pub parts: Vec<AttributePart>,
 }
 
-/// 스탯 하나의 합계와 구성: `total = base + growth + allocated + trained`.
+/// 스탯 하나의 합계와 구성. 합계에는 수련·숨은 단련으로 얻은 몫도 들어 있지만 구성에는 따로 보이지 않는다
+/// (어떤 행동이 스탯을 올렸는지는 숨긴다, design/33 가시성 목록). 그래서 `total >= base + growth + allocated`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatEntry {
     pub id: StatId,
@@ -67,8 +68,6 @@ pub struct StatEntry {
     pub growth: u32,
     /// 레벨 포인트로 배분한 값.
     pub allocated: u32,
-    /// 수련으로 얻은 값.
-    pub trained: u32,
 }
 
 /// 배분 미리보기의 한 줄: 이 배분으로 능력치 하나가 `before` 에서 `after` 가 된다.

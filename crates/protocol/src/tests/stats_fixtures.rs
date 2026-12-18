@@ -111,10 +111,8 @@ fn the_character_fixture_parts_add_up_and_stats_are_four() {
     .unwrap();
     assert_eq!(view.base_stats.len(), 4);
     for stat in &view.base_stats {
-        assert_eq!(
-            stat.total,
-            stat.base + stat.growth + stat.allocated + stat.trained
-        );
+        // 수련 몫은 합계에만 들어간다: 구성 합은 합계를 넘지 못한다.
+        assert!(stat.total >= stat.base + stat.growth + stat.allocated);
     }
     assert_eq!(view.attributes.len(), 6);
     for attribute in &view.attributes {
@@ -124,4 +122,27 @@ fn the_character_fixture_parts_add_up_and_stats_are_four() {
     assert_eq!(view.unspent_points, 3);
     assert_eq!(view.passives.len(), 6);
     assert!(view.passives.iter().all(|p| p.level >= 1 && p.level <= 5));
+}
+
+/// 수련·단련의 진행은 스냅샷에 숫자로 나오지 않는다 (design/33 가시성 목록): 수련 몫·카운터·다음 단계 값 없음.
+#[test]
+fn the_snapshot_and_the_training_event_carry_no_progress_numbers() {
+    let all = files();
+    let find = |name: &str| all.iter().find(|(n, _)| n == name).unwrap().1.clone();
+    let view: CharacterView = serde_json::from_value(find("character_stats")).unwrap();
+    let json = serde_json::to_value(&view).unwrap();
+    for stat in json["base_stats"].as_array().unwrap() {
+        let mut keys: Vec<&String> = stat.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(keys, ["allocated", "base", "growth", "id", "total"]);
+    }
+    for passive in json["passives"].as_array().unwrap() {
+        let mut keys: Vec<&String> = passive.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(keys, ["id", "level", "phrase"]);
+    }
+    let event = find("event_stat_trained");
+    let mut keys: Vec<&String> = event["payload"].as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["changes", "stat", "total"]);
 }

@@ -2,7 +2,7 @@
 
 use living_world_domain::ids::ItemId;
 use living_world_protocol::{EventBody, EventSeq, MoveMode};
-use living_world_rules::passive::passive_progress;
+use living_world_rules::passive::{passive_phrase, passive_progress};
 
 use super::fixture::{fixture, go};
 use super::outcome::{fight, world};
@@ -43,10 +43,13 @@ async fn a_finished_walk_counts_game_minutes_and_running_counts_one_and_a_half_t
         .iter()
         .find(|p| p.id == "walking")
         .unwrap();
-    assert_eq!(
-        (walking.level, walking.progress, walking.next_at),
-        (1, 60, Some(600))
-    );
+    assert_eq!(walking.level, 1);
+    assert_eq!(walking.phrase, passive_phrase("walking", 1));
+    // 카운터·다음 단계 값은 스냅샷에 없다 (거친 문구만).
+    let json = serde_json::to_value(walking).unwrap();
+    let mut keys: Vec<&String> = json.as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["id", "level", "phrase"]);
 }
 
 #[tokio::test]

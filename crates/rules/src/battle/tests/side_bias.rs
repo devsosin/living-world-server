@@ -108,9 +108,20 @@ fn equal_three_vs_three_is_even_when_both_leaders_are_one_life() {
     assert!((40..=60).contains(&percent), "대칭 아군 승률 {percent}%");
 }
 
-/// 실제 규칙(플레이어 한 목숨)에서는 같은 능력치 3대3 이 크게 쏠린다 — 설계 의도이며 엔진 오류가 아니다.
+/// 실제 규칙(플레이어 한 목숨)에서는 같은 능력치 3대3 이 여전히 적 쪽으로 쏠린다 — 설계 의도이며 엔진 오류가 아니다.
+/// 행동 순서를 민첩 순·시드 동률로 바꾼 뒤(26)에는 목록 순서 선공 이점이 없어 옛 1% 에서 약 25% 로 올라왔다.
 #[test]
 fn real_rule_three_vs_three_favors_the_side_without_a_lone_life() {
     let (allied, hostile, _) = side_wins(3, 3, Tactic::Attack, false, 300);
-    assert!(allied * 20 < hostile, "아군 {allied} 적 {hostile}");
+    assert!(allied * 2 < hostile, "아군 {allied} 적 {hostile}");
+}
+
+/// 목록 순서 선공 이점이 없다 (26): 같은 능력치 1대1 에서 목록 순서를 뒤집어도 아군 승률이 같고 절반 근처다.
+#[test]
+fn equal_one_vs_one_has_no_list_position_bias() {
+    let (a_won, a_lost) = leader_duel(1, Tactic::Attack, false, 300);
+    let (b_won, b_lost) = leader_duel(1, Tactic::Attack, true, 300);
+    assert_eq!((a_won, a_lost), (b_won, b_lost));
+    let percent = a_won * 100 / (a_won + a_lost);
+    assert!((42..=58).contains(&percent), "1대1 아군 승률 {percent}%");
 }

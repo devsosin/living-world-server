@@ -14,17 +14,14 @@ pub struct WeaponProficiency {
     pub progress: f64,
 }
 
-/// 단련(활동 패시브) 한 줄의 진행 (design/33 "단련"). 무기 숙련 4계열·걷기·맷집이 같은 모양이고,
-/// 수련(`training`)과 분리된 값이다. 스킬 숙련과 달리 정확한 값이 보인다.
+/// 단련(활동 패시브) 한 줄 (design/33 "단련"). 무기 숙련 4계열·걷기·맷집이 같은 모양이다.
+/// 단계와 서버가 정한 거친 문구만 보이고 카운터·다음 단계 값은 싣지 않는다 (소유자 2026-12-18, J-3 B).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PassiveView {
     /// `walking`·`toughness`·`weapon_sword`·`weapon_staff`·`weapon_dagger`·`weapon_bow`.
     pub id: String,
     /// 1~5.
     pub level: u32,
-    /// 지금 카운터 값 (걷기는 게임 분, 맷집은 피격 횟수, 무기는 적중 횟수).
-    pub progress: u32,
-    /// 다음 단계가 되는 카운터 값. 최고 단계면 생략한다.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_at: Option<u32>,
+    /// 그 단계의 거친 문구 (서버가 정한 문장).
+    pub phrase: String,
 }
