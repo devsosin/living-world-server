@@ -11,6 +11,7 @@ mod exploration;
 mod growth;
 mod hidden;
 mod job;
+mod leadership;
 mod learn;
 mod level;
 mod mastery;
@@ -34,6 +35,7 @@ pub use exploration::{ChainGauge, Exploration, SpecialOffer};
 pub use growth::JobGrowth;
 pub use hidden::{HIDDEN_POINTS_PER_STAT, HiddenProgress};
 pub use job::Job;
+pub use leadership::{Leadership, RECENT_BATTLE_KEYS};
 pub use learn::{LearnCondition, LearnCounter, SkillLearn};
 pub use level::{exp_for_level, level_for_exp};
 pub use mastery::{

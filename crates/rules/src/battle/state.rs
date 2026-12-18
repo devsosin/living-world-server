@@ -10,13 +10,13 @@ use living_world_domain::unit::{FormationCell, Tactic};
 
 use super::config::BattleConfig;
 use super::constants::{
-    ALLY_FLEE_RULE_VERSION, ALLY_SKILL_RULE_VERSION, GUARD_DEFENSE_BONUS, MORALE_MAX,
-    RANGE_RULE_VERSION, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
+    ALLY_FLEE_RULE_VERSION, ALLY_SKILL_RULE_VERSION, GUARD_DEFENSE_BONUS, LEADERSHIP_RULE_VERSION,
+    MORALE_MAX, RANGE_RULE_VERSION, STAT_INPUT_RULE_VERSION, TIMIDITY_RULE_VERSION,
     UNIT_STAT_INPUT_RULE_VERSION,
 };
 use super::counters::BattleCounters;
 use super::errors::BattleError;
-use super::flee::{army_morale_multiplier, leadership_multiplier};
+use super::flee::army_morale_multiplier;
 use super::formation::place_allied;
 use super::geometry::Vec2;
 use super::input::BattleCommand;
@@ -272,7 +272,7 @@ struct PerUnit<'a> {
     unit_ranges: &'a [(EntityId, f64)],
     unit_skill_orders: &'a [(EntityId, Vec<Ability>)],
     army_morale: Option<u32>,
-    leadership: Option<u32>,
+    unit_leadership_flee: &'a [(EntityId, f64)],
     formation: &'a [FormationCell],
 }
 
@@ -295,7 +295,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             unit_ranges: &setup.unit_ranges,
             unit_skill_orders: &setup.unit_skill_orders,
             army_morale: setup.army_morale,
-            leadership: setup.leadership,
+            unit_leadership_flee: &setup.unit_leadership_flee,
             formation: &setup.formation,
         },
     )?;
@@ -356,7 +356,7 @@ fn place(
         unit_ranges,
         unit_skill_orders,
         army_morale,
-        leadership,
+        unit_leadership_flee,
         formation,
     } = per_unit;
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
@@ -385,7 +385,7 @@ fn place(
             let combat = combat_of(unit_combat, p.id, p.is_player_character, config);
             let temper = temper_of(unit_temper, p.id, config);
             let attack_range = range_of(unit_ranges, p.id, config);
-            let flee_scale = flee_scale_of(config, &p, (army_morale, leadership));
+            let flee_scale = flee_scale_of(config, &p, army_morale, unit_leadership_flee);
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -519,7 +519,8 @@ fn slot(config: &BattleConfig, edge: f64, inward: f64, index: usize, total: usiz
 fn flee_scale_of(
     config: &BattleConfig,
     p: &BattleParticipant,
-    (army_morale, leadership): (Option<u32>, Option<u32>),
+    army_morale: Option<u32>,
+    leadership: &[(EntityId, f64)],
 ) -> f64 {
     if config.rule_version < ALLY_FLEE_RULE_VERSION
         || p.side != Side::Allied
@@ -527,7 +528,16 @@ fn flee_scale_of(
     {
         return 1.0;
     }
-    army_morale_multiplier(army_morale) * leadership_multiplier(leadership)
+    army_morale_multiplier(army_morale) * leadership_of(leadership, p.id, config)
+}
+
+/// 유닛의 통솔 도주 보정 (27 부터, D-162). 입력이 없거나 27 미만이면 1이다.
+fn leadership_of(scales: &[(EntityId, f64)], id: EntityId, config: &BattleConfig) -> f64 {
+    scales
+        .iter()
+        .find(|(unit, _)| *unit == id)
+        .filter(|_| config.rule_version >= LEADERSHIP_RULE_VERSION)
+        .map_or(1.0, |(_, scale)| *scale)
 }
 
 /// 유닛의 스킬 사용 순서. 22 이하 규칙은 이 입력을 몰랐으므로 있어도 무시한다 (옛 기록 재생 유지).

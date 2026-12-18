@@ -6,6 +6,7 @@ use super::dungeon_run::{BossKills, DungeonCooldown, DungeonRun};
 use super::exploration::{Exploration, SpecialOffer};
 use super::hidden::HiddenProgress;
 use super::job::Job;
+use super::leadership::Leadership;
 use super::learn::LearnCounter;
 use super::mastery::{DiscoveryCounters, SkillProgress, WeaponProficiency};
 use super::passive::PassiveCounters;
@@ -56,6 +57,9 @@ pub struct Character {
     /// 단계 한정 수련의 숨은 점수 (design/35, 서버 내부). 옛 저장본에는 없고 0 에서 시작한다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden: Vec<HiddenProgress>,
+    /// 통솔 (design/34 H-2, D-162): 전투 결과로 오르내리는 숨은 값, 서버 내부. 옛 저장본에는 없고 0 에서 시작한다.
+    #[serde(default, skip_serializing_if = "Leadership::is_default")]
+    pub leadership: Leadership,
     /// NPC 호감도 (design/35 §3, 서버 내부, 값은 어디에도 나가지 않는다). 옛 저장본에는 없고 비어 있다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub affinity: Vec<NpcAffinity>,

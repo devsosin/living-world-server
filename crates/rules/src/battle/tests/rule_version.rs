@@ -27,8 +27,8 @@ fn percent(version: u32, accuracy: u32, evasion: u32) -> f64 {
 }
 
 #[test]
-fn the_current_version_is_26_and_the_legacy_boundary_is_16() {
-    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (26, 16));
+fn the_current_version_is_27_and_the_legacy_boundary_is_16() {
+    assert_eq!((RULE_VERSION, LEGACY_RULE_VERSION), (27, 16));
     assert_eq!(BattleConfig::default().rule_version, RULE_VERSION);
 }
 
@@ -217,7 +217,7 @@ fn every_replayable_version_still_replays_and_21_changes_only_the_stat_input() {
     use crate::battle::constants::REPLAYABLE_RULE_VERSIONS;
     assert_eq!(
         REPLAYABLE_RULE_VERSIONS,
-        [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+        [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
     );
     let outcome = |version: u32| {
         let mut setup =

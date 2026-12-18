@@ -6,7 +6,10 @@ mod constants;
 mod rules;
 
 pub use constants::{BOND_MAX, BOND_MIN};
-pub use rules::{BondChange, BondEvent, apply_bond_event, bond_delta, soften_morale_drop};
+pub use rules::{
+    BondChange, BondEvent, apply_bond_event, apply_bond_event_boosted, bond_delta,
+    soften_morale_drop,
+};
 
 #[cfg(test)]
 mod tests;

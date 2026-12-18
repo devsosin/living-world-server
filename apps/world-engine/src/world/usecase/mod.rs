@@ -30,6 +30,7 @@ mod growth;
 mod interrupted;
 mod investigate;
 pub(in crate::world) mod josa;
+mod leadership;
 mod loot;
 mod mode;
 mod moves;

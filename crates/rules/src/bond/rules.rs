@@ -38,6 +38,35 @@ pub fn bond_delta(event: BondEvent) -> i32 {
     }
 }
 
+/// 포획 몬스터의 유대감 상승에 통솔 보너스를 곱해 반영한다 (design/34 H-2: `+20% × λs`). 상승 폭이 작아 올림 없이는 효과가 사라지므로,
+/// 곱해진 몫의 소수부는 `roll`(0 이상 1 미만, 호출자가 재생해도 같은 값으로 정한다)로 올림 여부를 정한다: 기댓값이 정확히 `factor` 배다.
+/// 하락(음수)에는 쓰지 않는다. 포획 몬스터가 아니면 `None`.
+pub fn apply_bond_event_boosted(
+    unit: &mut Unit,
+    event: BondEvent,
+    factor: f64,
+    roll: f64,
+) -> Option<BondChange> {
+    if !matches!(unit.kind, UnitKind::CapturedMonster { .. }) {
+        return None;
+    }
+    let base = bond_delta(event);
+    let delta = if base > 0 {
+        base + (f64::from(base) * (factor - 1.0).max(0.0) + roll.clamp(0.0, 0.999_999)).floor()
+            as i32
+    } else {
+        base
+    };
+    let before = unit.growth.bond_or_default();
+    let after = before.saturating_add_signed(delta).min(BOND_MAX);
+    unit.growth.bond = Some(after);
+    Some(BondChange {
+        event,
+        delta: i32::try_from(after).unwrap_or(0) - i32::try_from(before).unwrap_or(0),
+        bond: after,
+    })
+}
+
 /// 포획 몬스터의 유대감에 사건을 반영한다 (0~100 으로 clamp). 포획 몬스터가 아니면 `None`.
 /// 이미 상한·하한이라 변화가 없으면 `delta` 가 0 인 결과를 돌려준다(호출자는 이벤트를 내지 않는다).
 pub fn apply_bond_event(unit: &mut Unit, event: BondEvent) -> Option<BondChange> {

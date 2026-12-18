@@ -26,6 +26,7 @@ mod group;
 mod hidden;
 mod interrupted;
 mod investigate;
+mod leadership;
 mod loot;
 mod low_hp;
 mod monsters;

@@ -2,7 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::attributes::Attributes;
-use living_world_domain::character::{Character, Job};
+use living_world_domain::character::{Character, Job, Leadership};
 use living_world_domain::ids::{EncounterTableId, LocationId, RegionId, RouteId};
 use living_world_domain::item::{Equipment, Inventory};
 use living_world_domain::map::{
@@ -90,6 +90,7 @@ pub fn character_at(location: &str) -> Character {
         passives: Default::default(),
         training: Default::default(),
         hidden: Vec::new(),
+        leadership: Leadership::default(),
         affinity: Vec::new(),
         trail_progress: Vec::new(),
         exploration: Default::default(),

@@ -52,7 +52,7 @@ fn every_stats_fixture_roundtrips_as_its_contract_type() {
         }
         names.push(name);
     }
-    assert_eq!(names.len(), 17, "{names:?}");
+    assert_eq!(names.len(), 18, "{names:?}");
 }
 
 #[test]
@@ -81,6 +81,10 @@ fn the_fixtures_name_the_new_action_events_and_codes() {
         (
             "event_training_window_closed",
             EventKind::TrainingWindowClosed,
+        ),
+        (
+            "event_leadership_tier_changed",
+            EventKind::LeadershipTierChanged,
         ),
     ] {
         let event: WorldEvent = serde_json::from_value(find(file)).unwrap();

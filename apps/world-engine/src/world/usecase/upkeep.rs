@@ -12,6 +12,7 @@ use living_world_rules::army::{
 use super::bond;
 use super::emit::emit;
 use super::josa::{attach, i_ga};
+use super::leadership::led;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
 
@@ -40,6 +41,7 @@ pub(in crate::world) fn run(state: &mut WorldState, due: GameTime) {
         gold: state.character.gold,
         food: state.character.food,
         leadership,
+        led: led(state, state.army.used_slots()),
         day: due.0 / SECONDS_PER_DAY,
     });
     let names: Vec<(EntityId, String)> = state
@@ -81,8 +83,9 @@ pub(in crate::world) fn run(state: &mut WorldState, due: GameTime) {
             },
         );
     }
+    let bond_led = led(state, state.army.used_slots());
     for (id, event) in outcome.bond {
-        bond::apply(state, id, event);
+        bond::apply_led(state, id, event, bond_led, due.0 / SECONDS_PER_DAY);
     }
     for gone in outcome.deserted {
         emit(
