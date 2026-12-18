@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::affinity::{AffinityBand, BondGreeting};
+use super::persona::NpcPersona;
 use crate::character::Job;
 use crate::ids::{FactionId, LocationId, NpcId};
 
@@ -23,6 +24,9 @@ pub struct NpcDef {
     /// 성격 키워드 (대사 어조의 근거, 다음 단계 AI 대사의 입력이기도 하다).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub traits: Vec<String>,
+    /// 성격 데이터 (말수·어조·말버릇·말해도 되는 사실, SRV-479). 대사 프롬프트의 재료이고 없으면 성격 키워드만 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub persona: Option<NpcPersona>,
     /// 템플릿 대화 트리. `START_NODE` 노드가 반드시 있다.
     pub dialogue: Vec<DialogueNode>,
     /// 호감도 구간별 인사 대사 (낯선 사이는 시작 노드 그대로). 호감도를 쌓는 NPC 만 가진다.
