@@ -76,6 +76,7 @@ async fn stored(events: &[WorldEvent]) -> MemoryStorage {
         factions: vec![],
         territories: vec![],
         incidents: vec![],
+        characters: vec![],
     };
     storage.commit("dev", events, &world).await.unwrap();
     storage

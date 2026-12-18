@@ -20,7 +20,7 @@ use living_world_rules::movement::{ResumeMove, Travel};
 use living_world_rules::random::SeededRandom;
 use living_world_rules::recovery::RestState;
 use living_world_rules::trail::EXPLORE_TICK_MINUTES;
-use living_world_storage::{DocRecord, JobRecord, PersistedWorld, RoamerRecord};
+use living_world_storage::{CharacterRecord, DocRecord, JobRecord, PersistedWorld, RoamerRecord};
 use serde::{Deserialize, Serialize};
 
 use super::errors::{PersistError, STATS_SCHEMA};
@@ -33,7 +33,8 @@ use crate::world::types::WorldState;
 use crate::world::usecase::{backfill_codex, next_midnight, reconcile_offers};
 use crate::world::war::ActiveWar;
 
-/// 저장하는 가변 상태 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
+/// 월드 공유 상태 문서 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
+/// 캐릭터별 개인 상태는 `CharacterDoc` 이다 (D-185).
 #[derive(Debug, Serialize, Deserialize)]
 struct StateDoc {
     /// 스탯 체계 버전 (design/33, D-140). 옛 저장본에는 없어 0 이고, 지금 버전보다 낮으면 불러오지 않는다(초기화).
@@ -42,13 +43,6 @@ struct StateDoc {
     /// 지도 개정 번호 (D-075). 옛 저장본에는 없어 0 이고, 읽을 때 한 번 위치를 옮긴다.
     #[serde(default)]
     map_revision: u32,
-    character: Character,
-    army: Army,
-    pending: PendingTamed,
-    tactic: Tactic,
-    /// 전술 진형 (SRV-128). 옛 저장본에는 없다 (진형 없음: 자동 배치).
-    #[serde(default)]
-    formation: Vec<FormationCell>,
     last_job: u64,
     last_entity: u64,
     last_battle: u64,
@@ -56,6 +50,36 @@ struct StateDoc {
     rng: u64,
     world_seed: u64,
     home: LocationId,
+    /// 마지막으로 발급한 사건 번호와 세력 난수 상태 (SRV-39). 옛 저장본에는 없다.
+    #[serde(default)]
+    last_event: u64,
+    #[serde(default)]
+    politics_rng: Option<u64>,
+    /// 진행 중인 국경전 (SRV-41): 단계·전선·분대 병력·다음 만기. 옛 저장본에는 없다 (전쟁 없음).
+    #[serde(default)]
+    wars: Vec<ActiveWar>,
+    /// 평가한 AI 제안 장부: 본 제안 ID 와 `proposal_decided` 기록 (#329). 옛 저장본에는 없다 (빈 장부).
+    #[serde(default)]
+    proposals: ProposalLedgerDoc,
+    /// AI 가 쓴 이벤트 연출 서술 `(순번, 서술)` (#329). 옛 저장본에는 없다 (모두 템플릿).
+    #[serde(default)]
+    stagings: Vec<(EventSeq, EventStaging)>,
+    /// World AI 가 연 사건의 시작 시각 (콘텐츠 예산, SRV-69). 옛 저장본에는 없다.
+    #[serde(default)]
+    ai_events: Vec<GameTime>,
+}
+
+/// 캐릭터 한 명의 개인 상태 문서 (D-185 A). 옛 저장본은 월드 문서 안에 같은 이름으로 함께 들어 있어
+/// `legacy` 가 그 문서에서 그대로 읽는다 (필드 이름·모양을 바꾸지 않는다).
+#[derive(Debug, Serialize, Deserialize)]
+struct CharacterDoc {
+    character: Character,
+    army: Army,
+    pending: PendingTamed,
+    tactic: Tactic,
+    /// 전술 진형 (SRV-128). 옛 저장본에는 없다 (진형 없음: 자동 배치).
+    #[serde(default)]
+    formation: Vec<FormationCell>,
     travel: Option<Travel>,
     encounter: Option<Encounter>,
     encounter_cooldown_until: Option<GameTime>,
@@ -67,14 +91,6 @@ struct StateDoc {
     /// 진행 중인 조우가 배회 개체에서 온 것이면 그 번호 (재시작 뒤에도 같은 개체 변이를 다시 만들려고 저장한다). 옛 저장본에는 없다.
     #[serde(default)]
     contact: Option<u32>,
-    /// 마지막으로 발급한 사건 번호와 세력 난수 상태 (SRV-39). 옛 저장본에는 없다.
-    #[serde(default)]
-    last_event: u64,
-    #[serde(default)]
-    politics_rng: Option<u64>,
-    /// 진행 중인 국경전 (SRV-41): 단계·전선·분대 병력·다음 만기. 옛 저장본에는 없다 (전쟁 없음).
-    #[serde(default)]
-    wars: Vec<ActiveWar>,
     /// 스태미나를 마지막으로 확정한 게임 시각 (SRV-44). 옛 저장본에는 없다 (저장 시각으로 본다).
     #[serde(default)]
     stamina_mark: Option<GameTime>,
@@ -101,15 +117,66 @@ struct StateDoc {
     /// 알린 직업 제안 (SRV-173). 옛 저장본에는 없다 (복원 때 한 번 다시 평가한다).
     #[serde(default)]
     offers: Vec<ClassOffer>,
-    /// 평가한 AI 제안 장부: 본 제안 ID 와 `proposal_decided` 기록 (#329). 옛 저장본에는 없다 (빈 장부).
-    #[serde(default)]
-    proposals: ProposalLedgerDoc,
-    /// AI 가 쓴 이벤트 연출 서술 `(순번, 서술)` (#329). 옛 저장본에는 없다 (모두 템플릿).
-    #[serde(default)]
-    stagings: Vec<(EventSeq, EventStaging)>,
-    /// World AI 가 연 사건의 시작 시각 (콘텐츠 예산, SRV-69). 옛 저장본에는 없다.
-    #[serde(default)]
-    ai_events: Vec<GameTime>,
+}
+
+impl CharacterDoc {
+    /// 상태에서 개인 부분을 떼어 낸다.
+    fn of(state: &WorldState) -> CharacterDoc {
+        CharacterDoc {
+            character: state.character.clone(),
+            army: state.army.clone(),
+            pending: state.pending.clone(),
+            tactic: state.tactic,
+            formation: state.formation.clone(),
+            travel: state.travel.clone(),
+            encounter: state.encounter.clone(),
+            encounter_cooldown_until: state.encounter_cooldown_until,
+            rewards: state.rewards.paid().into_iter().map(|id| id.0).collect(),
+            tames: state.tames.issued().into_iter().map(|id| id.0).collect(),
+            contact: state.contact.map(|id| id.0),
+            battle: state
+                .battle
+                .zip(state.battle_seed)
+                .map(|(id, seed)| (id.0, seed)),
+            stamina_mark: Some(state.stamina_mark),
+            rest: state.rest,
+            vitals_mark: Some(state.vitals_mark),
+            resume: state.resume.clone(),
+            pending_loot: state.pending_loot.clone(),
+            last_trade: state.last_trade.clone(),
+            last_run: state.last_run,
+            codex: state.codex.clone(),
+            offers: state.offers.clone(),
+        }
+    }
+
+    /// 저장본에서 활성 캐릭터의 문서를 고른다: 캐릭터 행이 있으면 번호가 가장 작은(가장 오래된) 캐릭터,
+    /// 없으면 옛 저장본이라 월드 문서에 함께 든 개인 상태를 읽는다 (그 캐릭터는 소유 계정이 없다, D-184).
+    fn pick(saved: &PersistedWorld) -> Result<CharacterDoc, PersistError> {
+        let record = saved.characters.iter().min_by_key(|r| r.character_id);
+        let source = record.map_or(&saved.state, |record| &record.doc);
+        serde_json::from_value(source.clone())
+            .map_err(|error| PersistError::Corrupt(error.to_string()))
+    }
+}
+
+/// 정적 월드에서 새로 만든 시작 상태(`template`)로 신규 캐릭터의 개인 상태를 만든다 (왕국 시작 지점, D-184).
+/// `id` 는 호출한 쪽이 월드의 개체 번호(`last_entity`)에서 발급해 넘긴다. 저장은 `commit` 이 한다.
+///
+/// # Errors
+/// JSON 변환 실패 (일어나지 않아야 한다).
+pub fn starting_character(
+    template: &WorldState,
+    id: EntityId,
+    name: &str,
+) -> Result<CharacterRecord, PersistError> {
+    let mut doc = CharacterDoc::of(template);
+    doc.character.id = id;
+    doc.character.name = name.to_owned();
+    Ok(CharacterRecord {
+        character_id: id.0,
+        doc: serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?,
+    })
 }
 
 /// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
@@ -125,11 +192,6 @@ pub(super) fn capture(
     let doc = StateDoc {
         stats_schema: STATS_SCHEMA,
         map_revision: MAP_REVISION,
-        character: state.character.clone(),
-        army: state.army.clone(),
-        pending: state.pending.clone(),
-        tactic: state.tactic,
-        formation: state.formation.clone(),
         last_job: state.last_job,
         last_entity: state.last_entity,
         last_battle: state.last_battle,
@@ -137,34 +199,17 @@ pub(super) fn capture(
         rng: state.rng.state(),
         world_seed: state.world_seed,
         home: state.home.clone(),
-        travel: state.travel.clone(),
-        encounter: state.encounter.clone(),
-        encounter_cooldown_until: state.encounter_cooldown_until,
-        rewards: state.rewards.paid().into_iter().map(|id| id.0).collect(),
-        tames: state.tames.issued().into_iter().map(|id| id.0).collect(),
-        contact: state.contact.map(|id| id.0),
-        battle: state
-            .battle
-            .zip(state.battle_seed)
-            .map(|(id, seed)| (id.0, seed)),
         last_event: state.politics.last_event,
         politics_rng: Some(state.politics.rng.state()),
         wars: state.politics.wars.clone(),
-        stamina_mark: Some(state.stamina_mark),
-        rest: state.rest,
-        vitals_mark: Some(state.vitals_mark),
-        resume: state.resume.clone(),
-        pending_loot: state.pending_loot.clone(),
-        last_trade: state.last_trade.clone(),
-        last_run: state.last_run,
-        codex: state.codex.clone(),
-        offers: state.offers.clone(),
         proposals: state.proposals.to_doc(),
         stagings: state.events.ai_stagings(),
         ai_events: state.politics.ai_events.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
+    let character = serde_json::to_value(CharacterDoc::of(state))
+        .map_err(|error| PersistError::Corrupt(error.to_string()))?;
     Ok(PersistedWorld {
         last_seq: state.events.last_seq().0,
         state_version: state.state_version.0,
@@ -198,6 +243,10 @@ pub(super) fn capture(
             (t.region.0.clone(), String::new())
         })?,
         incidents: docs(&state.politics.events, |e| (e.id.0.clone(), state_tag(e)))?,
+        characters: vec![CharacterRecord {
+            character_id: state.character.id.0,
+            doc: character,
+        }],
     })
 }
 
@@ -259,6 +308,7 @@ pub(super) fn restore(
     events: Vec<WorldEvent>,
 ) -> Result<WorldState, PersistError> {
     let doc = read_doc(saved)?;
+    let me = CharacterDoc::pick(saved)?;
     let mut entries = Vec::with_capacity(saved.jobs.len());
     for job in &saved.jobs {
         let kind = JobKind::parse(&job.kind)
@@ -269,14 +319,14 @@ pub(super) fn restore(
             seq: job.ordinal,
         });
     }
-    base.character = doc.character;
+    base.character = me.character;
     // PHASE 1 저장본은 `skill_progress` 가 없다: `skills` 를 발견한 스킬로 옮긴다 (SRV-95, #145).
     base.character.migrate_skills();
-    base.army = doc.army;
+    base.army = me.army;
     base.army.set_level(base.character.level);
-    base.pending = doc.pending;
-    base.tactic = doc.tactic;
-    base.formation = doc.formation;
+    base.pending = me.pending;
+    base.tactic = me.tactic;
+    base.formation = me.formation;
     base.state_version = StateVersion(saved.state_version);
     base.last_job = doc.last_job;
     base.last_entity = doc.last_entity;
@@ -315,28 +365,28 @@ pub(super) fn restore(
     base.rng = SeededRandom::from_state(doc.rng);
     base.world_seed = doc.world_seed;
     base.home = doc.home;
-    base.travel = doc.travel;
-    base.stamina_mark = doc.stamina_mark.unwrap_or(GameTime(saved.game_time));
-    base.rest = doc.rest;
-    base.resume = doc.resume;
+    base.travel = me.travel;
+    base.stamina_mark = me.stamina_mark.unwrap_or(GameTime(saved.game_time));
+    base.rest = me.rest;
+    base.resume = me.resume;
     if doc.map_revision < MAP_REVISION {
         relocate(&mut base);
     }
-    base.pending_loot = doc.pending_loot;
-    base.last_trade = doc.last_trade;
-    base.last_run = doc.last_run;
-    base.codex = doc.codex;
-    base.offers = doc.offers;
+    base.pending_loot = me.pending_loot;
+    base.last_trade = me.last_trade;
+    base.last_run = me.last_run;
+    base.codex = me.codex;
+    base.offers = me.offers;
     base.proposals = ProposalLedger::from_doc(doc.proposals);
     backfill_codex(&mut base);
-    base.vitals_mark = doc.vitals_mark.unwrap_or(GameTime(saved.game_time));
-    base.encounter = doc.encounter;
-    base.encounter_cooldown_until = doc.encounter_cooldown_until;
-    base.rewards = RewardLedger::from_paid(doc.rewards.into_iter().map(BattleId));
-    base.tames = TameLedger::from_issued(doc.tames.into_iter().map(EntityId));
-    base.battle = doc.battle.map(|(id, _)| ProtocolBattleId(id));
-    base.contact = doc.contact.map(RoamerId);
-    base.battle_seed = doc.battle.map(|(_, seed)| seed);
+    base.vitals_mark = me.vitals_mark.unwrap_or(GameTime(saved.game_time));
+    base.encounter = me.encounter;
+    base.encounter_cooldown_until = me.encounter_cooldown_until;
+    base.rewards = RewardLedger::from_paid(me.rewards.into_iter().map(BattleId));
+    base.tames = TameLedger::from_issued(me.tames.into_iter().map(EntityId));
+    base.battle = me.battle.map(|(id, _)| ProtocolBattleId(id));
+    base.contact = me.contact.map(RoamerId);
+    base.battle_seed = me.battle.map(|(_, seed)| seed);
     base.engaging = false;
     for roamer in &mut base.roamers {
         roamer.respawn_at = saved

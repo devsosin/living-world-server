@@ -20,6 +20,11 @@ macro_rules! string_id {
 }
 
 string_id! {
+    /// 계정 식별자. 로그인 방식(게스트·이메일·소셜)과 무관한 불투명 값이라 어떤 공급자도 같은 계정에 연결할 수 있다.
+    AccountId
+}
+
+string_id! {
     /// 지역 식별자 (예: `north_woods`).
     RegionId
 }

@@ -1,3 +1,4 @@
+mod characters;
 mod scenario;
 mod war;
 
@@ -50,6 +51,11 @@ fn changed() -> WorldState {
         },
     );
     state
+}
+
+/// 저장본의 활성 캐릭터 개인 상태 문서 (옛 저장본 시험이 필드를 지우거나 고친다).
+fn personal(saved: &mut living_world_storage::PersistedWorld) -> &mut serde_json::Value {
+    &mut saved.characters[0].doc
 }
 
 /// 옛 저장본(`map_revision` 없음)으로 만든다.
@@ -201,7 +207,10 @@ fn pending_loot_survives_a_restart_and_old_saves_load_without_it() {
     assert_eq!(restored.pending_loot, state.pending_loot);
     // 보류 필드가 없던 옛 저장본은 보류 없음으로 읽는다.
     let mut old = saved.clone();
-    old.state.as_object_mut().unwrap().remove("pending_loot");
+    personal(&mut old)
+        .as_object_mut()
+        .unwrap()
+        .remove("pending_loot");
     assert!(
         restore(base(), &old, Vec::new())
             .unwrap()
@@ -249,7 +258,10 @@ fn a_dungeon_run_and_its_counter_survive_a_restart_and_old_saves_load_without_th
     );
     // 런 번호 필드가 없던 옛 저장본은 0 으로 읽고 런 없이 연다.
     let mut old = capture(&base(), NOW).unwrap();
-    old.state.as_object_mut().unwrap().remove("last_run");
+    personal(&mut old)
+        .as_object_mut()
+        .unwrap()
+        .remove("last_run");
     let opened = restore(base(), &old, Vec::new()).unwrap();
     assert_eq!(opened.last_run, 0);
     assert!(opened.character.dungeon_run.is_none());
@@ -499,7 +511,10 @@ fn run_timeline_stamina_and_mode_switch_job_survive_a_restart() {
 fn a_save_from_before_stamina_loads_with_the_saved_time_as_the_mark() {
     let state = base();
     let mut saved = capture(&state, NOW).unwrap();
-    saved.state.as_object_mut().unwrap().remove("stamina_mark");
+    personal(&mut saved)
+        .as_object_mut()
+        .unwrap()
+        .remove("stamina_mark");
     let restored = restore(base(), &saved, Vec::new()).unwrap();
     assert_eq!(restored.stamina_mark, GameTime(NOW.game_time.0));
 }
@@ -531,7 +546,7 @@ fn a_rest_and_the_vitals_mark_survive_a_restart_and_old_saves_load_without_them(
     );
 
     let mut old = saved;
-    let doc = old.state.as_object_mut().unwrap();
+    let doc = personal(&mut old).as_object_mut().unwrap();
     doc.remove("rest");
     doc.remove("vitals_mark");
     let restored = restore(base(), &old, Vec::new()).unwrap();
@@ -559,7 +574,7 @@ fn a_paused_move_survives_a_restart_and_old_saves_load_without_it() {
     assert_eq!(restored.resume, Some(resume));
 
     let mut old = saved;
-    old.state.as_object_mut().unwrap().remove("resume");
+    personal(&mut old).as_object_mut().unwrap().remove("resume");
     assert_eq!(restore(base(), &old, Vec::new()).unwrap().resume, None);
 }
 
@@ -772,7 +787,7 @@ fn a_variant_unit_and_the_contact_survive_a_restart_and_old_saves_read_as_normal
     );
     // 옛 저장본: `contact` 와 `variant` 가 없으면 일반 개체이고 조우 개체 없음으로 열린다.
     let mut old = saved;
-    let doc = old.state.as_object_mut().unwrap();
+    let doc = personal(&mut old).as_object_mut().unwrap();
     doc.remove("contact");
     for unit in doc["army"]["units"].as_array_mut().unwrap() {
         unit.as_object_mut().unwrap().remove("variant");
@@ -811,7 +826,10 @@ fn a_formation_survives_a_restart_and_old_saves_open_without_one() {
     assert_eq!(restored.formation, state.formation);
     // 진형 필드가 없던 옛 저장본은 진형 없음(자동 배치)으로 그대로 열린다.
     let mut old = saved;
-    old.state.as_object_mut().unwrap().remove("formation");
+    personal(&mut old)
+        .as_object_mut()
+        .unwrap()
+        .remove("formation");
     assert!(
         restore(base(), &old, Vec::new())
             .unwrap()
@@ -843,7 +861,7 @@ fn boss_kill_counters_survive_a_restart_and_old_saves_load_without_them() {
     assert_eq!(restored.character.boss_kills, state.character.boss_kills);
     // 처치 횟수가 없던 옛 저장본은 처치 0 으로 읽는다 (첫 처치 보너스가 남는다).
     let mut old = capture(&base(), NOW).unwrap();
-    old.state["character"]
+    personal(&mut old)["character"]
         .as_object_mut()
         .unwrap()
         .remove("boss_kills");
@@ -962,7 +980,7 @@ mod codex {
         let mut state = base();
         state.character.skills.push(SkillId::new("fireball"));
         let mut saved = capture(&state, NOW).unwrap();
-        let Value::Object(doc) = &mut saved.state else {
+        let Value::Object(doc) = personal(&mut saved) else {
             panic!("저장 문서가 객체가 아니다");
         };
         doc.remove("codex");
@@ -1017,7 +1035,12 @@ fn an_old_save_without_offers_is_evaluated_once_on_restore() {
     let mut state = base();
     warrior_ready(&mut state);
     let saved = capture(&state, NOW).unwrap();
-    assert!(saved.state["offers"].as_array().unwrap().is_empty());
+    assert!(
+        saved.characters[0].doc["offers"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
     let restored = restore(base(), &saved, Vec::new()).unwrap();
     assert_eq!(restored.offers.len(), 1);
     assert_eq!(offer_notices(&restored), 1);
@@ -1032,7 +1055,11 @@ fn completed_npc_events_survive_a_restart() {
     assert!(restored.character.has_completed_event("gate_patrol"));
     // 옛 저장본(필드 없음)은 완료한 이벤트가 없다.
     let fresh = capture(&base(), NOW).unwrap();
-    assert!(fresh.state["character"].get("completed_events").is_none());
+    assert!(
+        fresh.characters[0].doc["character"]
+            .get("completed_events")
+            .is_none()
+    );
     assert!(
         !restore(base(), &fresh, Vec::new())
             .unwrap()
@@ -1165,7 +1192,7 @@ fn the_quest_log_survives_a_restart_and_an_old_save_has_none() {
     let restored = restore(base(), &saved, Vec::new()).unwrap();
     assert_eq!(restored.character.quests, state.character.quests);
     let fresh = capture(&base(), NOW).unwrap();
-    assert!(fresh.state["character"].get("quests").is_none());
+    assert!(fresh.characters[0].doc["character"].get("quests").is_none());
     assert!(
         restore(base(), &fresh, Vec::new())
             .unwrap()

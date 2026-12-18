@@ -1,11 +1,12 @@
 //! PostgreSQL 어댑터 통합 시험 (`#[ignore]`: `scripts/verify-db.sh` 가 일회용 DB 로 돌린다).
 //! `#[sqlx::test]` 가 시험마다 새 DB 를 만들고 `migrations/` 를 적용한다.
 
+use living_world_domain::ids::AccountId;
 use living_world_domain::world::{seed_rows, static_world, static_world_from_rows};
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_storage::{
-    CatalogStore, DocRecord, JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError,
-    WorldStorage,
+    AssignOutcome, CatalogStore, CharacterRecord, CharacterRegistry, DocRecord, JobRecord,
+    PersistedWorld, PgStorage, RoamerRecord, StorageError, WorldStorage,
 };
 use serde_json::json;
 use sqlx::PgPool;
@@ -69,6 +70,7 @@ fn world(last_seq: u64) -> PersistedWorld {
             tag: "active".into(),
             doc: json!({"progress": 3}),
         }],
+        characters: vec![],
     }
 }
 
@@ -453,4 +455,91 @@ async fn command_queue_gives_up_after_max_attempts(pool: PgPool) {
             .is_none()
     );
     assert_eq!(queue.state(id).await.unwrap(), Some(CommandState::Failed));
+}
+
+fn with_characters(mut world: PersistedWorld, ids: &[u64]) -> PersistedWorld {
+    world.characters = ids
+        .iter()
+        .map(|id| CharacterRecord {
+            character_id: *id,
+            doc: json!({"character": {"hp": id}}),
+        })
+        .collect();
+    world
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn characters_are_saved_and_loaded_one_row_each_without_an_owner(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool);
+    let saved = with_characters(world(1), &[1_000_001, 1_000_009]);
+    storage.commit("dev", &[event(1)], &saved).await.unwrap();
+    assert_eq!(storage.load("dev").await.unwrap(), Some(sorted(saved)));
+    let all = storage.characters("dev").await.unwrap();
+    assert_eq!(
+        all.iter()
+            .map(|c| (c.character_id, c.owner.clone()))
+            .collect::<Vec<_>>(),
+        vec![(1_000_001, None), (1_000_009, None)]
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn a_world_saved_before_characters_existed_loads_with_none_and_gains_rows_later(
+    pool: PgPool,
+) {
+    let storage = PgStorage::from_pool(pool);
+    // 옛 엔진의 저장: 개인 상태는 월드 문서 안에 있고 캐릭터 행이 없다.
+    storage.commit("dev", &[event(1)], &world(1)).await.unwrap();
+    assert!(
+        storage
+            .load("dev")
+            .await
+            .unwrap()
+            .unwrap()
+            .characters
+            .is_empty()
+    );
+    assert!(storage.characters("dev").await.unwrap().is_empty());
+    // 새 엔진의 첫 저장이 그 캐릭터를 행으로 옮긴다. 월드 문서는 지워지지 않고 그대로다.
+    let next = with_characters(world(2), &[1_000_001]);
+    storage.commit("dev", &[event(2)], &next).await.unwrap();
+    assert_eq!(storage.load("dev").await.unwrap(), Some(sorted(next)));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn saving_state_again_keeps_the_owner_and_assign_never_takes_over(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool);
+    let (alice, bob) = (AccountId::new("acc_alice"), AccountId::new("acc_bob"));
+    storage
+        .commit("dev", &[event(1)], &with_characters(world(1), &[7, 8]))
+        .await
+        .unwrap();
+    assert_eq!(
+        storage.assign_owner("dev", 7, &alice).await.unwrap(),
+        AssignOutcome::Assigned
+    );
+    assert_eq!(
+        storage.assign_owner("dev", 7, &alice).await.unwrap(),
+        AssignOutcome::AlreadyOwned
+    );
+    assert_eq!(
+        storage.assign_owner("dev", 7, &bob).await.unwrap(),
+        AssignOutcome::OwnedByOther
+    );
+    assert_eq!(
+        storage.assign_owner("dev", 99, &bob).await.unwrap(),
+        AssignOutcome::NoSuchCharacter
+    );
+    // 상태를 다시 저장해도 소유는 그대로, 소유 없는 캐릭터는 여전히 소유 없음.
+    storage
+        .commit("dev", &[event(2)], &with_characters(world(2), &[7, 8]))
+        .await
+        .unwrap();
+    assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
+    assert!(storage.owned_by("dev", &bob).await.unwrap().is_empty());
+    let all = storage.characters("dev").await.unwrap();
+    assert_eq!(all[1].owner, None);
 }
