@@ -17,7 +17,7 @@ use living_world_rules::movement::resting_point;
 use living_world_rules::passive::passive_progress;
 use living_world_rules::skill::{
     LearnContext, SkillEvent, apply_event, check_requirements, learn_met, mastery_fill,
-    proficiency_progress, train_skill,
+    proficiency_progress, skill_family_attack, train_skill,
 };
 
 use super::activity::{self, Activity};
@@ -226,14 +226,41 @@ pub(super) fn loadout(state: &WorldState) -> SkillLoadout {
             .iter()
             .find(|def| def.id == id)
             .and_then(|def| check_requirements(def, &stats).err());
+        let attack = family_attack(state, &id);
+        let requires_weapon = missing_weapon(state, &id);
         Some(AbilityGrant {
             ability,
             mastery,
             unmet,
+            attack,
+            requires_weapon,
         })
     })
     .collect();
     SkillLoadout { grants }
+}
+
+/// 무기 기술인데 그 계열 무기를 들고 있지 않으면 필요한 계열 (28 부터, 그 스킬은 쓸 수 없다).
+fn missing_weapon(state: &WorldState, id: &SkillId) -> Option<WeaponType> {
+    let required = state
+        .catalog
+        .skills
+        .iter()
+        .find(|def| &def.id == id)?
+        .required_weapon()?;
+    (equipped_weapon(state) != Some(required)).then_some(required)
+}
+
+/// 스킬이 계열(`scales_as`)을 지정하고 그 계열 공격값이 유닛의 공격력과 다를 때만 값을 싣는다 (28 부터, design/33).
+fn family_attack(state: &WorldState, id: &SkillId) -> Option<u32> {
+    let family = state
+        .catalog
+        .skills
+        .iter()
+        .find(|def| &def.id == id)?
+        .scales_as?;
+    let attack = skill_family_attack(&state.character, &state.catalog.items, family);
+    (attack != effective::stats(state).attack).then_some(attack)
 }
 
 /// 전투 결과를 스킬·무기 숙련에 반영한다 (`battle_ended` 뒤, 한 번의 상태 변경):
@@ -322,7 +349,7 @@ pub(super) fn on_event(state: &mut WorldState, event: SkillEvent) {
     changes.commit(state);
 }
 
-fn equipped_weapon(state: &WorldState) -> Option<WeaponType> {
+pub(super) fn equipped_weapon(state: &WorldState) -> Option<WeaponType> {
     let id = state.character.equipment.weapon.as_ref()?;
     state
         .catalog
@@ -361,6 +388,7 @@ pub(super) fn proficiency_view(character: &Character) -> Vec<WeaponProficiency> 
 /// 스냅샷 `catalog.skills`: **발견한 스킬만** (D-035). 익힌 스킬(`learned`)은 요건과 도달한 단계까지의 효과를 싣고,
 /// 본 적만 있는 스킬(D-068)은 이름·아이콘·설명만 싣는다. 익힌 것이 먼저(익힌 순), 본 것은 ID 순이다.
 pub(super) fn catalog_view(state: &WorldState) -> Vec<SkillDef> {
+    let equipped = equipped_weapon(state);
     let learned = state
         .character
         .skill_progress
@@ -371,7 +399,7 @@ pub(super) fn catalog_view(state: &WorldState) -> Vec<SkillDef> {
                 .skills
                 .iter()
                 .find(|def| def.id == progress.skill)?;
-            Some(skill_def(def, progress.mastery()))
+            Some(skill_def(def, progress.mastery(), equipped))
         });
     let seen = state
         .catalog
@@ -386,7 +414,7 @@ pub(super) fn catalog_view(state: &WorldState) -> Vec<SkillDef> {
 }
 
 /// 익힌 스킬의 정의 (요건·도달한 단계까지의 효과 포함).
-pub(super) fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
+pub(super) fn skill_def(def: &Skill, mastery: u32, equipped: Option<WeaponType>) -> SkillDef {
     let reached = usize::try_from(mastery).unwrap_or(usize::MAX);
     SkillDef {
         requirements: def
@@ -397,6 +425,10 @@ pub(super) fn skill_def(def: &Skill, mastery: u32) -> SkillDef {
         mastery_effects: def.mastery_effects.iter().take(reached).cloned().collect(),
         learned: true,
         hint: None,
+        usable: def
+            .required_weapon()
+            .is_none_or(|weapon| equipped == Some(weapon)),
+        requires_weapon: def.required_weapon().map(Into::into),
         ..seen_skill_def(def)
     }
 }
@@ -416,6 +448,8 @@ pub(super) fn seen_skill_def(def: &Skill) -> SkillDef {
         icon: def.icon.clone(),
         hint: def.learn.as_ref().map(|learn| learn.hint.clone()),
         learned: false,
+        usable: false,
+        requires_weapon: None,
     }
 }
 

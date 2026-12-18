@@ -135,6 +135,16 @@ impl Combatant {
         stats
     }
 
+    /// 로드아웃이 실은 이 스킬의 계열 공격값 (28 부터 읽는다).
+    pub fn skill_attack(&self, ability: Ability) -> Option<u32> {
+        self.loadout
+            .as_ref()?
+            .grants
+            .iter()
+            .find(|grant| grant.ability == ability)?
+            .attack
+    }
+
     /// 이 능력의 숙련 단계. 미발견(또는 스킬이 아님)이면 `InvalidSkill`, 스탯 요건 미달이면 `RequirementNotMet`.
     /// 테이밍은 스킬이 아니라 언제나 쓸 수 있다 (처음 시도가 조련을 발견하게 한다).
     pub fn mastery_of(&self, ability: Ability) -> Result<u32, CommandError> {
@@ -152,6 +162,9 @@ impl Combatant {
             .iter()
             .find(|grant| grant.ability == ability)
             .ok_or(CommandError::InvalidSkill)?;
+        if let Some(weapon) = grant.requires_weapon {
+            return Err(CommandError::WeaponRequired { weapon });
+        }
         match grant.unmet {
             Some(unmet) => Err(CommandError::RequirementNotMet {
                 stat: unmet.stat,

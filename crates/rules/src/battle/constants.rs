@@ -1,6 +1,7 @@
 //! 전투 수치. 모두 밸런스 가설이다 (design/05 "PHASE 0 가설 값", open-questions 56번).
 
 /// 전투 규칙 버전. 결과가 달라지는 규칙·수치를 바꾸면 올린다 (재현 기록에 함께 남긴다).
+/// 28: 플레이어의 피해 스킬이 장착 무기와 무관하게 스킬 자신의 계열 공격 식을 쓴다 (`scales_as`: 화염구=지팡이·조준 사격=활·강타=검, design/33) — 엔진이 계열별 공격값을 `AbilityGrant::attack` 으로 싣는다(장착 무기 계열과 같으면 싣지 않는다). 무기 기술(`scales_as` 가 지팡이가 아닌 계열: 강타=검·조준 사격=활)은 그 계열 무기를 들고 있을 때만 쓴다(`AbilityGrant::requires_weapon`, `WeaponRequired`). 주문(화염구)은 어떤 무기로도 쓰되 지팡이가 아니면 그 무기의 가산·숙련·단련 없이 지능 식만 쓴다. (#387). 27 이하 기록은 이 입력을 무시한다 (`SKILL_FAMILY_RULE_VERSION`).
 /// 27: 부대 유닛(용병·사병·포획 몬스터)의 아군 도주 보정에 통솔 효과가 들어간다 — 유닛 종류별 `1.3 − k × λs` (용병·사병 k 0.6, 포획 몬스터 k 0.8, 입력 `unit_leadership_flee`). 통솔이 0 인 부대는 보정이 1.3 이다 (이전 1.0). 전투력(능력치)·사기·유대감 효과는 전투 밖에서 입력 능력치로 들어가므로 이 버전이 읽지 않는다. 26 이하 기록은 입력을 무시한다 (`LEADERSHIP_RULE_VERSION`, D-162, #443).
 /// 26: 틱 안 유닛 행동 순서가 목록 순서가 아니라 민첩(이동 속도 능력치) 순이고, 동률은 `(전투 시드, 틱, 유닛 id)` 해시로 틱마다 결정적으로 깬다 — 같은 능력치 대결에서 목록 앞 유닛이 먼저 쳐 승률이 쏠리던 것을 없앤다 (D-166 D, 소유자 2026-12-18, #472). 난수 흐름은 그대로다. 25 이하 기록은 옛 목록 순서로 재생한다 (`INITIATIVE_RULE_VERSION`).
 /// 25: 직접 이동 중인 유닛이 공격 대기 중이고 대상이 사거리 안이면 대상에게 더 다가가는 걸음을 멈춘다 (멀어지는 걸음은 허용). 24 이하 기록은 옛 동작(대기 중에도 목표까지 걸음)으로 재생한다 (`DIRECT_HOLD_RULE_VERSION`, #461).
@@ -15,14 +16,15 @@
 ///     16 이하 기록은 옛 식(명중 1점당 1%p·최소 피해 1)으로 다시 돌린다 (`BattleConfig::rule_version`).
 /// 16: 도주 구역 폭 3.0 → 1.5 (가장자리에 닿아야 이탈, 진형 허용 칸은 `FORMATION_EDGE_MARGIN` 으로 그대로).
 /// 15: 보스 경험치 풀 분리(`Bounty::boss`, `BattleReward::boss_experience`, D-093).
-pub const RULE_VERSION: u32 = 27;
+pub const RULE_VERSION: u32 = 28;
 
 /// 옛 식(명중 점수 차 선형·최소 피해 1)을 쓰는 마지막 규칙 버전. 이 버전 이하의 기록은 옛 식으로 재생한다.
 /// 설정에 `rule_version` 이 없는 옛 기록도 이 값으로 읽는다.
 pub const LEGACY_RULE_VERSION: u32 = 16;
 
 /// 다시 돌릴 수 있는 규칙 버전 (15 이하는 도주 구역 폭 등이 달라 재생을 지원하지 않는다).
-pub const REPLAYABLE_RULE_VERSIONS: [u32; 12] = [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27];
+pub const REPLAYABLE_RULE_VERSIONS: [u32; 13] =
+    [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28];
 
 /// 능력치 전투 입력(`UnitCombat`: 치명타·공격 속도)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력이 있어도 무시해 옛 결과 그대로 재생한다.
 pub const STAT_INPUT_RULE_VERSION: u32 = 18;
@@ -178,6 +180,8 @@ pub const DIRECT_HOLD_RULE_VERSION: u32 = 25;
 pub const INITIATIVE_RULE_VERSION: u32 = 26;
 /// 아군 도주 보정에 통솔 효과를 읽는 첫 규칙 버전. 이보다 낮은 기록은 통솔 보정 1.0 으로 재생한다.
 pub const LEADERSHIP_RULE_VERSION: u32 = 27;
+/// 스킬 계열 공격값(`AbilityGrant::attack`)을 읽는 첫 규칙 버전. 이보다 낮은 기록은 입력을 무시하고 유닛의 공격력을 쓴다.
+pub const SKILL_FAMILY_RULE_VERSION: u32 = 28;
 /// 무기 계열 기본 일반 공격 사거리 (단위, D-901 가설). 아이템의 `attack_range` 가 있으면 그것이 우선한다.
 pub const SWORD_ATTACK_RANGE: f64 = MELEE_RANGE;
 pub const DAGGER_ATTACK_RANGE: f64 = MELEE_RANGE;

@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use living_world_domain::ids::SkillId;
 use serde::{Deserialize, Serialize};
 
+use crate::item::WeaponType;
+
 /// 스킬 분류 (표시용).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -51,6 +53,12 @@ pub struct SkillDef {
     /// 익혔는가 (사용 가능). `false` 면 도감에서 본 적만 있는 스킬이라 쓸 수 없다 (D-068). 생략하면 익힘(옛 서버 호환).
     #[serde(default = "learned_default")]
     pub learned: bool,
+    /// 지금 쓸 수 있는가. 무기 기술(`requires_weapon`)인데 그 계열 무기를 들고 있지 않으면 `false` 라 클라이언트가 흐리게 보인다. `true` 면 생략한다(옛 서버 호환).
+    #[serde(default = "learned_default", skip_serializing_if = "is_true")]
+    pub usable: bool,
+    /// 무기 기술이 요구하는 무기 계열 (`sword`·`bow`…). 주문·계열 없는 스킬은 생략. `usable: false` 의 이유다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requires_weapon: Option<WeaponType>,
 }
 
 /// 다음 숙련 단계까지의 모호한 채움: 0·0.25·0.5·0.75 (D-037). 카운터·임계는 보내지 않는다.
@@ -82,4 +90,8 @@ pub struct SkillProgress {
 
 fn learned_default() -> bool {
     true
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
 }

@@ -47,6 +47,8 @@ fn skill_requirements_serialize_as_a_stat_map() {
         icon: None,
         hint: None,
         learned: true,
+        usable: true,
+        requires_weapon: None,
     };
     assert_eq!(
         serde_json::to_value(def).unwrap()["requirements"],

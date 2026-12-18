@@ -14,7 +14,7 @@ pub use learn::{LearnContext, learn_met};
 pub use mastery::{mastery_fill, train_skill};
 pub use proficiency::{
     PROFICIENCY_PERCENT_PER_LEVEL, effective_stats, proficiency_bonus, proficiency_progress,
-    record_weapon_hits,
+    record_weapon_hits, skill_family_attack,
 };
 pub use requirements::{RequirementUnmet, check_requirements};
 

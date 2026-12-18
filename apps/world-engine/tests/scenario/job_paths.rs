@@ -24,6 +24,8 @@ const SEED: u64 = 21;
 const ALMOST: u32 = 24;
 const BATTLE_LIMIT: usize = 12;
 const ARRIVAL_STEPS: usize = 400;
+/// 도착한 뒤 조우 전투가 시작되는지 보려고 더 흘리는 걸음 수.
+const ARRIVAL_SETTLE_STEPS: usize = 10;
 
 fn prepare(state: &mut WorldState) {
     state.character.weapon_proficiency.push(WeaponProficiency {
@@ -100,6 +102,7 @@ async fn back_to_gate(play: &mut Play) {
         json!({"action_id": "move_to_point", "target": gate, "continue_after_battle": false}),
     )
     .await;
+    let fought = play.count("battle_started");
     for _ in 0..ARRIVAL_STEPS {
         play.pass().await;
         let snapshot = play.snapshot().await;
@@ -108,6 +111,13 @@ async fn back_to_gate(play: &mut Play) {
                 .as_array()
                 .is_some_and(|n| !n.is_empty())
         {
+            // 도착 순간의 조우는 전투 시작 사건이 조금 늦게 온다(시드마다 다르다): 잠깐 기다렸다가 있으면 끝낸다.
+            for _ in 0..ARRIVAL_SETTLE_STEPS {
+                play.pass().await;
+            }
+            if play.count("battle_started") > fought {
+                play.finish_battle().await;
+            }
             return;
         }
     }
