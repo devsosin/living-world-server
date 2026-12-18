@@ -16,6 +16,9 @@ pub struct AbilityGrant {
     /// 이 스킬의 계열 공격 식으로 계산한 공격값 (28 부터, `scales_as`). 없으면 유닛의 공격력 그대로다.
     #[serde(default)]
     pub attack: Option<u32>,
+    /// 활 단련의 사거리 보정 (1/4 칸 단위, 28 부터, 조준 사격만). 없으면 0.
+    #[serde(default)]
+    pub range_quarters: u32,
     /// 무기 기술(`scales_as` 가 지팡이가 아닌 계열)인데 그 계열 무기를 들고 있지 않으면 필요한 계열 (28 부터). 있으면 쓸 수 없다.
     #[serde(default)]
     pub requires_weapon: Option<WeaponType>,

@@ -47,6 +47,7 @@ mod skill_seen;
 mod skills;
 mod special;
 mod stage;
+mod stamina_max;
 mod stats;
 mod summary;
 mod tavern;

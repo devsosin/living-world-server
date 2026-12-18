@@ -367,7 +367,7 @@ async fn run_over_http_previews_moves_toggles_and_reports_stamina() {
     let start = snapshot(&w.app).await;
     assert_eq!(
         start["character"]["stamina"],
-        json!({"current": 100, "max": 100})
+        json!({"current": 125, "max": 125})
     );
     // 걷기로 출발해 이동 중에 달리기를 켠다: 같은 경로, 더 이른 도착.
     let (status, accepted) = act(&w.app, to_point(30.0, 64.0, 1, "go")).await;
@@ -389,7 +389,7 @@ async fn run_over_http_previews_moves_toggles_and_reports_stamina() {
     w.time.advance_seconds(3_000);
     let done = snapshot(&w.app).await;
     assert_eq!(done["movement"], Value::Null);
-    assert_eq!(done["character"]["stamina"]["max"], 100);
+    assert_eq!(done["character"]["stamina"]["max"], 125);
     let (status, rejected) = act(
         &w.app,
         json!({"action_id": "set_move_mode", "mode": "walk",

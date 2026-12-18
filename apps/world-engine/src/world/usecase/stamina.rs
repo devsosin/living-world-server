@@ -3,16 +3,26 @@
 
 use living_world_domain::character::{Character, Stamina};
 use living_world_domain::time::GameTime;
-use living_world_rules::stamina::{Pace, stamina_after};
+use living_world_rules::stamina::{Pace, stamina_after, stamina_max_of};
 
 use super::activity;
 use crate::world::types::WorldState;
 
 /// `now` 의 스태미나: 이동 중이면 이동 시간표, 아니면 확정값에서 쉰 만큼 회복한 값.
 pub(in crate::world) fn current(state: &WorldState, now: GameTime) -> Stamina {
-    match &state.travel {
+    let stamina = match &state.travel {
         Some(travel) => travel.stamina_at(now),
         None => rested(state, now),
+    };
+    fitted(state, stamina)
+}
+
+/// 최대치를 지금 캐릭터의 값(체력 + 걷기 단련 가산)으로 맞춘다. 최대치가 늘어도 현재값은 그대로이고(공짜 충전 없음), 줄면 잘린다.
+fn fitted(state: &WorldState, stamina: Stamina) -> Stamina {
+    let max = stamina_max_of(&state.character);
+    Stamina {
+        current: stamina.current.min(max),
+        max,
     }
 }
 
@@ -27,13 +37,16 @@ pub(in crate::world) fn character_at(state: &WorldState, now: GameTime) -> Chara
 pub(in crate::world) fn settle(state: &mut WorldState, at: GameTime) {
     if let Some(travel) = &state.travel {
         let (walk, run) = travel.pace_seconds_at(at);
-        state.character.stamina = Some(travel.stamina_at(at));
+        state.character.stamina = Some(fitted(state, travel.stamina_at(at)));
         state.stamina_mark = at;
         activity::walked(state, at, walk, run);
     }
 }
 
 fn rested(state: &WorldState, now: GameTime) -> Stamina {
-    let stored = state.character.stamina_or_full();
+    let stored = state
+        .character
+        .stamina
+        .unwrap_or_else(|| Stamina::full(stamina_max_of(&state.character)));
     stamina_after(stored, Pace::Idle, now.seconds_since(state.stamina_mark))
 }

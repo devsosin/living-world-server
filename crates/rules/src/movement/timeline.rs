@@ -104,8 +104,11 @@ impl Travel {
         if self.mode_at_elapsed(elapsed) != MovementMode::Run {
             return;
         }
-        let at_seconds =
-            elapsed + run_seconds_until_units_empty(self.stamina_units_at_elapsed(elapsed));
+        let at_seconds = elapsed
+            + run_seconds_until_units_empty(
+                self.stamina_units_at_elapsed(elapsed),
+                self.run_drain_percent,
+            );
         if at_seconds < self.total_seconds() {
             self.mode_changes.push(ModeChange {
                 at_seconds,
@@ -163,12 +166,20 @@ impl Travel {
     }
 
     fn stamina_at_elapsed(&self, elapsed: u64) -> Stamina {
-        stamina_over(self.start_or_full(), self.stamina_spans(elapsed))
+        stamina_over(
+            self.start_or_full(),
+            self.stamina_spans(elapsed),
+            self.run_drain_percent,
+        )
     }
 
     /// 소수 부분까지 센 스태미나 (바닥나는 시각 계산용).
     fn stamina_units_at_elapsed(&self, elapsed: u64) -> u64 {
-        stamina_units_over(self.start_or_full(), self.stamina_spans(elapsed))
+        stamina_units_over(
+            self.start_or_full(),
+            self.stamina_spans(elapsed),
+            self.run_drain_percent,
+        )
     }
 
     fn start_or_full(&self) -> Stamina {

@@ -5,6 +5,7 @@ use living_world_domain::character::StatKind;
 use living_world_domain::item::WeaponType;
 use thiserror::Error;
 
+use super::constants::SKILL_FAMILY_RULE_VERSION;
 use super::geometry::Vec2;
 use super::skills::Ability;
 use super::state::{BattleState, Combatant};
@@ -178,8 +179,14 @@ fn check_ability(
     if player.mp < spec.mp_cost {
         return Err(CommandError::NotEnoughMp);
     }
+    let range_bonus = if battle.rule_version >= SKILL_FAMILY_RULE_VERSION {
+        player.skill_range_bonus(ability)
+    } else {
+        0.0
+    };
     if let (Some(range), Some(foe)) = (spec.range, foe)
-        && player.position.distance(foe.position) > range + super::constants::RANGE_EPSILON
+        && player.position.distance(foe.position)
+            > range + range_bonus + super::constants::RANGE_EPSILON
     {
         return Err(CommandError::OutOfRange);
     }

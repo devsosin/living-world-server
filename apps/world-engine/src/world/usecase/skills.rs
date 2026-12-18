@@ -14,7 +14,7 @@ use living_world_rules::battle::{
     Ability, AbilityGrant, BattleOutcome, Combatant, Side, SkillLoadout,
 };
 use living_world_rules::movement::resting_point;
-use living_world_rules::passive::passive_progress;
+use living_world_rules::passive::{passive_effects, passive_progress};
 use living_world_rules::skill::{
     LearnContext, SkillEvent, apply_event, check_requirements, learn_met, mastery_fill,
     proficiency_progress, skill_family_attack, train_skill,
@@ -233,6 +233,7 @@ pub(super) fn loadout(state: &WorldState) -> SkillLoadout {
             mastery,
             unmet,
             attack,
+            range_quarters: bow_range_quarters(state, ability),
             requires_weapon,
         })
     })
@@ -261,6 +262,15 @@ fn family_attack(state: &WorldState, id: &SkillId) -> Option<u32> {
         .scales_as?;
     let attack = skill_family_attack(&state.character, &state.catalog.items, family);
     (attack != effective::stats(state).attack).then_some(attack)
+}
+
+/// 활 숙련(단련)의 조준 사격 사거리 보정 (1/4 칸, 활을 쥐었을 때만, 28 부터 읽는다).
+fn bow_range_quarters(state: &WorldState, ability: Ability) -> u32 {
+    if ability != Ability::AimedShot {
+        return 0;
+    }
+    let weapon = state.character.weapon_type(&state.catalog.items);
+    passive_effects(&state.character, weapon).bow_range_quarters
 }
 
 /// 전투 결과를 스킬·무기 숙련에 반영한다 (`battle_ended` 뒤, 한 번의 상태 변경):
