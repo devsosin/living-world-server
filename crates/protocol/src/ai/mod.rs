@@ -1,7 +1,7 @@
 //! PHASE 3 AI 계약 (design/15 "PHASE 3 계약", SRV-166): AI 상태, 연출 서술, 제안 기록.
 //!
 //! 모두 선택 필드·새 경로라 `PROTOCOL_VERSION` 은 그대로다. 필드가 없으면 클라이언트는 "AI 없음" 으로 본다.
-//! 키·공급자 이름은 어떤 응답에도 들어가지 않는다.
+//! 키 값은 어떤 응답에도 들어가지 않는다 (공급자별 "키가 있는가" 만 `AiStatus.providers` 에 싣는다).
 
 mod proposal;
 
@@ -146,6 +146,9 @@ pub struct AiStatus {
     pub breaker: Breaker,
     pub budget: AiBudget,
     pub by_layer: BTreeMap<AiLayer, LayerStats>,
+    /// 공급자별 "키가 있는가" (키 값은 아니다). ai-worker 가 보고하며 비어 있으면 생략한다.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub providers: BTreeMap<String, bool>,
     /// ai-worker 보고를 합쳤을 때만 있다 (SRV-345). 보고가 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worker: Option<WorkerReport>,
@@ -166,6 +169,7 @@ impl AiStatus {
         if worker.breaker == Breaker::Open {
             self.breaker = Breaker::Open;
         }
+        self.providers.clone_from(&worker.providers);
         self.budget.used += worker.budget.used;
         self.budget.limit = self.budget.limit.max(worker.budget.limit);
         for (layer, theirs) in &worker.by_layer {

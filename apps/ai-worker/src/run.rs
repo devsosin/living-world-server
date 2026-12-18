@@ -5,7 +5,9 @@ use std::env;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use living_world_ai_client::{AiGateway, AiTelemetry, BuildError, build_client};
+use living_world_ai_client::{
+    AiGateway, AiTelemetry, BuildError, build_client, provider_key_report,
+};
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventSeq};
 use living_world_storage::{AiUsageStore, NpcMemoryStore, PgStorage, StorageError, WorldStorage};
@@ -45,6 +47,12 @@ pub async fn run(config: Config) -> Result<(), RunError> {
         tracing::warn!(requested = ?requested, "AI 공급자 키나 설정이 없어 AI 를 끈다 (규칙·템플릿으로 계속 돈다)");
     }
     let telemetry = AiTelemetry::from_config(&config.ai);
+    // 공급자별 키가 있는지만 알린다 (값은 읽지도 찍지도 않는다).
+    let providers = provider_key_report(|key| env::var(key).ok());
+    for (provider, present) in &providers {
+        tracing::info!(provider = %provider, key_present = if *present { "yes" } else { "no" }, "AI 공급자 키");
+    }
+    telemetry.set_providers(providers);
     let client = build_client(&config.ai, |key| env::var(key).ok(), &telemetry)?;
     let gateway = AiGateway::new(client, config.ai.clone(), telemetry.clone());
     let queue = match &config.database_url {

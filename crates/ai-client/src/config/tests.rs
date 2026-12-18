@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use living_world_protocol::{AiLayer, AiMode};
@@ -169,4 +169,39 @@ fn bad_limits_fail_fast_and_defaults_stay_without_them() {
     }
     assert_eq!(read(&[]), AiConfig::default());
     assert_eq!(AiConfig::default().limits.max_concurrent, 4);
+}
+
+#[test]
+fn live_runs_on_environment_routing_alone_but_not_without_a_key() {
+    let routed = [
+        ("AI_MODE", "live"),
+        ("LLM_WORLD_PROVIDER", "anthropic"),
+        ("LLM_WORLD_MODEL", "m"),
+    ];
+    let without_key = read(&routed);
+    assert_eq!(
+        (without_key.mode, without_key.downgraded_from),
+        (AiMode::Off, Some(AiMode::Live))
+    );
+    let mut with_key = routed.to_vec();
+    with_key.push(("ANTHROPIC_API_KEY", "fake-not-a-secret"));
+    let config = read(&with_key);
+    assert_eq!(config.mode, AiMode::Live);
+    assert!(config.env_routing);
+}
+
+#[test]
+fn the_provider_report_says_only_whether_a_key_is_present() {
+    let report = provider_key_report(lookup(&[
+        ("OPENAI_API_KEY", "fake-not-a-secret"),
+        ("GOOGLE_API_KEY", "  "),
+    ]));
+    let expected: BTreeMap<String, bool> = [
+        ("openai".to_owned(), true),
+        ("gemini".to_owned(), false),
+        ("anthropic".to_owned(), false),
+    ]
+    .into();
+    assert_eq!(report, expected);
+    assert!(!format!("{report:?}").contains("fake-not-a-secret"));
 }

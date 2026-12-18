@@ -48,6 +48,11 @@ impl AiTelemetry {
         self.mode
     }
 
+    /// 공급자별 키가 있는지 (이름 → 있음) 를 상태에 싣는다. 값은 담지 않는다.
+    pub fn set_providers(&self, providers: BTreeMap<String, bool>) {
+        self.lock().providers = providers;
+    }
+
     /// 성공한 호출을 센다.
     pub fn record_call(&self, layer: AiLayer, call: CallRecord) {
         let mut inner = self.lock();
@@ -141,6 +146,7 @@ impl AiTelemetry {
                 limit: self.budget_limit,
             },
             by_layer,
+            providers: inner.providers.clone(),
             worker: None,
         }
     }
@@ -182,6 +188,7 @@ struct Inner {
     breaker_open: bool,
     ledger: Ledger,
     layers: BTreeMap<AiLayer, LayerData>,
+    providers: BTreeMap<String, bool>,
 }
 
 #[derive(Debug, Default)]
