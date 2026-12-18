@@ -39,6 +39,15 @@ fn the_snapshot_quests_and_the_offer_command_roundtrip() {
     let quests: Vec<QuestView> =
         roundtrip(include_str!("../../fixtures/quest/snapshot_quests.json"));
     assert_eq!((quests[0].progress, quests[0].goal), (1, 3));
+    assert!(!quests[0].repeatable && quests[0].daily_limit.is_none());
+    assert_eq!(
+        (
+            quests[1].repeatable,
+            quests[1].daily_limit,
+            quests[1].done_today
+        ),
+        (true, Some(3), Some(2))
+    );
     let command: Command = roundtrip(include_str!(
         "../../fixtures/quest/command_quest_offer.json"
     ));

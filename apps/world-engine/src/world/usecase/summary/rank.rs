@@ -8,6 +8,7 @@ use living_world_protocol::{
 };
 
 use crate::world::types::{AwayMark, WorldState};
+use crate::world::usecase::josa::{attach, i_ga};
 
 const LEVEL_UP: u8 = 90;
 const BATTLE_LOST: u8 = 85;
@@ -39,7 +40,7 @@ pub(super) fn highlights(state: &WorldState, from: &AwayMark) -> Vec<Highlight> 
     ) {
         found.push(Highlight {
             kind: HighlightKind::EncounterWaiting,
-            text: format!("{}이(가) 앞을 막고 있다.", encounter.name),
+            text: format!("{} 앞을 막고 있다.", attach(&encounter.name, i_ga)),
             importance: ENCOUNTER_WAITING,
             seq: Some(last.seq),
         });
