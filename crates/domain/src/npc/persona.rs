@@ -21,6 +21,28 @@ pub struct NpcPersona {
     pub facts: Vec<String>,
 }
 
+impl NpcPersona {
+    /// 비어 있는 칸이 없고 사실 수가 상한 안인지 본다.
+    ///
+    /// # Errors
+    /// 처음 발견한 문제를 설명하는 문장.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.tone_note.trim().is_empty() {
+            return Err("어조 설명이 비어 있다".to_owned());
+        }
+        if self.facts.is_empty() || self.facts.len() > MAX_PERSONA_FACTS {
+            return Err(format!(
+                "말해도 되는 사실은 1~{MAX_PERSONA_FACTS}개여야 한다"
+            ));
+        }
+        let blank = |list: &[String]| list.iter().any(|item| item.trim().is_empty());
+        if blank(&self.facts) || blank(&self.habits) {
+            return Err("비어 있는 사실·말버릇이 있다".to_owned());
+        }
+        Ok(())
+    }
+}
+
 /// 말수 단계 (가설: 3단계, open-questions 224).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -43,26 +65,4 @@ pub enum SpeechTone {
     Casual,
     /// 방언 (`tone_note` 에 어떤 방언인지 쓴다).
     Dialect,
-}
-
-impl NpcPersona {
-    /// 비어 있는 칸이 없고 사실 수가 상한 안인지 본다.
-    ///
-    /// # Errors
-    /// 처음 발견한 문제를 설명하는 문장.
-    pub fn validate(&self) -> Result<(), String> {
-        if self.tone_note.trim().is_empty() {
-            return Err("어조 설명이 비어 있다".to_owned());
-        }
-        if self.facts.is_empty() || self.facts.len() > MAX_PERSONA_FACTS {
-            return Err(format!(
-                "말해도 되는 사실은 1~{MAX_PERSONA_FACTS}개여야 한다"
-            ));
-        }
-        let blank = |list: &[String]| list.iter().any(|item| item.trim().is_empty());
-        if blank(&self.facts) || blank(&self.habits) {
-            return Err("비어 있는 사실·말버릇이 있다".to_owned());
-        }
-        Ok(())
-    }
 }
