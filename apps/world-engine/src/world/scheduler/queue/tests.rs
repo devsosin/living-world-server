@@ -11,6 +11,7 @@ fn job(due: u64, kind: JobKind, seq: u64) -> ScheduledJob {
         due: GameTime(due),
         kind,
         seq,
+        owner: None,
     }
 }
 

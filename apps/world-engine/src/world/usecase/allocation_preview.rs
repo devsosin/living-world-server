@@ -6,35 +6,35 @@ use living_world_rules::attributes::allocation_effects;
 use living_world_rules::skill::proficiency_bonus;
 
 use crate::world::errors::WorldError;
-use crate::world::repository::WorldStore;
+use crate::world::roster::Seat;
 
 /// 배분 확정(`allocate_stat`)과 같은 식(`allocation_effects`)을 쓴다. `state_version`·작업 큐·시계·
 /// 회복분은 건드리지 않는다 (최대치 계산에 현재 HP 가 쓰이지 않는다).
 pub(in crate::world) async fn allocation_preview(
-    store: &WorldStore,
+    seat: impl Into<Seat>,
 ) -> Result<AllocationPreview, WorldError> {
-    store
-        .run(|state| {
-            let weapon = state.character.weapon_type(&state.catalog.items);
-            let proficiency = proficiency_bonus(&state.character, weapon);
-            let stats = STAT_IDS
-                .into_iter()
-                .map(|stat| StatAllocationPreview {
+    let seat: Seat = seat.into();
+    seat.run(|state| {
+        let weapon = state.character.weapon_type(&state.catalog.items);
+        let proficiency = proficiency_bonus(&state.character, weapon);
+        let stats = STAT_IDS
+            .into_iter()
+            .map(|stat| StatAllocationPreview {
+                stat,
+                attributes: allocation_effects(
+                    &state.character,
+                    &state.catalog.items,
+                    proficiency,
                     stat,
-                    attributes: allocation_effects(
-                        &state.character,
-                        &state.catalog.items,
-                        proficiency,
-                        stat,
-                        1,
-                    ),
-                })
-                .collect();
-            AllocationPreview {
-                unspent_points: state.character.unspent_points,
-                stats,
-                state_version: state.state_version,
-            }
-        })
-        .await
+                    1,
+                ),
+            })
+            .collect();
+        AllocationPreview {
+            unspent_points: state.character.unspent_points,
+            stats,
+            state_version: state.state_version,
+        }
+    })
+    .await
 }

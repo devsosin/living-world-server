@@ -35,8 +35,8 @@ pub async fn begin_battle(
     clock: Arc<dyn Clock>,
     mut start: BattleStartInfo,
 ) -> Result<(), WorldError> {
-    store
-        .run(move |state| {
+    let owner = store
+        .run_battle(move |state| {
             settle_due(state, clock.now().game_time);
             if state.battle.is_some() {
                 return Err(WorldError::rejected(
@@ -63,20 +63,25 @@ pub async fn begin_battle(
                 EventBody::BattleStarted(start),
             );
             clock.pause();
-            Ok(())
+            Ok(state.roster.active())
         })
-        .await?
+        .await??;
+    store.set_battle_owner(Some(owner));
+    Ok(())
 }
 
 /// 전투 시작 요청이 실패했을 때 조우에서 전투로 가던 잠금을 푼다.
 pub async fn abort_engaging(store: &WorldStore) -> Result<(), WorldError> {
     store
-        .run(|state| {
+        .run_battle(|state| {
             state.engaging = false;
             // 시작하지 못한 전투가 잡은 개체 잠금도 푼다.
             encounter_lock::release(state, state.last_battle);
+            state.roster.end_battle();
         })
-        .await
+        .await?;
+    store.set_battle_owner(None);
+    Ok(())
 }
 
 /// 전투 종료를 확정한다: `battle_ended` 이벤트, 호출자가 준 결과 반영(`apply`: 보상·위치 복귀·편입),
@@ -92,11 +97,12 @@ where
     F: FnOnce(&mut WorldState) + Send + 'static,
 {
     store
-        .run(move |state| {
+        .run_battle(move |state| {
             conclude(state, clock.now().game_time, end, apply);
             clock.resume();
         })
         .await?;
+    store.set_battle_owner(None);
     store.wake();
     Ok(())
 }
@@ -114,6 +120,7 @@ where
         encounter_lock::release(state, battle.0);
     }
     state.battle_seed = None;
+    state.roster.end_battle();
     state.encounter_cooldown_until = Some(cooldown_until(now));
     let foe = state
         .encounter
@@ -143,10 +150,5 @@ where
 
 /// 전투가 끝나기 직전의 위치 (다시 보기 기록에 붙인다: `battle_ended.place` 와 같은 값).
 pub async fn current_battle_place(store: &WorldStore) -> Result<Option<BattlePlace>, WorldError> {
-    store.run(|state| place::battle_place(state)).await
-}
-
-/// 월드의 플레이어 캐릭터 ID (기록 소유 확인용).
-pub async fn character_id(store: &WorldStore) -> Result<u64, WorldError> {
-    store.run(|state| state.character.id.0).await
+    store.run_battle(|state| place::battle_place(state)).await
 }

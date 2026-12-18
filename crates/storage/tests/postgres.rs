@@ -38,11 +38,13 @@ fn world(last_seq: u64) -> PersistedWorld {
                 ordinal: 2,
                 due: 300,
                 kind: "encounter_check".into(),
+                owner: None,
             },
             JobRecord {
                 ordinal: 1,
                 due: 200,
                 kind: "move_arrival".into(),
+                owner: Some(7),
             },
         ],
         roamers: vec![

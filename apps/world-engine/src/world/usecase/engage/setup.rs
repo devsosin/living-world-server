@@ -54,6 +54,7 @@ pub(in crate::world::usecase) fn prepare(state: &mut WorldState) -> Option<Start
     let request = build(state);
     if request.is_none() {
         state.engaging = false;
+        state.roster.end_battle();
     }
     request
 }

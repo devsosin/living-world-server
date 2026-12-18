@@ -15,15 +15,24 @@ use super::frame::{ClientMessage, encode_battle, encode_event, encode_nearby, en
 use super::outbound::{Outbound, Queued};
 use crate::battle::{self, BattleRegistry};
 use crate::clock::Clock;
-use crate::world::{self, CatalogDelivery, Start, WorldStore};
+use crate::world::{self, CatalogDelivery, Player, Seat, Start, WorldStore};
 
 /// 연결이 끝난 이유 (close 코드를 정한다).
 /// 접속한 월드와 그 월드의 전투 손잡이들.
 pub(super) struct Joined {
     pub world_id: String,
     pub store: WorldStore,
+    pub player: Player,
     pub clock: Arc<dyn Clock>,
     pub battles: BattleRegistry,
+}
+
+/// 연결이 따르는 캐릭터와 그 캐릭터의 실시간 수신기들.
+struct Feeds {
+    character: u64,
+    live: broadcast::Receiver<WorldEvent>,
+    battle: broadcast::Receiver<BattleMessage>,
+    nearby: broadcast::Receiver<NearbyMessage>,
 }
 
 enum Ending {
@@ -45,15 +54,17 @@ pub async fn run(
     // 연결이 있는 동안은 진행 중인 전투가 직접 조종 모드다. 마지막 연결이 닫히면 자동 조종으로 넘어간다 (D-017).
     let (battles, world_id) = (joined.battles.clone(), joined.world_id.clone());
     let (store, clock) = (joined.store.clone(), Arc::clone(&joined.clock));
+    let player = joined.player.clone();
+    let seat = Seat::new(&store, &player);
     if battles.connected(&world_id).await {
         // 긴 부재 뒤 첫 접속이면 요약을 먼저 남겨 이 연결이 받게 한다 (D-019).
-        if let Err(error) = world::welcome_back(&store, Arc::clone(&clock)).await {
+        if let Err(error) = world::welcome_back(&seat, Arc::clone(&clock)).await {
             tracing::warn!(%error, "재접속 요약을 남기지 못했다");
         }
     }
     serve(socket, joined, shutdown, resume, delivery).await;
     if battles.disconnected(&world_id).await
-        && let Err(error) = world::note_away(&store, clock).await
+        && let Err(error) = world::note_away(&seat, clock).await
     {
         tracing::warn!(%error, "부재 표식을 남기지 못했다");
     }
@@ -70,6 +81,7 @@ async fn serve(
     let Joined {
         world_id,
         store,
+        player,
         clock,
         battles,
     } = joined;
@@ -78,13 +90,14 @@ async fn serve(
         Some(seq) => Some(seq),
         None => first_resume(&mut inbound).await,
     };
-    let subscription = match world::subscribe(&store, clock, resume, delivery).await {
-        Ok(subscription) => subscription,
-        Err(_) => {
-            outbound.close(CLOSE_GOING_AWAY, "world unavailable").await;
-            return;
-        }
-    };
+    let subscription =
+        match world::subscribe(Seat::new(&store, &player), clock, resume, delivery).await {
+            Ok(subscription) => subscription,
+            Err(_) => {
+                outbound.close(CLOSE_GOING_AWAY, "world unavailable").await;
+                return;
+            }
+        };
     if !deliver_start(&outbound, subscription.start).await {
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
@@ -95,7 +108,10 @@ async fn serve(
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
     }
-    if !deliver_battle_snapshot(&outbound, &battles, &world_id).await {
+    let mine = store
+        .battle_owner()
+        .is_none_or(|owner| owner == subscription.character);
+    if mine && !deliver_battle_snapshot(&outbound, &battles, &world_id).await {
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
     }
@@ -104,9 +120,12 @@ async fn serve(
         &store,
         &mut inbound,
         &mut shutdown,
-        subscription.live,
-        subscription.battle,
-        subscription.nearby,
+        Feeds {
+            character: subscription.character,
+            live: subscription.live,
+            battle: subscription.battle,
+            nearby: subscription.nearby,
+        },
     )
     .await;
     match ending {
@@ -173,10 +192,14 @@ async fn pump(
     store: &WorldStore,
     inbound: &mut SplitStream<WebSocket>,
     shutdown: &mut watch::Receiver<bool>,
-    mut live: broadcast::Receiver<WorldEvent>,
-    mut battle: broadcast::Receiver<BattleMessage>,
-    mut nearby: broadcast::Receiver<NearbyMessage>,
+    feeds: Feeds,
 ) -> Ending {
+    let Feeds {
+        character,
+        mut live,
+        mut battle,
+        mut nearby,
+    } = feeds;
     let mut ping = interval(PING_INTERVAL);
     let mut last_seen = Instant::now();
     loop {
@@ -188,7 +211,11 @@ async fn pump(
                 Err(broadcast::error::RecvError::Closed) => return Ending::Shutdown,
             },
             message = battle.recv() => match message {
-                Ok(message) => push_text(outbound, encode_battle(&message)),
+                // 전투 프레임은 그 전투를 치르는 캐릭터의 연결에만 간다.
+                Ok(message) if store.battle_owner().is_none_or(|owner| owner == character) => {
+                    push_text(outbound, encode_battle(&message))
+                }
+                Ok(_) => Queued::Ok,
                 // 전투 프레임은 재전송 대상이 아니다: 놓치면 다음 프레임·스냅샷이 메운다.
                 Err(broadcast::error::RecvError::Lagged(_)) => Queued::Ok,
                 Err(broadcast::error::RecvError::Closed) => Queued::Ok,

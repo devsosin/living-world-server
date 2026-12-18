@@ -34,6 +34,7 @@ fn world(last_seq: u64) -> PersistedWorld {
             ordinal: 1,
             due: 200,
             kind: "move_arrival".into(),
+            owner: Some(7),
         }],
         roamers: vec![RoamerRecord {
             roamer_id: 3,

@@ -28,6 +28,7 @@ fn codes_map_to_design_http_statuses() {
         (ErrorCode::NotPlayerUnit, "NOT_PLAYER_UNIT", 422),
         (ErrorCode::NotTameable, "NOT_TAMEABLE", 422),
         (ErrorCode::BattleEnded, "BATTLE_ENDED", 409),
+        (ErrorCode::Forbidden, "FORBIDDEN", 403),
     ];
     for (code, name, status) in table {
         assert_eq!(serde_json::to_value(code).unwrap(), Value::from(name));

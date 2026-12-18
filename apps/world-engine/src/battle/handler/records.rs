@@ -9,7 +9,7 @@ use living_world_rules::battle::constants::RULE_VERSION;
 
 use crate::app::AppState;
 use crate::battle::usecase::{list_records, replay_body};
-use crate::world::{DEV_WORLD_ID, WorldError};
+use crate::world::{DEV_WORLD_ID, Player, WorldError};
 
 const RULE_VERSION_HEADER: HeaderName = HeaderName::from_static("x-rule-version");
 const FORMAT_VERSION_HEADER: HeaderName = HeaderName::from_static("x-format-version");
@@ -19,12 +19,14 @@ const OUTDATED_HEADER: HeaderName = HeaderName::from_static("x-rule-outdated");
 pub(in crate::battle) async fn battles(
     State(app): State<AppState>,
     Path(character_id): Path<u64>,
+    player: Player,
     Query(query): Query<BattleRecordQuery>,
 ) -> Result<Json<BattleRecordList>, WorldError> {
     let store = app.world(DEV_WORLD_ID)?;
     let list = list_records(
         DEV_WORLD_ID,
         store,
+        &player,
         app.records().as_ref(),
         character_id,
         query,
@@ -36,9 +38,17 @@ pub(in crate::battle) async fn battles(
 pub(in crate::battle) async fn replay(
     State(app): State<AppState>,
     Path(battle_id): Path<u64>,
+    player: Player,
 ) -> Result<Response, WorldError> {
     let store = app.world(DEV_WORLD_ID)?;
-    let body = replay_body(DEV_WORLD_ID, store, app.records().as_ref(), battle_id).await?;
+    let body = replay_body(
+        DEV_WORLD_ID,
+        store,
+        &player,
+        app.records().as_ref(),
+        battle_id,
+    )
+    .await?;
     let headers = [
         (
             header::CONTENT_TYPE,

@@ -82,12 +82,15 @@ pub enum ErrorCode {
     EncounterLocked,
     /// 배분할 미배분 스탯 포인트가 모자라거나 수량이 0 (422).
     NoUnspentPoints,
+    /// 세션이 가리키는 캐릭터가 아닌 다른 캐릭터를 건드리려 함 (403, D-185).
+    Forbidden,
 }
 
 impl ErrorCode {
     /// 이 코드가 돌려줄 HTTP 상태 코드.
     pub fn http_status(self) -> u16 {
         match self {
+            ErrorCode::Forbidden => 403,
             ErrorCode::StaleStateVersion | ErrorCode::BattleEnded => 409,
             ErrorCode::TargetNotFound | ErrorCode::BattleNotFound | ErrorCode::ItemNotFound => 404,
             ErrorCode::IdempotencyKeyConflict

@@ -7,11 +7,13 @@ use living_world_protocol::{EventsPage, EventsQuery};
 
 use crate::app::AppState;
 use crate::world::errors::WorldError;
+use crate::world::roster::{Player, Seat};
 use crate::world::usecase;
 
 pub(in crate::world) async fn events(
     State(app): State<AppState>,
     Path(world_id): Path<String>,
+    player: Player,
     query: Result<Query<EventsQuery>, QueryRejection>,
 ) -> Result<Json<EventsPage>, WorldError> {
     let store = app.world(&world_id)?;
@@ -19,5 +21,7 @@ pub(in crate::world) async fn events(
         Ok(Query(query)) => query,
         Err(rejection) => return Err(usecase::malformed(store, rejection.body_text()).await),
     };
-    Ok(Json(usecase::recent_events(store, query).await?))
+    Ok(Json(
+        usecase::recent_events(Seat::new(store, &player), query).await?,
+    ))
 }

@@ -34,6 +34,21 @@ pub enum JobKind {
 }
 
 impl JobKind {
+    /// 캐릭터 한 명의 일인가 (그 캐릭터를 활성으로 올려 처리한다). 아니면 월드 공유 작업이라 기본 캐릭터로 처리한다.
+    pub fn is_personal(self) -> bool {
+        matches!(
+            self,
+            JobKind::MoveArrival
+                | JobKind::EncounterCheck
+                | JobKind::NearbyRefresh
+                | JobKind::ModeSwitch
+                | JobKind::RestEnd
+                | JobKind::UpkeepTick
+                | JobKind::ExplorationTick
+                | JobKind::AutoTrainTick
+        )
+    }
+
     /// 저장용 이름.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -76,13 +91,18 @@ pub struct ScheduledJob {
     pub due: GameTime,
     pub kind: JobKind,
     pub seq: u64,
+    /// 이 작업의 캐릭터 (개인 작업만). 옛 저장본은 비어 있다: `JobQueue::adopt` 가 기본 캐릭터로 채운다.
+    pub owner: Option<u64>,
 }
 
 /// 완료 시각 순 작업 큐. 같은 시각이면 등록 순서다.
+/// 개인 작업은 등록한 순간의 초점(활성 캐릭터)의 것으로 적혀, 한 캐릭터의 취소가 다른 캐릭터의 예약을 지우지 않는다.
 #[derive(Debug, Default)]
 pub struct JobQueue {
-    jobs: BTreeMap<(GameTime, u64), JobKind>,
+    jobs: BTreeMap<(GameTime, u64), (JobKind, Option<u64>)>,
     registered: u64,
+    /// 지금 작업을 거는 캐릭터 (`WorldState::activate` 가 옮긴다).
+    focus: Option<u64>,
 }
 
 impl JobQueue {
@@ -90,15 +110,34 @@ impl JobQueue {
         JobQueue::default()
     }
 
+    /// 초점을 옮긴다: 이후 등록·취소하는 개인 작업은 이 캐릭터의 것이다.
+    pub fn set_focus(&mut self, id: u64) {
+        self.focus = Some(id);
+    }
+
+    /// 주인이 비어 있는 개인 작업(옛 저장본·시작 예약)을 `primary` 의 것으로 채우고 초점을 `primary` 로 둔다.
+    pub fn adopt(&mut self, primary: u64) {
+        self.focus = Some(primary);
+        for (kind, owner) in self.jobs.values_mut() {
+            if kind.is_personal() {
+                owner.get_or_insert(primary);
+            }
+        }
+    }
+
     /// `due` 에 처리할 작업을 등록한다.
     pub fn schedule(&mut self, due: GameTime, kind: JobKind) {
         self.registered += 1;
-        self.jobs.insert((due, self.registered), kind);
+        let owner = self.focus.filter(|_| kind.is_personal());
+        self.jobs.insert((due, self.registered), (kind, owner));
     }
 
-    /// 해당 종류의 예약을 모두 지운다 (이동 취소).
+    /// 해당 종류의 예약을 지운다 (이동 취소). 개인 작업은 초점 캐릭터의 것만 지운다.
     pub fn cancel(&mut self, kind: JobKind) {
-        self.jobs.retain(|_, queued| *queued != kind);
+        let focus = self.focus;
+        self.jobs.retain(|_, (queued, owner)| {
+            *queued != kind || (kind.is_personal() && *owner != focus)
+        });
     }
 
     /// 완료 시각이 `now` 이하인 가장 이른 작업과 그 예정 시각을 꺼낸다.
@@ -107,10 +146,11 @@ impl JobQueue {
         if key.0 > now {
             return None;
         }
-        self.jobs.remove(&key).map(|kind| ScheduledJob {
+        self.jobs.remove(&key).map(|(kind, owner)| ScheduledJob {
             due: key.0,
             kind,
             seq: key.1,
+            owner,
         })
     }
 
@@ -123,7 +163,12 @@ impl JobQueue {
     pub fn entries(&self) -> Vec<ScheduledJob> {
         self.jobs
             .iter()
-            .map(|(&(due, seq), &kind)| ScheduledJob { due, kind, seq })
+            .map(|(&(due, seq), &(kind, owner))| ScheduledJob {
+                due,
+                kind,
+                seq,
+                owner,
+            })
             .collect()
     }
 
@@ -136,13 +181,17 @@ impl JobQueue {
     pub fn restore(entries: impl IntoIterator<Item = ScheduledJob>, registered: u64) -> JobQueue {
         let jobs: BTreeMap<_, _> = entries
             .into_iter()
-            .map(|job| ((job.due, job.seq), job.kind))
+            .map(|job| ((job.due, job.seq), (job.kind, job.owner)))
             .collect();
         let registered = jobs
             .keys()
             .map(|&(_, ordinal)| ordinal)
             .fold(registered, u64::max);
-        JobQueue { jobs, registered }
+        JobQueue {
+            jobs,
+            registered,
+            focus: None,
+        }
     }
 
     /// 대기 중인 작업 수.

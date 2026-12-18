@@ -74,6 +74,8 @@ pub struct JobRecord {
     /// 만기 게임 시각(게임 초).
     pub due: u64,
     pub kind: String,
+    /// 개인 작업의 캐릭터 (월드 공유 작업·옛 저장본은 `None`).
+    pub owner: Option<u64>,
 }
 
 /// 배회 개체의 생존 상태.

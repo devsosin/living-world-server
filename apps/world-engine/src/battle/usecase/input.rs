@@ -5,21 +5,28 @@ use tokio::sync::oneshot;
 
 use super::reject::reject;
 use crate::battle::repository::{BattleRegistry, Message};
-use crate::world::{WorldError, WorldStore};
+use crate::world::{Seat, WorldError};
 
 /// 입력을 검증해 다음 틱에 적용하도록 접수한다. 전투가 없거나 `battle_id` 가 다르면 `BATTLE_NOT_FOUND`.
 pub(in crate::battle) async fn submit(
     world_id: &str,
-    store: &WorldStore,
+    seat: impl Into<Seat>,
     registry: &BattleRegistry,
     request: BattleActionRequest,
 ) -> Result<BattleActionAccepted, WorldError> {
+    let seat: Seat = seat.into();
+    let store = seat.store();
     let Some(handle) = registry
         .get(world_id)
         .filter(|handle| handle.battle_id == request.battle_id)
     else {
         return Err(reject(store, ErrorCode::BattleNotFound, "진행 중인 전투가 아니다").await);
     };
+    // 남의 전투에는 입력할 수 없다: 요청자의 캐릭터가 그 전투를 치르고 있어야 한다 (남의 전투는 없는 것처럼 답한다).
+    let battle_id = request.battle_id;
+    if seat.run(move |state| state.battle).await? != Some(battle_id) {
+        return Err(reject(store, ErrorCode::BattleNotFound, "진행 중인 전투가 아니다").await);
+    }
     let (reply, answer) = oneshot::channel();
     let message = Message::Input { request, reply };
     // 보내거나 받는 도중 전투가 끝났다: 끝난 전투다.
