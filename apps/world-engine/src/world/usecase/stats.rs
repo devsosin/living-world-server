@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use super::change::Rejection;
 use super::emit::emit;
+use super::josa::{attach, i_ga};
 use super::{recovery, view};
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
@@ -63,7 +64,7 @@ pub(super) fn apply(
     let unspent_points = state.character.unspent_points;
     emit(
         state,
-        format!("{} +1. 되돌릴 수 없다.", stat_label(stat)),
+        stat_gain_text(stat),
         EventBody::StatAllocated {
             stat,
             unspent_points,
@@ -102,6 +103,11 @@ fn parse_stat(target: Option<&str>) -> Result<StatId, Rejection> {
     target
         .and_then(|raw| serde_json::from_value(Value::String(raw.to_owned())).ok())
         .ok_or_else(|| Rejection::new(ErrorCode::TargetNotFound, "알 수 없는 스탯이다"))
+}
+
+/// 스탯이 1 오른 결과 문장 (예: "민첩이 1 올랐습니다.").
+pub(super) fn stat_gain_text(stat: StatId) -> String {
+    format!("{} 1 올랐습니다.", attach(stat_label(stat), i_ga))
 }
 
 pub(super) fn stat_label(stat: StatId) -> &'static str {

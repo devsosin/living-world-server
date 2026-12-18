@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::change::Rejection;
 use super::emit::emit;
-use super::stats::stat_label;
+use super::stats::stat_gain_text;
 use super::{recovery, view};
 use crate::clock::ClockReading;
 use crate::world::types::WorldState;
@@ -72,7 +72,7 @@ pub(super) fn apply(
         .ok_or_else(|| Rejection::new(ErrorCode::TargetNotFound, "부대에 없는 유닛이다"))?;
     let changes = allocate_unit_stat(unit, stat, traits).map_err(rejection)?;
     let unspent_points = unit.sheet.unspent_points(unit.growth.level_or_default());
-    let text = format!("{}의 {} +1. 되돌릴 수 없다.", unit.name, stat_label(stat));
+    let text = format!("{}의 {}", unit.name, stat_gain_text(stat));
     emit(
         state,
         text,

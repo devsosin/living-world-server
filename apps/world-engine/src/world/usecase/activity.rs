@@ -243,10 +243,7 @@ fn train(
         })
         .collect();
     Some((
-        format!(
-            "{}이(가) 수련으로 +1 올랐다. 되돌릴 수 없다.",
-            stats::stat_label(stat)
-        ),
+        stats::stat_gain_text(stat),
         EventBody::StatTrained {
             stat,
             total: state.character.stat_totals(state.character.level).get(stat),
