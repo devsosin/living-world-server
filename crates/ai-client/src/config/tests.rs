@@ -195,14 +195,10 @@ fn live_runs_on_environment_routing_alone_but_not_without_a_key() {
 fn the_provider_report_says_only_whether_a_key_is_present() {
     let report = provider_key_report(lookup(&[
         ("OPENAI_API_KEY", "fake-not-a-secret"),
-        ("GOOGLE_API_KEY", "  "),
+        ("ANTHROPIC_API_KEY", "  "),
     ]));
-    let expected: BTreeMap<String, bool> = [
-        ("openai".to_owned(), true),
-        ("gemini".to_owned(), false),
-        ("anthropic".to_owned(), false),
-    ]
-    .into();
+    let expected: BTreeMap<String, bool> =
+        [("openai".to_owned(), true), ("anthropic".to_owned(), false)].into();
     assert_eq!(report, expected);
     assert!(!format!("{report:?}").contains("fake-not-a-secret"));
 }

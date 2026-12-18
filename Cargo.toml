@@ -11,7 +11,7 @@ rust-version = "1.99"
 
 [workspace.dependencies]
 living-world-ai-client = { path = "crates/ai-client" }
-llmapi = { git = "https://github.com/devsosin/LLMAPI", tag = "v0.3.1", default-features = false, features = ["openai", "gemini", "anthropic"] }
+llmapi = { git = "https://github.com/devsosin/LLMAPI", tag = "v0.3.1", default-features = false, features = ["openai", "anthropic"] }
 living-world-domain = { path = "crates/domain" }
 living-world-protocol = { path = "crates/protocol" }
 living-world-rules = { path = "crates/rules" }

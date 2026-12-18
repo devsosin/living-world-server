@@ -1,11 +1,11 @@
 //! AI 계측: 계층별 호출 수·토큰·p95 지연·폴백 수와 차단기·예산 상태 (`GET /api/ai/status`, 스냅샷 `ai`).
-//! 공급자·키 이름은 담지 않는다. 호출 기록은 #123 의 호출 경로가 남긴다.
+//! 공급자 이름·인증 결과만 담고 키 값은 담지 않는다. 호출 기록은 #123 의 호출 경로가 남긴다.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use living_world_protocol::{
-    AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiView, Breaker, LayerStats,
+    AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiView, Breaker, LayerStats, ProviderAuth,
 };
 
 use crate::config::AiConfig;
@@ -51,6 +51,11 @@ impl AiTelemetry {
     /// 공급자별 키가 있는지 (이름 → 있음) 를 상태에 싣는다. 값은 담지 않는다.
     pub fn set_providers(&self, providers: BTreeMap<String, bool>) {
         self.lock().providers = providers;
+    }
+
+    /// 공급자 호출의 인증 결과를 남긴다: 통과면 `ok`, 401/403 이면 `rejected` (다음 호출이 통과하면 `ok` 로 돌아온다).
+    pub fn record_auth(&self, provider: &str, auth: ProviderAuth) {
+        self.lock().auth.insert(provider.to_owned(), auth);
     }
 
     /// 성공한 호출을 센다.
@@ -147,6 +152,7 @@ impl AiTelemetry {
             },
             by_layer,
             providers: inner.providers.clone(),
+            provider_auth: provider_auth(&inner),
             worker: None,
         }
     }
@@ -171,6 +177,19 @@ impl Default for AiTelemetry {
     }
 }
 
+/// 키가 있다고 보고한 공급자와 인증 결과를 남긴 공급자 모두의 마지막 인증 결과 (호출한 적 없으면 `unknown`).
+fn provider_auth(inner: &Inner) -> BTreeMap<String, ProviderAuth> {
+    inner
+        .providers
+        .keys()
+        .chain(inner.auth.keys())
+        .map(|provider| {
+            let auth = inner.auth.get(provider).copied().unwrap_or_default();
+            (provider.clone(), auth)
+        })
+        .collect()
+}
+
 /// 최근 표본의 95 백분위 (표본이 없으면 0).
 fn p95(latencies: &VecDeque<u64>) -> u64 {
     let mut sorted: Vec<u64> = latencies.iter().copied().collect();
@@ -189,6 +208,7 @@ struct Inner {
     ledger: Ledger,
     layers: BTreeMap<AiLayer, LayerData>,
     providers: BTreeMap<String, bool>,
+    auth: BTreeMap<String, ProviderAuth>,
 }
 
 #[derive(Debug, Default)]

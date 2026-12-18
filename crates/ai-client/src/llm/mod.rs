@@ -7,10 +7,10 @@ mod mock;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use living_world_protocol::{AiLayer, AiMode};
+use living_world_protocol::{AiLayer, AiMode, ProviderAuth};
 use llmapi::{
-    LlmClient, LlmError, Meter, MeteredClient, MockClient, Mode, Outcome, PriceTable,
-    RecordReplayClient, ReplayMode, Router, RouterConfig, Tier, TierStatus, UsageRecord,
+    FallbackNote, LlmClient, LlmError, Meter, MeteredClient, MockClient, Mode, Outcome, PriceTable,
+    Provider, RecordReplayClient, ReplayMode, Router, RouterConfig, Tier, TierStatus, UsageRecord,
 };
 use thiserror::Error;
 
@@ -22,6 +22,9 @@ pub use mock::{MockBehavior, MockLlm};
 
 /// 출력 상한에 더하는 생각(reasoning) 몫. 생각 토큰도 출력 상한에 들어가서, 작은 상한이면 생각만 하다 빈 응답으로 끝난다 (실호출 비교에서 확인).
 pub const THINKING_HEADROOM_TOKENS: u32 = 1500;
+
+/// llmapi `LlmError::kind` 의 인증 실패 이름 (401/403).
+const AUTH_KIND: &str = "auth";
 
 /// 클라이언트를 만들 수 없을 때. 메시지에 키 값은 없다.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -39,9 +42,49 @@ pub enum BuildError {
 #[derive(Debug)]
 struct TelemetrySink(AiTelemetry);
 
+impl TelemetrySink {
+    /// 호출 기록에서 공급자별 인증 결과를 읽어 남기고, 폴백을 탔으면 공급자 이름만 로그로 남긴다 (키·본문 없음).
+    fn note_auth(&self, record: &UsageRecord) {
+        let rejected = |provider: Option<Provider>| {
+            if let Some(provider) = provider {
+                self.0
+                    .record_auth(provider.as_str(), ProviderAuth::Rejected);
+            }
+        };
+        match (&record.outcome, &record.fallback) {
+            (Outcome::Ok, note) => {
+                if let Some(provider) = record.provider {
+                    self.0.record_auth(provider.as_str(), ProviderAuth::Ok);
+                }
+                if let Some(note) = note {
+                    if note.primary_error == AUTH_KIND {
+                        rejected(note.primary_provider);
+                    }
+                    log_provider_fallback(layer_of(record.tier), note);
+                }
+            }
+            (Outcome::Error(_), Some(note)) => {
+                if note.primary_error == AUTH_KIND {
+                    rejected(note.primary_provider);
+                }
+                if note.fallback_error == Some(AUTH_KIND) {
+                    rejected(note.fallback_provider);
+                }
+                log_provider_fallback(layer_of(record.tier), note);
+            }
+            (Outcome::Error(kind), None) => {
+                if *kind == AUTH_KIND {
+                    rejected(record.provider);
+                }
+            }
+        }
+    }
+}
+
 impl Meter for TelemetrySink {
     fn record(&self, record: &UsageRecord) {
         self.0.record_usage(row_of(record));
+        self.note_auth(record);
         if record.outcome == Outcome::Ok {
             self.0.record_call(
                 layer_of(record.tier),
@@ -53,6 +96,19 @@ impl Meter for TelemetrySink {
             );
         }
     }
+}
+
+/// 주 공급자가 실패해 폴백 공급자가 맡았다는 사실을 남긴다: 공급자·오류 분류 이름만.
+fn log_provider_fallback(layer: AiLayer, note: &FallbackNote) {
+    let name = |provider: Option<Provider>| provider.map_or("?", Provider::as_str);
+    tracing::warn!(
+        ?layer,
+        primary = name(note.primary_provider),
+        primary_error = note.primary_error,
+        fallback = name(note.fallback_provider),
+        fallback_error = note.fallback_error.unwrap_or("none"),
+        "AI 공급자 폴백 (주 공급자 실패 → 폴백 공급자)"
+    );
 }
 
 pub(crate) fn layer_of(tier: Tier) -> AiLayer {
@@ -167,22 +223,22 @@ fn router(
 
 /// 기본 라우팅 값: `LLM_<등급>_PROVIDER`·`_MODEL`·`_THINKING_MODE` 이름이고 그 등급을 환경변수로 정하지 않았을 때만 있다.
 fn default_routing_value(name: &str, lookup: &impl Fn(&str) -> Option<String>) -> Option<String> {
-    DEFAULT_TIER_ROUTING
+    DEFAULT_TIER_ROUTING.iter().find_map(|routing| {
+        let key = |field: &str| format!("LLM_{}_{field}", routing.tier);
+        if lookup(&key("PROVIDER")).is_some() || lookup(&key("MODEL")).is_some() {
+            return None;
+        }
+        [
+            ("PROVIDER", routing.provider),
+            ("MODEL", routing.model),
+            ("THINKING_MODE", routing.thinking_mode),
+            ("FALLBACK_PROVIDER", routing.fallback_provider),
+            ("FALLBACK_MODEL", routing.fallback_model),
+        ]
         .iter()
-        .find_map(|(tier, provider, model, thinking)| {
-            let key = |field: &str| format!("LLM_{tier}_{field}");
-            if lookup(&key("PROVIDER")).is_some() || lookup(&key("MODEL")).is_some() {
-                return None;
-            }
-            [
-                ("PROVIDER", provider),
-                ("MODEL", model),
-                ("THINKING_MODE", thinking),
-            ]
-            .iter()
-            .find(|(field, _)| key(field) == name)
-            .map(|(_, value)| (**value).to_owned())
-        })
+        .find(|(field, _)| key(field) == name)
+        .map(|(_, value)| (*value).to_owned())
+    })
 }
 
 /// 쓸 수 없는 등급을 한 줄씩 알린다 (키가 없는 공급자 등). 이유에 키 값은 없다. 그 등급은 템플릿으로 내려간다.
