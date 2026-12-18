@@ -73,13 +73,15 @@ async fn replay_without_a_recording_fails_and_never_reaches_the_network() {
 #[test]
 fn replay_and_live_need_their_settings() {
     let telemetry = AiTelemetry::default();
-    for mode in [AiMode::Replay, AiMode::Live, AiMode::Record] {
+    for mode in [AiMode::Replay, AiMode::Record] {
         let result = build_client(&config(mode), |_| None, &telemetry);
         assert!(
             matches!(result, Err(BuildError::Missing { .. })),
             "{mode:?}"
         );
     }
+    // 라우팅이 없어도 기본 라우팅으로 만들어진다 (키가 없으면 등급이 못 쓰는 상태일 뿐).
+    assert!(build_client(&config(AiMode::Live), |_| None, &telemetry).is_ok());
     let missing_file = AiConfig {
         mode: AiMode::Live,
         llm_config: Some(PathBuf::from("/nonexistent/llm.toml")),
@@ -89,6 +91,35 @@ fn replay_and_live_need_their_settings() {
         build_client(&missing_file, |_| None, &telemetry),
         Err(BuildError::Llm(_))
     ));
+}
+
+#[test]
+fn default_routing_is_opus_opus_haiku_with_level_thinking() {
+    let none = |_: &str| None;
+    let get = |name: &str| default_routing_value(name, &none);
+    assert_eq!(get("LLM_WORLD_MODEL").as_deref(), Some("claude-opus-5-5"));
+    assert_eq!(get("LLM_CHIEF_MODEL").as_deref(), Some("claude-opus-5-5"));
+    assert_eq!(get("LLM_NPC_MODEL").as_deref(), Some("claude-haiku-5-5"));
+    for tier in ["WORLD", "CHIEF", "NPC"] {
+        assert_eq!(
+            get(&format!("LLM_{tier}_PROVIDER")).as_deref(),
+            Some("anthropic")
+        );
+        assert_eq!(
+            get(&format!("LLM_{tier}_THINKING_MODE")).as_deref(),
+            Some("level")
+        );
+    }
+    assert_eq!(get("LLM_WORLD_TIMEOUT_SECS"), None);
+}
+
+#[test]
+fn an_environment_set_tier_drops_its_default_but_keeps_the_others() {
+    let env = |name: &str| (name == "LLM_NPC_PROVIDER").then(|| "openai".to_owned());
+    let get = |name: &str| default_routing_value(name, &env);
+    assert_eq!(get("LLM_NPC_MODEL"), None);
+    assert_eq!(get("LLM_NPC_THINKING_MODE"), None);
+    assert_eq!(get("LLM_WORLD_MODEL").as_deref(), Some("claude-opus-5-5"));
 }
 
 #[tokio::test]
