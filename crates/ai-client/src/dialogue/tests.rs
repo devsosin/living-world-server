@@ -9,6 +9,7 @@ fn brief() -> DialogueBrief {
         role: "class_instructor".into(),
         traits: vec!["엄격함".into()],
         persona: None,
+        opening: None,
         memory: vec!["플레이어와 2번 이야기를 나눴다.".into()],
         lines: vec![
             "모험가인가. 무엇이 궁금한가?".into(),
@@ -91,6 +92,7 @@ fn persona(talkativeness: Talkativeness) -> NpcPersona {
         tone_note: "붙임성 좋은 표준어 존댓말.".into(),
         habits: vec!["어서 와요! 하고 반긴다".into()],
         facts: vec!["저쪽 자리에 일감을 찾는 용병들이 앉아 있다".into()],
+        openings: vec![],
     }
 }
 
@@ -100,8 +102,8 @@ fn system_of(brief: &DialogueBrief) -> String {
 }
 
 #[test]
-fn the_prompt_version_is_v3_so_recording_keys_change() {
-    assert_eq!(PROMPT_DIALOGUE, "npc-dialogue-v3");
+fn the_prompt_version_is_v4_so_recording_keys_change() {
+    assert_eq!(PROMPT_DIALOGUE, "npc-dialogue-v4");
 }
 
 #[test]
@@ -160,4 +162,41 @@ fn a_line_with_a_number_missing_from_the_template_is_rejected_even_with_a_person
         )
         .is_ok()
     );
+}
+
+fn with_openings() -> NpcPersona {
+    NpcPersona {
+        openings: vec!["어서 와요!".into(), "이쪽으로 앉아요.".into()],
+        ..persona(Talkativeness::High)
+    }
+}
+
+#[test]
+fn the_first_call_of_a_conversation_carries_the_opening_and_forbids_repeating_the_previous_one() {
+    let mut brief = brief();
+    brief.persona = Some(with_openings());
+    brief.opening = with_openings().opening_for("gate_innkeeper", 2);
+    let opening = brief.opening.clone().unwrap();
+    let previous = opening.previous.clone().unwrap();
+    let system = system_of(&brief);
+    assert!(system.contains(&format!("\"{}\" 의 뜻으로 연다", opening.current)));
+    assert!(system.contains(&format!(
+        "직전 대화의 첫마디 \"{previous}\" 는 이번에 쓰지 않는다"
+    )));
+    assert!(system.contains("여러 줄이 같은 말(첫마디·감탄사)로 시작하지 않게"));
+    // 입력 JSON 에는 싣지 않는다.
+    let request = dialogue_request(&brief);
+    let user = &request.messages.last().unwrap().content;
+    assert!(!user.contains(&previous));
+}
+
+#[test]
+fn the_first_conversation_has_no_previous_opening_and_later_calls_carry_none() {
+    let mut brief = brief();
+    brief.persona = Some(with_openings());
+    brief.opening = with_openings().opening_for("gate_innkeeper", 1);
+    let system = system_of(&brief);
+    assert!(system.contains("의 뜻으로 연다") && !system.contains("직전 대화의 첫마디"));
+    brief.opening = None;
+    assert!(!system_of(&brief).contains("의 뜻으로 연다"));
 }

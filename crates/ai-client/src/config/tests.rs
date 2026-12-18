@@ -142,6 +142,7 @@ fn limits_are_read_from_the_environment() {
         ("AI_TIMEOUT_INDIVIDUAL_SECS", "4"),
         ("AI_INTERVAL_CHIEF_SECS", "10"),
         ("AI_INTERVAL_WORLD_SECS", "20"),
+        ("AI_AUTH_COOLDOWN_SECS", "30"),
         ("AI_MAX_CONCURRENT", "2"),
         ("AI_TOKEN_BUDGET", "1000"),
     ]);
@@ -154,6 +155,7 @@ fn limits_are_read_from_the_environment() {
     assert_eq!(config.min_interval(AiLayer::Chief).as_secs(), 10);
     assert_eq!(config.min_interval(AiLayer::World).as_secs(), 20);
     assert_eq!(config.limits.max_concurrent, 2);
+    assert_eq!(config.limits.auth_cooldown.as_secs(), 30);
 }
 
 #[test]

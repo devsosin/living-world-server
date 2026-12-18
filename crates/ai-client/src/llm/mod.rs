@@ -3,6 +3,7 @@
 //! 키는 환경변수에서만 읽고(`Router::from_config` 의 조회 함수) 값은 어디에도 남기지 않는다.
 
 mod mock;
+mod skip;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use llmapi::{
 use thiserror::Error;
 
 use crate::config::{AiConfig, DEFAULT_TIER_ROUTING};
+use crate::llm::skip::AuthSkipClient;
 use crate::telemetry::{AiTelemetry, CallRecord};
 use crate::usage::row_of;
 
@@ -168,6 +170,8 @@ pub fn build_client(
         AiMode::Live | AiMode::Record => {
             let router = Arc::new(router(config, &lookup, true)?);
             let hint = Arc::clone(&router);
+            // 키가 거부된 공급자는 쿨다운 동안 건너뛰고 폴백으로 바로 간다.
+            let router = Arc::new(AuthSkipClient::new(router, &lookup, telemetry.clone())?);
             if config.mode == AiMode::Live {
                 Arc::new(
                     MeteredClient::new(router, Mode::Live, prices)

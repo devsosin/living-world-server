@@ -15,6 +15,7 @@ fn status(breaker: Breaker, used: u64) -> AiStatus {
         by_layer: BTreeMap::new(),
         providers: Default::default(),
         provider_auth: Default::default(),
+        provider_skip: Default::default(),
         worker: None,
     }
 }
