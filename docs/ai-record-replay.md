@@ -40,3 +40,9 @@ AI_LLM_CONFIG=config/llm.toml scripts/ai-record.sh 15
 
 `scripts/ai-record.sh` 는 e2e 서버(`scripts/e2e-server.sh record`)를 시드 7·2000배로 15분 돌려 응답을 `ai-snapshots/e2e/` 에 쌓고 끝낸다. 환경변수 이름은 `AI_MODE=record` + `LLM_REPLAY_DIR` 이다(`LLM_REPLAY_MODE` 가 아니다).
 재생 e2e 는 시드·배율이 같으면 같은 요청을 만들어 스냅샷이 맞는다. 실제 시간으로 도는 서버는 호출 시각이 조금씩 달라 어긋난 요청은 `NoRecording` 으로 템플릿 폴백이 된다(멈추지 않는다). 요청까지 완전히 같은 재생은 가짜 시계 시나리오(`cargo test -p ai-scenario`, `a_recorded_run_replays_identically_without_any_live_call`)가 확인한다.
+
+## 라우팅을 환경변수로만 (SRV-168, D-171)
+
+`AI_LLM_CONFIG` 파일 없이 `LLM_<WORLD|CHIEF|NPC>_PROVIDER` 와 `_MODEL` 만으로 등급을 정할 수 있다(`openai|gemini|anthropic`). 파일이 있으면 같은 이름의 환경변수가 파일 값을 덮어쓴다. 키는 `OPENAI_API_KEY`·`GOOGLE_API_KEY`·`ANTHROPIC_API_KEY`. 키가 없는 공급자의 등급은 시작 로그에 `AI 등급을 쓸 수 없다` 로 남고(키 값은 없다) 그 계층만 템플릿으로 내려간다. ai-worker 는 시작할 때 공급자별 `key_present=yes|no` 를 남기고, `GET /api/ai/status` 의 `providers` 에도 같은 값을 싣는다.
+
+`replay` 도 `LLM_<등급>_PROVIDER`·`_MODEL`(또는 라우팅 파일)이 있으면 같은 공급자·모델을 요청 해시에 넣는다. 실공급자로 `record` 한 스냅샷은 같은 `LLM_*` 설정으로 `replay` 해야 맞는다. 모의로 녹화한 스냅샷(`ai-snapshots/e2e/`)은 `LLM_*` 를 비워 두고 재생한다.

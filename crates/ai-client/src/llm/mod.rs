@@ -10,7 +10,7 @@ use std::sync::Arc;
 use living_world_protocol::{AiLayer, AiMode};
 use llmapi::{
     LlmClient, LlmError, Meter, MeteredClient, MockClient, Mode, Outcome, PriceTable,
-    RecordReplayClient, ReplayMode, Router, RouterConfig, Tier, UsageRecord,
+    RecordReplayClient, ReplayMode, Router, RouterConfig, Tier, TierStatus, UsageRecord,
 };
 use thiserror::Error;
 
@@ -98,11 +98,16 @@ pub fn build_client(
                 return Err(BuildError::ReplayDirMissing(dir));
             }
             // 안쪽 클라이언트는 쓰이지 않는다: 녹화가 없으면 `NoRecording` 으로 실패할 뿐 네트워크로 가지 않는다.
-            let replay = RecordReplayClient::new(MockClient::new(), dir, ReplayMode::Replay);
+            let mut replay = RecordReplayClient::new(MockClient::new(), dir, ReplayMode::Replay);
+            // 녹화 때 공급자·모델이 해시에 들어갔다: 라우팅이 있으면 같은 대상을 걸어야 같은 스냅샷을 찾는다 (키는 필요 없다).
+            if config.llm_config.is_some() || config.env_routing {
+                let router = Arc::new(router(config, &lookup, false)?);
+                replay = replay.with_target(move |tier| router.configured_target(tier));
+            }
             Arc::new(MeteredClient::new(replay, Mode::Replay, prices).with_sink(sink))
         }
         AiMode::Live | AiMode::Record => {
-            let router = Arc::new(router(config, &lookup)?);
+            let router = Arc::new(router(config, &lookup, true)?);
             let hint = Arc::clone(&router);
             if config.mode == AiMode::Live {
                 Arc::new(
@@ -129,18 +134,38 @@ pub fn build_client(
     Ok(Some(client))
 }
 
-/// 라우팅 파일 + `LLM_<등급>_*` 환경변수 덮어쓰기로 라우터를 만든다 (키가 없는 공급자는 그 등급이 못 쓰는 상태가 된다).
+/// 라우팅 파일(없으면 환경변수만) + `LLM_<등급>_*` 환경변수 덮어쓰기로 라우터를 만든다 (키가 없는 공급자는 그 등급이 못 쓰는 상태가 된다).
 fn router(
     config: &AiConfig,
     lookup: &impl Fn(&str) -> Option<String>,
+    log_unavailable: bool,
 ) -> Result<Router, BuildError> {
-    let path = config.llm_config.as_ref().ok_or(BuildError::Missing {
-        mode: config.mode,
-        missing: "AI_LLM_CONFIG",
-    })?;
-    let mut routing = RouterConfig::from_file(path)?;
+    let mut routing = match &config.llm_config {
+        Some(path) => RouterConfig::from_file(path)?,
+        // 파일이 없으면 `LLM_<등급>_PROVIDER`·`_MODEL` 환경변수만으로 등급을 정한다 (D-171).
+        None if config.env_routing => RouterConfig::default(),
+        None => {
+            return Err(BuildError::Missing {
+                mode: config.mode,
+                missing: "AI_LLM_CONFIG 또는 LLM_<등급>_PROVIDER",
+            });
+        }
+    };
     routing.apply_env(lookup)?;
-    Ok(Router::from_config(routing, lookup)?)
+    let router = Router::from_config(routing, lookup)?;
+    if log_unavailable {
+        log_unavailable_tiers(&router);
+    }
+    Ok(router)
+}
+
+/// 쓸 수 없는 등급을 한 줄씩 알린다 (키가 없는 공급자 등). 이유에 키 값은 없다. 그 등급은 템플릿으로 내려간다.
+fn log_unavailable_tiers(router: &Router) {
+    for (tier, status) in router.statuses() {
+        if let TierStatus::Unavailable { reason } = status {
+            tracing::warn!(%tier, %reason, "AI 등급을 쓸 수 없다 (그 계층은 규칙·템플릿으로 내려간다)");
+        }
+    }
 }
 
 #[cfg(test)]

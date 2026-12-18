@@ -1,5 +1,6 @@
 //! 설정 타입과 환경변수 읽기.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
@@ -24,6 +25,20 @@ pub const AI_TOKEN_BUDGET_KEY: &str = "AI_TOKEN_BUDGET";
 
 /// 공급자 키 환경변수 이름 (가칭, D-103). 값은 읽지 않고 있는지만 본다.
 pub const PROVIDER_KEY_NAMES: [&str; 3] = ["OPENAI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY"];
+
+/// 공급자 이름과 그 키 환경변수 이름 (`PROVIDER_KEY_NAMES` 와 같은 순서). 상태 보고용.
+pub const PROVIDERS: [(&str, &str); 3] = [
+    ("openai", "OPENAI_API_KEY"),
+    ("gemini", "GOOGLE_API_KEY"),
+    ("anthropic", "ANTHROPIC_API_KEY"),
+];
+
+/// 등급별 공급자 환경변수 (`LLM_<등급>_PROVIDER`, D-171). 라우팅 파일 없이 환경변수만으로 등급을 정할 때 쓴다.
+pub const TIER_PROVIDER_KEYS: [&str; 3] = [
+    "LLM_WORLD_PROVIDER",
+    "LLM_CHIEF_PROVIDER",
+    "LLM_NPC_PROVIDER",
+];
 
 /// 기본 토큰 예산 (24시간, 가설: 측정 전, open-questions 27번).
 const DEFAULT_TOKEN_BUDGET: u64 = 200_000;
@@ -114,6 +129,8 @@ pub struct AiConfig {
     pub replay_dir: Option<PathBuf>,
     /// 라우팅 파일 (`live`·`record`).
     pub llm_config: Option<PathBuf>,
+    /// 라우팅 파일 없이 `LLM_<등급>_PROVIDER`·`_MODEL` 환경변수로 등급을 정했는가.
+    pub env_routing: bool,
     /// 단가 파일 (선택).
     pub price_table: Option<PathBuf>,
     pub budget: BudgetConfig,
@@ -147,6 +164,9 @@ impl AiConfig {
         config.replay_dir = present(REPLAY_DIR_KEY).map(PathBuf::from);
         config.llm_config = present(LLM_CONFIG_KEY).map(PathBuf::from);
         config.price_table = present(PRICE_TABLE_KEY).map(PathBuf::from);
+        config.env_routing = TIER_PROVIDER_KEYS
+            .iter()
+            .any(|name| present(name).is_some());
         if satisfied(requested, has_key, &config) {
             config.mode = requested;
         } else {
@@ -181,6 +201,7 @@ impl Default for AiConfig {
             downgraded_from: None,
             replay_dir: None,
             llm_config: None,
+            env_routing: false,
             price_table: None,
             budget: BudgetConfig {
                 total: DEFAULT_TOKEN_BUDGET,
@@ -203,11 +224,12 @@ impl Default for AiConfig {
 
 /// 모드에 필요한 것이 갖춰졌나: `live` 는 키와 라우팅 파일, `record` 는 거기에 녹화 폴더, `replay` 는 녹화 폴더만 있으면 된다.
 fn satisfied(mode: AiMode, has_key: bool, config: &AiConfig) -> bool {
+    let routed = config.llm_config.is_some() || config.env_routing;
     match mode {
         AiMode::Off | AiMode::Mock => true,
         AiMode::Replay => config.replay_dir.is_some(),
-        AiMode::Live => has_key && config.llm_config.is_some(),
-        AiMode::Record => has_key && config.llm_config.is_some() && config.replay_dir.is_some(),
+        AiMode::Live => has_key && routed,
+        AiMode::Record => has_key && routed && config.replay_dir.is_some(),
     }
 }
 
@@ -301,4 +323,15 @@ pub enum AiConfigError {
     InvalidBudget(String),
     #[error("환경변수 {0} 값이 올바르지 않다: {1}")]
     InvalidLimit(&'static str, String),
+}
+
+/// 공급자별 키가 환경에 있는지 (`공급자 이름 → 있음`). 값은 읽지 않고 있는지만 본다.
+pub fn provider_key_report(lookup: impl Fn(&str) -> Option<String>) -> BTreeMap<String, bool> {
+    PROVIDERS
+        .iter()
+        .map(|(provider, name)| {
+            let present = lookup(name).is_some_and(|value| !value.trim().is_empty());
+            ((*provider).to_owned(), present)
+        })
+        .collect()
 }
