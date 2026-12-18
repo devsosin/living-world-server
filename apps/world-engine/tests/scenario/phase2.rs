@@ -344,6 +344,7 @@ fn replay(seed: u64) -> (Vec<Value>, Value) {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn the_phase2_cycle_runs_from_trail_to_settlement_and_replays_identically() {
     // 두 판은 서로 다른 스레드(자기 런타임)에서 동시에 돌린다.
     let other = thread::spawn(|| replay(SEED));

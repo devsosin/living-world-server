@@ -50,3 +50,11 @@ absolute_paths = "warn"
 needless_for_each = "warn"
 fn_params_excessive_bools = "warn"
 too_many_lines = "warn"
+
+# 검증 시간 단축: 줄 번호만 남긴 디버그 정보(링크·디스크 절감, 백트레이스 줄 번호는 유지).
+# 의존성은 최적화 1단계: 시뮬레이션·균형 시험이 CPU 바쁜 반복이라 시험 시간이 줄고, 한 번 빌드되면 캐시된다.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1

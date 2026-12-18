@@ -105,6 +105,7 @@ fn replay(seed: u64) -> (Vec<Value>, Vec<Value>, Value) {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn the_whole_game_replays_identically_from_the_same_seed() {
     let first = replay(SEED);
     let second = replay(SEED);

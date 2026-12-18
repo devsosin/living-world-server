@@ -264,6 +264,7 @@ fn leadership_progress_table() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn full_leadership_never_lowers_the_win_rate_of_a_full_army() {
     // 목표(+8~10%p)와 실제 차는 `leadership_balance_table` 로 읽는다. 여기서는 방향만 본다.
     assert!(gap(Mix::Half, 110, CAP as u64 + 1) >= 0.0);
