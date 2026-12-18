@@ -73,22 +73,15 @@ pub async fn begin_battle(
 /// 전투 시작 요청이 실패했을 때 조우에서 전투로 가던 잠금을 푼다.
 pub async fn abort_engaging(store: &WorldStore) -> Result<(), WorldError> {
     store
-<<<<<<< HEAD
         .run_battle(|state| {
             state.engaging = false;
+            // 시작하지 못한 전투가 잡은 개체 잠금도 푼다.
+            encounter_lock::release(state, state.last_battle);
             state.roster.end_battle();
         })
         .await?;
     store.set_battle_owner(None);
     Ok(())
-=======
-        .run(|state| {
-            state.engaging = false;
-            // 시작하지 못한 전투가 잡은 개체 잠금도 푼다.
-            encounter_lock::release(state, state.last_battle);
-        })
-        .await
->>>>>>> origin/develop
 }
 
 /// 전투 종료를 확정한다: `battle_ended` 이벤트, 호출자가 준 결과 반영(`apply`: 보상·위치 복귀·편입),
