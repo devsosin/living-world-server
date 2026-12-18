@@ -62,8 +62,8 @@ pub use discovery::{ExplorationHint, ExplorationView, SpecialAction, SpecialActi
 pub use error::{ApiError, ErrorCode};
 pub use event::{
     CatchUp, CatchUpReason, EncounterSource, EventBody, EventKind, EventsPage, EventsQuery,
-    Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, SkillSeenSource,
-    StateChangeCause, WorldEvent,
+    Highlight, HighlightKind, Narration, NarrationTrigger, NearbyMessage, SessionMessage,
+    SkillSeenSource, StateChangeCause, WorldEvent,
 };
 pub use explore::{
     DiscoveredPlace, DungeonEntrance, DungeonStatus, DungeonSummary, DungeonView, PlaceKind,

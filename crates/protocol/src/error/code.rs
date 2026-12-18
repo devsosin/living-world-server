@@ -92,6 +92,12 @@ pub enum ErrorCode {
     InviteExpired,
     /// 파티장만 할 수 있다 (403).
     NotPartyLeader,
+    /// 같은 캐릭터로 새 연결이 열려 이 연결이 닫혔다 (WebSocket 전용, D-183). HTTP 로 나가지는 않지만 상태 코드는 409 로 맞춘다.
+    SessionReplaced,
+    /// 월드 정원(`WORLD_MAX_PLAYERS`)이 찼다 (422, D-184).
+    WorldFull,
+    /// 가입이 닫혀 있다 (`WORLD_SIGNUP_OPEN` 꺼짐, 422, D-184).
+    SignupClosed,
 }
 
 impl ErrorCode {
@@ -99,7 +105,9 @@ impl ErrorCode {
     pub fn http_status(self) -> u16 {
         match self {
             ErrorCode::Forbidden | ErrorCode::NotPartyLeader => 403,
-            ErrorCode::StaleStateVersion | ErrorCode::BattleEnded => 409,
+            ErrorCode::StaleStateVersion | ErrorCode::BattleEnded | ErrorCode::SessionReplaced => {
+                409
+            }
             ErrorCode::TargetNotFound | ErrorCode::BattleNotFound | ErrorCode::ItemNotFound => 404,
             ErrorCode::IdempotencyKeyConflict
             | ErrorCode::InvalidAction
@@ -135,6 +143,8 @@ impl ErrorCode {
             | ErrorCode::PartyFull
             | ErrorCode::AlreadyInParty
             | ErrorCode::InviteExpired
+            | ErrorCode::WorldFull
+            | ErrorCode::SignupClosed
             | ErrorCode::EncounterLocked
             | ErrorCode::NoUnspentPoints => 422,
         }

@@ -3,9 +3,11 @@
 //! 그 캐릭터를 활성으로 올린 뒤 작업을 돌리므로, 한 작업이 두 캐릭터를 함께 만질 길이 없다.
 
 mod access;
+mod link;
 mod personal;
 mod seat;
 mod session;
+mod signup;
 
 use std::collections::BTreeMap;
 use std::iter::once;
@@ -13,14 +15,17 @@ use std::iter::once;
 use living_world_domain::ids::AccountId;
 use living_world_protocol::EventSeq;
 
+use self::link::Link;
 use super::repository::EventLog;
 use super::types::WorldState;
 
 pub use super::types::{Personal, PersonalRef};
 pub use access::{AccessError, Caller};
+pub use link::{Attach, Lease};
 pub(crate) use personal::world_state;
 pub use seat::Seat;
 pub use session::{CHARACTER_HEADER, LegacySessions, Player, SessionResolver, parse_character};
+pub use signup::{DEFAULT_MAX_PLAYERS, SignupError, SignupPolicy};
 
 /// 월드에 있는 캐릭터와 소유 장부. 활성 캐릭터는 `WorldState` 필드에 있고 나머지는 `parked` 에 접혀 있다.
 #[derive(Debug)]
@@ -34,7 +39,9 @@ pub struct Roster {
     /// 지금 조우·전투를 진행 중인 캐릭터. 월드당 전투는 하나라(#516 전까지) 전투 런타임이 이 캐릭터로 상태를 만진다.
     battle_owner: Option<u64>,
     /// 캐릭터마다 열린 연결 수. 첫 연결이 열릴 때·마지막 연결이 닫힐 때만 접속 상태가 바뀐다 (연결 교체 중 순서가 뒤집혀도 오프라인으로 잘못 보이지 않는다).
-    connections: BTreeMap<u64, u32>,
+    connections: BTreeMap<u64, Link>,
+    /// 가입 정원·스위치 (D-184).
+    signup: SignupPolicy,
 }
 
 impl Roster {
@@ -47,6 +54,7 @@ impl Roster {
             owners: BTreeMap::from([(primary, None)]),
             battle_owner: None,
             connections: BTreeMap::new(),
+            signup: SignupPolicy::default(),
         }
     }
 
@@ -84,25 +92,21 @@ impl Roster {
         self.parked.iter().map(|(&id, personal)| (id, personal))
     }
 
-    /// 조우가 전투로 넘어가기 시작했다: 월드에 조우·전투 파이프라인이 비어 있으면 `id` 가 차지하고 `true`.
-    /// 연결이 하나 열렸다. 이 캐릭터의 첫 연결이면 `true`.
-    pub fn connect(&mut self, id: u64) -> bool {
-        let count = self.connections.entry(id).or_default();
-        *count += 1;
-        *count == 1
+    /// 연결이 하나 열렸다. 이 캐릭터의 이전 연결은 밀려나고(`Lease::superseded`), 첫 연결이면 `Attach::first`.
+    pub fn connect(&mut self, id: u64) -> Attach {
+        self.connections.entry(id).or_insert_with(Link::new).open()
     }
 
     /// 연결이 하나 닫혔다. 이 캐릭터의 마지막 연결이었으면 `true`.
     pub fn disconnect(&mut self, id: u64) -> bool {
-        let Some(count) = self.connections.get_mut(&id) else {
+        let Some(link) = self.connections.get_mut(&id) else {
             return false;
         };
-        *count = count.saturating_sub(1);
-        if *count > 0 {
-            return false;
+        let last = link.close();
+        if last {
+            self.connections.remove(&id);
         }
-        self.connections.remove(&id);
-        true
+        last
     }
 
     /// 지금 연결이 있는가.

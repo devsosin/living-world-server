@@ -1,4 +1,5 @@
 use super::*;
+use crate::world::SignupPolicy;
 
 #[test]
 fn reads_bind_address() {
@@ -193,4 +194,56 @@ fn admin_token_prefers_the_new_name_and_falls_back_to_the_old_one() {
     assert_eq!(token(Some("new"), None).as_deref(), Some("new"));
     assert_eq!(token(Some(" "), Some("old")).as_deref(), Some("old"));
     assert_eq!(token(None, None), None);
+}
+
+fn lookup_signup(
+    max: Option<&'static str>,
+    open: Option<&'static str>,
+) -> impl Fn(&str) -> Option<String> {
+    move |key| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+        "WORLD_MAX_PLAYERS" => max.map(Into::into),
+        "WORLD_SIGNUP_OPEN" => open.map(Into::into),
+        _ => None,
+    }
+}
+
+#[test]
+fn signup_defaults_to_open_with_fifty_seats() {
+    let config = Config::from_lookup(lookup_signup(None, None)).unwrap();
+    assert_eq!(config.signup, SignupPolicy::default());
+    assert_eq!((config.signup.open, config.signup.max_players), (true, 50));
+}
+
+#[test]
+fn signup_reads_capacity_and_switch() {
+    let config = Config::from_lookup(lookup_signup(Some("12"), Some("Off"))).unwrap();
+    assert_eq!((config.signup.open, config.signup.max_players), (false, 12));
+    let config = Config::from_lookup(lookup_signup(None, Some("1"))).unwrap();
+    assert!(config.signup.open);
+}
+
+#[test]
+fn bad_signup_values_are_rejected() {
+    for max in ["0", "-1", "many", ""] {
+        let error = Config::from_lookup(lookup_signup(Some(max), None)).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                ConfigError::Invalid {
+                    key: "WORLD_MAX_PLAYERS",
+                    ..
+                }
+            ),
+            "{max}"
+        );
+    }
+    let error = Config::from_lookup(lookup_signup(None, Some("maybe"))).unwrap_err();
+    assert!(matches!(
+        error,
+        ConfigError::Invalid {
+            key: "WORLD_SIGNUP_OPEN",
+            ..
+        }
+    ));
 }

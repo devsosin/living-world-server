@@ -12,7 +12,7 @@ use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::{
-    AssignOutcome, BattleRecord, BattleRecordMeta, CharacterEvent, CharacterOwnership,
+    AssignOutcome, AuditEntry, BattleRecord, BattleRecordMeta, CharacterEvent, CharacterOwnership,
     NpcMemoryRecord, PersistedWorld, RetentionLimits,
 };
 use crate::review::{
@@ -313,6 +313,32 @@ pub trait CharacterRegistry: Send + Sync + Debug {
         character_id: u64,
         owner: &AccountId,
     ) -> Result<AssignOutcome, StorageError>;
+
+    /// 관리자 claim: `assign_owner` 와 같은 규칙으로 묶고, 결과(거절 포함)를 감사 기록에 **같은 트랜잭션으로** 남긴다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn claim_character(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        owner: &AccountId,
+        now_ms: u64,
+    ) -> Result<AssignOutcome, StorageError>;
+}
+
+/// 관리자 조작 감사 기록 읽기. 기록은 각 조작이 자기 트랜잭션 안에서 쓴다 (`claim_character` 등).
+#[async_trait]
+pub trait AdminAuditStore: Send + Sync + Debug {
+    /// 최신 순 감사 기록 최대 `limit` 줄.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn audit_entries(
+        &self,
+        world_id: &str,
+        limit: u32,
+    ) -> Result<Vec<AuditEntry>, StorageError>;
 }
 
 /// AI 제안 검토 큐 (SRV-179, D-111): 제안을 쌓고 관리자의 결정을 상태 전이로 남긴다. 모든 전이는 한 트랜잭션에서 감사 기록과 함께 쓰이고,

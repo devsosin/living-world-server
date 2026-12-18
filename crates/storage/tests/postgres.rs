@@ -5,8 +5,9 @@ use living_world_domain::ids::AccountId;
 use living_world_domain::world::{seed_rows, static_world, static_world_from_rows};
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_storage::{
-    AssignOutcome, CatalogStore, CharacterEvent, CharacterRecord, CharacterRegistry, DocRecord,
-    JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError, WorldStorage,
+    AdminAuditStore, AssignOutcome, CatalogStore, CharacterEvent, CharacterRecord,
+    CharacterRegistry, DocRecord, JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError,
+    WorldStorage,
 };
 use serde_json::json;
 use sqlx::PgPool;
@@ -608,4 +609,43 @@ async fn saving_state_again_keeps_the_owner_and_assign_never_takes_over(pool: Pg
     assert!(storage.owned_by("dev", &bob).await.unwrap().is_empty());
     let all = storage.characters("dev").await.unwrap();
     assert_eq!(all[1].owner, None);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn claim_binds_once_and_audits_every_attempt(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool);
+    let (alice, bob) = (AccountId::new("acc_alice"), AccountId::new("acc_bob"));
+    storage
+        .commit("dev", &[stored(1)], &with_characters(world(1), &[7]))
+        .await
+        .unwrap();
+    for (who, id, expected) in [
+        (&alice, 7, AssignOutcome::Assigned),
+        (&alice, 7, AssignOutcome::AlreadyOwned),
+        (&bob, 7, AssignOutcome::OwnedByOther),
+        (&bob, 99, AssignOutcome::NoSuchCharacter),
+    ] {
+        assert_eq!(
+            storage.claim_character("dev", id, who, 5).await.unwrap(),
+            expected
+        );
+    }
+    assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
+    let entries = storage.audit_entries("dev", 10).await.unwrap();
+    let outcomes: Vec<_> = entries
+        .iter()
+        .map(|e| e.detail["outcome"].clone())
+        .collect();
+    assert_eq!(
+        outcomes,
+        [
+            json!("no_such_character"),
+            json!("owned_by_other"),
+            json!("already_owned"),
+            json!("assigned")
+        ]
+    );
+    assert_eq!(entries[3].action, "claim_character");
+    assert_eq!(storage.audit_entries("dev", 2).await.unwrap().len(), 2);
 }

@@ -7,6 +7,7 @@ use living_world_ai_client::{AiConfig, AiConfigError, ai_chief_factions};
 use thiserror::Error;
 
 use crate::clock::DEFAULT_TIME_SCALE;
+use crate::world::SignupPolicy;
 
 /// 바인드 주소 환경변수 키 (예: `127.0.0.1:8080`).
 pub const BIND_ADDR_KEY: &str = "WORLD_ENGINE_ADDR";
@@ -28,6 +29,12 @@ pub const ADMIN_TOKEN_KEY: &str = "WORLD_ADMIN_TOKEN";
 
 /// 옛 관리자 토큰 키 (폐기 예정). `WORLD_ADMIN_TOKEN` 이 없을 때만 대신 읽고 시작할 때 경고한다.
 pub const LEGACY_ADMIN_TOKEN_KEY: &str = "WORLD_ENGINE_ADMIN_TOKEN";
+
+/// 월드 정원 환경변수 키 (선택): 캐릭터 수 상한, 1 이상의 정수. 기본 50 (D-184).
+pub const MAX_PLAYERS_KEY: &str = "WORLD_MAX_PLAYERS";
+
+/// 가입 스위치 환경변수 키 (선택): `true`/`false`(또는 `1`/`0`, `on`/`off`). 기본 켜짐 (D-184).
+pub const SIGNUP_OPEN_KEY: &str = "WORLD_SIGNUP_OPEN";
 
 /// 스케줄러 위치 환경변수 키 (선택): `inprocess`(기본) 또는 `external`(scheduler-worker 가 명령 큐로 깨운다, `DATABASE_URL` 필요).
 pub const SCHEDULER_MODE_KEY: &str = "SCHEDULER_MODE";
@@ -54,6 +61,8 @@ pub struct Config {
     pub source_commit: Option<String>,
     /// 스케줄러 위치 (`SCHEDULER_MODE`).
     pub scheduler: SchedulerMode,
+    /// 가입 정원·스위치 (`WORLD_MAX_PLAYERS`·`WORLD_SIGNUP_OPEN`).
+    pub signup: SignupPolicy,
     /// 관리자 읽기 경로 토큰 (비밀: 로그에 찍지 않는다).
     pub admin_token: Option<String>,
 
@@ -98,6 +107,7 @@ impl Config {
             source_commit,
             scheduler,
             admin_token: admin_token(&lookup),
+            signup: parse_signup(&lookup)?,
 
             ai: AiConfig::from_lookup(&lookup)?,
             ai_chief: ai_chief_factions(&lookup),
@@ -129,6 +139,35 @@ fn parse_scale(value: String) -> Result<f64, ConfigError> {
             value,
         }),
     }
+}
+
+/// 정원은 1 이상의 정수, 스위치는 불리언 낱말. 틀린 값은 시작하지 않는다 (조용히 기본값으로 돌리지 않는다).
+fn parse_signup(lookup: &impl Fn(&str) -> Option<String>) -> Result<SignupPolicy, ConfigError> {
+    let mut policy = SignupPolicy::default();
+    if let Some(value) = lookup(MAX_PLAYERS_KEY) {
+        policy.max_players = match value.trim().parse::<u32>() {
+            Ok(max) if max > 0 => max,
+            _ => {
+                return Err(ConfigError::Invalid {
+                    key: MAX_PLAYERS_KEY,
+                    value,
+                });
+            }
+        };
+    }
+    if let Some(value) = lookup(SIGNUP_OPEN_KEY) {
+        policy.open = match value.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" | "on" => true,
+            "false" | "0" | "off" => false,
+            _ => {
+                return Err(ConfigError::Invalid {
+                    key: SIGNUP_OPEN_KEY,
+                    value,
+                });
+            }
+        };
+    }
+    Ok(policy)
 }
 
 fn parse_seed(value: String) -> Result<u64, ConfigError> {

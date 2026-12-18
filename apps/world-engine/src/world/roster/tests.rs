@@ -1,6 +1,7 @@
 //! 플레이어 격리 (D-185, #512): 두 캐릭터가 한 월드에서 서로의 상태를 보거나 바꾸지 못한다.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use living_world_domain::EntityId;
 use living_world_domain::ids::{AccountId, ItemId, LocationId};
@@ -8,8 +9,9 @@ use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{
     ActionId, ActionRequest, ErrorCode, IdempotencyKey, Snapshot, StateVersion,
 };
+use tokio::time::timeout;
 
-use super::{Caller, Personal, Player, Seat};
+use super::{Caller, Personal, Player, Seat, SignupError, SignupPolicy};
 use crate::clock::{ManualTime, ScaledClock};
 use crate::world::errors::WorldError;
 use crate::world::repository::{WorldStore, builtin_state};
@@ -355,4 +357,89 @@ async fn the_actor_returns_to_the_primary_character_between_jobs() {
     rig.seat("bea").run(|_| ()).await.unwrap();
     let active = rig.store.run(|state| state.roster.active()).await.unwrap();
     assert_eq!(active, rig.first);
+}
+
+fn newcomer(id: u64) -> Personal {
+    let mut other = builtin_state().unwrap();
+    other.character.id = EntityId(id);
+    Personal::of(other)
+}
+
+#[test]
+fn signup_stops_at_capacity_and_when_closed_but_restoring_ignores_both() {
+    let (mut state, _) = two_characters();
+    state.roster.set_signup(SignupPolicy {
+        open: true,
+        max_players: 3,
+    });
+    assert_eq!(
+        state.admit_new(newcomer(3_000_001), Some(account("cy"))),
+        Ok(true)
+    );
+    assert_eq!(
+        state.admit_new(newcomer(3_000_002), Some(account("di"))),
+        Err(SignupError::Full)
+    );
+    state.roster.set_signup(SignupPolicy {
+        open: false,
+        max_players: 99,
+    });
+    assert_eq!(
+        state.admit_new(newcomer(3_000_002), None),
+        Err(SignupError::Closed)
+    );
+    // 저장본 복원 경로(`admit`)는 정원·스위치를 보지 않는다.
+    assert!(state.admit(newcomer(3_000_003), None));
+    assert_eq!(state.roster.ids().count(), 4);
+    assert!(!state.roster.contains(3_000_002));
+}
+
+#[test]
+fn signup_rejections_carry_the_wire_codes() {
+    for (error, code) in [
+        (SignupError::Closed, ErrorCode::SignupClosed),
+        (SignupError::Full, ErrorCode::WorldFull),
+    ] {
+        let WorldError::Rejected(rejection) = error.rejection(StateVersion(4)) else {
+            panic!("rejected");
+        };
+        assert_eq!(rejection.code, code);
+    }
+}
+
+#[tokio::test]
+async fn a_newer_connection_supersedes_the_older_one_but_not_other_characters() {
+    let (mut state, first) = two_characters();
+    let mut old = state.roster.connect(first);
+    assert!(old.first);
+    let mut other = state.roster.connect(SECOND);
+    assert!(other.first, "다른 캐릭터의 연결은 따로 센다");
+    let mut newer = state.roster.connect(first);
+    assert!(
+        !newer.first,
+        "같은 캐릭터의 두 번째 연결은 첫 연결이 아니다"
+    );
+    old.lease.superseded().await;
+    for lease in [&mut newer.lease, &mut other.lease] {
+        let waited = timeout(Duration::from_millis(20), lease.superseded());
+        assert!(waited.await.is_err(), "밀려나지 않았다");
+    }
+}
+
+#[test]
+fn presence_follows_one_counter_per_character_across_a_replacement() {
+    let (mut state, first) = two_characters();
+    let roster = &mut state.roster;
+    roster.connect(first);
+    roster.connect(first);
+    roster.connect(SECOND);
+    // 교체: 이전 연결이 나중에 닫혀도 새 연결이 남아 있어 오프라인이 아니다.
+    assert!(!roster.disconnect(first));
+    assert!(roster.is_connected(first));
+    assert!(roster.disconnect(first), "마지막 연결이 닫히면 오프라인");
+    assert!(!roster.is_connected(first));
+    assert!(roster.is_connected(SECOND));
+    assert!(!roster.disconnect(first), "없는 연결을 닫아도 아무 일 없다");
+    // 장부가 지워진 뒤 다시 열면 새 첫 연결이다.
+    assert!(roster.connect(first).first);
 }

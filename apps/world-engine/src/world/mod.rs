@@ -27,8 +27,8 @@ pub use repository::{
     playable_state_from,
 };
 pub use roster::{
-    AccessError, CHARACTER_HEADER, Caller, LegacySessions, Personal, Player, Roster, Seat,
-    SessionResolver, parse_character,
+    AccessError, CHARACTER_HEADER, Caller, DEFAULT_MAX_PLAYERS, Lease, LegacySessions, Personal,
+    Player, Roster, Seat, SessionResolver, SignupError, SignupPolicy, parse_character,
 };
 pub(crate) use scheduler::spawn_party_ticker;
 pub use scheduler::{CommandSource, Scheduler, spawn as spawn_scheduler, start as start_scheduler};
