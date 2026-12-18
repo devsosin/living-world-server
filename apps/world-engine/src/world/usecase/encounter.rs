@@ -5,7 +5,7 @@ use living_world_domain::ids::EncounterTableId;
 use living_world_domain::map::MapPoint;
 use living_world_domain::roamer::RoamerKind;
 use living_world_domain::time::{GameTime, Position};
-use living_world_protocol::{Encounter, EncounterSource, EventBody, StateVersion};
+use living_world_protocol::{Encounter, EncounterSource, EventBody, MoveEnd, StateVersion};
 use living_world_rules::encounter::PackPick;
 use living_world_rules::movement::{
     Checkpoint, Travel, TravelKind, arrival_checkpoint, cancel, in_cooldown, next_checkpoint,
@@ -14,8 +14,10 @@ use living_world_rules::movement::{
 use living_world_rules::random::RandomSource;
 
 use super::contact::{self, Contact, Place};
+use super::convoy;
+use super::emit::emit;
 use super::trip_stats::{self, TripEnd};
-use super::{engage, nearby, recovery, resume, stamina, text, travel_log};
+use super::{engage, nearby, party, recovery, resume, stamina, text, travel_log};
 use crate::world::faction::danger_bonuses;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
@@ -42,6 +44,11 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
     else {
         return;
     };
+    // 파티가 함께 가면 판정은 파티 단위로 한 번이다: 짝 중 첫 멤버만 굴리고 다음 판정은 짝 모두에게 건다.
+    let together = convoy::of(state, state.character.id.0);
+    if together.first() != Some(&state.character.id.0) {
+        return;
+    }
     // 판정 시각까지 지나온 길의 서술을 먼저 남긴다 (조우로 멈춰도 거기까지는 지나왔다).
     travel_log::evaluate(state, checkpoint.at);
     // 개체 접촉(접근 확정·먼저 발견) → 기습 순. 쿨다운은 먼저 발견·기습만 건너뛴다(난수도 쓰지 않는다).
@@ -50,24 +57,19 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
         contact::find(state, point, checkpoint.at).or_else(|| ambush(state, &travel, &checkpoint));
     let Some(found) = found else {
         nearby::request(state, false);
-        schedule_next_check(state, due);
+        for member in together {
+            state.with_character(member, |state| schedule_next_check(state, due));
+        }
         return;
     };
     let Ok(stop) = cancel(&travel, checkpoint.at) else {
         return;
     };
-    stamina::settle(state, checkpoint.at);
-    // 전투 뒤 이어 갈 때 이 수단(달리다 바닥나 걷기로 돌아왔으면 걷기)으로 다시 간다.
-    if let Some(resume) = &mut state.resume {
-        resume.mode = travel.mode_at(checkpoint.at);
+    stop_travel(state, &travel, checkpoint.at, stop.position);
+    // 같이 가던 파티원도 같은 자리에서 멈춘다 (조우는 판정을 굴린 멤버가 받는다).
+    for member in together.into_iter().skip(1) {
+        state.with_character(member, |state| stop_with_party(state, checkpoint.at));
     }
-    state.jobs.cancel(JobKind::ModeSwitch);
-    state.jobs.cancel(JobKind::MoveArrival);
-    state.jobs.cancel(JobKind::EncounterCheck);
-    state.travel = None;
-    state.approach = None;
-    state.character.position = stop.position;
-    nearby::request(state, true);
     state.state_version = StateVersion(state.state_version.0 + 1);
     // 아주 낮은 HP 로 기습·먼저 발견을 만나면 전투 없이 접촉 전에 멈춘다 (D-024). 접근은 플레이어가 고른 접촉이라 그대로다.
     if found.source != EncounterSource::Approach
@@ -83,6 +85,43 @@ pub(super) fn check(state: &mut WorldState, due: GameTime) {
         TravelKind::Free => (None, Some(stop.point)),
     };
     record(state, checkpoint.at, found, Some(stopped));
+}
+
+/// 이동을 `at` 에 멈춘다: 스태미나를 확정하고 이동·예약을 지우고 정지 위치를 올린다.
+fn stop_travel(state: &mut WorldState, travel: &Travel, at: GameTime, position: Position) {
+    stamina::settle(state, at);
+    // 전투 뒤 이어 갈 때 이 수단(달리다 바닥나 걷기로 돌아왔으면 걷기)으로 다시 간다.
+    if let Some(resume) = &mut state.resume {
+        resume.mode = travel.mode_at(at);
+    }
+    state.jobs.cancel(JobKind::ModeSwitch);
+    state.jobs.cancel(JobKind::MoveArrival);
+    state.jobs.cancel(JobKind::EncounterCheck);
+    state.travel = None;
+    state.approach = None;
+    state.character.position = position;
+    nearby::request(state, true);
+}
+
+/// 파티 조우로 같이 가던 멤버의 이동이 멈춘다: 지나온 길의 서술을 남기고 그 자리에 선다.
+fn stop_with_party(state: &mut WorldState, at: GameTime) {
+    let Some(travel) = state.travel.clone() else {
+        return;
+    };
+    travel_log::evaluate(state, at);
+    let Ok(stop) = cancel(&travel, at) else {
+        return;
+    };
+    stop_travel(state, &travel, at, stop.position);
+    trip_stats::ended(&travel, at, TripEnd::PartyEncounter);
+    emit(
+        state,
+        text::party_stopped(),
+        EventBody::PartyMoveEnded {
+            move_id: party::departed_id(&travel),
+            reason: MoveEnd::Encounter,
+        },
+    );
 }
 
 /// 도착 지점의 마지막 판정: 접근 확정·먼저 발견·기습 순. 접근은 도착으로 끝난다.

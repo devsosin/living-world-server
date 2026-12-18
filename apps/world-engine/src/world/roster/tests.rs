@@ -76,6 +76,7 @@ fn request(action: ActionId, target: Option<&str>, version: u64, key: &str) -> A
         kind: None,
         amount: None,
         continue_after_battle: None,
+        ready: None,
         slot: None,
         count: None,
         choice: None,

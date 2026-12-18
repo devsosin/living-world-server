@@ -108,4 +108,10 @@ pub enum ActionId {
     PartyTransfer,
     /// 대상 없음. 파티를 해산한다. 파티장만 (`NOT_PARTY_LEADER`).
     PartyDisband,
+    /// `target` = 목적지 좌표, `mode` = 이동 수단(생략하면 걷기). 파티장만 (`NOT_PARTY_LEADER`). 파티장과 **같은 자리**에 쉬고 있는 접속 중인 파티원이 한 명 이상 있어야 하고(없으면 `INVALID_ACTION`), 길이 없으면 `UNREACHABLE` 같은 이동 오류다. 준비 확인 중이거나 이미 한 건 진행 중이면 `INVALID_ACTION`. 제안자는 바로 준비한다. 멤버에게 `party_move_proposed`, 준비 확인은 실시간 30초(D-187): 전원이 준비하면 즉시, 아니면 마감에 준비한 멤버만 출발하고 나머지는 파티에 남은 채 제자리에 머문다. 파티는 가장 느린 멤버의 시간표로 함께 가고 이동 중 조우 판정은 파티 단위로 한 번이다.
+    PartyProposeMove,
+    /// `target_id` = 준비 확인의 `move_id`, `ready` = 준비 여부(생략하면 준비). 마감 전에는 답을 바꿀 수 있다. 확인이 없거나 끝났으면 `TARGET_NOT_FOUND`, 답할 수 없는 자리의 멤버면 `INVALID_ACTION`.
+    PartyReady,
+    /// `target_id` = 출발한 이동의 `move_id`. "따로 가기": 내 이동만 지금 보간 지점에서 멈추고 파티에는 남는다. 파티와 함께 가는 중이 아니면 `TARGET_NOT_FOUND`. 나에게 `party_move_ended`(`split`).
+    PartySplit,
 }

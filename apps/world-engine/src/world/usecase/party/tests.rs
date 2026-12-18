@@ -1,5 +1,7 @@
 //! 파티 명령·알림·시간 처리·영속 (#515). 규칙 자체(정원·만료·위임)는 `rules::party` 가 시험한다: 여기서는 연결만 본다.
 
+mod travel;
+
 use std::sync::Arc;
 
 use living_world_domain::EntityId;
@@ -13,7 +15,7 @@ use living_world_protocol::{
 use living_world_rules::party::{INVITE_TTL_MS, LEADER_GRACE_MS, create};
 
 use super::{restored, tick};
-use crate::clock::{Clock, ManualTime, ScaledClock};
+use crate::clock::{Clock, ClockReading, ManualTime, ScaledClock};
 use crate::world::errors::WorldError;
 use crate::world::repository::{WorldStore, builtin_state};
 use crate::world::roster::{Caller, Personal, Player, Roster, Seat};
@@ -104,6 +106,7 @@ fn request(action: ActionId, target: Option<String>, version: u64, key: &str) ->
         kind: None,
         amount: None,
         continue_after_battle: None,
+        ready: None,
         slot: None,
         count: None,
         choice: None,
@@ -250,7 +253,10 @@ async fn an_invite_expires_after_sixty_real_seconds() {
     assert_eq!(code(error), ErrorCode::InviteExpired);
     // 틱이 치우고 받는 사람에게 알린다.
     let now = rig.now_ms().await;
-    rig.store.run(move |state| tick(state, now)).await.unwrap();
+    rig.store
+        .run(move |state| tick(state, reading(now)))
+        .await
+        .unwrap();
     assert!(rig.events(1).await.iter().any(|body| matches!(
         body,
         EventBody::PartyInviteEnded {
@@ -297,18 +303,18 @@ async fn a_leader_offline_for_two_minutes_hands_over_and_thirty_minutes_removes(
         .unwrap();
     assert!(!rig.snap(1).await.party.unwrap().members[0].online);
     rig.store
-        .run(move |state| tick(state, t0 + LEADER_GRACE_MS - 1))
+        .run(move |state| tick(state, reading(t0 + LEADER_GRACE_MS - 1)))
         .await
         .unwrap();
     assert_eq!(rig.snap(1).await.party.unwrap().leader, EntityId(IDS[0]));
     rig.store
-        .run(move |state| tick(state, t0 + LEADER_GRACE_MS))
+        .run(move |state| tick(state, reading(t0 + LEADER_GRACE_MS)))
         .await
         .unwrap();
     assert_eq!(rig.snap(1).await.party.unwrap().leader, EntityId(IDS[1]));
     // 30분이 지나면 끊긴 멤버가 자동 탈퇴한다.
     rig.store
-        .run(move |state| tick(state, t0 + 30 * 60 * 1_000))
+        .run(move |state| tick(state, reading(t0 + 30 * 60 * 1_000)))
         .await
         .unwrap();
     assert!(rig.snap(0).await.party.is_none());
@@ -349,4 +355,13 @@ fn a_restart_marks_everyone_offline_from_the_save_time() {
         state.parties.parties[0].members[0].presence,
         Presence::Offline { since_ms: 5_000 }
     );
+}
+
+/// 틱 시험용 시계 값: 게임 시각은 이 시험들이 보지 않는다.
+fn reading(server_time_ms: u64) -> ClockReading {
+    ClockReading {
+        game_time: GameTime(63_189_600),
+        time_scale: 6.0,
+        server_time_ms,
+    }
 }

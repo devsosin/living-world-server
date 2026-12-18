@@ -162,6 +162,14 @@ impl WorldState {
         true
     }
 
+    /// 캐릭터의 개인 상태를 빌려 본다 (활성이든 접혀 있든). 명부에 없으면 `None`.
+    pub fn personal_of(&self, id: u64) -> Option<PersonalRef<'_>> {
+        if id == self.roster.active {
+            return Some(self.personal_ref());
+        }
+        self.roster.parked.get(&id).map(Personal::as_ref)
+    }
+
     /// 캐릭터의 이름 (활성이든 접혀 있든).
     pub fn character_name(&self, id: u64) -> Option<&str> {
         if id == self.roster.active {

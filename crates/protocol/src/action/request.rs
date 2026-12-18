@@ -38,6 +38,9 @@ pub struct ActionRequest {
     /// 이동 명령(`move_to_location`·`move_to_point`)만 쓴다: 전투 뒤 같은 이동을 자동으로 이어 갈지. 생략하면 `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub continue_after_battle: Option<bool>,
+    /// `party_ready` 만 쓴다: 준비 여부. 생략하면 준비한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready: Option<bool>,
     /// `equip_item`(장신구 칸 선택)·`unequip_item`(벗을 칸).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<EquipSlot>,
