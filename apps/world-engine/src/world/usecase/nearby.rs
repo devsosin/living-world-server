@@ -15,6 +15,7 @@ use living_world_rules::trail::{scouting_radius_factor, trail_signs};
 
 use super::engage::variants;
 use super::investigate::{SCOUTING, TRACKING};
+use super::scene::NearbyArt;
 use crate::world::constants::NEARBY_INTERVAL_MINUTES;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
@@ -182,6 +183,7 @@ pub(super) fn any_approachable(state: &WorldState, now: GameTime) -> bool {
 }
 
 fn to_view(state: &WorldState, perception: Perception, now: GameTime) -> NearbyView {
+    let art = NearbyArt::new(state, now);
     NearbyView {
         radius_km: perception.radius_km,
         entries: perception
@@ -190,10 +192,12 @@ fn to_view(state: &WorldState, perception: Perception, now: GameTime) -> NearbyV
             .map(|sighting| {
                 let notable = notable(state, &sighting);
                 let engageable = engageable(&sighting);
+                let entry = entry(sighting);
                 NearbyEntry {
                     notable,
                     engageable,
-                    ..entry(sighting)
+                    art: art.pick(entry.kind, &entry.id.0),
+                    ..entry
                 }
             })
             .collect(),
@@ -241,6 +245,7 @@ fn entry(sighting: Sighting) -> NearbyEntry {
         location_id,
         notable: None,
         engageable: false,
+        art: None,
     }
 }
 

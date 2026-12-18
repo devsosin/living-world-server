@@ -10,7 +10,7 @@ mod port;
 mod postgres;
 mod review;
 
-pub use catalog::{ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow};
+pub use catalog::{ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow, short_hash};
 pub use commands::{ClaimedCommand, CommandState, MAX_ATTEMPTS, NewCommand, Submitted};
 pub use error::StorageError;
 pub use memory::{

@@ -75,7 +75,9 @@ async fn set(f: &Fixture, cells: Vec<FormationCell>, key: &str) -> Result<(), Wo
 }
 
 async fn snap(f: &Fixture) -> Snapshot {
-    snapshot(&f.store, f.clock.clone()).await.unwrap()
+    snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap()
 }
 
 fn code(error: WorldError) -> ErrorCode {

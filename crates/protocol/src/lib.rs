@@ -11,6 +11,7 @@ pub mod action;
 pub mod ai;
 mod allocation_preview;
 pub mod battle;
+mod catalog_index;
 pub mod codex;
 pub mod dialogue;
 pub mod discovery;
@@ -50,6 +51,7 @@ pub use battle::{
     BattleSnapshot, BattleStartInfo, DeltaCooldowns, DeltaUnit, REPLAY_FORMAT_VERSION,
     REPLAY_KEYFRAME_INTERVAL, Recorder, TamedInfo, UnitAppearance, UnitRecordInfo, UnitSlots,
 };
+pub use catalog_index::CatalogIndex;
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
 pub use dialogue::{
     ClassOffer, ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText, LineSource,
@@ -91,7 +93,7 @@ pub use snapshot::{
     Attitude, Bearing, Encounter, Movement, NearbyEntry, NearbyId, NearbyKind, NearbySize,
     NearbyTier, NearbyView, Snapshot, Trend, WorldClock,
 };
-pub use snapshot::{Catalog, CharacterView};
+pub use snapshot::{Catalog, CharacterView, SceneView};
 pub use squad::{
     ArmyView, BondReason, DEFAULT_MORALE, JobPromotionView, JobSummary, MoraleReason, PromoteBlock,
     PromotionCount, PromotionProgress, UnitJobView, UnitSkillDef, UnitSkillKind, UnitSkillState,

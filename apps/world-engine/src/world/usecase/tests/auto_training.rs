@@ -81,7 +81,9 @@ async fn the_server_strikes_on_its_own_and_reports_in_summaries_not_per_hit() {
         .unwrap();
     assert!(total < 4, "{total}");
     // 스냅샷은 세션을 보이고 켜 있는 동안 직접 치기는 거절한다.
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.character.auto_training.is_some());
     assert!(
         !serde_json::to_string(&snap.character)

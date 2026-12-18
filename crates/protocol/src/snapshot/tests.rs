@@ -46,6 +46,8 @@ fn sample() -> Snapshot {
         rest: None,
         paused_move: None,
         catalog: None,
+        catalog_version: None,
+        scene: None,
         pending_loot: Vec::new(),
         places: None,
         dungeon: None,
@@ -272,4 +274,28 @@ fn character_view_carries_the_exp_bar_range_and_null_at_max_level() {
     let view = serde_json::to_value(CharacterView::from(&character)).unwrap();
     assert_eq!(view["exp_level_start"], 855_934_924u64);
     assert!(view["exp_next_level"].is_null());
+}
+
+#[test]
+fn snapshot_without_scene_and_catalog_version_still_reads() {
+    let snap = sample();
+    let value = serde_json::to_value(&snap).unwrap();
+    assert!(value.get("scene").is_none() && value.get("catalog_version").is_none());
+    let old: Snapshot = serde_json::from_value(value).unwrap();
+    assert_eq!((old.scene, old.catalog_version), (None, None));
+}
+
+#[test]
+fn snapshot_carries_scene_and_catalog_version_and_a_bundled_catalog_has_no_items() {
+    let mut snap = sample();
+    snap.scene = Some(SceneView {
+        art: "scene_terrain_forest_01".into(),
+    });
+    snap.catalog_version = Some("a3f09c1d7e42".into());
+    snap.catalog = Some(Catalog::default());
+    let value = serde_json::to_value(&snap).unwrap();
+    assert_eq!(value["scene"], json!({"art": "scene_terrain_forest_01"}));
+    assert_eq!(value["catalog_version"], "a3f09c1d7e42");
+    assert!(value["catalog"].get("items").is_none());
+    assert_eq!(serde_json::from_value::<Snapshot>(value).unwrap(), snap);
 }

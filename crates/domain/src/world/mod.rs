@@ -7,6 +7,7 @@ mod errors;
 mod loader;
 mod politics;
 mod roamers;
+mod scene;
 mod trail;
 mod types;
 mod validate;
@@ -21,6 +22,7 @@ pub use dungeon::{
 };
 pub use errors::WorldError;
 pub use loader::static_world;
+pub use scene::{SceneDepth, SceneRule, SceneUse, is_asset_name};
 pub use trail::{TRAIL_WAYPOINTS, Trail};
 pub use types::StaticWorld;
 

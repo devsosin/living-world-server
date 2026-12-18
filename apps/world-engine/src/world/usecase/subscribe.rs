@@ -7,7 +7,7 @@ use tokio::sync::broadcast;
 
 use super::nearby;
 use super::settle::settle_due;
-use super::snapshot::build;
+use super::snapshot::{CatalogDelivery, build};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
 use crate::world::repository::WorldStore;
@@ -39,6 +39,7 @@ pub async fn subscribe(
     store: &WorldStore,
     clock: Arc<dyn Clock>,
     resume_from: Option<EventSeq>,
+    delivery: CatalogDelivery,
 ) -> Result<Subscription, WorldError> {
     let battle = store.subscribe_battle();
     store
@@ -49,7 +50,7 @@ pub async fn subscribe(
             let replayed = replay.is_some();
             let start = match replay {
                 Some(events) => Start::Replay(events),
-                None => Start::Snapshot(Box::new(build(state, now))),
+                None => Start::Snapshot(Box::new(build(state, now, delivery))),
             };
             let nearby_now = replayed
                 .then(|| nearby::view(state, now.game_time))

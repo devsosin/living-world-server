@@ -76,7 +76,9 @@ async fn snapshot_shows_stopped_position_without_movement() {
     f.set_route(10, 30).await;
     f.act(go("north_forest", 1, "a")).await.unwrap();
     f.time.advance_seconds(TEN_MINUTES + 30);
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.movement.is_none());
     assert!(matches!(
         snap.character.position,
@@ -170,7 +172,9 @@ async fn move_does_not_resume_after_an_encounter_and_can_be_restarted() {
     f.set_route(0, 30).await;
     f.act(go("north_forest", 3, "c")).await.unwrap();
     assert!(matches!(f.position().await, Position::OnRoute { .. }));
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.encounter.is_none());
 }
 

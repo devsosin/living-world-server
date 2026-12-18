@@ -47,6 +47,7 @@ mod recent;
 mod recovery;
 mod rest;
 mod resume;
+mod scene;
 pub(in crate::world) mod settle;
 mod shop;
 mod skill_text;
@@ -93,6 +94,7 @@ pub(in crate::world) use quest::{
 };
 pub(super) use recent::recent_events;
 pub(super) use settle::settle;
+pub use snapshot::CatalogDelivery;
 pub(super) use snapshot::snapshot;
 pub(in crate::world) use staging::apply as apply_staging;
 pub use subscribe::{Start, Subscription, subscribe};

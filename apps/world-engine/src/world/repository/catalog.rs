@@ -1,5 +1,7 @@
 //! 월드 규칙이 읽는 정적 목록: 몬스터 종과 조우 테이블.
 
+use std::sync::{Arc, OnceLock};
+
 use living_world_domain::character::{ClassDef, Skill, TrainingDef, TrainingStage};
 use living_world_domain::ids::{EncounterTableId, LocationId, MonsterSpeciesId, NpcId};
 use living_world_domain::item::{DropTable, Item, Shop};
@@ -8,8 +10,10 @@ use living_world_domain::monster::{
 };
 use living_world_domain::npc::NpcDef;
 use living_world_domain::unit::{Tavern, UnitJobDef};
-use living_world_domain::world::{Dungeon, HiddenLocation, Trail};
+use living_world_domain::world::{Dungeon, HiddenLocation, SceneRule, Trail};
 use living_world_rules::trail::TrailIndex;
+
+use crate::catalog_bundle::ItemBundle;
 
 /// 시작 때 정해지고 바뀌지 않는 목록.
 #[derive(Debug, Clone, Default)]
@@ -48,9 +52,19 @@ pub struct Catalog {
     pub training: Vec<TrainingDef>,
     /// 수련 단계 (design/35, 시드 `training_stages.json`).
     pub training_stages: Vec<TrainingStage>,
+    /// 장면 표 (design/30, 시드 `scenes.json`): 상황 키에서 후보 자산 이름으로.
+    pub scenes: Vec<SceneRule>,
+    /// `items` 에서 처음 필요할 때 한 번 만든 번들 (`items` 는 시작 뒤 바뀌지 않는다).
+    pub(super) bundle: OnceLock<Arc<ItemBundle>>,
 }
 
 impl Catalog {
+    /// 아이템 카탈로그 번들 (design/30): 스냅샷 `catalog_version` 과 `/catalog/*` 가 같은 값을 쓴다.
+    pub fn item_bundle(&self) -> &Arc<ItemBundle> {
+        self.bundle
+            .get_or_init(|| Arc::new(ItemBundle::build(&self.items)))
+    }
+
     pub fn table(&self, id: &EncounterTableId) -> Option<&EncounterTable> {
         self.tables.iter().find(|table| &table.id == id)
     }

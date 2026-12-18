@@ -6,6 +6,7 @@ mod ai;
 pub mod app;
 pub mod battle;
 mod boot;
+mod catalog_bundle;
 pub mod clock;
 pub mod config;
 mod errors;

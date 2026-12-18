@@ -121,7 +121,9 @@ async fn equipped_stats_reach_the_battle_participant_and_the_snapshot() {
     assert_eq!(geared.attack, plain.attack + 5);
     assert_eq!(geared.defense, plain.defense + 2);
     assert_eq!(geared.max_hp, plain.max_hp + 10);
-    let snapshot = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snapshot = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snapshot.character.effective_stats, Some(geared));
     let equipment = snapshot.character.equipment.unwrap();
     assert_eq!(equipment.weapon, Some(id("iron_sword")));
@@ -360,7 +362,9 @@ async fn the_same_idempotency_key_replays_without_applying_twice_and_stale_versi
 async fn bag_actions_are_rejected_during_a_battle_and_listed_when_possible() {
     let fx = fixture();
     give(&fx, &[("worn_sword", 1)]).await;
-    let snapshot = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snapshot = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     for action in [
         ActionId::EquipItem,
         ActionId::UseItem,

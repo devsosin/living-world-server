@@ -23,10 +23,13 @@ pub const DATABASE_URL_KEY: &str = "DATABASE_URL";
 /// 빌드한 소스 커밋 환경변수 키 (선택). `catalog.meta`·`catalog.changes` 의 `source_commit` 에 기록한다. 없으면 null.
 pub const SOURCE_COMMIT_KEY: &str = "WORLD_ENGINE_SOURCE_COMMIT";
 
-/// 스케줄러 위치 환경변수 키 (선택): `inprocess`(기본) 또는 `external`(scheduler-worker 가 명령 큐로 깨운다, `DATABASE_URL` 필요).
-/// 관리자 읽기 경로 토큰 환경변수 키 (선택). 있으면 `Authorization: Bearer <토큰>` 이 필요하고, 없으면 루프백(127.0.0.1/::1) 접속만 허용한다.
-pub const ADMIN_TOKEN_KEY: &str = "WORLD_ENGINE_ADMIN_TOKEN";
+/// 관리자 토큰 환경변수 키 (선택). 있으면 관리자 읽기 경로에 `Authorization: Bearer <토큰>` 이 필요하고, 없으면 루프백(127.0.0.1/::1) 접속만 허용한다.
+pub const ADMIN_TOKEN_KEY: &str = "WORLD_ADMIN_TOKEN";
 
+/// 옛 관리자 토큰 키 (폐기 예정). `WORLD_ADMIN_TOKEN` 이 없을 때만 대신 읽고 시작할 때 경고한다.
+pub const LEGACY_ADMIN_TOKEN_KEY: &str = "WORLD_ENGINE_ADMIN_TOKEN";
+
+/// 스케줄러 위치 환경변수 키 (선택): `inprocess`(기본) 또는 `external`(scheduler-worker 가 명령 큐로 깨운다, `DATABASE_URL` 필요).
 pub const SCHEDULER_MODE_KEY: &str = "SCHEDULER_MODE";
 
 /// 만기 작업을 누가 깨우는가.
@@ -94,12 +97,28 @@ impl Config {
             database_url,
             source_commit,
             scheduler,
-            admin_token: lookup(ADMIN_TOKEN_KEY).filter(|token| !token.trim().is_empty()),
+            admin_token: admin_token(&lookup),
 
             ai: AiConfig::from_lookup(&lookup)?,
             ai_chief: ai_chief_factions(&lookup),
         })
     }
+}
+
+/// 관리자 토큰: `WORLD_ADMIN_TOKEN` 우선, 없으면 옛 `WORLD_ENGINE_ADMIN_TOKEN` 으로 대신하고 경고한다 (값은 찍지 않는다).
+fn admin_token(lookup: &impl Fn(&str) -> Option<String>) -> Option<String> {
+    let present = |key| lookup(key).filter(|token| !token.trim().is_empty());
+    let legacy = present(LEGACY_ADMIN_TOKEN_KEY);
+    let current = present(ADMIN_TOKEN_KEY);
+    if legacy.is_some() {
+        tracing::warn!(
+            deprecated = LEGACY_ADMIN_TOKEN_KEY,
+            replacement = ADMIN_TOKEN_KEY,
+            ignored = current.is_some(),
+            "폐기 예정 환경변수: 새 이름으로 바꾼다"
+        );
+    }
+    current.or(legacy)
 }
 
 fn parse_scale(value: String) -> Result<f64, ConfigError> {

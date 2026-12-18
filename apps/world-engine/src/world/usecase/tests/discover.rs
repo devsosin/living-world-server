@@ -87,7 +87,9 @@ async fn the_third_clue_reveals_the_entrance_once() {
             .count(),
         1
     );
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let places = snap.places.expect("places");
     assert_eq!(places.discovered_places[0].id.0, HIDDEN);
     assert!(places.trails.is_empty());
@@ -110,16 +112,22 @@ async fn an_undiscovered_place_cannot_be_travelled_to_but_a_discovered_one_can()
 #[tokio::test]
 async fn standing_at_a_discovered_entrance_lists_the_dungeon() {
     let fx = fixture();
-    let before = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let before = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(before.dungeon_entrances.is_empty());
     follow_mine(&fx).await;
     stand_at(&fx, 18.2, 52.0).await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snap.dungeon_entrances.len(), 1);
     assert_eq!(snap.dungeon_entrances[0].dungeon_id.0, "abandoned_mine");
     assert_eq!(snap.dungeon_entrances[0].recommended_level, 2);
     stand_at(&fx, 25.0, 52.0).await;
-    let away = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let away = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(away.dungeon_entrances.is_empty());
 }
 

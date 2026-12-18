@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::dungeon::{Dungeon, HiddenLocation};
+use super::scene::SceneRule;
 use super::trail::Trail;
 use crate::character::{Character, ClassDef, Skill, TrainingDef, TrainingStage};
 use crate::faction::Faction;
@@ -70,6 +71,9 @@ pub struct StaticWorld {
     /// 수련 단계 (design/35, 카탈로그 표). 옛 데이터에는 없다.
     #[serde(default)]
     pub training_stages: Vec<TrainingStage>,
+    /// 장면 표 (design/30, 카탈로그 표): 상황 키에서 후보 자산 이름으로. 옛 데이터에는 없다.
+    #[serde(default)]
+    pub scenes: Vec<SceneRule>,
     /// 세력 (식량·병력·외교, D-008).
     pub factions: Vec<Faction>,
     /// 지역별 초기 통제 상태. 지역마다 정확히 하나.

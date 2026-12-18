@@ -3,7 +3,7 @@
 mod plan;
 mod snapshot;
 
-pub use plan::{ApplyReport, CatalogChange, ChangeOp, StoredRow, content_hash, plan};
+pub use plan::{ApplyReport, CatalogChange, ChangeOp, StoredRow, content_hash, plan, short_hash};
 pub use snapshot::CatalogSnapshot;
 
 #[cfg(test)]
