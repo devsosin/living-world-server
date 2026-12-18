@@ -18,12 +18,15 @@ use living_world_rules::battle::{
 };
 use living_world_rules::capture::TameProfile;
 use living_world_rules::encounter::{DepthTier, battle_terrain, leader_stats, scaled_reward};
+use living_world_rules::leadership::{apply_power, flee_scale, kind_of, power_bonus_permille};
 use living_world_rules::loot::roll_drops;
 use living_world_rules::movement::resting_point;
 use living_world_rules::random::RandomSource;
 use living_world_rules::variant::{TraitEffects, resolve_effects, scaled_xp, variant_stats};
 
-use super::super::{dungeon, effective, formation, outcome, skills, unit_combat, unit_skill_order};
+use super::super::{
+    dungeon, effective, formation, leadership, outcome, skills, unit_combat, unit_skill_order,
+};
 use super::variants;
 use crate::battle::StartBattle;
 use crate::world::types::WorldState;
@@ -152,6 +155,7 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
     add_player_combat(state, &mut setup);
     add_unit_combat(state, &mut setup);
     add_ranges(state, &mut setup);
+    add_leadership(state, &mut setup);
     setup.terrain = terrain(state);
     // 진형: 이번에 나가는 아군(플레이어 + 준비된 부대 유닛)의 칸만. 못 나가는 유닛의 칸은 건너뛴다 (D-086).
     let allied: Vec<EntityId> = setup
@@ -320,6 +324,26 @@ fn add_unit_combat(state: &WorldState, setup: &mut BattleSetup) {
             setup
                 .unit_speeds
                 .push((unit.id, derived.move_speed_percent));
+        }
+    }
+}
+
+/// 통솔 효과를 싣는다 (design/34 H-2, D-162, 규칙 27): 지휘 상한 안의 부대 유닛만, 종류별로 전투력(공격·방어·명중)을 키우고 아군 도주 보정을 정한다.
+/// 전투력은 참가자 능력치에 미리 곱해 기록에 남는다(옛 버전 재생은 기록된 능력치 그대로). 플레이어 본인과 상한 밖 유닛은 효과가 없다.
+fn add_leadership(state: &WorldState, setup: &mut BattleSetup) {
+    let led_units = leadership::within_cap(state, ready_units(state));
+    let led = leadership::led(state, led_units.len());
+    for unit in led_units {
+        let kind = kind_of(&unit.kind);
+        setup
+            .unit_leadership_flee
+            .push((unit.id, flee_scale(kind, led)));
+        let bonus = power_bonus_permille(kind, led);
+        if let Some(participant) = setup.participants.iter_mut().find(|p| p.id == unit.id) {
+            let stats = &mut participant.stats;
+            stats.attack = apply_power(stats.attack, bonus);
+            stats.defense = apply_power(stats.defense, bonus);
+            stats.accuracy = apply_power(stats.accuracy, bonus);
         }
     }
 }

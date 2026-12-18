@@ -8,6 +8,7 @@ use super::constants::{
 };
 use super::morale::softened;
 use crate::bond::BondEvent;
+use crate::leadership::{kind_of, upkeep_gain};
 
 /// 정산 입력.
 #[derive(Debug, Clone, Copy)]
@@ -17,6 +18,8 @@ pub struct UpkeepInput<'a> {
     pub food: u32,
     /// 통솔(`leadership`) 숙련 단계 (없으면 0). 오르는 사기에 +1/단계.
     pub leadership: u32,
+    /// 통솔 값에서 구한 `λ × s` (0~1, design/34 H-2): 용병·사병의 사기 회복을 `+5 × (1 + 0.5 λs)` 로 키운다.
+    pub led: f64,
     /// 지금 게임 날짜 (일 번호). 복무 기록의 근속·체불 이력에 쓴다.
     pub day: u64,
 }
@@ -146,7 +149,9 @@ pub fn settle_upkeep(input: UpkeepInput<'_>) -> UpkeepOutcome {
         let before = live.upkeep.morale_or_default();
         let after = match (is_unpaid, is_starved) {
             (false, false) => before
-                .saturating_add(UPKEEP_GAIN + input.leadership)
+                .saturating_add(
+                    upkeep_gain(kind_of(&live.kind), UPKEEP_GAIN, input.led) + input.leadership,
+                )
                 .min(MORALE_MAX),
             (unpaid_now, starved_now) => {
                 let drop = if unpaid_now { UNPAID_DROP } else { 0 }

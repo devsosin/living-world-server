@@ -12,6 +12,7 @@ use living_world_rules::growth::{grant_xp, is_xp_eligible, level_cap};
 use super::super::bond;
 use super::super::emit::emit;
 use super::super::josa::{attach, i_ga};
+use super::super::leadership;
 use crate::battle::BattleReport;
 use crate::world::types::WorldState;
 
@@ -20,6 +21,16 @@ use crate::world::types::WorldState;
 /// 쓰러진(HP 0) 포획 몬스터의 유대감 하락은 결과와 상관없이 정산한다.
 pub(super) fn settle(state: &mut WorldState, report: &BattleReport, monster_xp: Option<u64>) {
     let cap = level_cap(state.character.level);
+    let fighters = report
+        .state
+        .units
+        .iter()
+        .filter(|unit| {
+            unit.side == Side::Allied && !unit.is_player_character && !unit.is_withdrawn()
+        })
+        .count();
+    // 통솔 효과는 이번 전투가 값을 바꾸기 전의 값으로 읽는다.
+    let led = leadership::led(state, fighters);
     for fighter in report.state.units.iter().filter(|unit| {
         unit.side == Side::Allied && !unit.is_player_character && !unit.is_withdrawn()
     }) {
@@ -31,7 +42,13 @@ pub(super) fn settle(state: &mut WorldState, report: &BattleReport, monster_xp: 
             Some(xp) if is_xp_eligible(true, fighter.hp) => {
                 share(state, fighter, xp, cap);
                 if tamed {
-                    bond::apply(state, fighter.id, BondEvent::BattleWon);
+                    bond::apply_led(
+                        state,
+                        fighter.id,
+                        BondEvent::BattleWon,
+                        led,
+                        report.state.battle_id.0,
+                    );
                 }
             }
             _ => {}

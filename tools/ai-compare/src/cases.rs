@@ -35,7 +35,7 @@ pub fn all_cases() -> Vec<Case> {
     let world = static_world().expect("내장 월드");
     let mut cases = world_cases(&world);
     cases.extend(chief_cases(&world));
-    cases.extend(npc_cases());
+    cases.extend(npc_cases(&world));
     cases
 }
 
@@ -148,20 +148,21 @@ fn world_cases(world: &StaticWorld) -> Vec<Case> {
         .collect()
 }
 
-fn npc_cases() -> Vec<Case> {
-    let mut cases = dialogue_cases();
+fn npc_cases(world: &StaticWorld) -> Vec<Case> {
+    let mut cases = dialogue_cases(world);
     cases.extend(staging_cases());
     cases.push(quest_case());
     cases
 }
 
-fn dialogue_cases() -> Vec<Case> {
+/// 대사 사례: 성격 키워드와 성격 데이터는 내장 월드의 NPC 정의에서 읽는다 (SRV-479).
+fn dialogue_cases(world: &StaticWorld) -> Vec<Case> {
     let mut cases = Vec::new();
     let dialogues = [
         (
             "경비 대장 브란",
+            "gate_captain",
             "watch",
-            vec!["과묵함", "책임감이 강함"],
             vec!["플레이어가 성문 밖 쥐를 잡아 준 적이 있다."],
             vec![
                 "어서 오게. 성문 밖은 위험하니 조심하게.",
@@ -170,8 +171,8 @@ fn dialogue_cases() -> Vec<Case> {
         ),
         (
             "주점 주인 마르타",
+            "gate_innkeeper",
             "innkeeper",
-            vec!["수다스러움", "정이 많음"],
             vec![],
             vec![
                 "어서 와요! 방은 하룻밤에 20골드예요.",
@@ -179,11 +180,17 @@ fn dialogue_cases() -> Vec<Case> {
             ],
         ),
     ];
-    for (speaker, role, traits, memory, lines) in dialogues {
+    for (speaker, npc_id, role, memory, lines) in dialogues {
+        let npc = world
+            .npcs
+            .iter()
+            .find(|npc| npc.id.0 == npc_id)
+            .expect("내장 NPC");
         let brief = DialogueBrief {
             speaker: speaker.into(),
             role: role.into(),
-            traits: traits.into_iter().map(str::to_owned).collect(),
+            traits: npc.traits.clone(),
+            persona: npc.persona.clone(),
             memory: memory.into_iter().map(str::to_owned).collect(),
             lines: lines.into_iter().map(str::to_owned).collect(),
         };

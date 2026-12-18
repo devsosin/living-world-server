@@ -15,6 +15,7 @@ pub mod encounter;
 pub mod events;
 pub mod growth;
 pub mod item;
+pub mod leadership;
 pub mod loot;
 pub mod movement;
 pub mod passive;

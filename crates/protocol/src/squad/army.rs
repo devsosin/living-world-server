@@ -100,6 +100,9 @@ pub struct ArmyView {
     /// 다음 정산 예상.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upkeep_preview: Option<UpkeepPreview>,
+    /// 통솔의 거친 5단계 0~4 (design/34 H-2, D-162). 값은 어디에도 싣지 않는다. 옛 서버는 생략한다 (= 0).
+    #[serde(default)]
+    pub leadership_tier: u8,
 }
 
 impl From<&Army> for ArmyView {
@@ -108,6 +111,7 @@ impl From<&Army> for ArmyView {
             units: army.units().iter().map(UnitView::from).collect(),
             slots_cap: u32::try_from(army.capacity()).ok(),
             upkeep_preview: None,
+            leadership_tier: 0,
         }
     }
 }

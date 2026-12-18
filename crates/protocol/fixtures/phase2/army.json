@@ -7,6 +7,7 @@
     }
   ],
   "slots_cap": 4,
+  "leadership_tier": 2,
   "upkeep_preview": {
     "wage_total": 8, "food_needed": 1, "gold": 5, "food": 0,
     "shortfall": { "wage": 3, "food": 1 }

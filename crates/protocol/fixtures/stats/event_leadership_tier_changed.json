@@ -1,0 +1,10 @@
+{
+  "seq": 612,
+  "state_version": 1704,
+  "text": "부대가 지시에 따르기 시작했다.",
+  "kind": "leadership_tier_changed",
+  "payload": {
+    "tier": 1,
+    "previous": 0
+  }
+}

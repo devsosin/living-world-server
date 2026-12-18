@@ -8,6 +8,7 @@ use super::constants::{
     PERCENT_NORMAL, PERCENT_SHAKEN, PERCENT_WEAK,
 };
 use crate::bond::soften_morale_drop;
+use crate::leadership::{defeat_morale_loss, kind_of};
 
 /// 전투 결과가 부대 유닛 사기에 주는 영향.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,12 +53,16 @@ pub fn morale_stats(stats: Attributes, morale: u32) -> Attributes {
     }
 }
 
-/// 전투 결과를 유닛 사기에 반영하고 변화량을 돌려준다 (0 이면 변화 없음). 패배 하락에는 유대감 보정이 곱해진다.
-pub fn apply_battle_morale(unit: &mut Unit, result: BattleMorale) -> i32 {
+/// 전투 결과를 유닛 사기에 반영하고 변화량을 돌려준다 (0 이면 변화 없음). 패배 하락에는 유대감 보정이 곱해지고, 용병·사병은 통솔 `led`(`λ × s`)만큼 줄어든다.
+pub fn apply_battle_morale(unit: &mut Unit, result: BattleMorale, led: f64) -> i32 {
     let before = unit.upkeep.morale_or_default();
     let after = match result {
         BattleMorale::Won => before.saturating_add(BATTLE_WON_GAIN).min(MORALE_MAX),
-        BattleMorale::Lost => before.saturating_sub(softened(unit, BATTLE_LOST_DROP)),
+        BattleMorale::Lost => before.saturating_sub(defeat_morale_loss(
+            kind_of(&unit.kind),
+            softened(unit, BATTLE_LOST_DROP),
+            led,
+        )),
     };
     unit.upkeep.morale = Some(after);
     i32::try_from(after).unwrap_or(0) - i32::try_from(before).unwrap_or(0)

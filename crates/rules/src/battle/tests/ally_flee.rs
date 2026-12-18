@@ -136,3 +136,28 @@ fn print_ally_flee_table() {
         }
     }
 }
+
+/// 통솔 도주 보정 입력 `scale` 을 실은 아군 유닛의 `flee_scale` (규칙 버전 `version`).
+fn leadership_scale(version: u32, scale: Option<f64>) -> f64 {
+    let mut p = duel(stats(10_000, 1, 0), stats(100, 1, 0));
+    p.push(participant(3, Side::Allied, false, stats(100, 1, 0)));
+    let mut setup = BattleSetup::new(BattleId(1), 1, p);
+    setup.config.rule_version = version;
+    setup.unit_leadership_flee = scale.map(|scale| (UNIT, scale)).into_iter().collect();
+    start_battle(setup).unwrap().units[2].flee_scale
+}
+
+#[test]
+fn the_leadership_flee_scale_is_read_from_27_and_ignored_before() {
+    use crate::battle::constants::LEADERSHIP_RULE_VERSION;
+    assert_eq!(LEADERSHIP_RULE_VERSION, 27);
+    assert!((leadership_scale(27, Some(0.7)) - 0.7).abs() < 1e-12);
+    assert!((leadership_scale(27, Some(1.3)) - 1.3).abs() < 1e-12);
+    assert_eq!(leadership_scale(27, None), 1.0, "입력이 없으면 1");
+    assert_eq!(
+        leadership_scale(26, Some(0.5)),
+        1.0,
+        "26 이하는 입력을 무시"
+    );
+    assert_eq!(leadership_scale(22, Some(0.5)), 1.0);
+}

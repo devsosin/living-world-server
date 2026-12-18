@@ -135,9 +135,9 @@ pub struct BattleSetup {
     /// 출전하는 부대 유닛의 평균 사기 (0~100, 22 부터 아군 도주 확률 보정). 없으면 기준값이라 보정이 1 이다.
     #[serde(default)]
     pub army_morale: Option<u32>,
-    /// 플레이어 통솔 (0~100 파생값, D-157 결정 대기). 지금은 보정에 반영하지 않는다.
+    /// 유닛별 통솔 도주 보정 (용병·사병·포획 몬스터, 27 부터, D-162): 종류별 `1.3 − k × λs`. 없는 유닛은 1이고 옛 기록에는 없다.
     #[serde(default)]
-    pub leadership: Option<u32>,
+    pub unit_leadership_flee: Vec<(EntityId, f64)>,
     /// 아군 진형 (D-050·D-051): 칸 중심이 시작 위치다. 비어 있으면 옛 자동 배치 (결과가 같다). 아군이 아닌 ID 의 항목은 무시한다.
     pub formation: Vec<FormationCell>,
     /// 전투 배경 지형 (표시용, 규칙에는 영향이 없다). 모르면 `None`.
@@ -168,7 +168,7 @@ impl BattleSetup {
             unit_ranges: Vec::new(),
             unit_skill_orders: Vec::new(),
             army_morale: None,
-            leadership: None,
+            unit_leadership_flee: Vec::new(),
             formation: Vec::new(),
             terrain: None,
         }
