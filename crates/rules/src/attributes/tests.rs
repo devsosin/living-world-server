@@ -276,7 +276,6 @@ fn an_agility_preview_includes_crit_move_and_attack_speed() {
 
 #[test]
 fn dagger_training_adds_a_passive_crit_part_under_the_hard_cap() {
-    use living_world_domain::item::WeaponType;
     let mut hero = geared();
     hero.allocated.agility = 20;
     let weapon = catalog()
@@ -286,11 +285,10 @@ fn dagger_training_adds_a_passive_crit_part_under_the_hard_cap() {
         .expect("단검");
     hero.equipment.weapon = Some(weapon);
     let plain = combat_derived(&hero, &catalog()).crit_basis_points;
-    hero.weapon_proficiency
-        .push(living_world_domain::character::WeaponProficiency {
-            weapon_type: WeaponType::Dagger,
-            counter: 150,
-        });
+    hero.weapon_proficiency.push(WeaponProficiency {
+        weapon_type: WeaponType::Dagger,
+        counter: 150,
+    });
     let trained = combat_derived(&hero, &catalog()).crit_basis_points;
     assert_eq!(trained, plain + 400, "5 단계 +4%p");
     let crit = combat_entries(&hero, &catalog())

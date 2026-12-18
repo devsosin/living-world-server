@@ -65,12 +65,13 @@ fn a_reduced_run_drain_costs_proportionally_less_and_lasts_longer() {
 }
 
 mod effects {
+    use living_world_domain::character::Character;
     use living_world_domain::world::static_world;
 
     use crate::passive::passive_effects;
     use crate::stamina::{FULL_RUN_DRAIN_PERCENT, run_drain_percent, stamina_max_of};
 
-    fn hero() -> living_world_domain::character::Character {
+    fn hero() -> Character {
         static_world().unwrap().character
     }
 
