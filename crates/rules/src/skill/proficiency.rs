@@ -27,11 +27,19 @@ pub fn effective_stats(character: &Character, catalog: &[Item]) -> Attributes {
     character.effective_stats(catalog, proficiency_bonus(character, weapon))
 }
 
-/// 스킬 계열(`scales_as`)의 공격 식으로 계산한 공격값: 장비 가산과 장착 무기의 숙련·단련 보정은 그대로 두고 주 스탯 식만 `family` 계열로 바꾼다.
+/// 스킬 계열(`scales_as`)의 공격 식으로 계산한 공격값. 장착 무기가 그 계열이면 평소 공격력 그대로다.
+/// 아니면(주문을 다른 무기로 쓸 때) 그 무기의 숙련·단련 보정과 그 무기 자체의 장비 가산 없이 지능 같은 주 스탯 식만 쓴다.
 pub fn skill_family_attack(character: &Character, catalog: &[Item], family: WeaponType) -> u32 {
     let weapon = character.weapon_type(catalog);
-    character
-        .effective_stats_as(catalog, proficiency_bonus(character, weapon), Some(family))
+    if weapon == Some(family) {
+        return character
+            .effective_stats(catalog, proficiency_bonus(character, weapon))
+            .attack;
+    }
+    let mut unarmed = character.clone();
+    unarmed.equipment.weapon = None;
+    unarmed
+        .effective_stats_as(catalog, proficiency_bonus(&unarmed, None), Some(family))
         .attack
 }
 

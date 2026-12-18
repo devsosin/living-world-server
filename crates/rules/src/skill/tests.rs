@@ -303,10 +303,12 @@ fn skill_family_attack_swaps_only_the_main_stat_formula() {
         staff_family > own,
         "지능을 올린 검사의 화염구는 지능 식: {staff_family} > {own}"
     );
+    let mut bare = character.clone();
+    bare.equipment.weapon = None;
     assert_eq!(
-        skill_family_attack(&character, &world.items, WeaponType::Staff),
         staff_family,
-        "결정적"
+        skill_family_attack(&bare, &world.items, WeaponType::Staff),
+        "다른 무기를 들어도 주문은 맨손의 지능 식이다 (그 무기의 가산·숙련 없음)"
     );
 }
 

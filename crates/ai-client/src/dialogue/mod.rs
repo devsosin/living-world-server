@@ -4,6 +4,7 @@
 
 mod request;
 
+pub(crate) use request::persona_prompt;
 pub use request::{
     DialogueBrief, MAX_DIALOGUE_LINES, MAX_MEMORY_CHARS, PROMPT_DIALOGUE, dialogue_request,
     parse_dialogue_lines, trim_memory,

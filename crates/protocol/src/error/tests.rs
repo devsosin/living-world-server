@@ -140,6 +140,7 @@ fn phase2_codes_map_to_design_http_statuses() {
             "SKILL_REQUIREMENT_NOT_MET",
             422,
         ),
+        (ErrorCode::SkillWeaponRequired, "SKILL_WEAPON_REQUIRED", 422),
         (
             ErrorCode::ClassRequirementNotMet,
             "CLASS_REQUIREMENT_NOT_MET",

@@ -165,6 +165,9 @@ pub struct AiStatus {
     /// 공급자별 마지막 인증 결과 (`ok`·`rejected`·`unknown`): 키가 만료돼 거부되면 `rejected` 로 보인다. 키 값은 아니다.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub provider_auth: BTreeMap<String, ProviderAuth>,
+    /// 거부된 공급자를 쿨다운 동안 건너뛰는 중이면 공급자 이름 → 다시 시도까지 남은 초. 건너뛰는 공급자가 없으면 생략한다.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub provider_skip: BTreeMap<String, u64>,
     /// ai-worker 보고를 합쳤을 때만 있다 (SRV-345). 보고가 없으면 생략한다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worker: Option<WorkerReport>,
@@ -187,6 +190,7 @@ impl AiStatus {
         }
         self.providers.clone_from(&worker.providers);
         self.provider_auth.clone_from(&worker.provider_auth);
+        self.provider_skip.clone_from(&worker.provider_skip);
         self.budget.used += worker.budget.used;
         self.budget.limit = self.budget.limit.max(worker.budget.limit);
         for (layer, theirs) in &worker.by_layer {
