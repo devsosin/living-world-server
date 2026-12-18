@@ -29,7 +29,7 @@ use super::relocate::{MAP_REVISION, relocate};
 use crate::clock::ClockReading;
 use crate::world::faction::TICK_SECONDS;
 use crate::world::repository::{EventLog, ProposalLedger, ProposalLedgerDoc};
-use crate::world::roster::{Personal, Roster};
+use crate::world::roster::{Personal, PersonalRef, Roster};
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
 use crate::world::usecase::{backfill_codex, next_midnight, party_restored, reconcile_offers};
@@ -129,30 +129,30 @@ struct CharacterDoc {
 
 impl CharacterDoc {
     /// 상태에서 개인 부분을 떼어 낸다.
-    fn of(view: PersonalView<'_>) -> CharacterDoc {
+    fn of(view: PersonalRef<'_>) -> CharacterDoc {
         CharacterDoc {
             character: view.character.clone(),
             army: view.army.clone(),
             pending: view.pending.clone(),
-            tactic: view.tactic,
+            tactic: *view.tactic,
             formation: view.formation.to_vec(),
             travel: view.travel.clone(),
             encounter: view.encounter.clone(),
-            encounter_cooldown_until: view.encounter_cooldown_until,
+            encounter_cooldown_until: *view.encounter_cooldown_until,
             rewards: view.rewards.paid().into_iter().map(|id| id.0).collect(),
             tames: view.tames.issued().into_iter().map(|id| id.0).collect(),
             contact: view.contact.map(|id| id.0),
             battle: view
                 .battle
-                .zip(view.battle_seed)
+                .zip(*view.battle_seed)
                 .map(|(id, seed)| (id.0, seed)),
-            stamina_mark: Some(view.stamina_mark),
-            rest: view.rest,
-            vitals_mark: Some(view.vitals_mark),
+            stamina_mark: Some(*view.stamina_mark),
+            rest: *view.rest,
+            vitals_mark: Some(*view.vitals_mark),
             resume: view.resume.clone(),
             pending_loot: view.pending_loot.to_vec(),
             last_trade: view.last_trade.clone(),
-            last_run: view.last_run,
+            last_run: *view.last_run,
             codex: view.codex.clone(),
             offers: view.offers.to_vec(),
             state_version: Some(view.state_version.0),
@@ -199,91 +199,6 @@ impl CharacterDoc {
     }
 }
 
-/// 개인 상태의 빌린 모습: 활성 캐릭터(`WorldState` 필드)와 접힌 캐릭터(`Personal`)가 같은 문서 코드를 쓴다.
-struct PersonalView<'a> {
-    character: &'a Character,
-    army: &'a Army,
-    pending: &'a PendingTamed,
-    tactic: Tactic,
-    formation: &'a [FormationCell],
-    state_version: StateVersion,
-    travel: &'a Option<Travel>,
-    encounter: &'a Option<Encounter>,
-    encounter_cooldown_until: Option<GameTime>,
-    rewards: &'a RewardLedger,
-    tames: &'a TameLedger,
-    contact: Option<RoamerId>,
-    battle: Option<ProtocolBattleId>,
-    battle_seed: Option<u64>,
-    stamina_mark: GameTime,
-    rest: Option<RestState>,
-    vitals_mark: GameTime,
-    resume: &'a Option<ResumeMove>,
-    pending_loot: &'a [PendingLoot],
-    last_trade: &'a Option<String>,
-    last_run: u64,
-    codex: &'a Codex,
-    offers: &'a [ClassOffer],
-}
-
-impl<'a> PersonalView<'a> {
-    fn of_state(state: &'a WorldState) -> PersonalView<'a> {
-        PersonalView {
-            character: &state.character,
-            army: &state.army,
-            pending: &state.pending,
-            tactic: state.tactic,
-            formation: &state.formation,
-            state_version: state.state_version,
-            travel: &state.travel,
-            encounter: &state.encounter,
-            encounter_cooldown_until: state.encounter_cooldown_until,
-            rewards: &state.rewards,
-            tames: &state.tames,
-            contact: state.contact,
-            battle: state.battle,
-            battle_seed: state.battle_seed,
-            stamina_mark: state.stamina_mark,
-            rest: state.rest,
-            vitals_mark: state.vitals_mark,
-            resume: &state.resume,
-            pending_loot: &state.pending_loot,
-            last_trade: &state.last_trade,
-            last_run: state.last_run,
-            codex: &state.codex,
-            offers: &state.offers,
-        }
-    }
-
-    fn of_parked(personal: &'a Personal) -> PersonalView<'a> {
-        PersonalView {
-            character: &personal.character,
-            army: &personal.army,
-            pending: &personal.pending,
-            tactic: personal.tactic,
-            formation: &personal.formation,
-            state_version: personal.state_version,
-            travel: &personal.travel,
-            encounter: &personal.encounter,
-            encounter_cooldown_until: personal.encounter_cooldown_until,
-            rewards: &personal.rewards,
-            tames: &personal.tames,
-            contact: personal.contact,
-            battle: personal.battle,
-            battle_seed: personal.battle_seed,
-            stamina_mark: personal.stamina_mark,
-            rest: personal.rest,
-            vitals_mark: personal.vitals_mark,
-            resume: &personal.resume,
-            pending_loot: &personal.pending_loot,
-            last_trade: &personal.last_trade,
-            last_run: personal.last_run,
-            codex: &personal.codex,
-            offers: &personal.offers,
-        }
-    }
-}
-
 /// 정적 월드에서 새로 만든 시작 상태(`template`)로 신규 캐릭터의 개인 상태를 만든다 (왕국 시작 지점, D-184).
 /// `id` 는 호출한 쪽이 월드의 개체 번호(`last_entity`)에서 발급해 넘긴다. 저장은 `commit` 이 한다.
 ///
@@ -294,7 +209,7 @@ pub fn starting_character(
     id: EntityId,
     name: &str,
 ) -> Result<CharacterRecord, PersistError> {
-    let mut doc = CharacterDoc::of(PersonalView::of_state(template));
+    let mut doc = CharacterDoc::of(template.personal_ref());
     doc.character.id = id;
     doc.character.name = name.to_owned();
     Ok(CharacterRecord {
@@ -374,16 +289,16 @@ pub(super) fn capture(
 
 /// 월드의 모든 캐릭터의 개인 상태 문서 (활성 캐릭터와 접힌 캐릭터, 번호 순).
 fn character_records(state: &WorldState) -> Result<Vec<CharacterRecord>, PersistError> {
-    let record = |view: PersonalView<'_>| -> Result<CharacterRecord, PersistError> {
+    let record = |view: PersonalRef<'_>| -> Result<CharacterRecord, PersistError> {
         let character_id = view.character.id.0;
         let doc = serde_json::to_value(CharacterDoc::of(view))
             .map_err(|error| PersistError::Corrupt(error.to_string()))?;
         Ok(CharacterRecord { character_id, doc })
     };
     let mut records = Vec::with_capacity(1 + state.roster.parked().count());
-    records.push(record(PersonalView::of_state(state))?);
+    records.push(record(state.personal_ref())?);
     for (_, personal) in state.roster.parked() {
-        records.push(record(PersonalView::of_parked(personal))?);
+        records.push(record(personal.as_ref())?);
     }
     records.sort_by_key(|record| record.character_id);
     Ok(records)

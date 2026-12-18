@@ -41,7 +41,7 @@ pub struct Viewer {
     pub radius_km: f64,
 }
 
-/// 파티원: 정확한 정보.
+/// 파티원: 정확한 정보 (위치·HP·MP). 파티 구성(`PartyMemberView`)과 다른 것이다: 이쪽은 `players` 목록의 한 항목이라 시야 규칙으로 걸러진다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PartyPlayerView {
     pub id: EntityId,

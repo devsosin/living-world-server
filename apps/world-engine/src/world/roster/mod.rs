@@ -13,8 +13,9 @@ use living_world_domain::ids::AccountId;
 
 use super::types::WorldState;
 
+pub use super::types::{Personal, PersonalRef};
 pub use access::{AccessError, Caller};
-pub use personal::Personal;
+pub(crate) use personal::world_state;
 pub use seat::Seat;
 pub use session::{CHARACTER_HEADER, LegacySessions, Player, SessionResolver, parse_character};
 
