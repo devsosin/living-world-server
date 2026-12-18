@@ -3,13 +3,18 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use living_world_protocol::{
     AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiView, Breaker, LayerStats, ProviderAuth,
 };
+use tokio::time::Instant;
 
 use crate::config::AiConfig;
 use crate::usage::{Ledger, day_of, fallback_row, month_of, now_unix_secs};
+
+/// 키 거부 쿨다운 기본값 (설정 없이 만든 계측용): `AiConfig` 기본값과 같다.
+const DEFAULT_AUTH_COOLDOWN: Duration = Duration::from_secs(600);
 
 /// p95 계산에 쓰는 최근 지연 표본 수 (계층별).
 const LATENCY_WINDOW: usize = 200;
@@ -27,6 +32,7 @@ pub struct CallRecord {
 pub struct AiTelemetry {
     mode: AiMode,
     budget_limit: u64,
+    auth_cooldown: Duration,
     inner: Arc<Mutex<Inner>>,
 }
 
@@ -35,6 +41,7 @@ impl AiTelemetry {
         AiTelemetry {
             mode,
             budget_limit,
+            auth_cooldown: DEFAULT_AUTH_COOLDOWN,
             inner: Arc::new(Mutex::new(Inner::default())),
         }
     }
@@ -42,6 +49,13 @@ impl AiTelemetry {
     /// 실제로 쓰는 모드와 총 토큰 예산으로 만든다.
     pub fn from_config(config: &AiConfig) -> AiTelemetry {
         AiTelemetry::new(config.mode, config.budget.total)
+            .with_auth_cooldown(config.limits.auth_cooldown)
+    }
+
+    /// 키가 거부된 공급자를 건너뛰는 시간을 정한다.
+    pub fn with_auth_cooldown(mut self, cooldown: Duration) -> AiTelemetry {
+        self.auth_cooldown = cooldown;
+        self
     }
 
     pub fn mode(&self) -> AiMode {
@@ -53,9 +67,29 @@ impl AiTelemetry {
         self.lock().providers = providers;
     }
 
-    /// 공급자 호출의 인증 결과를 남긴다: 통과면 `ok`, 401/403 이면 `rejected` (다음 호출이 통과하면 `ok` 로 돌아온다).
+    /// 공급자 호출의 인증 결과를 남긴다: 통과면 `ok` (건너뛰기도 풀린다), 401/403 이면 `rejected` 와 함께 쿨다운이 새로 시작한다.
     pub fn record_auth(&self, provider: &str, auth: ProviderAuth) {
-        self.lock().auth.insert(provider.to_owned(), auth);
+        let mut inner = self.lock();
+        match auth {
+            ProviderAuth::Rejected => {
+                inner
+                    .skip_until
+                    .insert(provider.to_owned(), Instant::now() + self.auth_cooldown);
+            }
+            ProviderAuth::Ok => {
+                inner.skip_until.remove(provider);
+            }
+            ProviderAuth::Unknown => {}
+        }
+        inner.auth.insert(provider.to_owned(), auth);
+    }
+
+    /// 거부된 공급자가 쿨다운 중이면 건너뛰어야 한다. 쿨다운이 끝나면 `false` 라서 다음 호출이 한 번 다시 시도한다 (그 결과로 풀리거나 새 쿨다운이 시작된다).
+    pub fn should_skip(&self, provider: &str) -> bool {
+        self.lock()
+            .skip_until
+            .get(provider)
+            .is_some_and(|until| Instant::now() < *until)
     }
 
     /// 성공한 호출을 센다.
@@ -153,6 +187,7 @@ impl AiTelemetry {
             by_layer,
             providers: inner.providers.clone(),
             provider_auth: provider_auth(&inner),
+            provider_skip: provider_skip(&inner),
             worker: None,
         }
     }
@@ -190,6 +225,22 @@ fn provider_auth(inner: &Inner) -> BTreeMap<String, ProviderAuth> {
         .collect()
 }
 
+/// 쿨다운 중인 공급자의 다시 시도까지 남은 초 (올림, 끝난 것은 뺀다).
+fn provider_skip(inner: &Inner) -> BTreeMap<String, u64> {
+    let now = Instant::now();
+    inner
+        .skip_until
+        .iter()
+        .filter_map(|(provider, until)| {
+            let left = until.checked_duration_since(now)?;
+            Some((
+                provider.clone(),
+                left.as_secs() + u64::from(left.subsec_nanos() > 0),
+            ))
+        })
+        .collect()
+}
+
 /// 최근 표본의 95 백분위 (표본이 없으면 0).
 fn p95(latencies: &VecDeque<u64>) -> u64 {
     let mut sorted: Vec<u64> = latencies.iter().copied().collect();
@@ -209,6 +260,7 @@ struct Inner {
     layers: BTreeMap<AiLayer, LayerData>,
     providers: BTreeMap<String, bool>,
     auth: BTreeMap<String, ProviderAuth>,
+    skip_until: BTreeMap<String, Instant>,
 }
 
 #[derive(Debug, Default)]
