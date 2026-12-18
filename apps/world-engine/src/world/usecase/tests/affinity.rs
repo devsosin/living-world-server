@@ -160,7 +160,9 @@ async fn the_snapshot_shows_the_band_id_never_the_value() {
         })
         .await
         .unwrap();
-    let view = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let view = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let heidel = view
         .npcs_here
         .iter()

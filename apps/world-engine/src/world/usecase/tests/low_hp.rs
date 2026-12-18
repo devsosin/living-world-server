@@ -54,14 +54,18 @@ async fn low_hp_stops_the_move_before_contact_instead_of_a_battle() {
         .unwrap();
     assert!(!encounter, "전투를 만들지 않는다");
     assert!(cooldown.is_some(), "도주와 같은 쿨다운이 걸린다");
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snap.paused_move.unwrap().reason, PauseReason::LowHp);
 }
 
 #[tokio::test]
 async fn a_paused_low_hp_move_can_be_resumed_or_rested() {
     let f = walk_with_hp(10, None).await;
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let ids = &snap.available_actions;
     assert!(ids.contains(&ActionId::ResumeMove), "{ids:?}");
     assert!(ids.contains(&ActionId::Rest), "{ids:?}");
@@ -70,7 +74,7 @@ async fn a_paused_low_hp_move_can_be_resumed_or_rested() {
         .await
         .unwrap();
     assert!(
-        snapshot(&f.store, f.clock.clone())
+        snapshot(&f.store, f.clock.clone(), Default::default())
             .await
             .unwrap()
             .movement

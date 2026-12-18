@@ -196,7 +196,12 @@ async fn no_actions_are_offered_while_a_battle_is_pending_or_running() {
     let world = world(0, 1).await;
     let offered = |world: &Fixture| {
         let (store, clock) = (world.store.clone(), world.clock.clone());
-        async move { snapshot(&store, clock).await.unwrap().available_actions }
+        async move {
+            snapshot(&store, clock, Default::default())
+                .await
+                .unwrap()
+                .available_actions
+        }
     };
     assert!(!offered(&world).await.is_empty());
 
@@ -219,7 +224,13 @@ async fn the_command_cap_follows_the_player_level() {
     let world = world(8, 1).await;
     let cap = |world: &Fixture| {
         let (store, clock) = (world.store.clone(), world.clock.clone());
-        async move { snapshot(&store, clock).await.unwrap().army.slots_cap }
+        async move {
+            snapshot(&store, clock, Default::default())
+                .await
+                .unwrap()
+                .army
+                .slots_cap
+        }
     };
     world.store.run(|s| s.character.level = 1).await.unwrap();
     assert_eq!(cap(&world).await, Some(8));

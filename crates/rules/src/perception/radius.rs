@@ -1,41 +1,16 @@
 //! 유효 지각 반경 `R = 5 km × 지형 배율 × 시간대 배율` (하한 0.8·상한 8 km).
 
 use living_world_domain::map::Terrain;
-use living_world_domain::time::GameTime;
+use living_world_domain::time::{DayPhase, GameTime};
 
 use super::constants::{BASE_RADIUS_KM, MAX_RADIUS_KM, MIN_RADIUS_KM};
 
-/// 게임 시각의 시간대.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum DayPhase {
-    /// 20~05시.
-    Night,
-    /// 05~06시.
-    Dawn,
-    /// 06~18시.
-    Day,
-    /// 18~20시.
-    Dusk,
-}
-
-impl DayPhase {
-    /// `time` 의 시간대.
-    pub fn at(time: GameTime) -> DayPhase {
-        match time.to_calendar().hour {
-            6..=17 => DayPhase::Day,
-            5 => DayPhase::Dawn,
-            18 | 19 => DayPhase::Dusk,
-            _ => DayPhase::Night,
-        }
-    }
-
-    /// 시간대 배율: 낮 1.0, 새벽·황혼 0.7, 밤 0.4.
-    pub fn multiplier(self) -> f64 {
-        match self {
-            DayPhase::Day => 1.0,
-            DayPhase::Dawn | DayPhase::Dusk => 0.7,
-            DayPhase::Night => 0.4,
-        }
+/// 시간대 배율: 낮 1.0, 새벽·황혼 0.7, 밤 0.4.
+fn phase_multiplier(phase: DayPhase) -> f64 {
+    match phase {
+        DayPhase::Day => 1.0,
+        DayPhase::Dawn | DayPhase::Dusk => 0.7,
+        DayPhase::Night => 0.4,
     }
 }
 
@@ -51,13 +26,18 @@ pub fn terrain_multiplier(terrain: Terrain) -> f64 {
 
 /// 캐릭터가 선 칸의 지형과 게임 시각으로 정한 유효 반경 (km).
 pub fn effective_radius_km(terrain: Terrain, time: GameTime) -> f64 {
-    clamp_radius(BASE_RADIUS_KM * terrain_multiplier(terrain) * DayPhase::at(time).multiplier())
+    clamp_radius(
+        BASE_RADIUS_KM * terrain_multiplier(terrain) * phase_multiplier(DayPhase::at(time)),
+    )
 }
 
 /// `effective_radius_km` 에 정찰 숙련 배율을 곱한 반경 (상한 안에서).
 pub fn effective_radius_scaled(terrain: Terrain, time: GameTime, factor: f64) -> f64 {
     clamp_radius(
-        BASE_RADIUS_KM * terrain_multiplier(terrain) * DayPhase::at(time).multiplier() * factor,
+        BASE_RADIUS_KM
+            * terrain_multiplier(terrain)
+            * phase_multiplier(DayPhase::at(time))
+            * factor,
     )
 }
 

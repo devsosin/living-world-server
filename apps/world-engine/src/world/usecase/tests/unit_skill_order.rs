@@ -68,7 +68,7 @@ fn code(result: Result<(), WorldError>) -> ErrorCode {
 }
 
 async fn view_of(fx: &Fixture, id: u64) -> UnitView {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .army

@@ -24,6 +24,7 @@ pub mod probability;
 pub mod quest;
 pub mod random;
 pub mod recovery;
+pub mod scene;
 pub mod skill;
 pub mod stamina;
 pub mod state;

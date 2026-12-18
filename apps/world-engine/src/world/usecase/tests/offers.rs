@@ -47,7 +47,7 @@ async fn events(fx: &Fixture) -> Vec<EventBody> {
 }
 
 async fn offers(fx: &Fixture) -> Vec<ClassOffer> {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .class_offers
@@ -104,7 +104,9 @@ async fn meeting_the_requirements_announces_an_instructor_offer_once() {
 async fn an_offer_makes_the_class_action_available_and_choose_class_accepts_its_class_id() {
     let fx = fixture();
     unlock_warrior(&fx).await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.available_actions.contains(&ActionId::ChooseClass));
     let version = fx.version().await.0;
     fx.act(request(
@@ -116,7 +118,7 @@ async fn an_offer_makes_the_class_action_available_and_choose_class_accepts_its_
     .await
     .unwrap();
     assert_eq!(
-        snapshot(&fx.store, fx.clock.clone())
+        snapshot(&fx.store, fx.clock.clone(), Default::default())
             .await
             .unwrap()
             .character
@@ -303,7 +305,7 @@ async fn the_event_job_is_offered_only_after_the_npc_event_and_a_basic_class() {
     let notice = log.iter().filter_map(available).next_back().unwrap();
     assert!(notice.2.contains("전직이 가능합니다"), "{}", notice.2);
     // 전직한다: 직업이 바뀌고 제안은 철회되며, 곡선은 고른 기본 직업을 이어받는다.
-    let before = snapshot(&fx.store, fx.clock.clone())
+    let before = snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .character;
@@ -316,7 +318,9 @@ async fn the_event_job_is_offered_only_after_the_npc_event_and_a_basic_class() {
     ))
     .await
     .unwrap();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snap.character.job, CharacterJob::Sentinel);
     assert_eq!(snap.character.stats, before.stats);
     assert!(snap.class_offers.is_empty());
@@ -389,7 +393,9 @@ async fn the_event_job_can_be_taken_straight_from_adventurer() {
     ))
     .await
     .unwrap();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(snap.character.job, CharacterJob::Sentinel);
     assert!(snap.class_offers.is_empty());
 }
@@ -397,13 +403,17 @@ async fn the_event_job_can_be_taken_straight_from_adventurer() {
 #[tokio::test]
 async fn unmet_classes_are_hidden_entirely_and_appear_when_the_requirement_is_met() {
     let fx = fixture();
-    let before = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let before = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(before.class_offers.is_empty());
     // 미달 직업은 존재·개수·이름·조건 어떤 것도 스냅샷에 없다.
     let text = serde_json::to_string(&before).unwrap();
     assert!(!text.contains("locked_class") && !text.contains("???"));
     unlock_warrior(&fx).await;
-    let after = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let after = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!(after.class_offers.len(), 1);
     assert_eq!(after.class_offers[0].class_id, CharacterJob::Warrior);
 }

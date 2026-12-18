@@ -120,7 +120,9 @@ async fn the_snapshot_shows_a_coarse_tier_and_phrase_and_never_the_number() {
         })
         .await
         .unwrap();
-    let view = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let view = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let window = view.character.training_window.clone().unwrap();
     assert_eq!(window.hidden_tier, 2);
     assert_eq!(window.hidden_phrase, "휘두르는 팔에 힘이 실린다");

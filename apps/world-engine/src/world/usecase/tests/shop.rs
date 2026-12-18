@@ -157,7 +157,9 @@ async fn trading_is_only_possible_standing_at_a_shop_and_not_in_battle() {
         code(act(&fx, buy_req("health_potion", 1, "b1")).await),
         ErrorCode::NotAtShop
     );
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.shop.is_none());
     assert!(!snap.available_actions.contains(&ActionId::BuyItem));
 
@@ -191,7 +193,9 @@ async fn a_replayed_request_is_charged_once() {
 #[tokio::test]
 async fn the_snapshot_shows_the_shop_and_the_trade_actions() {
     let fx = fixture();
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let shop = snap.shop.unwrap();
     assert_eq!(shop.shop_id.0, "gate_shop");
     assert!((shop.sell_rate - 0.40).abs() < 1e-9);
@@ -204,7 +208,9 @@ async fn the_snapshot_shows_the_shop_and_the_trade_actions() {
     assert!(snap.available_actions.contains(&ActionId::SellItem));
     assert!(!snap.available_actions.contains(&ActionId::SellBulk));
     give(&fx, "bone", 1).await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.available_actions.contains(&ActionId::SellBulk));
 }
 

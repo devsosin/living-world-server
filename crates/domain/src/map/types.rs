@@ -41,6 +41,18 @@ pub enum LocationKind {
     TradeRoad,
 }
 
+impl LocationKind {
+    /// 직렬화 이름 (장면 표의 `kind` 조건과 같다).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LocationKind::Settlement => "settlement",
+            LocationKind::Wilderness => "wilderness",
+            LocationKind::Stronghold => "stronghold",
+            LocationKind::TradeRoad => "trade_road",
+        }
+    }
+}
+
 /// 넓은 지역(왕국, 숲 등).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Region {

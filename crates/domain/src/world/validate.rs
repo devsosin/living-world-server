@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use super::errors::WorldError;
+use super::scene::is_asset_name;
 use super::types::StaticWorld;
 use crate::character::{
     ClassKind, ClassRequirement, Job, LearnCondition, MAX_LEVEL, PASSIVES, PROGRESS_SCALE,
@@ -33,6 +34,7 @@ impl StaticWorld {
         self.validate_unit_jobs()?;
         self.validate_training()?;
         self.validate_training_stages()?;
+        self.validate_scenes()?;
         self.validate_taverns()?;
         self.validate_politics()?;
         self.validate_npcs()?;
@@ -295,6 +297,31 @@ impl StaticWorld {
                     &stage.id,
                     &format!("지도에 없거나 정착지가 아닌 장소 {place}"),
                 ));
+            }
+        }
+        Ok(())
+    }
+
+    /// 장면 표: ID 중복 없음, 후보가 하나 이상이고 모두 자산 이름 규칙에 맞으며 중복이 없다, 지역 조건은 지도의 지역이다.
+    fn validate_scenes(&self) -> Result<(), WorldError> {
+        let bad = |id: &str, reason: &str| WorldError::InvalidScene(format!("{id}: {reason}"));
+        ensure_unique("장면 표", self.scenes.iter().map(|rule| &rule.id))?;
+        for rule in &self.scenes {
+            if rule.art.is_empty() || !rule.art.iter().all(|name| is_asset_name(name)) {
+                return Err(bad(
+                    &rule.id,
+                    "후보 자산 이름이 하나 이상이고 소문자·숫자·밑줄만이어야 한다",
+                ));
+            }
+            if ensure_unique("장면 후보", rule.art.iter()).is_err() {
+                return Err(bad(&rule.id, "후보 자산 이름이 겹친다"));
+            }
+            let unknown = rule
+                .region
+                .as_ref()
+                .filter(|region| !self.map.regions.iter().any(|known| known.id.0 == **region));
+            if let Some(region) = unknown {
+                return Err(bad(&rule.id, &format!("지도에 없는 지역 {region}")));
             }
         }
         Ok(())

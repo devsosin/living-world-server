@@ -7,6 +7,9 @@ use living_world_domain::world::{CatalogRow, CatalogRows, CatalogTable, canonica
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+/// `short_hash` 가 쓰는 바이트 수.
+const SHORT_HASH_BYTES: usize = 6;
+
 /// 변경 종류.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChangeOp {
@@ -64,11 +67,16 @@ pub fn content_hash(tables: &[CatalogTable], seed: &CatalogRows) -> String {
         hasher.update(b"\n");
         hasher.update(canonical_seed(table, rows).as_bytes());
     }
-    hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(&hasher.finalize())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// 내용 해시 앞 12자리 (6바이트, 16진수): 해시 이름 파일과 버전 표기에 쓴다 (design/30).
+pub fn short_hash(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes)[..SHORT_HASH_BYTES])
 }
 
 /// 시드와 저장된 행의 차이를 표 순서·ID 순으로 돌려준다.

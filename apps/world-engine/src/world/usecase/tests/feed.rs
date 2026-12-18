@@ -176,7 +176,10 @@ async fn the_snapshot_says_per_unit_whether_feeding_is_possible() {
     let can_feed = |world: &Fixture| {
         let (store, clock) = (world.store.clone(), world.clock.clone());
         async move {
-            let army = snapshot(&store, clock).await.unwrap().army;
+            let army = snapshot(&store, clock, Default::default())
+                .await
+                .unwrap()
+                .army;
             army.units.iter().map(|u| u.can_feed).collect::<Vec<_>>()
         }
     };
@@ -236,7 +239,10 @@ async fn the_snapshot_marks_which_units_can_go_to_battle() {
     let ready = |world: &Fixture| {
         let (store, clock) = (world.store.clone(), world.clock.clone());
         async move {
-            let army = snapshot(&store, clock).await.unwrap().army;
+            let army = snapshot(&store, clock, Default::default())
+                .await
+                .unwrap()
+                .army;
             army.units
                 .iter()
                 .map(|u| u.battle_ready)

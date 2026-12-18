@@ -112,7 +112,7 @@ async fn hint_steps(fx: &Fixture) -> Vec<u8> {
 }
 
 async fn nearby_ids(fx: &Fixture) -> Vec<String> {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .nearby
@@ -173,7 +173,9 @@ async fn auto_discovery_leads_to_a_dungeon_and_a_chain_above_the_mastery_opens_w
     for (index, (id, x, y)) in MINE_WAYPOINTS.iter().enumerate() {
         stand_at(&fx, (*x, *y)).await;
         if index == 0 {
-            let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+            let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+                .await
+                .unwrap();
             let offer = &snap.special_actions[0];
             assert_eq!(offer.kind, SpecialActionKind::Hidden);
             assert_eq!(offer.target_id.as_deref(), Some(*id));
@@ -215,7 +217,9 @@ async fn auto_discovery_leads_to_a_dungeon_and_a_chain_above_the_mastery_opens_w
 
     // 5. 입구에 닿으면 던전 입장이 특수 행동으로 알려진다.
     stand_at(&fx, ENTRANCE).await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let enter = snap
         .special_actions
         .iter()

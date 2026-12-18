@@ -16,6 +16,7 @@ use crate::world::types::WorldState;
 use crate::world::usecase::engage::setup::{prepare, rebuild};
 use crate::world::usecase::engage::variants::{foe, roamer_lead};
 use crate::world::usecase::outcome::apply;
+use crate::world::usecase::snapshot::CatalogDelivery;
 
 const FIRST_ID: u64 = 1_000_001;
 
@@ -276,7 +277,7 @@ fn the_battle_start_info_and_the_snapshot_catalog_carry_variants_and_traits() {
             .all(|u| u.variant.is_none())
     );
     // 스냅샷 카탈로그에 종별 특성 정의가 실린다.
-    let defs = super::super::snapshot::catalog_view(&state).unit_traits;
+    let defs = super::super::snapshot::catalog_view(&state, CatalogDelivery::Inline).unit_traits;
     assert_eq!(defs.len(), state.catalog.variant_traits.len());
     assert!(
         defs.iter()

@@ -2,16 +2,29 @@
 
 use axum::Json;
 use axum::extract::{Path, State};
+use axum::http::HeaderMap;
 use living_world_protocol::Snapshot;
 
 use crate::app::AppState;
 use crate::world::errors::WorldError;
-use crate::world::usecase;
+use crate::world::usecase::{self, CatalogDelivery};
+
+/// 클라이언트가 가진 카탈로그 번들 해시 (없거나 `none` 이면 인라인, design/30 4절).
+const CATALOG_VERSION_HEADER: &str = "x-catalog-version";
 
 pub(in crate::world) async fn snapshot(
     State(app): State<AppState>,
     Path(world_id): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Json<Snapshot>, WorldError> {
     let store = app.world(&world_id)?;
-    Ok(Json(usecase::snapshot(store, app.clock()).await?))
+    let delivery = delivery_of(&headers);
+    Ok(Json(usecase::snapshot(store, app.clock(), delivery).await?))
+}
+
+fn delivery_of(headers: &HeaderMap) -> CatalogDelivery {
+    let value = headers
+        .get(CATALOG_VERSION_HEADER)
+        .and_then(|value| value.to_str().ok());
+    CatalogDelivery::from_client_version(value)
 }

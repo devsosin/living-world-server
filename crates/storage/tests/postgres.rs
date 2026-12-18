@@ -188,6 +188,7 @@ async fn catalog_schema_exists_with_empty_tables_and_meta_row(pool: PgPool) {
         "unit_jobs",
         "training",
         "training_stages",
+        "scenes",
         "dungeons",
         "drop_tables",
         "shops",

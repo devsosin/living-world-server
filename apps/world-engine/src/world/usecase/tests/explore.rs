@@ -57,7 +57,7 @@ fn hints(bodies: &[EventBody]) -> Vec<u8> {
 }
 
 async fn nearby_has_chain(fx: &Fixture) -> bool {
-    snapshot(&fx.store, fx.clock.clone())
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .nearby
@@ -103,7 +103,9 @@ async fn the_snapshot_shows_only_the_hint_result_never_the_gauge() {
     let mut seen = None;
     for _ in 0..6 {
         tick(&fx).await;
-        let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+        let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+            .await
+            .unwrap();
         if let Some(view) = snap.exploration {
             let json = serde_json::to_string(&view).unwrap();
             assert!(!json.contains("gauge"), "{json}");
@@ -204,7 +206,7 @@ async fn a_chain_already_exposed_stays_visible_when_the_mastery_is_below_the_req
         .await
         .unwrap();
     assert!(
-        snapshot(&fx.store, fx.clock.clone())
+        snapshot(&fx.store, fx.clock.clone(), Default::default())
             .await
             .unwrap()
             .nearby
