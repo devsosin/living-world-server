@@ -1,4 +1,5 @@
 use super::*;
+use crate::llm::THINKING_HEADROOM_TOKENS;
 
 fn brief() -> DialogueBrief {
     DialogueBrief {
@@ -72,7 +73,10 @@ fn a_wrong_line_count_non_json_or_all_bad_lines_is_rejected() {
 #[test]
 fn the_request_caps_output_by_line_count_and_carries_every_line() {
     let request = dialogue_request(&brief());
-    assert_eq!(request.max_output_tokens, Some(200));
+    assert_eq!(
+        request.max_output_tokens,
+        Some(200 + THINKING_HEADROOM_TOKENS)
+    );
     let user = &request.messages.last().unwrap().content;
     assert!(user.contains("서두르지 마라"));
 }

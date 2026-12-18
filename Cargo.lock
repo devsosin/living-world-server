@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "ai-compare"
+version = "0.1.0"
+dependencies = [
+ "living-world-ai-client",
+ "living-world-domain",
+ "living-world-protocol",
+ "living-world-rules",
+ "llmapi",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "ai-scenario"
 version = "0.1.0"
 dependencies = [

@@ -8,7 +8,7 @@ use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::llm::tier_of;
+use crate::llm::{THINKING_HEADROOM_TOKENS, tier_of};
 
 /// 연출 프롬프트 버전 (녹화 키의 일부이므로 프롬프트가 바뀌면 올린다).
 pub const PROMPT_STAGING: &str = "staging-v1";
@@ -40,7 +40,7 @@ pub fn staging_request(brief: &StagingBrief) -> LlmRequest {
         .system("너는 사건을 한두 문장으로 풀어 쓰는 서술자다. 주어진 문장의 사실(이름·수치)만 쓰고 새 사실·새 수치를 만들지 않는다.")
         .user(serde_json::to_string(brief).unwrap_or_default())
         .json_schema(JsonSchema::new(PROMPT_STAGING, schema()))
-        .max_output_tokens(MAX_OUTPUT_TOKENS)
+        .max_output_tokens(MAX_OUTPUT_TOKENS + THINKING_HEADROOM_TOKENS)
         .thinking(Thinking::Low)
         .prompt_version(PROMPT_STAGING)
 }

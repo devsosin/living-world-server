@@ -6,7 +6,7 @@ use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::llm::tier_of;
+use crate::llm::{THINKING_HEADROOM_TOKENS, tier_of};
 
 /// 의뢰 프롬프트 버전 (녹화 키의 일부이므로 프롬프트가 바뀌면 올린다).
 pub const PROMPT_QUEST: &str = "npc-quest-v1";
@@ -53,7 +53,7 @@ pub fn quest_request(brief: &QuestBrief) -> LlmRequest {
         .system("너는 주어진 성격의 NPC 다. 후보 의뢰 중 지금 플레이어에게 어울리는 하나를 골라 template_id 로 답하고, 그 의뢰를 성격에 맞는 말투로 한두 문장으로 제안한다. 후보의 문구에 있는 사실(숫자·장소)만 쓰고 새 수치·새 보상을 만들지 않는다.")
         .user(serde_json::to_string(brief).unwrap_or_default())
         .json_schema(JsonSchema::new(PROMPT_QUEST, schema(brief)))
-        .max_output_tokens(MAX_OUTPUT_TOKENS)
+        .max_output_tokens(MAX_OUTPUT_TOKENS + THINKING_HEADROOM_TOKENS)
         .thinking(Thinking::Low)
         .prompt_version(PROMPT_QUEST)
 }

@@ -5,7 +5,7 @@ use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::llm::tier_of;
+use crate::llm::{THINKING_HEADROOM_TOKENS, tier_of};
 use crate::staging::check_staging;
 
 /// 대사 프롬프트 버전 (녹화 키의 일부이므로 프롬프트가 바뀌면 올린다).
@@ -59,7 +59,7 @@ pub fn dialogue_request(brief: &DialogueBrief) -> LlmRequest {
         .system("너는 주어진 성격의 NPC 다. 서버가 준 대사의 뜻(이름·수치·약속)은 그대로 두고, 성격과 기억에 맞는 말투로 한두 문장으로 다시 말한다. lines 의 줄마다 같은 순서로 정확히 한 줄씩 돌려준다. 새 사실·새 수치·새 보상을 만들지 않는다.")
         .user(serde_json::to_string(brief).unwrap_or_default())
         .json_schema(JsonSchema::new(PROMPT_DIALOGUE, schema()))
-        .max_output_tokens(TOKENS_PER_LINE * u32::try_from(brief.lines.len().max(1)).unwrap_or(1))
+        .max_output_tokens(TOKENS_PER_LINE * u32::try_from(brief.lines.len().max(1)).unwrap_or(1) + THINKING_HEADROOM_TOKENS)
         .thinking(Thinking::Low)
         .prompt_version(PROMPT_DIALOGUE)
 }

@@ -9,7 +9,7 @@ use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::llm::tier_of;
+use crate::llm::{THINKING_HEADROOM_TOKENS, tier_of};
 
 /// Chief 프롬프트 버전 (녹화 키의 일부이므로 프롬프트가 바뀌면 올린다).
 pub const PROMPT_CHIEF: &str = "chief-v2";
@@ -197,7 +197,7 @@ fn request(
         .system(system)
         .user(serde_json::to_string(brief).unwrap_or_default())
         .json_schema(JsonSchema::new(version, schema))
-        .max_output_tokens(MAX_OUTPUT_TOKENS)
+        .max_output_tokens(MAX_OUTPUT_TOKENS + THINKING_HEADROOM_TOKENS)
         .thinking(Thinking::Low)
         .prompt_version(version)
 }
@@ -206,15 +206,34 @@ fn chief_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "type": { "const": "chief" },
+            "type": { "enum": ["chief"] },
             "action": {
-                "type": "object",
-                "properties": {
-                    "action": { "enum": ["scout", "attack", "supply", "negotiate", "wait"] },
-                    "target": { "type": "string" },
-                    "kind": { "enum": ["food", "troops"] }
-                },
-                "required": ["action"]
+                "anyOf": [
+                    {
+                        "type": "object",
+                        "properties": { "action": { "enum": ["wait"] } },
+                        "required": ["action"],
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "action": { "enum": ["scout", "attack", "negotiate"] },
+                            "target": { "type": "string" }
+                        },
+                        "required": ["action", "target"],
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "action": { "enum": ["supply"] },
+                            "kind": { "enum": ["food", "troops"] }
+                        },
+                        "required": ["action", "kind"],
+                        "additionalProperties": false
+                    }
+                ]
             }
         },
         "required": ["type", "action"],
@@ -226,12 +245,12 @@ fn world_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "type": { "const": "world" },
+            "type": { "enum": ["world"] },
             "template_id": { "type": "string" },
             "region_id": { "type": "string" },
             "factions": { "type": "array", "items": { "type": "string" } }
         },
-        "required": ["type", "template_id", "region_id"],
+        "required": ["type", "template_id", "region_id", "factions"],
         "additionalProperties": false
     })
 }
