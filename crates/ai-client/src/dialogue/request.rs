@@ -22,8 +22,11 @@ pub const MAX_MEMORY_CHARS: usize = 240;
 /// 줄 하나당 출력 토큰 상한.
 const TOKENS_PER_LINE: u32 = 100;
 
-/// 모든 NPC 공통 규칙 (design/07): 짧게, 데이터 밖 사실 금지, 숫자는 템플릿 그대로, 하나의 어조.
-const COMMON_RULES: &str = "너는 주어진 성격의 NPC 다. 서버가 준 대사(lines)의 뜻(이름·수치·약속)은 그대로 두고, 성격과 기억에 맞는 말투로 다시 말한다. lines 의 줄마다 같은 순서로 정확히 한 줄씩 돌려준다.\n규칙:\n1. 기본은 짧게, 한두 문장으로 말한다. 말수가 많은 NPC 만 길어질 수 있다.\n2. 대사와 NPC 정보에 없는 사실(경험·소유물·사건·장소·인물)을 지어내지 않는다. 인사치레로 없는 이야기를 덧붙이지 않는다.\n3. 숫자는 대사에 있는 그대로 쓴다. 새 수치·새 보상·새 약속을 만들지 않는다.\n4. 한 가지 어조만 쓴다. 사투리나 다른 말투를 섞지 않는다.";
+/// 대사 프롬프트의 머리말 (서버 대사를 성격에 맞게 다시 말한다).
+const DIALOGUE_INTRO: &str = "너는 주어진 성격의 NPC 다. 서버가 준 대사(lines)의 뜻(이름·수치·약속)은 그대로 두고, 성격과 기억에 맞는 말투로 다시 말한다. lines 의 줄마다 같은 순서로 정확히 한 줄씩 돌려준다.";
+
+/// 모든 NPC 공통 규칙 (design/07): 짧게, 데이터 밖 사실 금지, 숫자는 문구 그대로, 하나의 어조. `{문구}` 는 말의 종류(대사·의뢰 문구)로 바뀐다. 대사와 의뢰 제안 프롬프트가 함께 쓴다.
+const COMMON_RULES: &str = "규칙:\n1. 기본은 짧게, 한두 문장으로 말한다. 말수가 많은 NPC 만 길어질 수 있다.\n2. {문구}와 NPC 정보에 없는 사실(경험·소유물·사건·장소·인물)을 지어내지 않는다. 인사치레로 없는 이야기를 덧붙이지 않는다.\n3. 숫자는 {문구}에 있는 그대로 쓴다. 새 수치·새 보상·새 약속을 만들지 않는다.\n4. 한 가지 어조만 쓴다. 사투리나 다른 말투를 섞지 않는다.";
 
 /// 얼버무림 규칙 (말수가 많은 NPC 에게만 준다).
 const RAMBLE_RULE: &str = "길게 늘어놓아도 되지만, 중요하지 않은 부분은 \"어쩌구 저쩌구…\", \"뭐 그런 얘기지\" 같은 얼버무림으로 줄인다. 숫자·장소·조건 같은 중요한 정보는 또렷하게 그대로 말하고, 얼버무림으로 정보를 가리지 않는다.";
@@ -77,10 +80,16 @@ pub fn dialogue_request(brief: &DialogueBrief) -> LlmRequest {
         .prompt_version(PROMPT_DIALOGUE)
 }
 
-/// 공통 규칙 뒤에 NPC 별 지침(말수·어조·말버릇·말해도 되는 사실)을 붙인 시스템 프롬프트.
+/// 대사 시스템 프롬프트: 대사 머리말 + 공통 규칙 + NPC 별 지침.
 fn system_prompt(persona: Option<&NpcPersona>) -> String {
+    persona_prompt(DIALOGUE_INTRO, "대사", persona)
+}
+
+/// 머리말 뒤에 공통 규칙(`subject` 는 말의 종류)과 NPC 별 지침(말수·어조·말버릇·말해도 되는 사실)을 붙인 시스템 프롬프트. 의뢰 제안 프롬프트도 같은 규칙을 쓴다.
+pub(crate) fn persona_prompt(intro: &str, subject: &str, persona: Option<&NpcPersona>) -> String {
+    let rules = format!("{intro}\n{}", COMMON_RULES.replace("{문구}", subject));
     let Some(persona) = persona else {
-        return COMMON_RULES.to_owned();
+        return rules;
     };
     let length = match persona.talkativeness {
         Talkativeness::Low => "말수가 적다: 한 문장 안팎으로 아주 짧게 말한다.",
@@ -92,7 +101,7 @@ fn system_prompt(persona: Option<&NpcPersona>) -> String {
         SpeechTone::Casual => "반말·평어",
         SpeechTone::Dialect => "방언",
     };
-    let mut parts = vec![format!("{COMMON_RULES}\n\n이 NPC 의 지침:\n- {length}")];
+    let mut parts = vec![format!("{rules}\n\n이 NPC 의 지침:\n- {length}")];
     if persona.talkativeness == Talkativeness::High {
         parts.push(RAMBLE_RULE.to_owned());
     }

@@ -220,3 +220,25 @@ fn the_brief_carries_the_npc_persona_from_the_catalog() {
     assert_eq!(persona.talkativeness, Talkativeness::High);
     assert!(!persona.facts.is_empty());
 }
+
+#[test]
+fn the_quest_brief_carries_the_same_persona_as_the_dialogue_brief() {
+    let memory = memory();
+    let mut checked = 0;
+    for npc in static_world().unwrap().npcs {
+        let Some(ask) = memory.quest_ask(&npc.id) else {
+            continue;
+        };
+        checked += 1;
+        assert_eq!(ask.brief.persona, npc.persona, "{:?}", npc.id);
+    }
+    assert!(checked > 0);
+    // 의뢰를 맡기는 NPC 중 성격 데이터가 있는 NPC 가 적어도 하나 있어 위 비교가 비어 있지 않다.
+    assert!(
+        static_world()
+            .unwrap()
+            .npcs
+            .iter()
+            .any(|npc| npc.persona.is_some() && memory.quest_ask(&npc.id).is_some())
+    );
+}
