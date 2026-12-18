@@ -8,12 +8,14 @@ mod memory;
 mod model;
 mod port;
 mod postgres;
+mod review;
 
 pub use catalog::{ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow, short_hash};
 pub use commands::{ClaimedCommand, CommandState, MAX_ATTEMPTS, NewCommand, Submitted};
 pub use error::StorageError;
 pub use memory::{
-    MemoryAiUsage, MemoryAiWorkerStatus, MemoryBattleRecords, MemoryNpcMemory, MemoryStorage,
+    MemoryAiUsage, MemoryAiWorkerStatus, MemoryBattleRecords, MemoryNpcMemory, MemoryReviews,
+    MemoryStorage,
 };
 pub use model::{
     BattleRecord, BattleRecordMeta, DocRecord, JobRecord, NpcMemoryRecord, PersistedWorld,
@@ -21,6 +23,9 @@ pub use model::{
 };
 pub use port::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CommandQueue,
-    NpcMemoryStore, WorldStorage,
+    NpcMemoryStore, ProposalReviewStore, WorldStorage,
 };
 pub use postgres::PgStorage;
+pub use review::{
+    NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
+};

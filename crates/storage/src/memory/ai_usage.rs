@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
 use async_trait::async_trait;
-use living_world_protocol::{AiUsageRow, UsageTotals};
+use living_world_protocol::{AiLayer, AiUsageRow, UsageTotals};
 
 use crate::error::StorageError;
 use crate::port::AiUsageStore;
@@ -34,10 +34,7 @@ impl AiUsageStore for MemoryAiUsage {
     async fn add_ai_usage(&self, world_id: &str, rows: &[AiUsageRow]) -> Result<(), StorageError> {
         let mut table = self.lock();
         for row in rows {
-            let layer = serde_json::to_value(row.layer)
-                .ok()
-                .and_then(|value| value.as_str().map(str::to_owned))
-                .unwrap_or_default();
+            let layer = row.layer.as_str().to_owned();
             let key = (
                 world_id.to_owned(),
                 row.day.clone(),
@@ -63,8 +60,8 @@ impl AiUsageStore for MemoryAiUsage {
             if world != world_id || day.as_str() < from_day || day.as_str() > to_day {
                 continue;
             }
-            let layer = serde_json::from_value(serde_json::Value::String(layer.clone()))
-                .map_err(|error| StorageError::Corrupt(error.to_string()))?;
+            let layer = AiLayer::parse(layer)
+                .ok_or_else(|| StorageError::Corrupt(format!("모르는 AI 계층 {layer}")))?;
             out.push(AiUsageRow {
                 day: day.clone(),
                 layer,

@@ -13,7 +13,7 @@ use living_world_protocol::{AiMode, CatchUpReason, EventSeq};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CommandQueue, PgStorage,
-    WorldStorage,
+    ProposalReviewStore, WorldStorage,
 };
 
 use crate::app::AppState;
@@ -60,12 +60,15 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
             queue: Arc::clone(&storage) as Arc<dyn CommandQueue>,
             world_id: DEV_WORLD_ID.to_owned(),
             consumer: format!("world-engine-{}", process::id()),
+            reviews: Arc::clone(&storage) as Arc<dyn ProposalReviewStore>,
         }),
     };
     let records: Arc<dyn BattleRecordStore> = Arc::clone(&storage) as Arc<dyn BattleRecordStore>;
     let ai_usage: Arc<dyn AiUsageStore> = Arc::clone(&storage) as Arc<dyn AiUsageStore>;
     let ai_worker_status: Arc<dyn AiWorkerStatusStore> =
         Arc::clone(&storage) as Arc<dyn AiWorkerStatusStore>;
+    let reviews: Arc<dyn ProposalReviewStore> =
+        Arc::clone(&storage) as Arc<dyn ProposalReviewStore>;
     let app = persisted_using(
         catalog,
         storage,
@@ -77,7 +80,8 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     .await?
     .with_records(records)
     .with_ai_usage(ai_usage)
-    .with_ai_worker_status(ai_worker_status);
+    .with_ai_worker_status(ai_worker_status)
+    .with_reviews(reviews);
     Ok(app)
 }
 

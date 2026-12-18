@@ -6,6 +6,7 @@ mod battle;
 mod catalog;
 mod commands;
 mod npc_memory;
+mod review;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard};
@@ -21,6 +22,7 @@ pub use ai_usage::MemoryAiUsage;
 pub use ai_worker_status::MemoryAiWorkerStatus;
 pub use battle::MemoryBattleRecords;
 pub use npc_memory::MemoryNpcMemory;
+pub use review::MemoryReviews;
 
 /// 월드별 메모리 기록.
 #[derive(Debug, Default)]
