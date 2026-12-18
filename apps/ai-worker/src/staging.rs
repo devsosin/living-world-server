@@ -36,6 +36,13 @@ pub struct StagingPass {
     pub fell_back: usize,
 }
 
+/// 월드의 이야기 흐름: 엔진이 연출 서술을 입히는 기본 캐릭터의 이벤트 기록.
+#[derive(Debug, Clone, Copy)]
+pub struct Story<'a> {
+    pub world_id: &'a str,
+    pub character: u64,
+}
+
 /// 서술 대상 이벤트의 종류 코드 (대상이 아니면 `None`).
 pub fn staged_kind(event: &WorldEvent) -> Option<String> {
     let value = serde_json::to_value(&event.body).ok()?;
@@ -146,13 +153,6 @@ fn count(
         Err(error) => return Err(error),
     }
     Ok(())
-}
-
-/// 월드의 이야기 흐름: 엔진이 연출 서술을 입히는 기본 캐릭터의 이벤트 기록.
-#[derive(Debug, Clone, Copy)]
-pub struct Story<'a> {
-    pub world_id: &'a str,
-    pub character: u64,
 }
 
 /// 이야기 흐름(`story`)에서 `cursor` 뒤에 새로 기록된 사건 이벤트와 주요 NPC 의 템플릿 대사를 훑어 서술을 요청한다. 폴백은 세고 넘어간다(재시도 없음).

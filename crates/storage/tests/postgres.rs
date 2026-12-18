@@ -11,6 +11,9 @@ use living_world_storage::{
 use serde_json::json;
 use sqlx::PgPool;
 
+/// 시험 캐릭터 (기록의 주인).
+const CHARACTER: u64 = 1;
+
 fn event(seq: u64) -> WorldEvent {
     WorldEvent {
         seq: EventSeq(seq),
@@ -23,9 +26,6 @@ fn event(seq: u64) -> WorldEvent {
         },
     }
 }
-
-/// 시험 캐릭터 (기록의 주인).
-const CHARACTER: u64 = 1;
 
 fn stored(seq: u64) -> CharacterEvent {
     CharacterEvent {

@@ -8,6 +8,9 @@ use super::*;
 use crate::model::{CharacterEvent, DocRecord, JobRecord, RoamerRecord};
 use crate::port::CatalogStore;
 
+/// 시험 캐릭터 (기록의 주인).
+const CHARACTER: u64 = 1;
+
 fn event(seq: u64) -> WorldEvent {
     WorldEvent {
         seq: EventSeq(seq),
@@ -20,9 +23,6 @@ fn event(seq: u64) -> WorldEvent {
         },
     }
 }
-
-/// 시험 캐릭터 (기록의 주인).
-const CHARACTER: u64 = 1;
 
 fn stored(seq: u64) -> CharacterEvent {
     CharacterEvent {

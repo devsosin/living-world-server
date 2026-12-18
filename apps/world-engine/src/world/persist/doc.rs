@@ -214,6 +214,172 @@ impl CharacterDoc {
     }
 }
 
+/// 저장본에서 상태를 되살린다. `base` 는 같은 정적 월드로 새로 만든 상태(지도·카탈로그·알림 채널)이고
+/// `events` 는 캐릭터마다 저장소의 최근 이벤트(순번 순)다.
+///
+/// # Errors
+/// 문서가 깨졌거나 모르는 작업 종류일 때.
+pub(super) fn restore(
+    mut base: WorldState,
+    saved: &PersistedWorld,
+    mut events: BTreeMap<u64, Vec<WorldEvent>>,
+) -> Result<WorldState, PersistError> {
+    let doc = read_doc(saved)?;
+    let me = CharacterDoc::pick(saved)?;
+    let map_old = doc.map_revision < MAP_REVISION;
+    let mut entries = Vec::with_capacity(saved.jobs.len());
+    for job in &saved.jobs {
+        let kind = JobKind::parse(&job.kind)
+            .ok_or_else(|| PersistError::Corrupt(format!("모르는 작업 종류: {}", job.kind)))?;
+        entries.push(ScheduledJob {
+            due: GameTime(job.due),
+            kind,
+            seq: job.ordinal,
+            owner: job.owner,
+        });
+    }
+    // 개인 상태는 캐릭터마다 같은 길(`CharacterDoc::apply`)로 쓴다: 기본 캐릭터가 먼저, 나머지는 명부에 접어 둔다.
+    let primary = me.character.id.0;
+    base.roster = Roster::new(primary);
+    let saved_at = GameTime(saved.game_time);
+    me.apply(
+        &mut base,
+        saved_at,
+        events.remove(&primary).unwrap_or_default(),
+        saved.last_seq,
+    );
+    base.state_version = StateVersion(saved.state_version);
+    base.last_job = doc.last_job;
+    base.last_entity = doc.last_entity;
+    base.last_battle = doc.last_battle;
+    // 세력 틱이 생기기 전의 저장본에는 틱 예약이 없다: 저장 시각 뒤 한 주기로 이어 붙인다.
+    if entries.iter().all(|job| job.kind != JobKind::FactionTick) {
+        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
+        entries.push(ScheduledJob {
+            due: GameTime(saved.game_time + TICK_SECONDS),
+            kind: JobKind::FactionTick,
+            seq: registered,
+            owner: None,
+        });
+    }
+    // 부대 정산이 생기기 전의 저장본에는 정산 예약이 없다: 저장 시각 뒤 첫 게임 자정부터 시작한다.
+    if entries.iter().all(|job| job.kind != JobKind::UpkeepTick) {
+        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
+        entries.push(ScheduledJob {
+            due: next_midnight(GameTime(saved.game_time)),
+            kind: JobKind::UpkeepTick,
+            seq: registered,
+            owner: None,
+        });
+    }
+    // 자동 발견 틱이 생기기 전의 저장본에는 예약이 없다: 저장 시각 뒤 한 주기로 이어 붙인다.
+    if entries
+        .iter()
+        .all(|job| job.kind != JobKind::ExplorationTick)
+    {
+        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
+        entries.push(ScheduledJob {
+            due: GameTime(saved.game_time + EXPLORE_TICK_MINUTES * SECONDS_PER_MINUTE),
+            kind: JobKind::ExplorationTick,
+            seq: registered,
+            owner: None,
+        });
+    }
+    base.jobs = JobQueue::restore(entries, doc.jobs_registered);
+    base.jobs.adopt(primary);
+    base.rng = SeededRandom::from_state(doc.rng);
+    base.world_seed = doc.world_seed;
+    base.home = doc.home;
+    base.proposals = ProposalLedger::from_doc(doc.proposals);
+    for roamer in &mut base.roamers {
+        roamer.respawn_at = saved
+            .roamers
+            .iter()
+            .find(|record| record.roamer_id == roamer.id.0)
+            .and_then(|record| record.respawn_at)
+            .map(GameTime);
+    }
+    // 세력 저장이 없던 옛 저장본은 정적 월드의 시작 세력을 그대로 둔다.
+    if !saved.factions.is_empty() {
+        base.politics.factions = undocs::<Faction>(&saved.factions)?;
+        base.politics.territories = undocs::<Territory>(&saved.territories)?;
+        base.politics.events = undocs::<Incident>(&saved.incidents)?;
+        base.politics.last_event = doc.last_event;
+        base.politics.wars = doc.wars;
+    }
+    base.politics.ai_events = doc.ai_events;
+    base.parties = doc.parties;
+    party_restored(&mut base.parties, saved.saved_at_ms);
+    if let Some(rng) = doc.politics_rng {
+        base.politics.rng = SeededRandom::from_state(rng);
+    }
+    base.events.apply_stagings(doc.stagings);
+    fold_in_others(&mut base, saved, primary, map_old, events)?;
+    Ok(base)
+}
+
+/// 문서 목록에서 값 목록을 되살린다.
+fn undocs<T: for<'de> Deserialize<'de>>(records: &[DocRecord]) -> Result<Vec<T>, PersistError> {
+    records
+        .iter()
+        .map(|record| {
+            serde_json::from_value(record.doc.clone())
+                .map_err(|error| PersistError::Corrupt(format!("{}: {error}", record.key)))
+        })
+        .collect()
+}
+
+/// 저장본 문서를 읽는다. 옛 스탯 체계의 저장본은 이행하지 않고 거부한다 (D-140: 저장된 캐릭터는 초기화).
+fn read_doc(saved: &PersistedWorld) -> Result<StateDoc, PersistError> {
+    let doc: StateDoc = serde_json::from_value(saved.state.clone())
+        .map_err(|error| PersistError::Corrupt(error.to_string()))?;
+    if doc.stats_schema < STATS_SCHEMA {
+        return Err(PersistError::LegacyCharacter {
+            found: doc.stats_schema,
+            required: STATS_SCHEMA,
+        });
+    }
+    Ok(doc)
+}
+
+/// 기본 캐릭터 말고 저장된 캐릭터들을 명부에 접어 넣고, 모든 캐릭터에 옛 저장본 보정(지도 이전·도감·제안)을 한 번씩 한다.
+fn fold_in_others(
+    base: &mut WorldState,
+    saved: &PersistedWorld,
+    primary: u64,
+    map_old: bool,
+    mut events: BTreeMap<u64, Vec<WorldEvent>>,
+) -> Result<(), PersistError> {
+    let saved_at = GameTime(saved.game_time);
+    for record in saved
+        .characters
+        .iter()
+        .filter(|record| record.character_id != primary)
+    {
+        let doc: CharacterDoc = serde_json::from_value(record.doc.clone())
+            .map_err(|error| PersistError::Corrupt(error.to_string()))?;
+        let version = doc.state_version.unwrap_or(saved.state_version);
+        base.admit(Personal::blank(doc.character.clone(), saved_at), None);
+        base.activate(record.character_id);
+        doc.apply(
+            base,
+            saved_at,
+            events.remove(&record.character_id).unwrap_or_default(),
+            0,
+        );
+        base.state_version = StateVersion(version);
+    }
+    base.for_each_character(|state| {
+        if map_old {
+            relocate(state);
+        }
+        backfill_codex(state);
+        reconcile_offers(state);
+    });
+    base.focus_primary();
+    Ok(())
+}
+
 /// 정적 월드에서 새로 만든 시작 상태(`template`)로 신규 캐릭터의 개인 상태를 만든다 (왕국 시작 지점, D-184).
 /// `id` 는 호출한 쪽이 월드의 개체 번호(`last_entity`)에서 발급해 넘긴다. 저장은 `commit` 이 한다.
 ///
@@ -342,30 +508,6 @@ fn docs<T: Serialize>(
         .collect()
 }
 
-/// 문서 목록에서 값 목록을 되살린다.
-fn undocs<T: for<'de> Deserialize<'de>>(records: &[DocRecord]) -> Result<Vec<T>, PersistError> {
-    records
-        .iter()
-        .map(|record| {
-            serde_json::from_value(record.doc.clone())
-                .map_err(|error| PersistError::Corrupt(format!("{}: {error}", record.key)))
-        })
-        .collect()
-}
-
-/// 저장본 문서를 읽는다. 옛 스탯 체계의 저장본은 이행하지 않고 거부한다 (D-140: 저장된 캐릭터는 초기화).
-fn read_doc(saved: &PersistedWorld) -> Result<StateDoc, PersistError> {
-    let doc: StateDoc = serde_json::from_value(saved.state.clone())
-        .map_err(|error| PersistError::Corrupt(error.to_string()))?;
-    if doc.stats_schema < STATS_SCHEMA {
-        return Err(PersistError::LegacyCharacter {
-            found: doc.stats_schema,
-            required: STATS_SCHEMA,
-        });
-    }
-    Ok(doc)
-}
-
 /// 저장본에 든 캐릭터들의 번호 (번호 순). 캐릭터 행이 없는 옛 저장본은 월드 문서의 캐릭터 하나다.
 ///
 /// # Errors
@@ -377,148 +519,6 @@ pub(super) fn character_ids(saved: &PersistedWorld) -> Result<Vec<u64>, PersistE
     let mut ids: Vec<u64> = saved.characters.iter().map(|r| r.character_id).collect();
     ids.sort_unstable();
     Ok(ids)
-}
-
-/// 저장본에서 상태를 되살린다. `base` 는 같은 정적 월드로 새로 만든 상태(지도·카탈로그·알림 채널)이고
-/// `events` 는 캐릭터마다 저장소의 최근 이벤트(순번 순)다.
-///
-/// # Errors
-/// 문서가 깨졌거나 모르는 작업 종류일 때.
-pub(super) fn restore(
-    mut base: WorldState,
-    saved: &PersistedWorld,
-    mut events: BTreeMap<u64, Vec<WorldEvent>>,
-) -> Result<WorldState, PersistError> {
-    let doc = read_doc(saved)?;
-    let me = CharacterDoc::pick(saved)?;
-    let map_old = doc.map_revision < MAP_REVISION;
-    let mut entries = Vec::with_capacity(saved.jobs.len());
-    for job in &saved.jobs {
-        let kind = JobKind::parse(&job.kind)
-            .ok_or_else(|| PersistError::Corrupt(format!("모르는 작업 종류: {}", job.kind)))?;
-        entries.push(ScheduledJob {
-            due: GameTime(job.due),
-            kind,
-            seq: job.ordinal,
-            owner: job.owner,
-        });
-    }
-    // 개인 상태는 캐릭터마다 같은 길(`CharacterDoc::apply`)로 쓴다: 기본 캐릭터가 먼저, 나머지는 명부에 접어 둔다.
-    let primary = me.character.id.0;
-    base.roster = Roster::new(primary);
-    let saved_at = GameTime(saved.game_time);
-    me.apply(
-        &mut base,
-        saved_at,
-        events.remove(&primary).unwrap_or_default(),
-        saved.last_seq,
-    );
-    base.state_version = StateVersion(saved.state_version);
-    base.last_job = doc.last_job;
-    base.last_entity = doc.last_entity;
-    base.last_battle = doc.last_battle;
-    // 세력 틱이 생기기 전의 저장본에는 틱 예약이 없다: 저장 시각 뒤 한 주기로 이어 붙인다.
-    if entries.iter().all(|job| job.kind != JobKind::FactionTick) {
-        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
-        entries.push(ScheduledJob {
-            due: GameTime(saved.game_time + TICK_SECONDS),
-            kind: JobKind::FactionTick,
-            seq: registered,
-            owner: None,
-        });
-    }
-    // 부대 정산이 생기기 전의 저장본에는 정산 예약이 없다: 저장 시각 뒤 첫 게임 자정부터 시작한다.
-    if entries.iter().all(|job| job.kind != JobKind::UpkeepTick) {
-        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
-        entries.push(ScheduledJob {
-            due: next_midnight(GameTime(saved.game_time)),
-            kind: JobKind::UpkeepTick,
-            seq: registered,
-            owner: None,
-        });
-    }
-    // 자동 발견 틱이 생기기 전의 저장본에는 예약이 없다: 저장 시각 뒤 한 주기로 이어 붙인다.
-    if entries
-        .iter()
-        .all(|job| job.kind != JobKind::ExplorationTick)
-    {
-        let registered = entries.iter().map(|job| job.seq).max().unwrap_or(0) + 1;
-        entries.push(ScheduledJob {
-            due: GameTime(saved.game_time + EXPLORE_TICK_MINUTES * SECONDS_PER_MINUTE),
-            kind: JobKind::ExplorationTick,
-            seq: registered,
-            owner: None,
-        });
-    }
-    base.jobs = JobQueue::restore(entries, doc.jobs_registered);
-    base.jobs.adopt(primary);
-    base.rng = SeededRandom::from_state(doc.rng);
-    base.world_seed = doc.world_seed;
-    base.home = doc.home;
-    base.proposals = ProposalLedger::from_doc(doc.proposals);
-    for roamer in &mut base.roamers {
-        roamer.respawn_at = saved
-            .roamers
-            .iter()
-            .find(|record| record.roamer_id == roamer.id.0)
-            .and_then(|record| record.respawn_at)
-            .map(GameTime);
-    }
-    // 세력 저장이 없던 옛 저장본은 정적 월드의 시작 세력을 그대로 둔다.
-    if !saved.factions.is_empty() {
-        base.politics.factions = undocs::<Faction>(&saved.factions)?;
-        base.politics.territories = undocs::<Territory>(&saved.territories)?;
-        base.politics.events = undocs::<Incident>(&saved.incidents)?;
-        base.politics.last_event = doc.last_event;
-        base.politics.wars = doc.wars;
-    }
-    base.politics.ai_events = doc.ai_events;
-    base.parties = doc.parties;
-    party_restored(&mut base.parties, saved.saved_at_ms);
-    if let Some(rng) = doc.politics_rng {
-        base.politics.rng = SeededRandom::from_state(rng);
-    }
-    base.events.apply_stagings(doc.stagings);
-    fold_in_others(&mut base, saved, primary, map_old, events)?;
-    Ok(base)
-}
-
-/// 기본 캐릭터 말고 저장된 캐릭터들을 명부에 접어 넣고, 모든 캐릭터에 옛 저장본 보정(지도 이전·도감·제안)을 한 번씩 한다.
-fn fold_in_others(
-    base: &mut WorldState,
-    saved: &PersistedWorld,
-    primary: u64,
-    map_old: bool,
-    mut events: BTreeMap<u64, Vec<WorldEvent>>,
-) -> Result<(), PersistError> {
-    let saved_at = GameTime(saved.game_time);
-    for record in saved
-        .characters
-        .iter()
-        .filter(|record| record.character_id != primary)
-    {
-        let doc: CharacterDoc = serde_json::from_value(record.doc.clone())
-            .map_err(|error| PersistError::Corrupt(error.to_string()))?;
-        let version = doc.state_version.unwrap_or(saved.state_version);
-        base.admit(Personal::blank(doc.character.clone(), saved_at), None);
-        base.activate(record.character_id);
-        doc.apply(
-            base,
-            saved_at,
-            events.remove(&record.character_id).unwrap_or_default(),
-            0,
-        );
-        base.state_version = StateVersion(version);
-    }
-    base.for_each_character(|state| {
-        if map_old {
-            relocate(state);
-        }
-        backfill_codex(state);
-        reconcile_offers(state);
-    });
-    base.focus_primary();
-    Ok(())
 }
 
 /// 시계 값(저장 시각·게임 시각)을 빼고 같은 상태인가: 바뀐 게 없으면 저장하지 않는다.

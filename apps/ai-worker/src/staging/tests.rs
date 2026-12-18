@@ -9,6 +9,9 @@ use serde_json::json;
 use super::*;
 use crate::dialogue::DialogueMemory;
 
+/// 시험 월드의 기본 캐릭터 (이야기 흐름의 주인).
+const CHARACTER: u64 = 1;
+
 fn gateway(behavior: MockBehavior) -> AiGateway {
     let config = AiConfig {
         mode: AiMode::Mock,
@@ -20,9 +23,6 @@ fn gateway(behavior: MockBehavior) -> AiGateway {
         AiTelemetry::from_config(&config),
     )
 }
-
-/// 시험 월드의 기본 캐릭터 (이야기 흐름의 주인).
-const CHARACTER: u64 = 1;
 
 /// 시험 월드의 이야기 흐름.
 fn story() -> Story<'static> {
