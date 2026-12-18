@@ -286,6 +286,8 @@ pub enum EventBody {
     /// 수련으로 스탯이 +1 올랐다 (design/33, 활동이 막대를 채웠다). `total` 은 올라간 뒤의 이 스탯 합계(수련 횟수·몫은 싣지 않는다, design/33 가시성 목록), `changes` 는 바뀐 능력치의 전후 값이다. 되돌릴 수 없다.
     StatTrained {
         stat: StatId,
+        /// 옛 이벤트(SRV-468 이전)는 `trained`(수련 횟수)로 저장돼 있다: 다시 읽을 때만 받는다.
+        #[serde(alias = "trained")]
         total: u32,
         changes: Vec<AttributeChange>,
     },
