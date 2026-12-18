@@ -4,11 +4,13 @@
 mod affinity;
 mod def;
 mod memory;
+mod persona;
 mod validate;
 
 pub use affinity::{AFFINITY_MAX, AffinityBand, BAND_STARTS, BondGreeting, NpcAffinity};
 pub use def::{ChoiceAction, DialogueChoice, DialogueNode, NpcDef, NpcRole, START_NODE};
 pub use memory::{MAX_NOTE_CHARS, MAX_NOTES, NpcMemory};
+pub use persona::{MAX_PERSONA_FACTS, NpcPersona, SpeechTone, Talkativeness};
 
 #[cfg(test)]
 mod tests;

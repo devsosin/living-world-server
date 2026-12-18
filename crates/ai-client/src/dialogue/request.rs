@@ -1,5 +1,6 @@
 //! NPC 대사 요청 만들기. 응답 검증은 연출 서술과 같다 (`parse_staging`: 길이 상한, 템플릿에 없는 숫자 금지).
 
+use living_world_domain::npc::{NpcPersona, SpeechTone, Talkativeness};
 use living_world_protocol::{AiLayer, RejectReason};
 use llmapi::{JsonSchema, LlmRequest, Thinking};
 use serde::{Deserialize, Serialize};
@@ -9,7 +10,7 @@ use crate::llm::{THINKING_HEADROOM_TOKENS, tier_of};
 use crate::staging::check_staging;
 
 /// 대사 프롬프트 버전 (녹화 키의 일부이므로 프롬프트가 바뀌면 올린다).
-pub const PROMPT_DIALOGUE: &str = "npc-dialogue-v2";
+pub const PROMPT_DIALOGUE: &str = "npc-dialogue-v3";
 
 /// 한 번의 호출에 담는 대사 줄 수 상한이자 한 대화에서 AI 가 다시 말하는 줄 수 상한. 그 뒤 줄은 템플릿 대사로 둔다 (SRV-348).
 pub const MAX_DIALOGUE_LINES: usize = 4;
@@ -21,6 +22,12 @@ pub const MAX_MEMORY_CHARS: usize = 240;
 /// 줄 하나당 출력 토큰 상한.
 const TOKENS_PER_LINE: u32 = 100;
 
+/// 모든 NPC 공통 규칙 (design/07): 짧게, 데이터 밖 사실 금지, 숫자는 템플릿 그대로, 하나의 어조.
+const COMMON_RULES: &str = "너는 주어진 성격의 NPC 다. 서버가 준 대사(lines)의 뜻(이름·수치·약속)은 그대로 두고, 성격과 기억에 맞는 말투로 다시 말한다. lines 의 줄마다 같은 순서로 정확히 한 줄씩 돌려준다.\n규칙:\n1. 기본은 짧게, 한두 문장으로 말한다. 말수가 많은 NPC 만 길어질 수 있다.\n2. 대사와 NPC 정보에 없는 사실(경험·소유물·사건·장소·인물)을 지어내지 않는다. 인사치레로 없는 이야기를 덧붙이지 않는다.\n3. 숫자는 대사에 있는 그대로 쓴다. 새 수치·새 보상·새 약속을 만들지 않는다.\n4. 한 가지 어조만 쓴다. 사투리나 다른 말투를 섞지 않는다.";
+
+/// 얼버무림 규칙 (말수가 많은 NPC 에게만 준다).
+const RAMBLE_RULE: &str = "길게 늘어놓아도 되지만, 중요하지 않은 부분은 \"어쩌구 저쩌구…\", \"뭐 그런 얘기지\" 같은 얼버무림으로 줄인다. 숫자·장소·조건 같은 중요한 정보는 또렷하게 그대로 말하고, 얼버무림으로 정보를 가리지 않는다.";
+
 /// 대사에 주는 입력. NPC 가 알 수 있는 것(이름·역할·성격·플레이어와의 기억)과 서버 템플릿 대사뿐이다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DialogueBrief {
@@ -28,6 +35,9 @@ pub struct DialogueBrief {
     /// 역할 코드 (`class_instructor` 등).
     pub role: String,
     pub traits: Vec<String>,
+    /// 성격 데이터 (SRV-479). 프롬프트의 NPC 별 지침을 만드는 재료이고 입력 JSON 에는 따로 싣지 않는다.
+    #[serde(skip)]
+    pub persona: Option<NpcPersona>,
     /// 관계·사건 요약 (`trim_memory` 로 상한을 지킨다).
     pub memory: Vec<String>,
     /// 서버 템플릿 대사들 (한 대화의 이어지는 줄, 최대 `MAX_DIALOGUE_LINES`). 각 줄 안의 사실(이름·수치)만 쓸 수 있다.
@@ -56,12 +66,43 @@ pub fn trim_memory(lines: Vec<String>) -> Vec<String> {
 /// 대사 요청 (개별 등급: 짧은 지연·작은 모델, 계층 `Individual` 의 예산을 쓴다).
 pub fn dialogue_request(brief: &DialogueBrief) -> LlmRequest {
     LlmRequest::new(tier_of(AiLayer::Individual))
-        .system("너는 주어진 성격의 NPC 다. 서버가 준 대사의 뜻(이름·수치·약속)은 그대로 두고, 성격과 기억에 맞는 말투로 한두 문장으로 다시 말한다. lines 의 줄마다 같은 순서로 정확히 한 줄씩 돌려준다. 새 사실·새 수치·새 보상을 만들지 않는다.")
+        .system(system_prompt(brief.persona.as_ref()))
         .user(serde_json::to_string(brief).unwrap_or_default())
         .json_schema(JsonSchema::new(PROMPT_DIALOGUE, schema()))
-        .max_output_tokens(TOKENS_PER_LINE * u32::try_from(brief.lines.len().max(1)).unwrap_or(1) + THINKING_HEADROOM_TOKENS)
+        .max_output_tokens(
+            TOKENS_PER_LINE * u32::try_from(brief.lines.len().max(1)).unwrap_or(1)
+                + THINKING_HEADROOM_TOKENS,
+        )
         .thinking(Thinking::Low)
         .prompt_version(PROMPT_DIALOGUE)
+}
+
+/// 공통 규칙 뒤에 NPC 별 지침(말수·어조·말버릇·말해도 되는 사실)을 붙인 시스템 프롬프트.
+fn system_prompt(persona: Option<&NpcPersona>) -> String {
+    let Some(persona) = persona else {
+        return COMMON_RULES.to_owned();
+    };
+    let length = match persona.talkativeness {
+        Talkativeness::Low => "말수가 적다: 한 문장 안팎으로 아주 짧게 말한다.",
+        Talkativeness::Normal => "말수가 보통이다: 한두 문장으로 말한다.",
+        Talkativeness::High => "말수가 많다: 평소보다 길게 말해도 된다.",
+    };
+    let tone = match persona.tone {
+        SpeechTone::Honorific => "존댓말",
+        SpeechTone::Casual => "반말·평어",
+        SpeechTone::Dialect => "방언",
+    };
+    let mut parts = vec![format!("{COMMON_RULES}\n\n이 NPC 의 지침:\n- {length}")];
+    if persona.talkativeness == Talkativeness::High {
+        parts.push(RAMBLE_RULE.to_owned());
+    }
+    parts.push(format!("- 어조: {tone}. {}", persona.tone_note));
+    if !persona.habits.is_empty() {
+        parts.push(format!("- 말버릇: {}", persona.habits.join(" / ")));
+    }
+    parts.push("- 말해도 되는 배경 사실 (이 밖의 사실은 말하지 않는다):".to_owned());
+    parts.extend(persona.facts.iter().map(|fact| format!("  · {fact}")));
+    parts.join("\n")
 }
 
 fn schema() -> Value {

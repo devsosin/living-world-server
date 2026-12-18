@@ -1,6 +1,6 @@
 use std::slice::from_ref;
 
-use living_world_domain::npc::AffinityBand;
+use living_world_domain::npc::{AffinityBand, Talkativeness};
 use living_world_domain::world::static_world;
 use living_world_protocol::EventSeq;
 use living_world_protocol::{DialogueText, StateVersion};
@@ -208,4 +208,15 @@ fn the_quest_options_given_to_the_ai_never_include_hidden_templates() {
     assert!(asked > 0);
     // 숨은 의뢰만 가진 역할이 있어도 그 역할은 후보가 없어 묻지 않는다: 숨은 템플릿이 실제로 있는지도 확인한다.
     assert!(TEMPLATES.iter().any(|t| t.hidden));
+}
+
+#[test]
+fn the_brief_carries_the_npc_persona_from_the_catalog() {
+    let brief = memory()
+        .batch(&[line(1, "dlg_1", "gate_innkeeper", LineSource::Template)])
+        .map(|(b, _)| b)
+        .unwrap();
+    let persona = brief.persona.unwrap();
+    assert_eq!(persona.talkativeness, Talkativeness::High);
+    assert!(!persona.facts.is_empty());
 }

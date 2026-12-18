@@ -87,6 +87,7 @@ impl DialogueMemory {
         let brief = DialogueBrief {
             speaker: npc.name.clone(),
             role: role_code(npc),
+            persona: npc.persona.clone(),
             // 호감도 구간의 말투 힌트는 성격 키워드 뒤에 한 줄로 붙는다 (값은 없고 거리감만, design/35 D-155 B).
             traits: npc
                 .traits
