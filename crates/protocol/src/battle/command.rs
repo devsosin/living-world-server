@@ -40,6 +40,7 @@ impl From<CommandError> for ErrorCode {
             CommandError::InvalidSkill => ErrorCode::InvalidAction,
             CommandError::NotTameable => ErrorCode::NotTameable,
             CommandError::RequirementNotMet { .. } => ErrorCode::SkillRequirementNotMet,
+            CommandError::WeaponRequired { .. } => ErrorCode::SkillWeaponRequired,
         }
     }
 }

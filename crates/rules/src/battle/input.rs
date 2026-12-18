@@ -2,6 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::character::StatKind;
+use living_world_domain::item::WeaponType;
 use thiserror::Error;
 
 use super::constants::SKILL_FAMILY_RULE_VERSION;
@@ -50,6 +51,19 @@ pub enum CommandError {
     /// 스킬 사용 스탯 요건 미달 (D-039). 발견한 스킬에만 나타나므로 요건 값을 알려 줘도 된다.
     #[error("{} {required} 이상이 필요하다", stat_label(*stat))]
     RequirementNotMet { stat: StatKind, required: u32 },
+    /// 무기 기술인데 그 계열 무기를 들고 있지 않다 (28 부터, 소유자 결정 2026-12-18).
+    #[error("{} 계열 무기가 필요하다", weapon_label(*weapon))]
+    WeaponRequired { weapon: WeaponType },
+}
+
+/// 무기 계열 이름 (오류 문구용).
+fn weapon_label(weapon: WeaponType) -> &'static str {
+    match weapon {
+        WeaponType::Sword => "검",
+        WeaponType::Staff => "지팡이",
+        WeaponType::Dagger => "단검",
+        WeaponType::Bow => "활",
+    }
 }
 
 /// 요건 문구의 능력치 이름.
