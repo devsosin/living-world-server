@@ -4,6 +4,9 @@ use living_world_domain::ids::AccountId;
 use living_world_protocol::WorldEvent;
 use serde_json::Value;
 
+/// 감사 기록의 조작 이름: 관리자 claim.
+pub const CLAIM_ACTION: &str = "claim_character";
+
 /// 월드 한 개의 저장본: 시계·상태 문서·예약 작업·배회 개체 상태.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PersistedWorld {
@@ -64,6 +67,31 @@ pub enum AssignOutcome {
     OwnedByOther,
     /// 이 월드에 없는 캐릭터다.
     NoSuchCharacter,
+}
+
+impl AssignOutcome {
+    /// 감사 기록에 남기는 결과 이름.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AssignOutcome::Assigned => "assigned",
+            AssignOutcome::AlreadyOwned => "already_owned",
+            AssignOutcome::OwnedByOther => "owned_by_other",
+            AssignOutcome::NoSuchCharacter => "no_such_character",
+        }
+    }
+}
+
+/// 관리자 조작 감사 기록 한 줄 (지우지 않는다). 토큰 같은 비밀은 담지 않는다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuditEntry {
+    pub id: u64,
+    pub at_ms: u64,
+    /// 조작 이름 (예: `claim_character`).
+    pub action: String,
+    /// 조작 대상 (예: 계정 ID).
+    pub subject: String,
+    /// 조작 인자와 결과.
+    pub detail: Value,
 }
 
 /// 키로 찾는 상태 문서 한 건 (세력·영토·사건). 목록 순서는 `ordinal` 이 지킨다.

@@ -92,6 +92,10 @@ pub enum ErrorCode {
     InviteExpired,
     /// 파티장만 할 수 있다 (403).
     NotPartyLeader,
+    /// 월드 정원(`WORLD_MAX_PLAYERS`)이 찼다 (422, D-184).
+    WorldFull,
+    /// 가입이 닫혀 있다 (`WORLD_SIGNUP_OPEN` 꺼짐, 422, D-184).
+    SignupClosed,
 }
 
 impl ErrorCode {
@@ -135,6 +139,8 @@ impl ErrorCode {
             | ErrorCode::PartyFull
             | ErrorCode::AlreadyInParty
             | ErrorCode::InviteExpired
+            | ErrorCode::WorldFull
+            | ErrorCode::SignupClosed
             | ErrorCode::EncounterLocked
             | ErrorCode::NoUnspentPoints => 422,
         }

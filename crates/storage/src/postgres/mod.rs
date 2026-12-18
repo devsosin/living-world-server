@@ -2,6 +2,7 @@
 
 mod ai_usage;
 mod ai_worker_status;
+mod audit;
 mod battle;
 mod catalog;
 mod characters;
@@ -23,11 +24,13 @@ use sqlx::postgres::PgPoolOptions;
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
-use crate::model::{AssignOutcome, CharacterEvent, CharacterOwnership, NpcMemoryRecord};
+use crate::model::{
+    AssignOutcome, AuditEntry, CharacterEvent, CharacterOwnership, NpcMemoryRecord,
+};
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 use crate::port::{
-    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CharacterRegistry,
-    CommandQueue, NpcMemoryStore, ProposalReviewStore, WorldStorage,
+    AdminAuditStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore,
+    CharacterRegistry, CommandQueue, NpcMemoryStore, ProposalReviewStore, WorldStorage,
 };
 use crate::review::{
     NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
@@ -126,7 +129,29 @@ impl CharacterRegistry for PgStorage {
         character_id: u64,
         owner: &AccountId,
     ) -> Result<AssignOutcome, StorageError> {
-        characters::assign_owner(&self.pool, world_id, character_id, owner).await
+        let mut conn = self.pool.acquire().await?;
+        characters::assign_owner(&mut conn, world_id, character_id, owner).await
+    }
+
+    async fn claim_character(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        owner: &AccountId,
+        now_ms: u64,
+    ) -> Result<AssignOutcome, StorageError> {
+        characters::claim(&self.pool, world_id, character_id, owner, now_ms).await
+    }
+}
+
+#[async_trait]
+impl AdminAuditStore for PgStorage {
+    async fn audit_entries(
+        &self,
+        world_id: &str,
+        limit: u32,
+    ) -> Result<Vec<AuditEntry>, StorageError> {
+        audit::latest(&self.pool, world_id, limit).await
     }
 }
 

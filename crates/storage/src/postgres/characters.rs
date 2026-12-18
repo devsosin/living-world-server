@@ -1,12 +1,14 @@
 //! 캐릭터 개인 상태 문서와 소유 장부 쿼리.
 
 use living_world_domain::ids::AccountId;
+use serde_json::json;
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool, Row, query};
 
+use super::audit;
 use super::numbers::{from_db, to_db};
 use crate::error::StorageError;
-use crate::model::{AssignOutcome, CharacterOwnership, CharacterRecord};
+use crate::model::{AssignOutcome, CLAIM_ACTION, CharacterOwnership, CharacterRecord};
 
 /// 월드의 캐릭터 상태 문서 (캐릭터 번호 순).
 pub(super) async fn load(
@@ -93,7 +95,7 @@ pub(super) async fn owned_by(
 
 /// 소유 없는 캐릭터만 묶는다 (한 문장으로 조건을 걸어 두 요청이 겹쳐도 먼저 온 쪽만 이긴다).
 pub(super) async fn assign_owner(
-    pool: &PgPool,
+    conn: &mut PgConnection,
     world_id: &str,
     character_id: u64,
     owner: &AccountId,
@@ -106,7 +108,7 @@ pub(super) async fn assign_owner(
     .bind(world_id)
     .bind(id)
     .bind(&owner.0)
-    .execute(pool)
+    .execute(&mut *conn)
     .await?
     .rows_affected();
     if updated == 1 {
@@ -117,7 +119,7 @@ pub(super) async fn assign_owner(
     )
     .bind(world_id)
     .bind(id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *conn)
     .await?
     .map(|row| row.try_get("owner_account_id"))
     .transpose()?;
@@ -126,4 +128,27 @@ pub(super) async fn assign_owner(
         Some(Some(existing)) if existing == owner.0 => AssignOutcome::AlreadyOwned,
         Some(_) => AssignOutcome::OwnedByOther,
     })
+}
+
+/// 관리자 claim: 묶기 시도와 감사 기록을 한 트랜잭션으로 쓴다 (거절도 기록한다).
+pub(super) async fn claim(
+    pool: &PgPool,
+    world_id: &str,
+    character_id: u64,
+    owner: &AccountId,
+    now_ms: u64,
+) -> Result<AssignOutcome, StorageError> {
+    let mut tx = pool.begin().await?;
+    let outcome = assign_owner(&mut tx, world_id, character_id, owner).await?;
+    audit::record(
+        &mut tx,
+        world_id,
+        now_ms,
+        CLAIM_ACTION,
+        &owner.0,
+        &json!({ "character_id": character_id, "outcome": outcome.as_str() }),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(outcome)
 }

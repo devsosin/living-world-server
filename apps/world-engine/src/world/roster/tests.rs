@@ -9,7 +9,7 @@ use living_world_protocol::{
     ActionId, ActionRequest, ErrorCode, IdempotencyKey, Snapshot, StateVersion,
 };
 
-use super::{Caller, Personal, Player, Seat};
+use super::{Caller, Personal, Player, Seat, SignupError, SignupPolicy};
 use crate::clock::{ManualTime, ScaledClock};
 use crate::world::errors::WorldError;
 use crate::world::repository::{WorldStore, builtin_state};
@@ -354,4 +354,52 @@ async fn the_actor_returns_to_the_primary_character_between_jobs() {
     rig.seat("bea").run(|_| ()).await.unwrap();
     let active = rig.store.run(|state| state.roster.active()).await.unwrap();
     assert_eq!(active, rig.first);
+}
+
+fn newcomer(id: u64) -> Personal {
+    let mut other = builtin_state().unwrap();
+    other.character.id = EntityId(id);
+    Personal::of(other)
+}
+
+#[test]
+fn signup_stops_at_capacity_and_when_closed_but_restoring_ignores_both() {
+    let (mut state, _) = two_characters();
+    state.roster.set_signup(SignupPolicy {
+        open: true,
+        max_players: 3,
+    });
+    assert_eq!(
+        state.admit_new(newcomer(3_000_001), Some(account("cy"))),
+        Ok(true)
+    );
+    assert_eq!(
+        state.admit_new(newcomer(3_000_002), Some(account("di"))),
+        Err(SignupError::Full)
+    );
+    state.roster.set_signup(SignupPolicy {
+        open: false,
+        max_players: 99,
+    });
+    assert_eq!(
+        state.admit_new(newcomer(3_000_002), None),
+        Err(SignupError::Closed)
+    );
+    // 저장본 복원 경로(`admit`)는 정원·스위치를 보지 않는다.
+    assert!(state.admit(newcomer(3_000_003), None));
+    assert_eq!(state.roster.ids().count(), 4);
+    assert!(!state.roster.contains(3_000_002));
+}
+
+#[test]
+fn signup_rejections_carry_the_wire_codes() {
+    for (error, code) in [
+        (SignupError::Closed, ErrorCode::SignupClosed),
+        (SignupError::Full, ErrorCode::WorldFull),
+    ] {
+        let WorldError::Rejected(rejection) = error.rejection(StateVersion(4)) else {
+            panic!("rejected");
+        };
+        assert_eq!(rejection.code, code);
+    }
 }

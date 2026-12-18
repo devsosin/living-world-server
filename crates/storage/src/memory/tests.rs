@@ -173,3 +173,39 @@ async fn memory_registry_follows_the_same_owner_rules_as_postgres() {
     storage.commit("dev", &[], &saved).await.unwrap();
     assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
 }
+
+#[tokio::test]
+async fn memory_claim_is_audited_even_when_refused() {
+    use living_world_domain::ids::AccountId;
+
+    use crate::model::{AssignOutcome, CharacterRecord};
+    use crate::port::{AdminAuditStore, CharacterRegistry};
+
+    let storage = MemoryStorage::new();
+    let mut saved = world(1);
+    saved.characters = vec![CharacterRecord {
+        character_id: 7,
+        doc: json!({"character": {}}),
+    }];
+    storage.commit("dev", &[], &saved).await.unwrap();
+    let (alice, bob) = (AccountId::new("a"), AccountId::new("b"));
+    for (who, expected) in [
+        (&alice, AssignOutcome::Assigned),
+        (&alice, AssignOutcome::AlreadyOwned),
+        (&bob, AssignOutcome::OwnedByOther),
+    ] {
+        assert_eq!(
+            storage.claim_character("dev", 7, who, 10).await.unwrap(),
+            expected
+        );
+    }
+    let entries = storage.audit_entries("dev", 10).await.unwrap();
+    let outcomes: Vec<_> = entries
+        .iter()
+        .map(|entry| &entry.detail["outcome"])
+        .collect();
+    assert_eq!(outcomes, ["owned_by_other", "already_owned", "assigned"]);
+    assert_eq!(entries[0].subject, "b");
+    assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
+    assert!(storage.audit_entries("other", 10).await.unwrap().is_empty());
+}

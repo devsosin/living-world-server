@@ -6,6 +6,7 @@ mod access;
 mod personal;
 mod seat;
 mod session;
+mod signup;
 
 use std::collections::BTreeMap;
 use std::iter::once;
@@ -21,6 +22,7 @@ pub use access::{AccessError, Caller};
 pub(crate) use personal::world_state;
 pub use seat::Seat;
 pub use session::{CHARACTER_HEADER, LegacySessions, Player, SessionResolver, parse_character};
+pub use signup::{DEFAULT_MAX_PLAYERS, SignupError, SignupPolicy};
 
 /// 월드에 있는 캐릭터와 소유 장부. 활성 캐릭터는 `WorldState` 필드에 있고 나머지는 `parked` 에 접혀 있다.
 #[derive(Debug)]
@@ -35,6 +37,8 @@ pub struct Roster {
     battle_owner: Option<u64>,
     /// 캐릭터마다 열린 연결 수. 첫 연결이 열릴 때·마지막 연결이 닫힐 때만 접속 상태가 바뀐다 (연결 교체 중 순서가 뒤집혀도 오프라인으로 잘못 보이지 않는다).
     connections: BTreeMap<u64, u32>,
+    /// 가입 정원·스위치 (D-184).
+    signup: SignupPolicy,
 }
 
 impl Roster {
@@ -47,6 +51,7 @@ impl Roster {
             owners: BTreeMap::from([(primary, None)]),
             battle_owner: None,
             connections: BTreeMap::new(),
+            signup: SignupPolicy::default(),
         }
     }
 

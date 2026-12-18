@@ -13,7 +13,7 @@ use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use living_world_storage::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CharacterRegistry, MemoryAiUsage,
-    MemoryAiWorkerStatus, MemoryBattleRecords, MemoryReviews, ProposalReviewStore,
+    MemoryAiWorkerStatus, MemoryBattleRecords, MemoryReviews, MemoryStorage, ProposalReviewStore,
 };
 use tokio::net::TcpListener;
 use tokio::signal;
@@ -29,7 +29,7 @@ use crate::config::Config;
 use crate::health;
 use crate::world::{
     self, CatalogDelivery, DEV_WORLD_ID, LegacySessions, Persister, Player, Scheduler, Seat,
-    SessionResolver, Subscription, WorldError, WorldState, WorldStore, builtin_state,
+    SessionResolver, SignupPolicy, Subscription, WorldError, WorldState, WorldStore, builtin_state,
     playable_state,
 };
 use crate::ws;
@@ -48,6 +48,8 @@ pub struct AppState {
     ai_usage: Arc<dyn AiUsageStore>,
     ai_worker_status: Arc<dyn AiWorkerStatusStore>,
     reviews: Arc<dyn ProposalReviewStore>,
+    /// 캐릭터 소유 장부 (영속 모드는 PostgreSQL). `/admin/accounts/{id}/claim-character` 가 쓴다.
+    characters: Arc<dyn CharacterRegistry>,
     admin_token: Option<Arc<str>>,
     /// 요청 헤더 → 요청자 (로그인 방식이 정해지기 전에는 세션 없는 단일 플레이어 계약).
     sessions: Arc<dyn SessionResolver>,
@@ -67,6 +69,7 @@ impl AppState {
             ai_usage: Arc::new(MemoryAiUsage::new()),
             ai_worker_status: Arc::new(MemoryAiWorkerStatus::new()),
             reviews: Arc::new(MemoryReviews::new()),
+            characters: Arc::new(MemoryStorage::new()),
             admin_token: None,
             sessions: Arc::new(LegacySessions),
         }
@@ -119,6 +122,16 @@ impl AppState {
 
     pub(crate) fn reviews(&self) -> &Arc<dyn ProposalReviewStore> {
         &self.reviews
+    }
+
+    /// 캐릭터 소유 장부를 바꾼다 (영속 모드는 PostgreSQL).
+    pub fn with_characters(mut self, registry: Arc<dyn CharacterRegistry>) -> AppState {
+        self.characters = registry;
+        self
+    }
+
+    pub(crate) fn characters(&self) -> &Arc<dyn CharacterRegistry> {
+        &self.characters
     }
 
     /// 관리자 토큰 (`WORLD_ADMIN_TOKEN`, D-194). 있으면 `/admin/*` 가 켜지고 읽기 경로(`/api/ai/usage`·`/api/ai/proposals`)도 이 토큰을 요구한다. 없으면 `/admin/*` 는 없고(404) 읽기 경로는 루프백 접속만 허용한다.
@@ -229,11 +242,8 @@ impl AppState {
     ///
     /// # Errors
     /// 저장소 오류이거나 월드 액터가 멈췄을 때.
-    pub async fn sync_owners(
-        &self,
-        registry: &dyn CharacterRegistry,
-    ) -> Result<(), Box<dyn Error>> {
-        let owners = registry.characters(DEV_WORLD_ID).await?;
+    pub async fn sync_owners(&self) -> Result<(), Box<dyn Error>> {
+        let owners = self.characters.characters(DEV_WORLD_ID).await?;
         self.world(DEV_WORLD_ID)?
             .run(move |state| {
                 for record in owners {
@@ -274,6 +284,16 @@ impl AppState {
                     .collect();
                 state.politics.ai_chief = known;
             })
+            .await
+    }
+
+    /// 가입 정원·스위치를 정한다 (D-184). 시작 조립이 월드를 만든 직후 한 번 부른다.
+    ///
+    /// # Errors
+    /// 월드가 없거나 액터가 멈췄을 때 `WorldError`.
+    pub async fn set_signup(&self, policy: SignupPolicy) -> Result<(), WorldError> {
+        self.world(DEV_WORLD_ID)?
+            .run(move |state| state.roster.set_signup(policy))
             .await
     }
 

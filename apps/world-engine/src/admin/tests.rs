@@ -3,13 +3,17 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use http_body_util::BodyExt;
+use living_world_domain::ids::AccountId;
 use living_world_domain::time::GameTime;
 use living_world_protocol::{
     AiLayer, ProposalBody, ProposalEnvelope, ReviewAction, ReviewApproved, ReviewDetail,
     ReviewItem, ReviewList, ReviewStatus,
 };
 use living_world_rules::chief::ChiefAction;
-use living_world_storage::{MemoryReviews, NewReview, ProposalReviewStore};
+use living_world_storage::{
+    AdminAuditStore, CharacterRecord, MemoryReviews, MemoryStorage, NewReview, PersistedWorld,
+    ProposalReviewStore, WorldStorage,
+};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -79,6 +83,16 @@ impl Rig {
             status,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
+    }
+
+    /// 월드가 기억하는 캐릭터의 소유 계정.
+    async fn owner_of(&self, character: u64) -> Option<AccountId> {
+        self.app
+            .world(DEV_WORLD_ID)
+            .unwrap()
+            .run(move |state| state.roster.owner_of(character).cloned())
+            .await
+            .unwrap()
     }
 
     async fn admin(&self, method: Method, path: &str, body: Option<Value>) -> (StatusCode, Value) {
@@ -325,4 +339,135 @@ async fn the_token_also_guards_the_older_admin_read_paths() {
         .call(Method::GET, "/api/ai/proposals", Some(TOKEN), None)
         .await;
     assert_eq!(status, StatusCode::OK);
+}
+
+/// 소유 없는 기본 캐릭터가 저장소에도 있는 월드 (영속 모드가 시작 때 맞춰 놓는 상태).
+async fn claim_rig() -> (Rig, Arc<MemoryStorage>, u64) {
+    let mut rig = rig(Some(TOKEN)).await;
+    let storage = Arc::new(MemoryStorage::new());
+    let character = rig
+        .app
+        .world(DEV_WORLD_ID)
+        .unwrap()
+        .run(|state| state.roster.primary())
+        .await
+        .unwrap();
+    let saved = PersistedWorld {
+        last_seq: 0,
+        state_version: 1,
+        game_time: 0,
+        time_scale: 6.0,
+        clock_running: true,
+        saved_at_ms: 0,
+        state: json!({}),
+        jobs: vec![],
+        roamers: vec![],
+        factions: vec![],
+        territories: vec![],
+        incidents: vec![],
+        characters: vec![CharacterRecord {
+            character_id: character,
+            doc: json!({}),
+        }],
+    };
+    storage.commit(DEV_WORLD_ID, &[], &saved).await.unwrap();
+    rig.app = rig.app.with_characters(storage.clone());
+    (rig, storage, character)
+}
+
+fn claim_path(account: &str) -> String {
+    format!("/admin/accounts/{account}/claim-character")
+}
+
+#[tokio::test]
+async fn claim_needs_the_admin_token() {
+    let (rig, _, character) = claim_rig().await;
+    let body = json!({ "character_id": character });
+    let (status, _) = rig
+        .call(Method::POST, &claim_path("ana"), None, Some(body.clone()))
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = rig
+        .call(Method::POST, &claim_path("ana"), Some("wrong"), Some(body))
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let owner = rig.owner_of(character).await;
+    assert_eq!(owner, None, "거절된 호출은 아무것도 묶지 않는다");
+}
+
+#[tokio::test]
+async fn claim_binds_an_unowned_character_once_and_is_idempotent() {
+    let (rig, storage, character) = claim_rig().await;
+    let body = json!({ "character_id": character });
+    let (status, answer) = rig
+        .admin(Method::POST, &claim_path("ana"), Some(body.clone()))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(answer["outcome"], "assigned");
+    assert_eq!(rig.owner_of(character).await, Some(AccountId::new("ana")));
+    let (status, answer) = rig
+        .admin(
+            Method::POST,
+            "/api/admin/accounts/ana/claim-character",
+            Some(body.clone()),
+        )
+        .await;
+    assert_eq!(
+        (status, &answer["outcome"]),
+        (StatusCode::OK, &json!("already_owned"))
+    );
+    // 이미 소유자가 있는 캐릭터는 다른 계정이 가져가지 못한다.
+    let (status, answer) = rig
+        .admin(Method::POST, &claim_path("bea"), Some(body))
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(answer["error"], "owned_by_other");
+    assert_eq!(rig.owner_of(character).await, Some(AccountId::new("ana")));
+    let audit = storage.audit_entries(DEV_WORLD_ID, 10).await.unwrap();
+    let outcomes: Vec<_> = audit
+        .iter()
+        .map(|entry| entry.detail["outcome"].clone())
+        .collect();
+    assert_eq!(
+        outcomes,
+        [
+            json!("owned_by_other"),
+            json!("already_owned"),
+            json!("assigned")
+        ]
+    );
+    assert!(!format!("{audit:?}").contains(TOKEN));
+}
+
+#[tokio::test]
+async fn claim_rejects_unknown_characters_and_bad_account_ids() {
+    let (rig, _, character) = claim_rig().await;
+    let (status, _) = rig
+        .admin(
+            Method::POST,
+            &claim_path("ana"),
+            Some(json!({ "character_id": character + 99 })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, answer) = rig
+        .admin(
+            Method::POST,
+            &claim_path("a%20b"),
+            Some(json!({ "character_id": character })),
+        )
+        .await;
+    assert_eq!(
+        (status, &answer["error"]),
+        (StatusCode::BAD_REQUEST, &json!("bad_account_id"))
+    );
+    let (status, _) = rig
+        .admin(
+            Method::POST,
+            &claim_path("ana"),
+            Some(json!({ "character_id": "x" })),
+        )
+        .await;
+    assert!(status.is_client_error());
+    assert_eq!(rig.owner_of(character).await, None);
 }
