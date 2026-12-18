@@ -62,7 +62,16 @@ pub async fn run(
             tracing::warn!(%error, "재접속 요약을 남기지 못했다");
         }
     }
+    // 파티원에게 접속으로 보인다 (이 캐릭터의 첫 연결일 때). 남의 캐릭터면 구독이 거절되므로 여기서는 무시한다.
+    let character = world::party_connect(seat.clone(), Arc::clone(&clock))
+        .await
+        .ok();
     serve(socket, joined, shutdown, resume, delivery).await;
+    if let Some(character) = character
+        && let Err(error) = world::party_disconnect(&store, character, Arc::clone(&clock)).await
+    {
+        tracing::warn!(%error, "파티 접속 표시를 지우지 못했다");
+    }
     if battles.disconnected(&world_id).await
         && let Err(error) = world::note_away(&seat, clock).await
     {

@@ -14,8 +14,8 @@ use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
     army, auto_train, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation,
-    growth, investigate, mode, moves, nearby, recovery, rest, resume, shop, stamina, stats, tavern,
-    travel_log, unit_jobs, unit_skill_order, unit_stats, view,
+    growth, investigate, mode, moves, nearby, party, recovery, rest, resume, shop, stamina, stats,
+    tavern, travel_log, unit_jobs, unit_skill_order, unit_stats, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -207,6 +207,7 @@ fn direct_apply(
         action if feed::handles(action) => Some(feed::apply(state, now, request)),
         action if dummy::handles(action) => Some(dummy::apply(state, now, request)),
         action if auto_train::handles(action) => Some(auto_train::apply(state, now, request)),
+        action if party::handles(action) => Some(party::apply(state, now, request)),
         _ => None,
     }
 }

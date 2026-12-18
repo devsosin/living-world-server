@@ -18,6 +18,7 @@ use crate::discovery::{ExplorationView, SpecialAction};
 use crate::explore::{DungeonEntrance, DungeonView, PlacesView};
 use crate::formation::FormationView;
 use crate::item::PendingLoot;
+use crate::party::{PartyInviteView, PartyView};
 use crate::pause::PausedMove;
 use crate::quest::QuestView;
 use crate::rest::RestView;
@@ -113,4 +114,10 @@ pub struct Snapshot {
     /// AI 상태 (PHASE 3). 없으면 생략 = "AI 없음"(옛 서버).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<AiView>,
+    /// 내가 속한 파티 (파티원만 정확한 값). 파티가 없으면 생략.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub party: Option<PartyView>,
+    /// 내가 받은 유효한 초대. 없으면 생략.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub party_invites: Vec<PartyInviteView>,
 }

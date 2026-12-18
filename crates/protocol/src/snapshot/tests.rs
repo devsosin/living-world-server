@@ -63,6 +63,8 @@ fn sample() -> Snapshot {
         dialogue: None,
         quests: Vec::new(),
         ai: None,
+        party: None,
+        party_invites: Vec::new(),
     }
 }
 

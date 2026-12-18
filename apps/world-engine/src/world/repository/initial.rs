@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use living_world_ai_client::AiTelemetry;
 use living_world_domain::character::Codex;
+use living_world_domain::party::PartyBook;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
 use living_world_domain::unit::{PendingTamed, Tactic};
 use living_world_domain::world::{StaticWorld, WorldError, static_world};
@@ -50,6 +51,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
     jobs.adopt(world.character.id.0);
     let mut state = WorldState {
         roster,
+        parties: PartyBook::default(),
         map: world.map,
         character: world.character,
         army: world.army,

@@ -176,3 +176,27 @@ fn every_character_and_their_job_owner_survive_a_restart() {
     restored.focus_primary();
     assert!(same_state(&capture(&restored, NOW).unwrap(), &saved));
 }
+
+#[test]
+fn a_party_survives_a_restart_with_every_member_offline() {
+    use living_world_domain::party::Presence;
+    use living_world_rules::party::{PartyChange, accept, create, invite};
+
+    let mut state = changed();
+    let (leader, guest) = (EntityId(1), EntityId(2));
+    create(&mut state.parties, leader).unwrap();
+    let sent = invite(&mut state.parties, leader, guest, 1_000).unwrap();
+    let PartyChange::InviteSent { invite, .. } = sent[0] else {
+        panic!("초대가 가야 한다");
+    };
+    accept(&mut state.parties, guest, invite, 2_000).unwrap();
+    let saved = capture(&state, NOW).unwrap();
+    let restored = restore(base(), &saved, vec![]).unwrap();
+    let party = &restored.parties.parties[0];
+    assert_eq!(party.members.len(), 2);
+    assert!(party.members.iter().all(|member| matches!(
+        member.presence,
+        Presence::Offline { since_ms } if since_ms == NOW.server_time_ms
+    )));
+    assert_eq!(restored.parties.last_invite, state.parties.last_invite);
+}

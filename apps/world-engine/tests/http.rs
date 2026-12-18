@@ -104,6 +104,7 @@ async fn snapshot_shows_initial_state() {
             "recruit_mercenary",
             "train_dummy",
             "start_training",
+            "party_create",
             "choose_starting_weapon",
             "talk_npc",
             "set_tactic",
@@ -130,6 +131,7 @@ async fn move_is_accepted_and_goes_on_route() {
             "set_move_mode",
             "use_item",
             "discard_item",
+            "party_create",
             "choose_starting_weapon",
             "set_tactic",
             "set_formation"
@@ -147,6 +149,7 @@ async fn move_is_accepted_and_goes_on_route() {
             "set_move_mode",
             "use_item",
             "discard_item",
+            "party_create",
             "choose_starting_weapon",
             "set_tactic",
             "set_formation"

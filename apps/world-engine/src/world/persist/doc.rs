@@ -6,6 +6,7 @@ use living_world_domain::event::WorldEvent as Incident;
 use living_world_domain::faction::Faction;
 use living_world_domain::ids::LocationId;
 use living_world_domain::item::PendingLoot;
+use living_world_domain::party::PartyBook;
 use living_world_domain::roamer::RoamerId;
 use living_world_domain::territory::Territory;
 use living_world_domain::time::{GameTime, SECONDS_PER_MINUTE};
@@ -31,7 +32,7 @@ use crate::world::repository::{EventLog, ProposalLedger, ProposalLedgerDoc};
 use crate::world::roster::{Personal, Roster};
 use crate::world::scheduler::{JobKind, JobQueue, ScheduledJob};
 use crate::world::types::WorldState;
-use crate::world::usecase::{backfill_codex, next_midnight, reconcile_offers};
+use crate::world::usecase::{backfill_codex, next_midnight, party_restored, reconcile_offers};
 use crate::world::war::ActiveWar;
 
 /// 월드 공유 상태 문서 (영속 계약: 필드를 지우거나 뜻을 바꾸면 새 마이그레이션·버전이 필요하다).
@@ -68,6 +69,9 @@ struct StateDoc {
     /// World AI 가 연 사건의 시작 시각 (콘텐츠 예산, SRV-69). 옛 저장본에는 없다.
     #[serde(default)]
     ai_events: Vec<GameTime>,
+    /// 파티와 초대 (SRV-515). 옛 저장본에는 없다 (파티 없음). 시각은 실시간(Unix ms)이다.
+    #[serde(default)]
+    parties: PartyBook,
 }
 
 /// 캐릭터 한 명의 개인 상태 문서 (D-185 A). 옛 저장본은 월드 문서 안에 같은 이름으로 함께 들어 있어
@@ -325,6 +329,7 @@ pub(super) fn capture(
         proposals: state.proposals.to_doc(),
         stagings: state.events.ai_stagings(),
         ai_events: state.politics.ai_events.clone(),
+        parties: state.parties.clone(),
     };
     let doc =
         serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?;
@@ -520,6 +525,8 @@ pub(super) fn restore(
         base.politics.wars = doc.wars;
     }
     base.politics.ai_events = doc.ai_events;
+    base.parties = doc.parties;
+    party_restored(&mut base.parties, saved.saved_at_ms);
     if let Some(rng) = doc.politics_rng {
         base.politics.rng = SeededRandom::from_state(rng);
     }
