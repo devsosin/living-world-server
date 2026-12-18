@@ -17,6 +17,7 @@ use tokio::sync::Notify;
 
 use super::super::faction::{Politics, TICK_SECONDS};
 use super::catalog::Catalog;
+use super::event_copies::EventCopies;
 use super::events::EventLog;
 use super::idempotency::IdempotencyLog;
 use super::nearby::NearbyBus;
@@ -74,6 +75,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         ai: AiTelemetry::default(),
         proposals: ProposalLedger::new(),
         signal: ClientSignal::default(),
+        event_copies: EventCopies::default(),
         auto_training: None,
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {

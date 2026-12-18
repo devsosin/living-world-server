@@ -26,7 +26,8 @@ use tokio::sync::Notify;
 use super::constants::INITIAL_STATE_VERSION;
 use super::faction::Politics;
 use super::repository::{
-    Catalog, ClientSignal, EventLog, IdempotencyLog, NearbyBus, ProposalLedger, TravelLog,
+    Catalog, ClientSignal, EventCopies, EventLog, IdempotencyLog, NearbyBus, ProposalLedger,
+    TravelLog,
 };
 use super::roster::{Roster, world_state};
 use super::scheduler::JobQueue;
@@ -95,6 +96,8 @@ world_state! {
             pub proposals: ProposalLedger,
             /// 클라이언트 신호 (접속 판정, design/34 D-144). 저장하지 않는다.
             pub signal: ClientSignal,
+            /// 월드 사건의 사본 장부 (AI 연출을 모든 사본에 입히는 데 쓴다). 저장하지 않는다.
+            pub event_copies: EventCopies,
         }
         personal blank(character: Character, now: GameTime) {
             pub character: Character = character,

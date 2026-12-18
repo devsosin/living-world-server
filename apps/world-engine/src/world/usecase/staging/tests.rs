@@ -1,7 +1,10 @@
+use living_world_domain::EntityId;
 use living_world_protocol::{EventBody, EventSeq, StateVersion};
 
 use super::*;
 use crate::world::repository::builtin_state;
+use crate::world::roster::Personal;
+use crate::world::usecase::emit::emit_world;
 
 fn state_with_event() -> (WorldState, EventSeq) {
     let mut state = builtin_state().unwrap();
@@ -135,4 +138,49 @@ fn rejected_stagings_broadcast_nothing() {
     let mut live = state.events.subscribe();
     assert!(apply_in(&mut state, &proposal(seq, "병사 900명이 모였다.")).is_err());
     assert!(live.try_recv().is_err());
+}
+
+#[test]
+fn a_world_event_staging_reaches_every_characters_copy() {
+    let mut state = builtin_state().unwrap();
+    let mut other = builtin_state().unwrap();
+    other.character.id = EntityId(state.character.id.0 + 1);
+    assert!(state.admit(Personal::of(other), None));
+    let text = "붉은엄니 부족이 3일째 국경에 모여 있다.";
+    emit_world(&mut state, text, |_| EventBody::MoveCompleted {
+        location: None,
+        point: None,
+    });
+    let seq = state.events.last_seq();
+    // 다른 캐릭터의 로그에 쌓인 사건이 달라 순번이 다를 수 있게 먼저 하나 더 남긴다.
+    state.with_character(state.character.id.0 + 1, |state| {
+        state.events.append(
+            StateVersion(1),
+            "다른 일".to_owned(),
+            EventBody::MoveCompleted {
+                location: None,
+                point: None,
+            },
+        );
+    });
+    apply_in(
+        &mut state,
+        &proposal(seq, "국경에 붉은엄니 부족이 3일째 모여 긴장이 감돈다."),
+    )
+    .unwrap();
+    for id in state.roster.ids().collect::<Vec<_>>() {
+        state.with_character(id, |state| {
+            let staged = state
+                .events
+                .since(EventSeq(0))
+                .into_iter()
+                .find(|event| event.text == text)
+                .expect("사본이 있다");
+            assert_eq!(staged.staging.unwrap().source, LineSource::Ai);
+            assert!(matches!(
+                state.events.since(EventSeq(0)).last().unwrap().body,
+                EventBody::StagingUpdated { .. }
+            ));
+        });
+    }
 }

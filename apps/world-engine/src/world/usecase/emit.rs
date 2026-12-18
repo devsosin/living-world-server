@@ -18,8 +18,12 @@ pub(in crate::world) fn emit_world(
     text: &str,
     body: impl Fn(EntityId) -> EventBody,
 ) {
+    let mut copies = Vec::new();
     state.for_each_character(|state| {
         let body = body(state.character.id);
         emit(state, text.to_owned(), body);
+        copies.push((state.character.id.0, state.events.last_seq()));
     });
+    // AI 연출은 사건 하나에 한 번 오므로 모든 사본을 한 사건으로 묶어 둔다.
+    state.event_copies.record(copies);
 }
