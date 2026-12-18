@@ -95,8 +95,8 @@ async fn striking_too_fast_is_on_cooldown_and_automation_cannot_outrun_stamina()
         panic!()
     };
     assert_eq!(error.code, ErrorCode::OnCooldown);
-    // 간격을 지켜도 스태미나 100 = 50타를 넘으면 막힌다.
-    for strike_no in 0..60 {
+    // 간격을 지켜도 스태미나 최대치(125 = 62타)를 넘으면 막힌다.
+    for strike_no in 0..80 {
         f.time.advance_seconds(2);
         if strike(&f, &format!("k{strike_no}")).await.is_err() {
             let count = f
