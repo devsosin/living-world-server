@@ -115,7 +115,7 @@ async fn submit_dialogue(
     now_ms: u64,
 ) -> Result<usize, SubmitError> {
     let texts = gateway
-        .stage_lines(dialogue_request(brief), &brief.lines, now_ms)
+        .stage_lines(dialogue_request(brief), brief, now_ms)
         .await?;
     let mut submitted = 0;
     for (event, text) in events.iter().zip(texts) {

@@ -77,6 +77,7 @@ fn persona() -> NpcPersona {
         habits: vec!["흠.".into()],
         facts: vec!["성문 경비를 맡고 있다.".into()],
         openings: vec![],
+        greeting_bodies: vec![],
     }
 }
 

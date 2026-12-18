@@ -1,4 +1,4 @@
-use living_world_domain::npc::{NpcPersona, SpeechTone, Talkativeness};
+use living_world_domain::npc::{NpcPersona, SpeechTone, Talkativeness, Topic};
 
 use super::*;
 use crate::llm::THINKING_HEADROOM_TOKENS;
@@ -10,6 +10,8 @@ fn brief() -> DialogueBrief {
         traits: vec!["엄격함".into()],
         persona: None,
         opening: None,
+        topic: None,
+        places: vec![],
         memory: vec!["플레이어와 2번 이야기를 나눴다.".into()],
         lines: vec![
             "모험가인가. 무엇이 궁금한가?".into(),
@@ -38,8 +40,11 @@ fn memory_is_trimmed_to_the_context_cap_keeping_the_front() {
     assert!(trim_memory(vec![]).is_empty());
 }
 
-fn templates() -> Vec<String> {
-    vec!["성문은 120명이 지킨다.".into(), "조심하게.".into()]
+fn templates() -> DialogueBrief {
+    DialogueBrief {
+        lines: vec!["성문은 120명이 지킨다.".into(), "조심하게.".into()],
+        ..brief()
+    }
 }
 
 #[test]
@@ -93,6 +98,7 @@ fn persona(talkativeness: Talkativeness) -> NpcPersona {
         habits: vec!["어서 와요! 하고 반긴다".into()],
         facts: vec!["저쪽 자리에 일감을 찾는 용병들이 앉아 있다".into()],
         openings: vec![],
+        greeting_bodies: vec![],
     }
 }
 
@@ -102,8 +108,8 @@ fn system_of(brief: &DialogueBrief) -> String {
 }
 
 #[test]
-fn the_prompt_version_is_v4_so_recording_keys_change() {
-    assert_eq!(PROMPT_DIALOGUE, "npc-dialogue-v4");
+fn the_prompt_version_is_v5_so_recording_keys_change() {
+    assert_eq!(PROMPT_DIALOGUE, "npc-dialogue-v5");
 }
 
 #[test]
@@ -142,7 +148,7 @@ fn only_a_talkative_npc_gets_the_ramble_rule_and_a_quiet_one_is_told_to_be_brief
 fn without_a_persona_only_the_common_rules_apply_and_the_persona_stays_out_of_the_input_json() {
     let plain = brief();
     let system = system_of(&plain);
-    assert!(system.contains("지어내지 않는다") && !system.contains("말해도 되는 배경 사실"));
+    assert!(system.contains("지어내지 않는다") && !system.contains("배경 사실"));
     let mut with = brief();
     with.persona = Some(persona(Talkativeness::Normal));
     let request = dialogue_request(&with);
@@ -153,7 +159,10 @@ fn without_a_persona_only_the_common_rules_apply_and_the_persona_stays_out_of_th
 
 #[test]
 fn a_line_with_a_number_missing_from_the_template_is_rejected_even_with_a_persona() {
-    let templates = vec!["계약금은 50골드예요.".to_owned()];
+    let templates = DialogueBrief {
+        lines: vec!["계약금은 50골드예요.".to_owned()],
+        ..brief()
+    };
     assert!(parse_dialogue_lines(&templates, r#"{"lines":["계약금은 70골드예요."]}"#).is_err());
     assert!(
         parse_dialogue_lines(
@@ -199,4 +208,93 @@ fn the_first_conversation_has_no_previous_opening_and_later_calls_carry_none() {
     assert!(system.contains("의 뜻으로 연다") && !system.contains("직전 대화의 첫마디"));
     brief.opening = None;
     assert!(!system_of(&brief).contains("의 뜻으로 연다"));
+}
+
+fn quiet_brief(lines: &[&str]) -> DialogueBrief {
+    DialogueBrief {
+        persona: Some(NpcPersona {
+            facts: vec!["동쪽 협곡 너머에 붉은엄니 부족이 터를 잡았다".into()],
+            ..persona(Talkativeness::Low)
+        }),
+        places: vec!["붉은엄니".into(), "동쪽 협곡".into(), "남쪽 숲".into()],
+        lines: lines.iter().map(|line| (*line).to_owned()).collect(),
+        ..brief()
+    }
+}
+
+#[test]
+fn a_quiet_npc_line_is_trimmed_to_two_sentences_and_a_talkative_one_is_not() {
+    let long = "성문은 내가 지킨다. 수상한 짓만 안 하면 조용히 지나가라. 밤엔 나서지 마라.";
+    let raw = format!(r#"{{"lines":["{long}"]}}"#);
+    let quiet = quiet_brief(&["성문은 내가 지킨다."]);
+    let lines = parse_dialogue_lines(&quiet, &raw).unwrap();
+    assert_eq!(
+        lines,
+        vec![Some(
+            "성문은 내가 지킨다. 수상한 짓만 안 하면 조용히 지나가라.".into()
+        )]
+    );
+    // 말수가 보통이거나 성격 데이터가 없어도 같은 상한이다.
+    let mut normal = quiet.clone();
+    normal.persona = Some(persona(Talkativeness::Normal));
+    assert_eq!(
+        parse_dialogue_lines(&normal, &raw).unwrap()[0].as_deref(),
+        lines[0].as_deref()
+    );
+    let mut plain = quiet.clone();
+    plain.persona = None;
+    assert_eq!(parse_dialogue_lines(&plain, &raw).unwrap(), lines);
+    // 말수가 많은 NPC 는 늘어놓아도 된다.
+    let mut talkative = quiet;
+    talkative.persona = Some(persona(Talkativeness::High));
+    assert_eq!(
+        parse_dialogue_lines(&talkative, &raw).unwrap(),
+        vec![Some(long.to_owned())]
+    );
+}
+
+#[test]
+fn a_line_naming_a_world_place_outside_the_allowed_text_is_dropped_to_the_template() {
+    let brief = quiet_brief(&["성문은 내가 지킨다.", "조심하게."]);
+    // 허용된 글에 있는 장소(배경 사실)는 말해도 되고, 없는 장소(남쪽 숲)를 말한 줄만 버려진다.
+    let raw = r#"{"lines":["동쪽 협곡 너머가 어수선하다.","남쪽 숲에서 늑대가 나온다."]}"#;
+    assert_eq!(
+        parse_dialogue_lines(&brief, raw).unwrap(),
+        vec![Some("동쪽 협곡 너머가 어수선하다.".into()), None]
+    );
+    // 기억에 있는 장소도 말해도 된다.
+    let mut remembered = brief;
+    remembered.memory = vec!["남쪽 숲에서 길을 잃은 적이 있다.".into()];
+    assert!(parse_dialogue_lines(&remembered, raw).unwrap()[1].is_some());
+}
+
+#[test]
+fn the_prompt_lists_the_only_things_the_npc_may_mention_and_caps_quiet_npcs_at_two_sentences() {
+    let mut brief = brief();
+    brief.persona = Some(persona(Talkativeness::Low));
+    let system = system_of(&brief);
+    assert!(system.contains("이 밖의 장소·사건·소문·인물·소유물은 꺼내지 않는다"));
+    assert!(system.contains("두 문장을 넘기지 않는다"));
+    brief.persona = Some(persona(Talkativeness::Normal));
+    assert!(system_of(&brief).contains("세 문장 이상은 쓰지 않는다"));
+}
+
+#[test]
+fn the_topic_seed_and_the_previous_topic_reach_the_prompt_but_not_the_input_json() {
+    let mut brief = brief();
+    brief.persona = Some(persona(Talkativeness::Low));
+    brief.topic = Some(Topic {
+        current: "순찰은 숲 가장자리까지 돈다".into(),
+        previous: Some("밤에는 나서지 말라고 권한다".into()),
+    });
+    let system = system_of(&brief);
+    assert!(system.contains("\"순찰은 숲 가장자리까지 돈다\" 이야기 하나로 잇는다"));
+    assert!(
+        system.contains("직전 대화의 화제 \"밤에는 나서지 말라고 권한다\" 는 이번에 꺼내지 않는다")
+    );
+    let request = dialogue_request(&brief);
+    let user = &request.messages.last().unwrap().content;
+    assert!(!user.contains("순찰은 숲 가장자리까지 돈다") && !user.contains("밤에는 나서지"));
+    brief.topic = None;
+    assert!(!system_of(&brief).contains("화제"));
 }
