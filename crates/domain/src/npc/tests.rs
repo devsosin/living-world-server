@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::*;
 use crate::character::Job;
 use crate::ids::{FactionId, LocationId, NpcId};
@@ -238,7 +240,7 @@ fn openings_are_deterministic_and_consecutive_conversations_never_repeat() {
 #[test]
 fn different_npcs_start_at_different_openings_and_a_single_opening_cannot_avoid_itself() {
     let world = world();
-    let starts: std::collections::HashSet<usize> = world
+    let starts: HashSet<usize> = world
         .npcs
         .iter()
         .map(|npc| {

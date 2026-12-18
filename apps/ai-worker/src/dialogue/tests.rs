@@ -257,7 +257,7 @@ fn conversations_get_openings_in_turn_and_the_previous_one_is_never_repeated() {
     for n in 1..=6 {
         let dialogue_id = format!("dlg_{n}");
         let event = line(n, &dialogue_id, "gate_innkeeper", LineSource::Template);
-        let (brief, _) = memory.batch(std::slice::from_ref(&event)).unwrap();
+        let (brief, _) = memory.batch(from_ref(&event)).unwrap();
         let opening = brief.opening.expect("첫 호출에는 첫마디가 있다");
         // 기억에 대화를 센 뒤에 다시 만들어도 같은 대화에는 같은 첫마디다.
         memory.absorb(&event);
@@ -277,7 +277,7 @@ fn conversations_get_openings_in_turn_and_the_previous_one_is_never_repeated() {
 fn only_the_first_call_of_a_conversation_carries_an_opening() {
     let mut memory = memory();
     let first = line(1, "dlg_1", "gate_innkeeper", LineSource::Template);
-    let (_, count) = memory.batch(std::slice::from_ref(&first)).unwrap();
+    let (_, count) = memory.batch(from_ref(&first)).unwrap();
     memory.absorb(&first);
     memory.count_staged(&first, count);
     // 같은 대화의 뒷줄 호출에는 첫마디 지침이 없다.
