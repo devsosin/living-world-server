@@ -14,6 +14,7 @@
 - `AI_TIMEOUT_STRATEGIC_SECS` (20), `AI_TIMEOUT_INDIVIDUAL_SECS` (8)
 - `AI_INTERVAL_CHIEF_SECS` (60), `AI_INTERVAL_WORLD_SECS` (300)
 - `AI_MAX_CONCURRENT` 프로세스당 동시 호출 상한 (4). 넘으면 기다리지 않고 폴백(`Busy`)한다.
+- `AI_AUTH_COOLDOWN_SECS` (600): 공급자 키가 거부(401/403)되면 이 시간 동안 그 공급자를 건너뛰고 등급의 폴백으로 바로 간다. 지나면 한 번 다시 시도하고, 통과하면 건너뛰기를 풀며 다시 거부되면 쿨다운을 새로 시작한다. 남은 시간은 `GET /api/ai/status` 의 `provider_skip`.
 - AI 사건 상한(24시간 2건)은 순수 규칙 크레이트(`rules::events::constants`)의 상수로 남아 있다.
 
 ## 관리자 읽기 경로 보호
