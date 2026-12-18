@@ -30,12 +30,13 @@ pub use roster::{
     AccessError, CHARACTER_HEADER, Caller, LegacySessions, Personal, Player, Roster, Seat,
     SessionResolver, parse_character,
 };
+pub(crate) use scheduler::spawn_party_ticker;
 pub use scheduler::{CommandSource, Scheduler, spawn as spawn_scheduler, start as start_scheduler};
 pub use types::{AwayMark, WorldState};
 pub use usecase::{
     CatalogDelivery, CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging,
     away_mark, begin_battle, catch_up, current_battle_place, finish_battle, note_away,
-    resolve_interrupted, subscribe, summarize, welcome_back,
+    party_connect, party_disconnect, resolve_interrupted, subscribe, summarize, welcome_back,
 };
 pub(crate) use usecase::{evaluate_approved as evaluate_approved_proposal, spawn_launcher};
 

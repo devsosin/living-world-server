@@ -19,7 +19,7 @@ pub use living_world_domain::roamer::{Attitude, Trend};
 pub use movement::Movement;
 pub use nearby::{NearbyEntry, NearbyId, NearbyKind, NearbySize, NearbyTier, NearbyView};
 pub use players::{
-    NearbyPlayerView, PartyMemberView, PlayerFacts, PlayerView, Viewer, visible_players,
+    NearbyPlayerView, PartyPlayerView, PlayerFacts, PlayerView, Viewer, visible_players,
 };
 pub use scene::SceneView;
 pub use view::Snapshot;

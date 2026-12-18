@@ -180,6 +180,7 @@ impl AppState {
         let engage = state.engage.clone();
         let store = WorldStore::spawn_with(state, persister.clone());
         world::start_scheduler(scheduler, store.clone(), Arc::clone(&clock));
+        world::spawn_party_ticker(store.clone(), Arc::clone(&clock));
         let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store.clone())]);
         let mut app = AppState::new(worlds, clock);
         app.battles = BattleRegistry::tracking_presence();

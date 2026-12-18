@@ -92,4 +92,20 @@ pub enum ActionId {
     PromoteUnit,
     /// `target_id` = 부대 유닛 ID(직업이 있는 용병·병사), `skills` = 켜 둔 스킬 ID 를 쓸 순서대로(`army.units[].skill_options` 안, 중복·`skill_slots` 초과는 `INVALID_ACTION`). `skills` 를 생략하면 기본 순서로 되돌리고 빈 목록은 모든 스킬을 끈다. 전투 중에는 못 쓴다(다음 전투부터 적용).
     SetUnitSkillOrder,
+    /// 대상 없음. 새 파티를 만든다 (혼자는 파티가 아니라 첫 초대를 수락할 때까지 파티장 한 명짜리로 남는다). 이미 파티에 있으면 `ALREADY_IN_PARTY`.
+    PartyCreate,
+    /// `target_id` = 초대할 캐릭터의 이름 또는 캐릭터 참조(숫자 문자열). 파티가 없으면 먼저 만든다. 파티장만(`NOT_PARTY_LEADER`), 정원(멤버 + 유효한 초대)이 차면 `PARTY_FULL`, 상대가 이미 파티에 있으면 `ALREADY_IN_PARTY`, 같은 사람에게 유효한 초대가 있거나 자기 자신이면 `INVALID_ACTION`, 모르는 캐릭터는 `TARGET_NOT_FOUND`. 초대는 실시간 60초 뒤 만료한다. 상대에게 `party_invite_received`.
+    PartyInvite,
+    /// `target_id` = 받은 초대의 `invite_id`. 만료됐으면 `INVITE_EXPIRED`, 내 초대가 아니거나 없으면 `INVALID_ACTION`, 이미 파티에 있으면 `ALREADY_IN_PARTY`, 정원이 찼으면 `PARTY_FULL`.
+    PartyAccept,
+    /// `target_id` = 받은 초대의 `invite_id`. 거절한다.
+    PartyDecline,
+    /// 대상 없음. 파티를 떠난다 (파티장이면 다음 멤버가 이어받고, 둘만 있었으면 해산).
+    PartyLeave,
+    /// `target_id` = 멤버의 캐릭터 참조. 파티장만 (`NOT_PARTY_LEADER`).
+    PartyKick,
+    /// `target_id` = 새 파티장이 될 멤버의 캐릭터 참조. 파티장만 (`NOT_PARTY_LEADER`).
+    PartyTransfer,
+    /// 대상 없음. 파티를 해산한다. 파티장만 (`NOT_PARTY_LEADER`).
+    PartyDisband,
 }

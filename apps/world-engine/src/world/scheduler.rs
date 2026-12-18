@@ -2,6 +2,7 @@
 //! 상태는 직접 건드리지 않는다. 나중에 scheduler-worker 가 따로 뜨면 이 자리에서 명령만 제출하면 된다.
 
 mod external;
+mod party;
 mod queue;
 
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use super::usecase;
 use crate::clock::{Clock, ClockReading};
 
 pub use external::CommandSource;
+pub(crate) use party::spawn as spawn_party_ticker;
 pub use queue::{JobKind, JobQueue, ScheduledJob};
 
 /// 만기 계산이 0 이어도 최소로 쉬는 시간 (바쁜 대기를 막는다).

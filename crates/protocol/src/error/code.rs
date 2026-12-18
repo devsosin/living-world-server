@@ -84,13 +84,21 @@ pub enum ErrorCode {
     NoUnspentPoints,
     /// 세션이 가리키는 캐릭터가 아닌 다른 캐릭터를 건드리려 함 (403, D-185).
     Forbidden,
+    /// 파티 정원이 찼다 (422).
+    PartyFull,
+    /// 이미 파티에 속해 있다 (422).
+    AlreadyInParty,
+    /// 초대가 만료됐다 (422).
+    InviteExpired,
+    /// 파티장만 할 수 있다 (403).
+    NotPartyLeader,
 }
 
 impl ErrorCode {
     /// 이 코드가 돌려줄 HTTP 상태 코드.
     pub fn http_status(self) -> u16 {
         match self {
-            ErrorCode::Forbidden => 403,
+            ErrorCode::Forbidden | ErrorCode::NotPartyLeader => 403,
             ErrorCode::StaleStateVersion | ErrorCode::BattleEnded => 409,
             ErrorCode::TargetNotFound | ErrorCode::BattleNotFound | ErrorCode::ItemNotFound => 404,
             ErrorCode::IdempotencyKeyConflict
@@ -124,6 +132,9 @@ impl ErrorCode {
             | ErrorCode::SkillWeaponRequired
             | ErrorCode::ClassRequirementNotMet
             | ErrorCode::InBattle
+            | ErrorCode::PartyFull
+            | ErrorCode::AlreadyInParty
+            | ErrorCode::InviteExpired
             | ErrorCode::EncounterLocked
             | ErrorCode::NoUnspentPoints => 422,
         }

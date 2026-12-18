@@ -43,7 +43,7 @@ pub struct Viewer {
 
 /// 파티원: 정확한 정보.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct PartyMemberView {
+pub struct PartyPlayerView {
     pub id: EntityId,
     pub name: String,
     pub job: String,
@@ -70,7 +70,7 @@ pub struct NearbyPlayerView {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "visibility", rename_all = "snake_case")]
 pub enum PlayerView {
-    Party(PartyMemberView),
+    Party(PartyPlayerView),
     Nearby(NearbyPlayerView),
 }
 
@@ -103,8 +103,8 @@ pub fn visible_players(
     seen.into_iter().map(|(_, view)| view).collect()
 }
 
-fn party_view(other: &PlayerFacts) -> PartyMemberView {
-    PartyMemberView {
+fn party_view(other: &PlayerFacts) -> PartyPlayerView {
+    PartyPlayerView {
         id: other.id,
         name: other.name.clone(),
         job: other.job.clone(),

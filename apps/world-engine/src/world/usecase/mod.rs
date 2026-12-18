@@ -40,6 +40,7 @@ mod nearby;
 mod npc;
 mod offers;
 mod outcome;
+mod party;
 mod place;
 mod preview;
 pub(in crate::world) mod proposal;
@@ -86,6 +87,10 @@ pub use interrupted::{InterruptedReport, resolve_interrupted};
 pub(in crate::world) use nearby::character_point;
 pub(in crate::world) use offers::{
     reconcile as reconcile_offers, reevaluates as reevaluates_offers,
+};
+pub use party::{
+    TICK_SECONDS as PARTY_TICK_SECONDS, connect as party_connect, disconnect as party_disconnect,
+    restored as party_restored, tick as party_tick,
 };
 pub(super) use preview::path_preview;
 pub(in crate::world) use proposal::evaluate as evaluate_proposal;

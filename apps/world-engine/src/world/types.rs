@@ -8,6 +8,7 @@ use living_world_domain::character::{Character, Codex, TrainingSource};
 use living_world_domain::ids::{LocationId, NpcId};
 use living_world_domain::item::PendingLoot;
 use living_world_domain::map::GameMap;
+use living_world_domain::party::PartyBook;
 use living_world_domain::roamer::{EncounterLocks, Roamer, RoamerId};
 use living_world_domain::stats::StatId;
 use living_world_domain::time::GameTime;
@@ -52,6 +53,8 @@ pub struct AutoTraining {
 pub struct WorldState {
     /// 월드에 있는 캐릭터들과 소유 장부 (D-185). 아래 개인 필드는 지금 활성인 캐릭터의 값이다 (`activate` 가 바꾼다).
     pub roster: Roster,
+    /// 월드의 파티와 초대 (실시간 기준, D-186). 캐릭터 사이의 관계라 개인 상태가 아니다.
+    pub parties: PartyBook,
     pub map: GameMap,
     pub character: Character,
     pub army: Army,
