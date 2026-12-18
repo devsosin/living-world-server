@@ -18,6 +18,7 @@ fn grant(ability: Ability, mastery: u32) -> AbilityGrant {
         mastery,
         unmet: None,
         attack: None,
+        range_quarters: 0,
         requires_weapon: None,
     }
 }
@@ -213,4 +214,37 @@ fn a_weapon_technique_without_its_weapon_is_refused_but_other_grants_are_not() {
     assert_eq!(state.units[0].mastery_of(Ability::Fireball), Ok(1));
     // 후보로는 계속 보인다 (회색 처리용).
     assert!(state.units[0].knows(Ability::PowerStrike));
+}
+
+/// 조준 사격을 기본 사거리보다 0.5 먼 적에게 건다 (활 단련 사거리 보정 `quarters`, 규칙 버전별).
+fn aimed_shot_at_half_unit_beyond(version: u32, quarters: u32) -> Result<Accepted, CommandError> {
+    let mut bow = grant(Ability::AimedShot, 1);
+    bow.range_quarters = quarters;
+    let mut setup = BattleSetup::new(BattleId(1), 3, duel(stats(300, 10, 0), stats(300, 10, 0)));
+    setup.config.rule_version = version;
+    setup.loadout = Some(SkillLoadout { grants: vec![bow] });
+    let mut state = start_battle(setup).unwrap();
+    let range = Ability::AimedShot.spec_at(&state.config, 1).range.unwrap();
+    state.units[0].position = Vec2::new(2.0, 8.0);
+    state.units[1].position = Vec2::new(2.0 + range + 0.5, 8.0);
+    validate_command(&state, PLAYER, &cast(Ability::AimedShot))
+}
+
+#[test]
+fn bow_training_extends_the_aimed_shot_range_from_version_28() {
+    assert_eq!(
+        aimed_shot_at_half_unit_beyond(28, 0),
+        Err(CommandError::OutOfRange)
+    );
+    assert!(aimed_shot_at_half_unit_beyond(28, 2).is_ok(), "+0.5 칸");
+    assert_eq!(
+        aimed_shot_at_half_unit_beyond(28, 1),
+        Err(CommandError::OutOfRange),
+        "+0.25 칸은 모자란다"
+    );
+    assert_eq!(
+        aimed_shot_at_half_unit_beyond(27, 2),
+        Err(CommandError::OutOfRange),
+        "27 이하 기록은 보정을 읽지 않는다"
+    );
 }

@@ -193,12 +193,12 @@ async fn stamina_is_spent_while_running_and_recovers_while_resting() {
     f.time.advance_seconds(200);
     f.settle().await;
     let spent = snapshot(&f.store, f.clock.clone()).await.unwrap();
-    // 달린 1200 초 = 20 분 × 분당 2 = 40 소모.
+    // 달린 1200 초 = 20 분 × 분당 2 = 40 소모. 시험 캐릭터의 최대치는 60 + 5 × 체력 13 = 125 다.
     assert_eq!(
         spent.character.stamina,
         Some(Stamina {
-            current: 60,
-            max: 100
+            current: 85,
+            max: 125
         })
     );
     // 멈춰 있으면 분당 3 씩 찬다 (15 분 = 45).
@@ -207,8 +207,8 @@ async fn stamina_is_spent_while_running_and_recovers_while_resting() {
     assert_eq!(
         rested.character.stamina,
         Some(Stamina {
-            current: 100,
-            max: 100
+            current: 125,
+            max: 125
         })
     );
 }
@@ -229,8 +229,8 @@ async fn cancel_keeps_the_spent_stamina() {
     assert_eq!(
         snap.character.stamina,
         Some(Stamina {
-            current: 80,
-            max: 100
+            current: 105,
+            max: 125
         })
     );
     assert!(snap.movement.is_none());

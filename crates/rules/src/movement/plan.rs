@@ -1,6 +1,6 @@
 //! 이동 가능 여부 판정과 계획 생성: 인접 장소(노선)와 지도 위 지점(길찾기) 둘 다 `Travel` 을 만든다.
 
-use living_world_domain::character::{Character, Stamina};
+use living_world_domain::character::Character;
 use living_world_domain::ids::{LocationId, RouteId};
 use living_world_domain::map::{GameMap, MapPoint};
 use living_world_domain::time::{GameTime, Position};
@@ -11,6 +11,7 @@ use super::locate::resting_point;
 use super::pathing::{MovementMode, PathError, find_path, route_path};
 use super::resume::{Stop, resume_plan};
 use super::travel::{Travel, TravelKind};
+use crate::stamina::run_drain_percent;
 use crate::state::Engagement;
 
 /// 인접한 장소로 가는 이동 계획을 만든다 (목적지 = 노드). 경로 위 정지 지점에서는 그 경로의
@@ -53,7 +54,7 @@ pub fn plan_move(
     if route.blocked {
         return Err(MoveError::RouteBlocked(route.id.clone()));
     }
-    route_travel(map, &route.id, from, now, character.stamina_or_full())
+    route_travel(map, &route.id, from, now, character)
 }
 
 /// 지도 위 지점으로 가는 이동 계획을 만든다: 현재 위치(노드·지점·경로 위 정지)에서 길찾기로 꺾은선
@@ -93,6 +94,7 @@ pub fn plan_free_move(
         departed_at: now,
         mode_changes: Vec::new(),
         start_stamina: Some(character.stamina_or_full()),
+        run_drain_percent: run_drain_percent(character),
     }
     .with_exhaustion_planned())
 }
@@ -123,7 +125,7 @@ pub(super) fn route_travel(
     route_id: &RouteId,
     from: &LocationId,
     departed_at: GameTime,
-    stamina: Stamina,
+    character: &Character,
 ) -> Result<Travel, MoveError> {
     let route = map.route(route_id).ok_or(MoveError::InconsistentPosition)?;
     let to = route
@@ -141,7 +143,8 @@ pub(super) fn route_travel(
         path,
         departed_at,
         mode_changes: Vec::new(),
-        start_stamina: Some(stamina),
+        start_stamina: Some(character.stamina_or_full()),
+        run_drain_percent: run_drain_percent(character),
     })
 }
 
@@ -156,5 +159,5 @@ fn resume_from_stop(
     if map.location(target).is_none() {
         return Err(MoveError::UnknownLocation(target.clone()));
     }
-    resume_plan(map, &stop, target, now, character.stamina_or_full())
+    resume_plan(map, &stop, target, now, character)
 }

@@ -10,6 +10,7 @@ use living_world_domain::stats::{
 };
 
 use super::weapon_name;
+use crate::passive::{capped_crit_basis_points, passive_effects};
 
 /// 기준 속도 (%). 이동·공격 속도 구성의 `ref = "base"` 항목이 이 값이다.
 const BASE_PERCENT: u32 = 100;
@@ -32,9 +33,13 @@ struct AttackSpeedParts {
 /// 캐릭터의 치명타·이동·공격 속도. 민첩은 스탯 합계(장비 가산 제외)를 쓰고, 공격 속도의 숙련 부분은 장착 무기 계열의 숙련 단계에서 나온다.
 pub fn combat_derived(character: &Character, catalog: &[Item]) -> CombatDerived {
     let agility = character.stat_totals(character.level).agility;
-    let parts = attack_speed_parts(character, character.weapon_type(catalog));
+    let weapon = character.weapon_type(catalog);
+    let parts = attack_speed_parts(character, weapon);
     CombatDerived {
-        crit_basis_points: crit_basis_points(agility),
+        crit_basis_points: capped_crit_basis_points(
+            crit_basis_points(agility),
+            passive_effects(character, weapon).crit_basis_points,
+        ),
         move_speed_percent: move_speed_percent(agility),
         attack_speed_percent: (BASE_PERCENT + parts.agility + parts.mastery).min(MAX_ATTACK_SPEED),
     }
@@ -61,7 +66,19 @@ pub fn combat_entries(character: &Character, catalog: &[Item]) -> Vec<AttributeE
             value: i64::from(mastery_kept),
         });
     }
-    entries(derived, BASE_PERCENT, attack_parts)
+    let agility = character.stat_totals(character.level).agility;
+    let formula = crit_basis_points(agility);
+    let mut crit_parts = vec![stat_part("agi", formula)];
+    // 단검 단련의 치명타 보정 (하드 상한 45% 로 잘린 뒤의 몫).
+    let passive = derived.crit_basis_points.saturating_sub(formula);
+    if passive > 0 {
+        crit_parts.push(AttributePart {
+            source: PartSource::Passive,
+            reference: "passives".to_owned(),
+            value: i64::from(passive),
+        });
+    }
+    entries(derived, BASE_PERCENT, crit_parts, attack_parts)
 }
 
 /// 부대 유닛의 치명타·이동·공격 속도: 플레이어와 같은 식·상한이다 (D-138, 공격 속도 공유 상한 125%).
@@ -83,19 +100,21 @@ pub fn unit_combat_entries(agility: u32, base_move_percent: u32) -> Vec<Attribut
         stat_part("base", BASE_PERCENT),
         stat_part("agi", derived.attack_speed_percent - BASE_PERCENT),
     ];
-    entries(derived, base_move_percent, attack_parts)
+    let crit_parts = vec![stat_part("agi", derived.crit_basis_points)];
+    entries(derived, base_move_percent, crit_parts, attack_parts)
 }
 
 fn entries(
     derived: CombatDerived,
     move_base: u32,
+    crit_parts: Vec<AttributePart>,
     attack_parts: Vec<AttributePart>,
 ) -> Vec<AttributeEntry> {
     vec![
         AttributeEntry {
             id: AttributeId::CritChance,
             value: derived.crit_basis_points,
-            parts: vec![stat_part("agi", derived.crit_basis_points)],
+            parts: crit_parts,
         },
         AttributeEntry {
             id: AttributeId::MoveSpeed,

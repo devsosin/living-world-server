@@ -86,6 +86,9 @@ fn pick(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Defense => attributes.defense,
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
-        AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => 0,
+        AttributeId::CritChance
+        | AttributeId::MoveSpeed
+        | AttributeId::AttackSpeed
+        | AttributeId::StaminaMax => 0,
     }
 }
