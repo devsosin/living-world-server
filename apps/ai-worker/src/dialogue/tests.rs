@@ -286,3 +286,39 @@ fn only_the_first_call_of_a_conversation_carries_an_opening() {
         assert!(brief.opening.is_none());
     }
 }
+
+#[test]
+fn conversations_get_topics_in_turn_from_the_facts_and_the_previous_one_is_never_repeated() {
+    let mut memory = memory();
+    let mut last: Option<String> = None;
+    for n in 1..=8 {
+        let event = line(
+            n,
+            &format!("dlg_{n}"),
+            "gate_innkeeper",
+            LineSource::Template,
+        );
+        let (brief, _) = memory.batch(from_ref(&event)).unwrap();
+        let topic = brief.topic.expect("첫 호출에는 화제 씨앗이 있다");
+        let facts = &brief.persona.as_ref().unwrap().facts;
+        assert!(facts.contains(&topic.current), "dlg_{n}");
+        assert_eq!(topic.previous, last, "dlg_{n}");
+        last = Some(topic.current);
+        memory.absorb(&event);
+    }
+}
+
+#[test]
+fn only_the_first_call_of_a_conversation_carries_a_topic_and_every_brief_knows_the_places() {
+    let mut memory = memory().with_places(vec!["성문".to_owned()]);
+    let first = line(1, "dlg_1", "gate_innkeeper", LineSource::Template);
+    let (brief, count) = memory.batch(from_ref(&first)).unwrap();
+    assert_eq!(brief.places, vec!["성문".to_owned()]);
+    memory.absorb(&first);
+    memory.count_staged(&first, count);
+    let later = line(2, "dlg_1", "gate_innkeeper", LineSource::Template);
+    if let Some((brief, _)) = memory.batch(&[later]) {
+        assert!(brief.topic.is_none());
+        assert_eq!(brief.places, vec!["성문".to_owned()]);
+    }
+}

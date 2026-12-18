@@ -269,3 +269,36 @@ fn bad_openings_are_invalid() {
     persona.openings = vec!["가".into(), "나".into()];
     persona.validate().unwrap();
 }
+
+#[test]
+fn topics_come_from_the_facts_in_turn_and_the_previous_one_is_never_repeated() {
+    let persona = npc(&world(), "gate_innkeeper").persona.clone().unwrap();
+    assert!(persona.facts.len() >= 2);
+    let mut last: Option<String> = None;
+    let mut seen = HashSet::new();
+    for ordinal in 1..=persona.facts.len() as u32 * 2 {
+        let topic = persona.topic_for("gate_innkeeper", ordinal).unwrap();
+        assert!(persona.facts.contains(&topic.current));
+        assert_eq!(topic.previous, last, "ordinal {ordinal}");
+        if let Some(previous) = &topic.previous {
+            assert_ne!(previous, &topic.current);
+        }
+        // 같은 입력이면 같은 결과다.
+        assert_eq!(
+            persona.topic_for("gate_innkeeper", ordinal),
+            Some(topic.clone())
+        );
+        seen.insert(topic.current.clone());
+        last = Some(topic.current);
+    }
+    assert_eq!(seen.len(), persona.facts.len());
+}
+
+#[test]
+fn a_single_fact_has_a_topic_but_no_previous_one() {
+    let mut persona = npc(&world(), "gate_captain").persona.clone().unwrap();
+    persona.facts = vec!["성문을 지킨다".into()];
+    let topic = persona.topic_for("gate_captain", 3).unwrap();
+    assert_eq!(topic.current, "성문을 지킨다");
+    assert!(topic.previous.is_none());
+}

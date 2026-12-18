@@ -13,7 +13,7 @@ use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
 use crate::config::AiConfig;
-use crate::dialogue::parse_dialogue_lines;
+use crate::dialogue::{DialogueBrief, parse_dialogue_lines};
 use crate::proposal::parse_body;
 use crate::quest::{QuestPick, parse_quest};
 use crate::staging::parse_staging;
@@ -124,20 +124,20 @@ impl AiGateway {
         self.accept(layer, parse_staging(template, &text))
     }
 
-    /// NPC 대화의 이어지는 대사 줄들을 **한 번의 호출**로 요청한다 (`Individual` 계층, SRV-348). `templates` 는 서버 템플릿 줄들이고,
-    /// 돌려주는 줄은 같은 길이이며 검사(길이·새 숫자)에 걸린 줄은 `None`(그 줄은 템플릿 유지)이다.
+    /// NPC 대화의 이어지는 대사 줄들을 **한 번의 호출**로 요청한다 (`Individual` 계층, SRV-348). `brief.lines` 는 서버 템플릿 줄들이고,
+    /// 돌려주는 줄은 같은 길이이며 검사(길이·새 숫자·말해도 되는 글 밖의 장소)에 걸린 줄은 `None`(그 줄은 템플릿 유지)이다.
     ///
     /// # Errors
     /// 호출하지 못했거나 응답을 쓸 수 없을 때(줄 수 불일치·모든 줄 거절)의 `Fallback`.
     pub async fn stage_lines(
         &self,
         request: LlmRequest,
-        templates: &[String],
+        brief: &DialogueBrief,
         now_ms: u64,
     ) -> Result<Vec<Option<String>>, Fallback> {
         let layer = AiLayer::Individual;
         let text = self.ask(layer, request, now_ms).await?;
-        self.accept(layer, parse_dialogue_lines(templates, &text))
+        self.accept(layer, parse_dialogue_lines(brief, &text))
     }
 
     /// NPC 의뢰 제안 하나를 요청한다 (`Individual` 계층, SRV-178). `allowed` 는 서버가 조건을 통과시킨 템플릿 ID 후보이고, 응답은

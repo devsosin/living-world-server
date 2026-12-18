@@ -9,7 +9,7 @@ use living_world_ai_client::{
     DialogueBrief, MAX_DIALOGUE_LINES, QuestBrief, QuestOptionBrief, trim_memory,
 };
 use living_world_domain::ids::NpcId;
-use living_world_domain::npc::{NpcDef, NpcMemory, Opening};
+use living_world_domain::npc::{NpcDef, NpcMemory, Opening, Topic};
 use living_world_protocol::{EventBody, LineSource, WorldEvent};
 use living_world_rules::quest::TEMPLATES;
 use living_world_storage::NpcMemoryRecord;
@@ -27,6 +27,8 @@ pub struct DialogueMemory {
     dirty: BTreeSet<NpcId>,
     /// NPC 별로 AI 가 다시 말하기로 한 줄 수 `(대화 ID, 줄 수)` (한 대화의 상한을 지키려고, 메모리에만 둔다).
     staged: BTreeMap<NpcId, (String, usize)>,
+    /// 월드의 장소 이름들 (AI 대사가 말해도 되는 글 밖의 장소를 말했는지 가르는 데 쓴다).
+    places: Vec<String>,
 }
 
 impl DialogueMemory {
@@ -39,6 +41,12 @@ impl DialogueMemory {
                 .collect(),
             ..DialogueMemory::default()
         }
+    }
+
+    /// 월드의 장소 이름들을 알려 준다 (AI 대사의 장소 검사).
+    pub fn with_places(mut self, places: Vec<String>) -> DialogueMemory {
+        self.places = places;
+        self
     }
 
     /// `events[0]` 가 AI 대사를 받을 템플릿 대사이면 그 입력과, 한 번에 묶은 줄 수(바로 이어지는 같은 NPC·같은 대화의 템플릿 줄 포함).
@@ -91,6 +99,10 @@ impl DialogueMemory {
             opening: (used == 0)
                 .then(|| self.opening_of(npc, dialogue_id))
                 .flatten(),
+            topic: (used == 0)
+                .then(|| self.topic_of(npc, dialogue_id))
+                .flatten(),
+            places: self.places.clone(),
             // 호감도 구간의 말투 힌트는 성격 키워드 뒤에 한 줄로 붙는다 (값은 없고 거리감만, design/35 D-155 B).
             traits: npc
                 .traits
@@ -107,6 +119,17 @@ impl DialogueMemory {
     /// 이 대화의 첫마디 후보와 직전 대화의 첫마디 (SRV-499). 몇 번째 대화인지는 기억의 대화 횟수에서 정해서, 같은 NPC·같은 플레이어의 연속한 대화는 서로 다른 첫마디를 받고 다시 시작해도 같은 결과다.
     fn opening_of(&self, npc: &NpcDef, dialogue_id: &str) -> Option<Opening> {
         let persona = npc.persona.as_ref()?;
+        persona.opening_for(&npc.id.0, self.ordinal_of(npc, dialogue_id))
+    }
+
+    /// 이 대화의 화제 씨앗과 직전 대화의 화제 (첫마디와 같은 대화 순번을 쓴다).
+    fn topic_of(&self, npc: &NpcDef, dialogue_id: &str) -> Option<Topic> {
+        let persona = npc.persona.as_ref()?;
+        persona.topic_for(&npc.id.0, self.ordinal_of(npc, dialogue_id))
+    }
+
+    /// 이 대화가 그 NPC 와의 몇 번째 대화인가 (1부터).
+    fn ordinal_of(&self, npc: &NpcDef, dialogue_id: &str) -> u32 {
         let talks = self.memories.get(&npc.id).map_or(0, |memory| memory.talks);
         let counted = self
             .counted
@@ -117,7 +140,7 @@ impl DialogueMemory {
         } else {
             talks.saturating_add(1)
         };
-        persona.opening_for(&npc.id.0, ordinal.max(1))
+        ordinal.max(1)
     }
 
     /// `batch` 로 AI 에게 보낸 줄 수를 그 대화의 상한에 센다 (실제로 부르기로 한 뒤에만).

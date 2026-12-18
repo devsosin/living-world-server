@@ -12,6 +12,15 @@ pub const MAX_PERSONA_FACTS: usize = 8;
 pub const MIN_PERSONA_OPENINGS: usize = 2;
 pub const MAX_PERSONA_OPENINGS: usize = 8;
 
+/// 화제 씨앗의 시작 위치를 첫마디와 갈라 놓는 비트 회전량.
+const TOPIC_SEED_TURN: u32 = 17;
+
+/// 이번 대화의 첫마디.
+pub type Opening = Pick;
+
+/// 이번 대화의 화제 씨앗.
+pub type Topic = Pick;
+
 /// NPC 하나의 성격 데이터.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -73,16 +82,17 @@ impl NpcPersona {
     /// `ordinal` 번째 대화(1부터)의 첫마디. NPC ID 로 시작 위치를 정하고 대화마다 한 칸씩 넘어가서, 같은 입력이면 같은 결과이고
     /// 연속한 두 대화는 항상 다른 첫마디를 쓴다 (직전 대화의 것이 `previous`). 후보가 없으면 `None`.
     pub fn opening_for(&self, npc_id: &str, ordinal: u32) -> Option<Opening> {
-        let count = u64::try_from(self.openings.len()).ok().filter(|n| *n > 0)?;
-        let at = |n: u32| {
-            let slot = seed_of(npc_id).wrapping_add(u64::from(n)) % count;
-            usize::try_from(slot).unwrap_or_default()
-        };
-        let previous = (ordinal > 1 && count > 1).then(|| self.openings[at(ordinal - 1)].clone());
-        Some(Opening {
-            current: self.openings[at(ordinal)].clone(),
-            previous,
-        })
+        pick_in_turn(&self.openings, seed_of(npc_id), ordinal)
+    }
+
+    /// `ordinal` 번째 대화의 화제 씨앗: 말해도 되는 배경 사실(`facts`) 중 하나. 첫마디와 같은 규칙(NPC ID 로 시작 위치, 대화마다 한 칸,
+    /// 직전 대화의 것은 `previous`)이되 시작 위치를 달리해서 첫마디와 화제가 같은 박자로 도는 일이 없게 한다. 사실이 하나뿐이면 `previous` 는 없다.
+    pub fn topic_for(&self, npc_id: &str, ordinal: u32) -> Option<Topic> {
+        pick_in_turn(
+            &self.facts,
+            seed_of(npc_id).rotate_left(TOPIC_SEED_TURN),
+            ordinal,
+        )
     }
 }
 
@@ -93,11 +103,25 @@ fn seed_of(text: &str) -> u64 {
     })
 }
 
-/// 이번 대화의 첫마디와 직전 대화의 첫마디 (`NpcPersona::opening_for`).
+/// 후보 `pool` 에서 `ordinal` 번째 대화의 것을 고른다 (시작 위치 `start`, 대화마다 한 칸). 후보가 비면 `None`, 둘 이상이면 직전 것과 늘 다르다.
+fn pick_in_turn(pool: &[String], start: u64, ordinal: u32) -> Option<Pick> {
+    let count = u64::try_from(pool.len()).ok().filter(|n| *n > 0)?;
+    let at = |n: u32| {
+        let slot = start.wrapping_add(u64::from(n)) % count;
+        usize::try_from(slot).unwrap_or_default()
+    };
+    let previous = (ordinal > 1 && count > 1).then(|| pool[at(ordinal - 1)].clone());
+    Some(Pick {
+        current: pool[at(ordinal)].clone(),
+        previous,
+    })
+}
+
+/// 이번 대화에서 고른 것과 직전 대화에서 고른 것 (첫마디 `NpcPersona::opening_for`, 화제 `NpcPersona::topic_for`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Opening {
+pub struct Pick {
     pub current: String,
-    /// 직전 대화가 있었을 때만 있다. 항상 `current` 와 다르다.
+    /// 직전 대화가 있었고 후보가 둘 이상일 때만 있다. 항상 `current` 와 다르다.
     pub previous: Option<String>,
 }
 

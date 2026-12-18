@@ -192,17 +192,18 @@ fn dialogue_cases(world: &StaticWorld) -> Vec<Case> {
             traits: npc.traits.clone(),
             persona: npc.persona.clone(),
             opening: None,
+            topic: None,
+            places: Vec::new(),
             memory: memory.into_iter().map(str::to_owned).collect(),
             lines: lines.into_iter().map(str::to_owned).collect(),
         };
-        let templates = brief.lines.clone();
         cases.push(Case {
             tier: "npc",
             name: format!("npc/대사 {speaker}"),
             request: dialogue_request(&brief),
             check: Box::new(move |text| {
                 let json_ok = has_key(text, "lines");
-                match parse_dialogue_lines(&templates, text) {
+                match parse_dialogue_lines(&brief, text) {
                     Ok(lines) => {
                         let all = lines.iter().all(Option::is_some);
                         Verdict {
