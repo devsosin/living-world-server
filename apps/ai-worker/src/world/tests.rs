@@ -50,6 +50,7 @@ async fn world(game_time: u64) -> MemoryStorage {
             .map(|t| doc(&t.region.0, t))
             .collect(),
         incidents: vec![],
+        characters: vec![],
     };
     storage.commit("dev", &[], &saved).await.unwrap();
     storage

@@ -92,6 +92,7 @@ pub(super) async fn load(
         factions: load_docs(pool, world_id, &FACTIONS).await?,
         territories: load_docs(pool, world_id, &TERRITORIES).await?,
         incidents: load_docs(pool, world_id, &INCIDENTS).await?,
+        characters: super::characters::load(pool, world_id).await?,
     }))
 }
 

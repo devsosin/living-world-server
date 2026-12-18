@@ -1,0 +1,70 @@
+//! 메모리 소유 장부: 캐릭터 존재는 저장된 스냅샷이 정하고, 소유만 따로 든다 (PostgreSQL 어댑터와 같은 규칙).
+
+use async_trait::async_trait;
+use living_world_domain::ids::AccountId;
+
+use super::MemoryStorage;
+use crate::error::StorageError;
+use crate::model::{AssignOutcome, CharacterOwnership};
+use crate::port::CharacterRegistry;
+
+#[async_trait]
+impl CharacterRegistry for MemoryStorage {
+    async fn characters(&self, world_id: &str) -> Result<Vec<CharacterOwnership>, StorageError> {
+        let worlds = self.lock();
+        let owners = self.lock_owners();
+        let mut all: Vec<CharacterOwnership> = worlds
+            .get(world_id)
+            .and_then(|record| record.snapshot.as_ref())
+            .map_or_else(Vec::new, |snapshot| {
+                snapshot
+                    .characters
+                    .iter()
+                    .map(|record| CharacterOwnership {
+                        character_id: record.character_id,
+                        owner: owners
+                            .get(&(world_id.to_owned(), record.character_id))
+                            .cloned(),
+                    })
+                    .collect()
+            });
+        all.sort_by_key(|entry| entry.character_id);
+        Ok(all)
+    }
+
+    async fn owned_by(&self, world_id: &str, owner: &AccountId) -> Result<Vec<u64>, StorageError> {
+        Ok(self
+            .characters(world_id)
+            .await?
+            .into_iter()
+            .filter(|entry| entry.owner.as_ref() == Some(owner))
+            .map(|entry| entry.character_id)
+            .collect())
+    }
+
+    async fn assign_owner(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        owner: &AccountId,
+    ) -> Result<AssignOutcome, StorageError> {
+        let exists = self
+            .characters(world_id)
+            .await?
+            .iter()
+            .any(|entry| entry.character_id == character_id);
+        if !exists {
+            return Ok(AssignOutcome::NoSuchCharacter);
+        }
+        let mut owners = self.lock_owners();
+        let key = (world_id.to_owned(), character_id);
+        Ok(match owners.get(&key) {
+            None => {
+                owners.insert(key, owner.clone());
+                AssignOutcome::Assigned
+            }
+            Some(existing) if existing == owner => AssignOutcome::AlreadyOwned,
+            Some(_) => AssignOutcome::OwnedByOther,
+        })
+    }
+}

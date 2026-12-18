@@ -46,6 +46,7 @@ fn world(last_seq: u64) -> PersistedWorld {
         }],
         territories: Vec::new(),
         incidents: Vec::new(),
+        characters: Vec::new(),
     }
 }
 
@@ -102,4 +103,41 @@ async fn memory_catalog_applies_idempotently() {
     seed.get_mut("shops").unwrap().remove(0);
     let next = storage.apply_catalog(&seed, None).await.unwrap();
     assert_eq!((next.catalog_version, next.changes.len()), (2, 1));
+}
+
+#[tokio::test]
+async fn memory_registry_follows_the_same_owner_rules_as_postgres() {
+    use living_world_domain::ids::AccountId;
+
+    use crate::model::{AssignOutcome, CharacterRecord};
+    use crate::port::CharacterRegistry;
+
+    let storage = MemoryStorage::new();
+    let mut saved = world(1);
+    saved.characters = vec![CharacterRecord {
+        character_id: 7,
+        doc: json!({"character": {}}),
+    }];
+    storage.commit("dev", &[], &saved).await.unwrap();
+    let (alice, bob) = (AccountId::new("a"), AccountId::new("b"));
+    assert_eq!(storage.characters("dev").await.unwrap()[0].owner, None);
+    assert_eq!(
+        storage.assign_owner("dev", 7, &alice).await.unwrap(),
+        AssignOutcome::Assigned
+    );
+    assert_eq!(
+        storage.assign_owner("dev", 7, &alice).await.unwrap(),
+        AssignOutcome::AlreadyOwned
+    );
+    assert_eq!(
+        storage.assign_owner("dev", 7, &bob).await.unwrap(),
+        AssignOutcome::OwnedByOther
+    );
+    assert_eq!(
+        storage.assign_owner("dev", 8, &bob).await.unwrap(),
+        AssignOutcome::NoSuchCharacter
+    );
+    saved.state = json!({"k": 2});
+    storage.commit("dev", &[], &saved).await.unwrap();
+    assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
 }

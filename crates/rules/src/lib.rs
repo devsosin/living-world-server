@@ -18,6 +18,7 @@ pub mod item;
 pub mod leadership;
 pub mod loot;
 pub mod movement;
+pub mod party;
 pub mod passive;
 pub mod perception;
 pub mod probability;

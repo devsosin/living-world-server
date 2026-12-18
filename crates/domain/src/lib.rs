@@ -9,6 +9,7 @@ pub mod item;
 pub mod map;
 pub mod monster;
 pub mod npc;
+pub mod party;
 pub mod quest;
 pub mod roamer;
 pub mod stats;

@@ -4,6 +4,7 @@ mod ai_usage;
 mod ai_worker_status;
 mod battle;
 mod catalog;
+mod characters;
 mod commands;
 mod npc_memory;
 mod review;
@@ -12,6 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard};
 
 use async_trait::async_trait;
+use living_world_domain::ids::AccountId;
 use living_world_protocol::{EventSeq, WorldEvent};
 
 use crate::error::StorageError;
@@ -30,11 +32,18 @@ pub struct MemoryStorage {
     worlds: Mutex<HashMap<String, Record>>,
     catalog: Mutex<catalog::MemoryCatalog>,
     commands: Mutex<commands::MemoryCommands>,
+    owners: Mutex<HashMap<(String, u64), AccountId>>,
 }
 
 impl MemoryStorage {
     pub fn new() -> MemoryStorage {
         MemoryStorage::default()
+    }
+
+    fn lock_owners(&self) -> MutexGuard<'_, HashMap<(String, u64), AccountId>> {
+        self.owners
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Record>> {
