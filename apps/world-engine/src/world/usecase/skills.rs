@@ -430,15 +430,14 @@ fn stat_key(stat: StatKind) -> StatKey {
     }
 }
 
-/// 스냅샷 `character.passives`: 걷기·맷집·무기 숙련의 단계와 정확한 진행 (design/33).
+/// 스냅샷 `character.passives`: 걷기·맷집·무기 숙련의 단계와 거친 문구 (design/33, 숫자는 싣지 않는다).
 pub(super) fn passives_view(character: &Character) -> Vec<PassiveView> {
     passive_progress(character)
         .into_iter()
         .map(|row| PassiveView {
             id: row.id.to_owned(),
             level: row.level,
-            progress: row.progress,
-            next_at: row.next_at,
+            phrase: row.phrase().to_owned(),
         })
         .collect()
 }

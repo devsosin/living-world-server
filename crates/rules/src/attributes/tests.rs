@@ -96,22 +96,22 @@ fn each_source_names_where_the_points_came_from() {
 }
 
 #[test]
-fn stat_entries_split_total_into_base_growth_allocated_and_trained() {
+fn stat_entries_show_the_total_with_training_inside_but_no_training_line() {
     let mut hero = geared();
     hero.trained.agility = 1;
     let entries = stat_entries(&hero);
     assert_eq!(entries.len(), 4);
     for entry in &entries {
-        assert_eq!(
-            entry.total,
-            entry.base + entry.growth + entry.allocated + entry.trained
-        );
+        let shown = entry.base + entry.growth + entry.allocated;
+        // 수련 몫은 합계에만 들어가고 구성에는 따로 나오지 않는다 (design/33 가시성 목록).
+        let trained = hero.trained.get(entry.id);
+        assert_eq!(entry.total, shown + trained);
         assert_eq!(entry.total, hero.stat_totals(hero.level).get(entry.id));
     }
     let vit = entries.iter().find(|e| e.id == StatId::Vit).unwrap();
     assert_eq!((vit.base, vit.growth, vit.allocated), (8, 3, 2));
     let agi = entries.iter().find(|e| e.id == StatId::Agi).unwrap();
-    assert_eq!((agi.base, agi.growth, agi.trained), (3, 4, 1));
+    assert_eq!((agi.base, agi.growth, agi.total), (3, 4, 3 + 4 + 1));
 }
 
 #[test]
