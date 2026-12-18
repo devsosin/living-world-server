@@ -40,8 +40,18 @@ impl Character {
     /// `식(스탯 합계, 무기 계열) + Σ 착용 장비 bonus` 에 숙련 보정을 얹은 능력치. 같은 입력이면 같은 값이다.
     /// 카탈로그에 없는 아이템 ID 는 무시한다 (데이터 검증이 막는다).
     pub fn effective_stats(&self, catalog: &[Item], proficiency: ProficiencyBonus) -> Attributes {
-        let weapon = self.weapon_type(catalog);
-        let base = derive(self.stat_totals(self.level), weapon);
+        self.effective_stats_as(catalog, proficiency, self.weapon_type(catalog))
+    }
+
+    /// `effective_stats` 인데 공격력 식의 무기 계열만 `formula_weapon` 으로 바꾼 값. 장비 가산·숙련 보정은 그대로다
+    /// (스킬의 `scales_as`: 장착 무기와 상관없이 스킬 계열의 주 스탯 식을 쓴다, design/33).
+    pub fn effective_stats_as(
+        &self,
+        catalog: &[Item],
+        proficiency: ProficiencyBonus,
+        formula_weapon: Option<WeaponType>,
+    ) -> Attributes {
+        let base = derive(self.stat_totals(self.level), formula_weapon);
         let with_gear = self
             .equipment
             .worn()

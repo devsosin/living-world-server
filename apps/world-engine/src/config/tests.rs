@@ -168,3 +168,29 @@ fn ai_chief_is_off_unless_factions_are_listed() {
         ["redfang_orcs"]
     );
 }
+
+fn token_lookup(
+    current: Option<&'static str>,
+    legacy: Option<&'static str>,
+) -> impl Fn(&str) -> Option<String> {
+    move |key| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+        "WORLD_ADMIN_TOKEN" => current.map(Into::into),
+        "WORLD_ENGINE_ADMIN_TOKEN" => legacy.map(Into::into),
+        _ => None,
+    }
+}
+
+#[test]
+fn admin_token_prefers_the_new_name_and_falls_back_to_the_old_one() {
+    let token = |current, legacy| {
+        Config::from_lookup(token_lookup(current, legacy))
+            .unwrap()
+            .admin_token
+    };
+    assert_eq!(token(Some("new"), Some("old")).as_deref(), Some("new"));
+    assert_eq!(token(None, Some("old")).as_deref(), Some("old"));
+    assert_eq!(token(Some("new"), None).as_deref(), Some("new"));
+    assert_eq!(token(Some(" "), Some("old")).as_deref(), Some("old"));
+    assert_eq!(token(None, None), None);
+}

@@ -6,7 +6,7 @@ use living_world_protocol::{
     CodexDetail, CodexEntry, CodexIndex, CodexTable, CodexTableCount, ItemDef,
 };
 
-use super::skills::{seen_skill_def, skill_def};
+use super::skills::{equipped_weapon, seen_skill_def, skill_def};
 use crate::world::types::WorldState;
 
 /// 도감이 지원하는 표 (응답 순서).
@@ -82,8 +82,10 @@ fn visible(state: &WorldState, table: &str) -> Vec<CodexEntry> {
             .filter_map(|def| {
                 let learned = state.character.mastery_of(&def.id);
                 entry(codex, table, &def.id.0, &def.name, || CodexDetail::Skill {
-                    def: learned
-                        .map_or_else(|| seen_skill_def(def), |mastery| skill_def(def, mastery)),
+                    def: learned.map_or_else(
+                        || seen_skill_def(def),
+                        |mastery| skill_def(def, mastery, equipped_weapon(state)),
+                    ),
                 })
             })
             .collect(),

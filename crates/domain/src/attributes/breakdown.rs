@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::stats::StatId;
 
-/// 능력치 종류 (구성 목록의 `id`). 전투가 읽는 6종과 파생 3종(치명타·이동 속도·공격 속도)이다.
+/// 능력치 종류 (구성 목록의 `id`). 전투가 읽는 6종, 파생 3종(치명타·이동 속도·공격 속도), 스태미나 최대치다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AttributeId {
@@ -21,6 +21,8 @@ pub enum AttributeId {
     MoveSpeed,
     /// 일반 공격 속도 (기준 100 의 %, 민첩 부분 + 무기 숙련 부분, 공유 상한 125).
     AttackSpeed,
+    /// 스태미나 최대치. 체력에서 나온 몫과 걷기 단련 몫으로 이뤄진다.
+    StaminaMax,
 }
 
 /// 구성 항목의 출처.

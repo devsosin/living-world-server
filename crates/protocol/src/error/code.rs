@@ -72,6 +72,8 @@ pub enum ErrorCode {
     StartingWeaponAlreadyChosen,
     /// 스킬 사용 스탯 요건 미달 (422). 메시지에 필요한 스탯 값을 담는다 (D-039).
     SkillRequirementNotMet,
+    /// 무기 기술인데 그 계열 무기를 들고 있지 않음 (422).
+    SkillWeaponRequired,
     /// 전직 요건 미충족 (422).
     ClassRequirementNotMet,
     /// 전투 중이라 할 수 없는 행동 (422, 스탯 배분 등).
@@ -114,6 +116,7 @@ impl ErrorCode {
             | ErrorCode::RoomNotAvailable
             | ErrorCode::StartingWeaponAlreadyChosen
             | ErrorCode::SkillRequirementNotMet
+            | ErrorCode::SkillWeaponRequired
             | ErrorCode::ClassRequirementNotMet
             | ErrorCode::InBattle
             | ErrorCode::NoUnspentPoints => 422,

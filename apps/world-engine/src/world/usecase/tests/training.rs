@@ -97,8 +97,8 @@ async fn striking_too_fast_is_on_cooldown_and_automation_cannot_outrun_stamina()
         panic!()
     };
     assert_eq!(error.code, ErrorCode::OnCooldown);
-    // 간격을 지켜도 스태미나 100 = 50타를 넘으면 막힌다.
-    for strike_no in 0..60 {
+    // 간격을 지켜도 스태미나 최대치(125 = 62타)를 넘으면 막힌다.
+    for strike_no in 0..80 {
         f.time.advance_seconds(2);
         if strike(&f, &format!("k{strike_no}")).await.is_err() {
             let count = f
@@ -371,4 +371,66 @@ async fn travel_without_any_signal_trains_nothing() {
         .await
         .unwrap();
     assert_eq!(progress, 0);
+}
+
+/// 시간 배율 3000(8702 와 같다)에서도 하루 +1 상한은 게임 날짜 기준이다 (#405): 막대가 이미 가득 찬 스탯에 하루 여러 번
+/// 쳐도 그 게임 날에는 한 번만 오르고, 날이 바뀌면 다시 한 번 오른다. 실제 시간으로 기다리지 않고 수동 시계로 흘린다.
+#[tokio::test]
+async fn the_daily_cap_counts_game_days_at_time_scale_3000() {
+    use std::collections::BTreeMap;
+
+    use super::fixture::fixture_at_scale;
+    use living_world_domain::character::PROGRESS_SCALE;
+
+    const SECONDS_PER_DAY: u64 = 86_400;
+    let f = fixture_at_scale(3000.0);
+    f.set_encounter(false).await;
+    refill_and_level(&f, 100).await;
+    // 게임 날짜 → 그날 오른 힘 포인트 수.
+    let mut gains: BTreeMap<u64, u32> = BTreeMap::new();
+    let mut strikes = 0u32;
+    for day in 0..6u32 {
+        for hit in 0..5u32 {
+            // 막대를 가득 채워 두고 같은 날 여러 번 친다: 상한이 아니면 매번 +1 이 나야 한다.
+            f.store
+                .run(|s| s.character.training.strength.progress = PROGRESS_SCALE * 1_000)
+                .await
+                .unwrap();
+            refill_and_level(&f, 100).await;
+            // 요청 간격은 실제 0.5 초(= 게임 1500초): 600ms 씩 흘린다.
+            f.time.advance_ms(600);
+            let before = trained_strength(&f).await;
+            // 시간이 흐르며 서버가 먼저 상태를 갱신하면 첫 요청은 낡은 버전일 수 있다: 한 번 더 보낸다.
+            let key = format!("d{day}h{hit}");
+            if strike(&f, &key).await.is_err() {
+                strike(&f, &format!("{key}b")).await.unwrap();
+            }
+            strikes += 1;
+            let (after, at) = f
+                .store
+                .run(|s| (s.character.trained.get(StatId::Str), s.stamina_mark.0))
+                .await
+                .unwrap();
+            *gains.entry(at / SECONDS_PER_DAY).or_default() += after - before;
+        }
+        // 다음 게임 날 쪽으로: 실제 29 초 = 게임 87000 초.
+        f.time.advance_seconds(29);
+    }
+    assert_eq!(strikes, 30);
+    assert!(gains.len() >= 6, "여러 게임 날을 건넜다: {gains:?}");
+    assert!(
+        gains.values().all(|&gain| gain == 1),
+        "게임 날마다 정확히 +1: {gains:?}"
+    );
+    assert_eq!(
+        trained_strength(&f).await,
+        u32::try_from(gains.len()).unwrap()
+    );
+}
+
+async fn trained_strength(f: &Fixture) -> u32 {
+    f.store
+        .run(|s| s.character.trained.get(StatId::Str))
+        .await
+        .unwrap()
 }

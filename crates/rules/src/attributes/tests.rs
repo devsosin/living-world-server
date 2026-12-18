@@ -6,6 +6,7 @@ use living_world_domain::stats::{StatId, crit_basis_points, move_speed_percent};
 use living_world_domain::world::static_world;
 
 use super::*;
+use crate::stamina::stamina_max_of;
 use crate::tests::character_at;
 
 fn catalog() -> Vec<Item> {
@@ -29,7 +30,10 @@ fn field(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Defense => attributes.defense,
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
-        AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => 0,
+        AttributeId::CritChance
+        | AttributeId::MoveSpeed
+        | AttributeId::AttackSpeed
+        | AttributeId::StaminaMax => 0,
     }
 }
 
@@ -272,4 +276,53 @@ fn an_agility_preview_includes_crit_move_and_attack_speed() {
     // 힘 배분은 파생 3종을 건드리지 않는다.
     let strength = preview_allocation(&geared(), &catalog(), none, StatId::Str, 1);
     assert!(strength.iter().all(|c| c.id != AttributeId::CritChance));
+}
+
+#[test]
+fn dagger_training_adds_a_passive_crit_part_under_the_hard_cap() {
+    let mut hero = geared();
+    hero.allocated.agility = 20;
+    let weapon = catalog()
+        .iter()
+        .find(|item| item.weapon_type == Some(WeaponType::Dagger))
+        .map(|item| item.id.clone())
+        .expect("단검");
+    hero.equipment.weapon = Some(weapon);
+    let plain = combat_derived(&hero, &catalog()).crit_basis_points;
+    hero.weapon_proficiency.push(WeaponProficiency {
+        weapon_type: WeaponType::Dagger,
+        counter: 150,
+    });
+    let trained = combat_derived(&hero, &catalog()).crit_basis_points;
+    assert_eq!(trained, plain + 400, "5 단계 +4%p");
+    let crit = combat_entries(&hero, &catalog())
+        .into_iter()
+        .find(|entry| entry.id == AttributeId::CritChance)
+        .unwrap();
+    let sum: i64 = crit.parts.iter().map(|part| part.value).sum();
+    assert_eq!(sum, i64::from(crit.value));
+    assert!(
+        crit.parts
+            .iter()
+            .any(|p| p.source == PartSource::Passive && p.value == 400)
+    );
+}
+
+#[test]
+fn stamina_max_entry_splits_vitality_and_walking_and_adds_up() {
+    let mut hero = geared();
+    let plain = stamina_entry(&hero);
+    assert_eq!(plain.id, AttributeId::StaminaMax);
+    assert_eq!(plain.parts.len(), 1);
+    assert_eq!(plain.parts[0].source, PartSource::Stat);
+    let vitality = hero.stat_totals(hero.level).vitality;
+    assert_eq!(plain.value, 60 + 5 * vitality);
+
+    hero.passives.add_walking(0, 100 * 3_600, 0);
+    let walked = stamina_entry(&hero);
+    assert!(walked.value > plain.value);
+    assert_eq!(walked.parts[1].source, PartSource::Passive);
+    let sum: i64 = walked.parts.iter().map(|part| part.value).sum();
+    assert_eq!(sum, i64::from(walked.value));
+    assert_eq!(walked.value, stamina_max_of(&hero));
 }

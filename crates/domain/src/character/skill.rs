@@ -67,7 +67,15 @@ pub struct Skill {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub learn: Option<SkillLearn>,
     /// 공격력 식에 쓸 무기 계열 (design/33). 있으면 장착 무기와 상관없이 그 계열의 주 스탯 식을 쓴다
-    /// (`stats::main_stat`). 전투 반영은 후속 이슈다.
+    /// (`stats::main_stat`). 지팡이가 아닌 계열이면 무기 기술이라 그 계열 무기를 들어야 쓴다 (`required_weapon`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scales_as: Option<WeaponType>,
+}
+
+impl Skill {
+    /// 이 스킬을 쓰려면 들어야 하는 무기 계열. 지팡이가 아닌 `scales_as` 는 무기 기술이라 그 계열 무기가 필요하고,
+    /// 주문(지팡이 계열, 지능 식)과 계열이 없는 스킬은 어떤 무기로도 쓴다 (소유자 결정 2026-12-18).
+    pub fn required_weapon(&self) -> Option<WeaponType> {
+        self.scales_as.filter(|family| *family != WeaponType::Staff)
+    }
 }

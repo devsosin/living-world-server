@@ -150,8 +150,13 @@ pub(super) fn request(
 }
 
 pub(super) fn fixture() -> Fixture {
+    fixture_at_scale(6.0)
+}
+
+/// 시간 배율을 정한 시험 월드 (8702 의 3000배속 같은 높은 배율을 시험한다).
+pub(super) fn fixture_at_scale(time_scale: f64) -> Fixture {
     let time = Arc::new(ManualTime::new());
-    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), time_scale));
     // 실제 지도의 성문-숲은 10 km(2.5 시간)다. 시험은 30 분(2 km)으로 줄여 쓴다.
     let mut state = builtin_state().unwrap();
     state.map.locations[1].point.y = 68.0;
