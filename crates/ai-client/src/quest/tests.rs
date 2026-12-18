@@ -1,3 +1,4 @@
+use living_world_domain::npc::{NpcPersona, SpeechTone, Talkativeness};
 use living_world_protocol::RejectReason;
 
 use super::*;
@@ -68,8 +69,7 @@ fn the_request_lists_only_the_candidates_without_any_reward_field() {
     assert!(!user.contains("reward"));
 }
 
-fn persona() -> living_world_domain::npc::NpcPersona {
-    use living_world_domain::npc::{NpcPersona, SpeechTone, Talkativeness};
+fn persona() -> NpcPersona {
     NpcPersona {
         talkativeness: Talkativeness::Low,
         tone: SpeechTone::Casual,
