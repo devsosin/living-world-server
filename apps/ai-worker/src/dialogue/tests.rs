@@ -181,3 +181,31 @@ fn restore_ignores_npcs_that_are_not_major_and_unsaved_stays_until_marked_saved(
     memory.mark_all_unsaved();
     assert_eq!(memory.unsaved()[0].talks, 1);
 }
+
+#[test]
+fn the_quest_options_given_to_the_ai_never_include_hidden_templates() {
+    let memory = memory();
+    let mut asked = 0;
+    for npc in static_world().unwrap().npcs {
+        let Some(ask) = memory.quest_ask(&npc.id) else {
+            continue;
+        };
+        asked += 1;
+        for option in &ask.brief.options {
+            let template = TEMPLATES.iter().find(|t| t.id == option.template_id);
+            assert!(
+                template.is_some_and(|t| !t.hidden),
+                "{}",
+                option.template_id
+            );
+        }
+        assert!(
+            ask.allowed
+                .iter()
+                .all(|id| TEMPLATES.iter().any(|t| t.id == id && !t.hidden))
+        );
+    }
+    assert!(asked > 0);
+    // 숨은 의뢰만 가진 역할이 있어도 그 역할은 후보가 없어 묻지 않는다: 숨은 템플릿이 실제로 있는지도 확인한다.
+    assert!(TEMPLATES.iter().any(|t| t.hidden));
+}
