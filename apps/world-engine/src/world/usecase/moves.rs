@@ -10,7 +10,7 @@ use living_world_rules::perception::roamer_point;
 use living_world_rules::state::Engagement;
 
 use super::change::{Change, JobEffect, Rejection};
-use super::{discover, nearby, stamina, text};
+use super::{discover, encounter_lock, nearby, stamina, text};
 use crate::world::types::WorldState;
 
 impl From<&MoveError> for Rejection {
@@ -90,6 +90,7 @@ pub(super) fn approach(
         .as_deref()
         .ok_or_else(|| Rejection::new(ErrorCode::InvalidAction, "target_id(주변 개체)가 필요하다"))
         .and_then(|id| nearby::roamer_from_ref(id).ok_or_else(not_found))?;
+    encounter_lock::guard(state, id)?;
     if !nearby::approachable(state, now, id) {
         return Err(not_found());
     }

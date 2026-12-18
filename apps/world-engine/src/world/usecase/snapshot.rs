@@ -137,6 +137,8 @@ pub(super) fn build(state: &WorldState, now: ClockReading, delivery: CatalogDeli
         quests: quest::views(state, now.game_time),
         dialogue: dialogue::open_view(state, now.game_time),
         ai: Some(state.ai.view()),
+        // 다른 플레이어는 수신자별 스냅샷(#512)이 `visible_players` 로 채운다. 캐릭터 하나인 지금은 없다.
+        players: Vec::new(),
     }
 }
 

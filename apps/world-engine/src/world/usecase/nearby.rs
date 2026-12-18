@@ -13,6 +13,7 @@ use living_world_rules::perception::{
 };
 use living_world_rules::trail::{scouting_radius_factor, trail_signs};
 
+use super::encounter_lock;
 use super::engage::variants;
 use super::investigate::{SCOUTING, TRACKING};
 use super::scene::NearbyArt;
@@ -191,11 +192,13 @@ fn to_view(state: &WorldState, perception: Perception, now: GameTime) -> NearbyV
             .into_iter()
             .map(|sighting| {
                 let notable = notable(state, &sighting);
-                let engageable = engageable(&sighting);
+                let engaged = engaged(state, &sighting);
+                let engageable = !engaged && engageable(&sighting);
                 let entry = entry(sighting);
                 NearbyEntry {
                     notable,
                     engageable,
+                    engaged,
                     art: art.pick(entry.kind, &entry.id.0),
                     ..entry
                 }
@@ -203,6 +206,11 @@ fn to_view(state: &WorldState, perception: Perception, now: GameTime) -> NearbyV
             .collect(),
         as_of_seconds: now,
     }
+}
+
+/// 다른 플레이어의 전투가 잠근 개체인가 ("조우 중", D-190).
+fn engaged(state: &WorldState, sighting: &Sighting) -> bool {
+    matches!(&sighting.subject, Subject::Roamer(id) if encounter_lock::engaged(state, *id))
 }
 
 /// 적대·가시 몬스터가 전투를 시작할 수 있을 만큼 가깝다 (`approach_nearby` 접촉 확정 거리와 같은 0.5 km, design/29 5.3).
@@ -245,6 +253,7 @@ fn entry(sighting: Sighting) -> NearbyEntry {
         location_id,
         notable: None,
         engageable: false,
+        engaged: false,
         art: None,
     }
 }

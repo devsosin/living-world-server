@@ -22,6 +22,7 @@ mod dungeon;
 mod effective;
 pub(in crate::world) mod emit;
 mod encounter;
+mod encounter_lock;
 mod engage;
 mod explore;
 mod feed;

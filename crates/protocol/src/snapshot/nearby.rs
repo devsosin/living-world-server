@@ -71,6 +71,9 @@ pub struct NearbyEntry {
     /// 없으면 `false`. 클라이언트는 거리 상수로 판정하지 않는다.
     #[serde(default, skip_serializing_if = "is_false")]
     pub engageable: bool,
+    /// 다른 플레이어의 전투가 이 개체를 잠갔다 = "조우 중" (D-190). 접근·전투 요청은 `ENCOUNTER_LOCKED` 로 거절된다. 없으면 `false`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub engaged: bool,
     /// 이 항목의 그림 자산 이름 (design/30 1절). 없으면 클라이언트가 `kind` 로 고른다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub art: Option<String>,
