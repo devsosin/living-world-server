@@ -2,6 +2,7 @@
 
 use living_world_domain::EntityId;
 use living_world_domain::character::Character;
+use living_world_domain::time::GameTime;
 use living_world_domain::unit::{Tactic, Unit, UnitKind, UnitUpkeep};
 use living_world_protocol::{BattleResult, EventBody, EventSeq};
 
@@ -12,7 +13,6 @@ use crate::world::types::WorldState;
 use crate::world::usecase::engage::setup::prepare;
 use crate::world::usecase::outcome::apply;
 use crate::world::usecase::snapshot::army_view;
-use living_world_domain::time::GameTime;
 
 fn mercenary(id: u64) -> Unit {
     let mut unit = soldier(id);

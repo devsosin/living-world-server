@@ -28,11 +28,6 @@ const HIRED_TIMIDITY: u32 = 40;
 const TAMED_TIMIDITY: u32 = 40;
 const ARMY_MORALE: u32 = 60;
 
-/// 표는 전투를 수만 번 돌려 디버그 빌드에서 오래 걸린다 (`verify.sh` 의 `--ignored` 단계가 느려지지 않게): 환경 변수 `LEADERSHIP_TABLES` 가 있을 때만 돌린다.
-fn heavy_run() -> bool {
-    var_os("LEADERSHIP_TABLES").is_some()
-}
-
 /// 부대 구성: 용병만, 포획 몬스터만, 반반.
 #[derive(Clone, Copy)]
 enum Mix {
@@ -58,6 +53,11 @@ impl Mix {
             Mix::Half => "반반",
         }
     }
+}
+
+/// 표는 전투를 수만 번 돌려 디버그 빌드에서 오래 걸린다 (`verify.sh` 의 `--ignored` 단계가 느려지지 않게): 환경 변수 `LEADERSHIP_TABLES` 가 있을 때만 돌린다.
+fn heavy_run() -> bool {
+    var_os("LEADERSHIP_TABLES").is_some()
 }
 
 /// 레벨 10 모험가 (플레이어).
