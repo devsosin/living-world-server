@@ -47,6 +47,10 @@ AI_LLM_CONFIG=config/llm.toml scripts/ai-record.sh 15
 
 `replay` 도 `LLM_<등급>_PROVIDER`·`_MODEL`(또는 라우팅 파일)이 있으면 같은 공급자·모델을 요청 해시에 넣는다. 실공급자로 `record` 한 스냅샷은 같은 `LLM_*` 설정으로 `replay` 해야 맞는다. 모의로 녹화한 스냅샷(`ai-snapshots/e2e/`)은 `LLM_*` 를 비워 두고 재생한다.
 
+## 기본 라우팅 (소유자 결정 2026-12-18, #299)
+
+라우팅 파일도 `LLM_<등급>_PROVIDER`·`_MODEL` 도 없는 등급은 코드 기본값을 쓴다(`DEFAULT_TIER_ROUTING`): World = `anthropic/claude-opus-5-5`, Chief = `anthropic/claude-opus-5-5`, NPC = `anthropic/claude-haiku-5-5`, 생각 모드는 모두 `level`(8702 모델 비교 결과). 등급 하나라도 환경변수로 정하면 그 등급은 기본값을 버리고 환경변수만 따르며, 나머지 등급은 기본값을 유지한다. 라우팅 파일이 있으면 기본값은 쓰지 않는다. 그래서 `live`·`record` 는 라우팅 설정 없이 `ANTHROPIC_API_KEY` 만 있어도 켜지고, 키가 없는 공급자의 등급은 템플릿으로 내려간다. `replay` 는 라우팅(파일·환경변수)을 지정했을 때만 공급자·모델을 요청 해시에 넣으므로, 기본값으로 녹화한 스냅샷은 같은 `LLM_*` 값을 지정해 재생한다.
+
 ## 모델 비교 도구 (`tools/ai-compare`, #299)
 
 같은 사례(정적 월드에서 서버가 만드는 것과 같은 입력 요약·요청)를 공급자·모델별로 보내 스키마 통과, 서버 검증 통과, 지연, 토큰, 비용을 잰다. 사례는 World 4, Chief 4, NPC 5(대사 2·연출 2·의뢰 1)이고 응답은 서버와 같은 `parse_*`·`validate` 로 판정한다.
@@ -54,7 +58,7 @@ AI_LLM_CONFIG=config/llm.toml scripts/ai-record.sh 15
 ```sh
 # 키는 환경변수로만 준다 (값을 파일·기록에 남기지 않는다). 단가 파일: AI_PRICE_TABLE (config/llm-prices.example.toml 형식)
 cargo run -p ai-compare --release -- 결과.jsonl \
-  world=anthropic:claude-fable-5-2 chief=openai:<모델> npc=gemini:<모델>:level
+  world=anthropic:claude-opus-5-5:level chief=anthropic:claude-opus-5-5:level npc=anthropic:claude-haiku-5-5:level
 ```
 
 인자는 `등급=공급자:모델[:thinking모드]` 이고, 결과는 호출 하나당 한 줄 JSON(응답 원문 포함, 키 없음)이다. 호출 실패의 오류 본문(`invalid request: …`)도 그대로 남아 스키마·모델 이름 문제를 바로 볼 수 있다. 실호출이라 비용이 든다(사례 13개 × 모델 수).

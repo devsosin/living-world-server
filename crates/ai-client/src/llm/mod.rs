@@ -14,7 +14,7 @@ use llmapi::{
 };
 use thiserror::Error;
 
-use crate::config::AiConfig;
+use crate::config::{AiConfig, DEFAULT_TIER_ROUTING};
 use crate::telemetry::{AiTelemetry, CallRecord};
 use crate::usage::row_of;
 
@@ -102,7 +102,7 @@ pub fn build_client(
             }
             // 안쪽 클라이언트는 쓰이지 않는다: 녹화가 없으면 `NoRecording` 으로 실패할 뿐 네트워크로 가지 않는다.
             let mut replay = RecordReplayClient::new(MockClient::new(), dir, ReplayMode::Replay);
-            // 녹화 때 공급자·모델이 해시에 들어갔다: 라우팅이 있으면 같은 대상을 걸어야 같은 스냅샷을 찾는다 (키는 필요 없다).
+            // 녹화 때 공급자·모델이 해시에 들어갔다: 라우팅(파일·환경변수)을 지정했으면 같은 대상을 걸어야 같은 스냅샷을 찾는다 (키는 필요 없다).
             if config.llm_config.is_some() || config.env_routing {
                 let router = Arc::new(router(config, &lookup, false)?);
                 replay = replay.with_target(move |tier| router.configured_target(tier));
@@ -145,21 +145,44 @@ fn router(
 ) -> Result<Router, BuildError> {
     let mut routing = match &config.llm_config {
         Some(path) => RouterConfig::from_file(path)?,
-        // 파일이 없으면 `LLM_<등급>_PROVIDER`·`_MODEL` 환경변수만으로 등급을 정한다 (D-171).
-        None if config.env_routing => RouterConfig::default(),
-        None => {
-            return Err(BuildError::Missing {
-                mode: config.mode,
-                missing: "AI_LLM_CONFIG 또는 LLM_<등급>_PROVIDER",
-            });
-        }
+        None => RouterConfig::default(),
     };
-    routing.apply_env(lookup)?;
-    let router = Router::from_config(routing, lookup)?;
+    // 파일이 없으면 `LLM_<등급>_PROVIDER`·`_MODEL` 환경변수로 등급을 정하고 (D-171), 환경변수도 없는 등급은 기본 라우팅을 쓴다.
+    let with_defaults = |name: &str| {
+        lookup(name).or_else(|| {
+            config
+                .llm_config
+                .is_none()
+                .then(|| default_routing_value(name, lookup))
+                .flatten()
+        })
+    };
+    routing.apply_env(with_defaults)?;
+    let router = Router::from_config(routing, with_defaults)?;
     if log_unavailable {
         log_unavailable_tiers(&router);
     }
     Ok(router)
+}
+
+/// 기본 라우팅 값: `LLM_<등급>_PROVIDER`·`_MODEL`·`_THINKING_MODE` 이름이고 그 등급을 환경변수로 정하지 않았을 때만 있다.
+fn default_routing_value(name: &str, lookup: &impl Fn(&str) -> Option<String>) -> Option<String> {
+    DEFAULT_TIER_ROUTING
+        .iter()
+        .find_map(|(tier, provider, model, thinking)| {
+            let key = |field: &str| format!("LLM_{tier}_{field}");
+            if lookup(&key("PROVIDER")).is_some() || lookup(&key("MODEL")).is_some() {
+                return None;
+            }
+            [
+                ("PROVIDER", provider),
+                ("MODEL", model),
+                ("THINKING_MODE", thinking),
+            ]
+            .iter()
+            .find(|(field, _)| key(field) == name)
+            .map(|(_, value)| (**value).to_owned())
+        })
 }
 
 /// 쓸 수 없는 등급을 한 줄씩 알린다 (키가 없는 공급자 등). 이유에 키 값은 없다. 그 등급은 템플릿으로 내려간다.
