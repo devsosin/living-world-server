@@ -1,7 +1,7 @@
 //! 자동 수련 `start_training`·`stop_training` (design/34 C, D-145·D-149): 서버가 허수아비를 쿨다운 간격으로 대신 친다.
 //!
 //! 탭 연타를 없애 `state_version` 경합(409)을 없앤다. 타격은 예약 작업(`AutoTrainTick`)이 월드 액터 안에서 처리하고,
-//! 타격마다 이벤트를 남기지 않고(상태 버전만 오른다) 10타·실제 5초마다와 멈출 때 요약 `training_progress` 를 낸다.
+//! 타격마다 이벤트를 남기지 않고(상태 버전만 오른다) 시작·멈출 때와 `gained` 가 바뀔 때만 요약 `training_progress` 를 낸다.
 //! 한 캐릭터에 세션은 하나이고 서버가 다시 뜨면 사라진다 (저장하지 않는다).
 //! 수련 출처는 `TrainingSource` 와 시드 활동표가 정하므로 출처가 늘어도(단계·지역 제한, G-3) 이 세션 틀을 그대로 쓴다.
 
@@ -25,12 +25,6 @@ use crate::world::types::{AutoTraining, WorldState};
 
 /// 클라이언트 신호가 이만큼(실제 초) 끊기면 세션을 멈춘다.
 const DISCONNECT_STOP_SECONDS: u64 = 30;
-
-/// 요약을 내는 타격 수.
-const REPORT_EVERY_HITS: u32 = 10;
-
-/// 요약을 내는 실제 초.
-const REPORT_EVERY_SECONDS: f64 = 5.0;
 
 /// 이 모듈이 처리하는 행동인가.
 pub(super) fn handles(action: ActionId) -> bool {
@@ -118,8 +112,7 @@ fn start(state: &mut WorldState, now: ClockReading) -> Result<(), Rejection> {
         time_scale: now.time_scale,
         hits: 0,
         gained: Vec::new(),
-        reported_hits: 0,
-        next_report: report_at(now.game_time, now.time_scale),
+        reported_gained: 0,
     };
     state.jobs.schedule(
         GameTime(now.game_time.0.max(state.character.training.dummy_ready_at)),
@@ -150,7 +143,6 @@ pub(super) fn tick(state: &mut WorldState, due: GameTime, now: GameTime) {
     }
     let weapon = state.character.weapon_type(&state.catalog.items);
     let gained = dummy::strike(state, now, scale, weapon, false);
-    let next_report = report_at(now, scale);
     let interval = dummy::strike_interval(scale);
     // 늦게 처리됐으면(스케줄러 지연) 밀린 만큼 몰아 치지 않고 지금부터 다시 간격을 잰다.
     let next = if now.0 > due.0 + interval {
@@ -164,9 +156,8 @@ pub(super) fn tick(state: &mut WorldState, due: GameTime, now: GameTime) {
     auto.source = source;
     auto.hits += 1;
     auto.gained.extend(gained);
-    let due_report = auto.hits - auto.reported_hits >= REPORT_EVERY_HITS || now >= auto.next_report;
-    if due_report {
-        auto.next_report = next_report;
+    // 요약은 시작·멈춤 때와 `gained` 가 늘었을 때만 낸다: 같은 문구의 반복은 정보가 없다 (D-168 B).
+    if auto.gained.len() > auto.reported_gained {
         report(state, None);
     }
     state.jobs.schedule(GameTime(next), JobKind::AutoTrainTick);
@@ -287,7 +278,7 @@ fn report(state: &mut WorldState, stopped: Option<TrainingStopReason>) {
     let Some(auto) = state.auto_training.as_mut() else {
         return;
     };
-    auto.reported_hits = auto.hits;
+    auto.reported_gained = auto.gained.len();
     let body = EventBody::TrainingProgress {
         kind: kind_of(auto.source),
         gained: auto.gained.clone(),
@@ -298,14 +289,6 @@ fn report(state: &mut WorldState, stopped: Option<TrainingStopReason>) {
         None => "자동 수련 중".to_owned(),
     };
     emit(state, text, body);
-}
-
-/// 다음 요약 시각: 실제 5초에 해당하는 게임 시각.
-fn report_at(now: GameTime, time_scale: f64) -> GameTime {
-    GameTime(
-        now.0
-            .saturating_add((REPORT_EVERY_SECONDS * time_scale).ceil() as u64),
-    )
 }
 
 fn source_of(weapon: Option<WeaponType>) -> TrainingSource {

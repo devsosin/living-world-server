@@ -36,16 +36,14 @@ use super::usecase::{
 pub struct AutoTraining {
     /// 지금 치는 출처 (무기가 정한다).
     pub source: TrainingSource,
-    /// 세션을 켠 때의 시간 배율 (타격 간격·요약 간격).
+    /// 세션을 켠 때의 시간 배율 (타격 간격).
     pub time_scale: f64,
     /// 시작한 뒤 친 횟수.
     pub hits: u32,
     /// 시작한 뒤 +1 이 난 스탯.
     pub gained: Vec<StatId>,
-    /// 마지막 요약에 실은 횟수.
-    pub reported_hits: u32,
-    /// 이 게임 시각이 지나면 요약을 낸다 (실제 5초).
-    pub next_report: GameTime,
+    /// 마지막 요약에 실은 `gained` 길이 (늘었을 때만 진행 요약을 낸다).
+    pub reported_gained: usize,
 }
 
 /// 확정 상태와 그 기록. 바꾸는 길은 액터에 보낸 명령 하나뿐이다.

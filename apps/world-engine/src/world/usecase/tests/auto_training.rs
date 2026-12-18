@@ -1,6 +1,6 @@
 //! 자동 수련 시험 (design/34 C, D-145·D-149): 서버가 허수아비를 대신 치고, 요약 이벤트만 남기고, 규칙대로 멈춘다.
 
-use living_world_domain::character::Stamina;
+use living_world_domain::character::{PROGRESS_SCALE, Stamina};
 use living_world_domain::ids::LocationId;
 use living_world_domain::stats::StatId;
 use living_world_domain::time::{GameTime, Position};
@@ -71,17 +71,15 @@ async fn the_server_strikes_on_its_own_and_reports_in_summaries_not_per_hit() {
     }
     let count = hits(&f).await.unwrap();
     assert!((19..=21).contains(&count), "{count}");
-    // 실제 5초(= 5타)마다 요약이 나가고 타격마다 이벤트는 없다 (시작 요약 + 네 번).
+    // 스탯이 오르지 않는 동안에는 요약이 시작 때 한 번뿐이고 타격마다 이벤트는 없다 (D-168 B).
     let list = summaries(&f).await;
-    assert_eq!(list[0], None);
-    assert!((4..=6).contains(&list.len()), "{list:?}");
-    assert!(list.iter().all(Option::is_none));
+    assert_eq!(list, [None], "{list:?}");
     let total = f
         .store
         .run(|s| s.events.since(EventSeq(0)).len())
         .await
         .unwrap();
-    assert!(total < 12, "{total}");
+    assert!(total < 4, "{total}");
     // 스냅샷은 세션을 보이고 켜 있는 동안 직접 치기는 거절한다.
     let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
     assert!(snap.character.auto_training.is_some());
@@ -237,9 +235,65 @@ async fn auto_training_texts_carry_no_numbers() {
         })
         .await
         .unwrap();
-    assert!(texts.len() >= 3, "{texts:?}");
+    assert!(texts.len() >= 2, "{texts:?}");
     assert!(
         texts.iter().all(|t| !t.chars().any(|c| c.is_ascii_digit())),
         "{texts:?}"
+    );
+}
+
+async fn gained_counts(f: &Fixture) -> Vec<(usize, Option<TrainingStopReason>)> {
+    f.store
+        .run(|s| {
+            s.events
+                .since(EventSeq(0))
+                .iter()
+                .filter_map(|e| match &e.body {
+                    EventBody::TrainingProgress {
+                        gained, stopped, ..
+                    } => Some((gained.len(), *stopped)),
+                    _ => None,
+                })
+                .collect()
+        })
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_progress_summary_comes_only_when_gained_changes() {
+    let f = fixture();
+    f.set_encounter(false).await;
+    refill(&f, 70, 100).await;
+    // 모든 스탯의 수련 막대를 거의 채워 둔다: 첫 타격에서 +1 이 난다 (하루 +1 이라 그 뒤는 멈춘다).
+    f.store
+        .run(|state| {
+            let almost = PROGRESS_SCALE * 100;
+            let training = &mut state.character.training;
+            for slot in [
+                &mut training.strength,
+                &mut training.vitality,
+                &mut training.agility,
+                &mut training.intellect,
+            ] {
+                slot.progress = almost;
+            }
+        })
+        .await
+        .unwrap();
+    send(&f, ActionId::StartTraining, "a").await.unwrap();
+    for _ in 0..12 {
+        f.time.advance_seconds(1);
+        f.settle().await;
+    }
+    // 시작 요약 뒤, +1 이 난 순간 한 번만 나가고 이후 타격은 같은 요약을 되풀이하지 않는다.
+    // 하루 +1 이라 그 뒤 세션은 스스로 멈추고, 멈춤 요약이 한 번 더 나간다.
+    assert_eq!(
+        gained_counts(&f).await,
+        [
+            (0, None),
+            (1, None),
+            (1, Some(TrainingStopReason::WindowClosed))
+        ]
     );
 }
