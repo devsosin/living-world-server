@@ -1,6 +1,8 @@
 //! 통솔 균형 측정 (D-162, #443, #354 하니스와 같은 방식): 지휘 상한을 가득 채운 부대의 통솔 만점(100)과 0점 승률 차 (목표 +8~10%p), 그리고
 //! 오르는 속도(좋은 부대가 50·80 에 닿는 게임 날수). 값은 가설이라 표를 PR 에 적는다.
-//! 표 출력: `cargo test --release -p living-world-rules leadership_balance -- --ignored --nocapture`.
+//! 표 출력: `LEADERSHIP_TABLES=1 cargo test --release -p living-world-rules leadership_ -- --ignored --nocapture`.
+
+use std::env::var_os;
 
 use living_world_domain::EntityId;
 use living_world_domain::attributes::Attributes;
@@ -25,6 +27,11 @@ const FOE_COUNTS: [u64; 2] = [CAP as u64 + 1, CAP as u64 + 5];
 const HIRED_TIMIDITY: u32 = 40;
 const TAMED_TIMIDITY: u32 = 40;
 const ARMY_MORALE: u32 = 60;
+
+/// 표는 전투를 수만 번 돌려 디버그 빌드에서 오래 걸린다 (`verify.sh` 의 `--ignored` 단계가 느려지지 않게): 환경 변수 `LEADERSHIP_TABLES` 가 있을 때만 돌린다.
+fn heavy_run() -> bool {
+    var_os("LEADERSHIP_TABLES").is_some()
+}
 
 /// 부대 구성: 용병만, 포획 몬스터만, 반반.
 #[derive(Clone, Copy)]
@@ -146,6 +153,9 @@ fn gap(mix: Mix, scale: u64, foes: u64) -> f64 {
 #[test]
 #[ignore = "수치 표 출력용"]
 fn leadership_balance_table() {
+    if !heavy_run() {
+        return;
+    }
     println!("구성|적 마릿수|적 강도%|0점 승률%|만점 승률%|차 %p");
     for mix in [Mix::Hired, Mix::Tamed, Mix::Half] {
         for foes in FOE_COUNTS {
@@ -168,6 +178,9 @@ fn leadership_balance_table() {
 #[test]
 #[ignore = "수치 표 출력용"]
 fn leadership_balance_summary() {
+    if !heavy_run() {
+        return;
+    }
     println!("구성|적 마릿수|평균 차 %p|최대 차 %p(강도%)|대등 지점 차 %p(강도%, 0점 승률%)");
     for mix in [Mix::Hired, Mix::Tamed, Mix::Half] {
         for foes in FOE_COUNTS {
