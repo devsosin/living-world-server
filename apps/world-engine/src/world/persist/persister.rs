@@ -1,13 +1,14 @@
 //! 쓰기 길: 월드 액터가 작업 하나를 끝낼 때마다 새 이벤트와 저장본을 outbox 에 넣고(블로킹 없음),
 //! 별도 태스크가 모아서 한 트랜잭션으로 쓴다. 저장본은 최신 것만 남기고(coalesce) 이벤트는 순서대로 쌓는다.
 
+use std::collections::BTreeMap;
 use std::mem::take;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use living_world_protocol::{EventSeq, WorldEvent};
-use living_world_storage::{PersistedWorld, WorldStorage};
+use living_world_protocol::EventSeq;
+use living_world_storage::{CharacterEvent, PersistedWorld, WorldStorage};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
@@ -24,19 +25,20 @@ pub struct Persister {
 }
 
 impl Persister {
-    /// 쓰기 태스크를 띄운다 (tokio 런타임 안에서 부른다). `last_seq` 는 저장소에 이미 있는 마지막 이벤트 순번.
+    /// 쓰기 태스크를 띄운다 (tokio 런타임 안에서 부른다). `stored` 는 캐릭터마다 저장소에 이미 있는 마지막 이벤트 순번
+    /// (없는 캐릭터는 0: 새 캐릭터의 기록은 처음부터 저장한다).
     pub fn spawn(
         world_id: String,
         storage: Arc<dyn WorldStorage>,
         clock: Arc<dyn Clock>,
-        last_seq: EventSeq,
+        stored: BTreeMap<u64, EventSeq>,
     ) -> Persister {
         let inner = Arc::new(Inner {
             world_id,
             storage,
             clock,
             outbox: Mutex::new(Outbox {
-                last_seq: last_seq.0,
+                queued_seq: stored,
                 ..Outbox::default()
             }),
             wake: Notify::new(),
@@ -56,16 +58,24 @@ impl Persister {
             return;
         };
         let mut outbox = lock(&self.inner.outbox);
-        let new_events = state.events.since(EventSeq(outbox.last_seq));
+        let mut new_events = Vec::new();
+        for (character_id, log) in state.event_logs() {
+            let queued = outbox.queued_seq.entry(character_id).or_insert(EventSeq(0));
+            let fresh = log.since(*queued);
+            if let Some(last) = fresh.last() {
+                *queued = last.seq;
+            }
+            new_events.extend(fresh.into_iter().map(|event| CharacterEvent {
+                character_id,
+                event,
+            }));
+        }
         let unchanged = outbox
             .last_queued
             .as_ref()
             .is_some_and(|last| same_state(last, &world));
         if new_events.is_empty() && unchanged {
             return;
-        }
-        if let Some(last) = new_events.last() {
-            outbox.last_seq = last.seq.0;
         }
         outbox.events.extend(new_events);
         trim(&mut outbox.events);
@@ -88,7 +98,7 @@ impl Persister {
 }
 
 /// DB 가 오래 죽어 있어도 메모리가 끝없이 자라지 않게 가장 오래된 것부터 버린다 (저장본에 상태는 남는다).
-fn trim(events: &mut Vec<WorldEvent>) {
+fn trim(events: &mut Vec<CharacterEvent>) {
     if events.len() > PERSIST_PENDING_EVENT_LIMIT {
         let excess = events.len() - PERSIST_PENDING_EVENT_LIMIT;
         tracing::error!(
@@ -134,7 +144,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// 쓰기에 실패한 묶음을 앞에 되돌린다 (그 사이 들어온 더 새로운 저장본이 있으면 그것을 쓴다).
-fn requeue(inner: &Inner, mut events: Vec<WorldEvent>, world: PersistedWorld) {
+fn requeue(inner: &Inner, mut events: Vec<CharacterEvent>, world: PersistedWorld) {
     let mut outbox = lock(&inner.outbox);
     events.append(&mut outbox.events);
     trim(&mut events);
@@ -156,10 +166,10 @@ struct Inner {
 /// 아직 쓰지 못한 것과 마지막으로 outbox 에 넣은 저장본.
 #[derive(Debug, Default)]
 struct Outbox {
-    events: Vec<WorldEvent>,
+    events: Vec<CharacterEvent>,
     world: Option<PersistedWorld>,
     /// 마지막으로 outbox 에 넣은 저장본 (바뀐 게 없으면 다시 넣지 않는다).
     last_queued: Option<PersistedWorld>,
-    /// outbox 에 넣은 마지막 이벤트 순번.
-    last_seq: u64,
+    /// 캐릭터마다 outbox 에 넣은 마지막 이벤트 순번.
+    queued_seq: BTreeMap<u64, EventSeq>,
 }

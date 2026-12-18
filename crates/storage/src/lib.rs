@@ -18,8 +18,9 @@ pub use memory::{
     MemoryStorage,
 };
 pub use model::{
-    AssignOutcome, BattleRecord, BattleRecordMeta, CharacterOwnership, CharacterRecord, DocRecord,
-    JobRecord, NpcMemoryRecord, PersistedWorld, RetentionLimits, RoamerRecord,
+    AssignOutcome, BattleRecord, BattleRecordMeta, CharacterEvent, CharacterOwnership,
+    CharacterRecord, DocRecord, JobRecord, NpcMemoryRecord, PersistedWorld, RetentionLimits,
+    RoamerRecord,
 };
 pub use port::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CharacterRegistry,

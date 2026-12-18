@@ -7,7 +7,7 @@ use living_world_rules::chief::ChiefAction;
 use super::state::Politics;
 use super::text::{self, Names};
 use crate::world::types::WorldState;
-use crate::world::usecase::emit::emit;
+use crate::world::usecase::emit::emit_world;
 
 /// 확정한 Chief 행동을 이벤트로 남긴다 (`Wait` 는 소식이 아니다).
 pub(super) fn announce(state: &mut WorldState, faction: &FactionId, action: &ChiefAction) {
@@ -30,15 +30,11 @@ pub(super) fn announce(state: &mut WorldState, faction: &FactionId, action: &Chi
         factions: &state.politics.factions,
     };
     let line = text::chief_action(names, faction, kind, target, region.as_ref());
-    emit(
-        state,
-        line,
-        EventBody::ChiefAction {
-            faction: faction.clone(),
-            action: kind,
-            region,
-        },
-    );
+    emit_world(state, &line, |_| EventBody::ChiefAction {
+        faction: faction.clone(),
+        action: kind,
+        region: region.clone(),
+    });
 }
 
 fn first_territory(politics: &Politics, owner: &FactionId) -> Option<RegionId> {

@@ -18,9 +18,20 @@ pub struct InterruptedReport {
     pub ticks: u32,
 }
 
-/// 끊긴 전투가 있으면 끝까지 돌려 `now`(전투가 멈춘 게임 시각) 기준으로 확정한다. 없으면 `None`.
-/// 설정을 다시 만들 수 없는 전투(조우 없음 등)는 보상 없이 해제만 한다.
+/// 끊긴 전투가 있는 캐릭터마다 끝까지 돌려 `now`(전투가 멈춘 게임 시각) 기준으로 확정한다. 하나도 없으면 `None`.
+/// 틱 수는 모든 캐릭터의 합이다. 설정을 다시 만들 수 없는 전투(조우 없음 등)는 보상 없이 해제만 한다.
 pub fn resolve_interrupted(state: &mut WorldState, now: GameTime) -> Option<InterruptedReport> {
+    let mut total: Option<u32> = None;
+    state.for_each_character(|state| {
+        if let Some(report) = resolve_active(state, now) {
+            total = Some(total.unwrap_or(0).saturating_add(report.ticks));
+        }
+    });
+    total.map(|ticks| InterruptedReport { ticks })
+}
+
+/// 활성 캐릭터의 끊긴 전투를 끝까지 돌려 확정한다.
+fn resolve_active(state: &mut WorldState, now: GameTime) -> Option<InterruptedReport> {
     let battle_id = state.battle?;
     let Some(setup) = rebuild(state) else {
         state.battle = None;

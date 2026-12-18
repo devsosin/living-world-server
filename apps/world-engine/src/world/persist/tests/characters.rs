@@ -8,8 +8,8 @@ use living_world_protocol::EventSeq;
 use living_world_storage::{CharacterRegistry, MemoryStorage, PersistedWorld, WorldStorage};
 use serde_json::Value;
 
-use super::{NOW, base, changed};
-use crate::world::persist::doc::{capture, restore, same_state, starting_character};
+use super::{NOW, base, changed, restore};
+use crate::world::persist::doc::{capture, same_state, starting_character};
 use crate::world::persist::open;
 use crate::world::types::WorldState;
 

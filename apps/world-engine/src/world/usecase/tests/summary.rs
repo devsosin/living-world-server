@@ -9,7 +9,7 @@ use living_world_protocol::{
 
 use crate::world::repository::builtin_state;
 use crate::world::types::WorldState;
-use crate::world::usecase::{away_mark, summarize};
+use crate::world::usecase::summary::{mark as away_mark, summarize};
 
 const START: GameTime = GameTime(1_000);
 const LATER: GameTime = GameTime(1_000 + 7_200);

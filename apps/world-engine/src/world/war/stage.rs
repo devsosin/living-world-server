@@ -16,7 +16,7 @@ use super::text::{Scene, line};
 use crate::world::faction::close_by_war;
 use crate::world::scheduler::JobKind;
 use crate::world::types::WorldState;
-use crate::world::usecase::emit::emit;
+use crate::world::usecase::emit::emit_world;
 
 /// 만기(`due`)가 된 전쟁의 단계를 모두 처리한다 (등록 순서). 같은 시각 작업이 여럿이어도 한 번 처리한 전쟁은
 /// 만기가 앞으로 가므로 겹치지 않는다.
@@ -116,5 +116,5 @@ fn announce(state: &mut WorldState, event: &WorldEvent, report: &WarReport, prev
         region,
     };
     let text = line(&scene, report, previous_front);
-    emit(state, text, body(&event.id, report));
+    emit_world(state, &text, |_| body(&event.id, report));
 }

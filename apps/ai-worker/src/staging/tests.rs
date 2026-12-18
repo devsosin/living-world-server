@@ -3,11 +3,14 @@ use std::sync::Arc;
 use living_world_ai_client::{AiConfig, AiGateway, AiTelemetry, LlmError, MockBehavior, MockLlm};
 use living_world_domain::world::static_world;
 use living_world_protocol::{AiMode, EventBody, StateVersion, WorldEvent};
-use living_world_storage::{MemoryStorage, PersistedWorld};
+use living_world_storage::{CharacterEvent, MemoryStorage, PersistedWorld};
 use serde_json::json;
 
 use super::*;
 use crate::dialogue::DialogueMemory;
+
+/// 시험 월드의 기본 캐릭터 (이야기 흐름의 주인).
+const CHARACTER: u64 = 1;
 
 fn gateway(behavior: MockBehavior) -> AiGateway {
     let config = AiConfig {
@@ -19,6 +22,25 @@ fn gateway(behavior: MockBehavior) -> AiGateway {
         config.clone(),
         AiTelemetry::from_config(&config),
     )
+}
+
+/// 시험 월드의 이야기 흐름.
+fn story() -> Story<'static> {
+    Story {
+        world_id: "dev",
+        character: CHARACTER,
+    }
+}
+
+/// 이벤트들을 기본 캐릭터의 기록으로 묶는다.
+fn own(events: &[WorldEvent]) -> Vec<CharacterEvent> {
+    events
+        .iter()
+        .map(|event| CharacterEvent {
+            character_id: CHARACTER,
+            event: event.clone(),
+        })
+        .collect()
 }
 
 fn event(seq: u64, text: &str, body: EventBody) -> WorldEvent {
@@ -78,7 +100,7 @@ async fn stored(events: &[WorldEvent]) -> MemoryStorage {
         incidents: vec![],
         characters: vec![],
     };
-    storage.commit("dev", events, &world).await.unwrap();
+    storage.commit("dev", &own(events), &world).await.unwrap();
     storage
 }
 
@@ -100,7 +122,7 @@ async fn a_new_event_is_staged_once_and_the_cursor_moves_past_it() {
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut DialogueMemory::default(),
         0,
@@ -133,7 +155,7 @@ async fn a_new_event_is_staged_once_and_the_cursor_moves_past_it() {
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut DialogueMemory::default(),
         0,
@@ -159,7 +181,7 @@ async fn off_or_failing_ai_submits_nothing_and_leaves_the_template() {
         &off,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut DialogueMemory::default(),
         0,
@@ -173,7 +195,7 @@ async fn off_or_failing_ai_submits_nothing_and_leaves_the_template() {
             &gw,
             &storage,
             &storage,
-            "dev",
+            story(),
             EventSeq(0),
             &mut DialogueMemory::default(),
             0,
@@ -200,7 +222,7 @@ async fn one_pass_calls_the_ai_a_bounded_number_of_times() {
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut DialogueMemory::default(),
         0,
@@ -212,7 +234,7 @@ async fn one_pass_calls_the_ai_a_bounded_number_of_times() {
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         first.cursor,
         &mut DialogueMemory::default(),
         0,
@@ -257,7 +279,7 @@ async fn a_key_npc_line_is_restaged_with_the_dialogue_prompt_and_unknown_npcs_ar
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut key_npcs(),
         0,
@@ -294,7 +316,7 @@ async fn a_failing_or_inventing_ai_leaves_the_template_line() {
             &gw,
             &storage,
             &storage,
-            "dev",
+            story(),
             EventSeq(0),
             &mut key_npcs(),
             0,
@@ -337,7 +359,7 @@ async fn a_new_talk_with_a_quest_giver_also_asks_the_ai_for_a_quest_hint() {
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut key_npcs(),
         0,
@@ -366,7 +388,7 @@ async fn npcs_without_templates_and_failing_ai_submit_no_quest_hint() {
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut key_npcs(),
         0,
@@ -386,7 +408,7 @@ async fn npcs_without_templates_and_failing_ai_submit_no_quest_hint() {
             &gw,
             &storage,
             &storage,
-            "dev",
+            story(),
             EventSeq(0),
             &mut key_npcs(),
             0,
@@ -420,9 +442,17 @@ async fn lines_of_one_dialogue_share_one_call_and_lines_past_the_cap_stay_templa
     let storage = stored(&events).await;
     let (gw, llm) = counted_gateway();
     let mut memory = key_npcs();
-    let pass = stage_new_events(&gw, &storage, &storage, "dev", EventSeq(0), &mut memory, 0)
-        .await
-        .unwrap();
+    let pass = stage_new_events(
+        &gw,
+        &storage,
+        &storage,
+        story(),
+        EventSeq(0),
+        &mut memory,
+        0,
+    )
+    .await
+    .unwrap();
     assert_eq!((pass.submitted, pass.cursor), (4, EventSeq(6)));
     assert_eq!(llm.calls(), 1);
     let seqs: Vec<u64> = kinds(&storage)
@@ -433,7 +463,7 @@ async fn lines_of_one_dialogue_share_one_call_and_lines_past_the_cap_stay_templa
     assert_eq!(seqs, vec![1, 2, 3, 4]);
     // 같은 대화의 나중 줄도 상한이 찼으면 부르지 않는다.
     let later = stored(&[npc_line(7, "dlg_1", "redfang_scout_chief")]).await;
-    let pass = stage_new_events(&gw, &later, &later, "dev", EventSeq(0), &mut memory, 0)
+    let pass = stage_new_events(&gw, &later, &later, story(), EventSeq(0), &mut memory, 0)
         .await
         .unwrap();
     assert_eq!(pass.submitted, 0);
@@ -453,7 +483,7 @@ async fn different_dialogues_are_separate_calls() {
         &gw,
         &storage,
         &storage,
-        "dev",
+        story(),
         EventSeq(0),
         &mut key_npcs(),
         0,
@@ -481,7 +511,7 @@ async fn an_errored_or_disabled_ai_leaves_every_template_line_untouched() {
             &gw,
             &storage,
             &storage,
-            "dev",
+            story(),
             EventSeq(0),
             &mut key_npcs(),
             0,

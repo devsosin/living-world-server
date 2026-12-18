@@ -17,7 +17,7 @@ use living_world_domain::ids::AccountId;
 use living_world_protocol::{EventSeq, WorldEvent};
 
 use crate::error::StorageError;
-use crate::model::PersistedWorld;
+use crate::model::{CharacterEvent, PersistedWorld};
 use crate::port::WorldStorage;
 
 pub use ai_usage::MemoryAiUsage;
@@ -65,15 +65,19 @@ impl WorldStorage for MemoryStorage {
     async fn commit(
         &self,
         world_id: &str,
-        events: &[WorldEvent],
+        events: &[CharacterEvent],
         world: &PersistedWorld,
     ) -> Result<(), StorageError> {
         let mut worlds = self.lock();
         let record = worlds.entry(world_id.to_owned()).or_default();
-        for event in events {
+        for CharacterEvent {
+            character_id,
+            event,
+        } in events
+        {
             record
                 .events
-                .entry(event.seq.0)
+                .entry((*character_id, event.seq.0))
                 .or_insert_with(|| event.clone());
         }
         record.snapshot = Some(world.clone());
@@ -83,6 +87,7 @@ impl WorldStorage for MemoryStorage {
     async fn events_after(
         &self,
         world_id: &str,
+        character_id: u64,
         after: EventSeq,
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError> {
@@ -90,7 +95,7 @@ impl WorldStorage for MemoryStorage {
         Ok(worlds.get(world_id).map_or_else(Vec::new, |record| {
             record
                 .events
-                .range(after.0 + 1..)
+                .range((character_id, after.0 + 1)..=(character_id, u64::MAX))
                 .take(limit as usize)
                 .map(|(_, event)| event.clone())
                 .collect()
@@ -100,13 +105,15 @@ impl WorldStorage for MemoryStorage {
     async fn recent_events(
         &self,
         world_id: &str,
+        character_id: u64,
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError> {
         let worlds = self.lock();
         let mut events: Vec<WorldEvent> = worlds.get(world_id).map_or_else(Vec::new, |record| {
             record
                 .events
-                .values()
+                .range((character_id, 0)..=(character_id, u64::MAX))
+                .map(|(_, event)| event)
                 .rev()
                 .take(limit as usize)
                 .cloned()
@@ -119,7 +126,8 @@ impl WorldStorage for MemoryStorage {
 
 #[derive(Debug, Default)]
 struct Record {
-    events: BTreeMap<u64, WorldEvent>,
+    /// `(캐릭터, 순번)` 순.
+    events: BTreeMap<(u64, u64), WorldEvent>,
     snapshot: Option<PersistedWorld>,
 }
 

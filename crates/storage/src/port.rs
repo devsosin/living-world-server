@@ -12,8 +12,8 @@ use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::{
-    AssignOutcome, BattleRecord, BattleRecordMeta, CharacterOwnership, NpcMemoryRecord,
-    PersistedWorld, RetentionLimits,
+    AssignOutcome, BattleRecord, BattleRecordMeta, CharacterEvent, CharacterOwnership,
+    NpcMemoryRecord, PersistedWorld, RetentionLimits,
 };
 use crate::review::{
     NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
@@ -35,28 +35,30 @@ pub trait WorldStorage: Send + Sync + Debug {
     async fn commit(
         &self,
         world_id: &str,
-        events: &[WorldEvent],
+        events: &[CharacterEvent],
         world: &PersistedWorld,
     ) -> Result<(), StorageError>;
 
-    /// `after` 보다 큰 순번의 이벤트를 순번 순으로 최대 `limit` 개.
+    /// 캐릭터의 기록에서 `after` 보다 큰 순번의 이벤트를 순번 순으로 최대 `limit` 개.
     ///
     /// # Errors
     /// DB 오류나 깨진 이벤트.
     async fn events_after(
         &self,
         world_id: &str,
+        character_id: u64,
         after: EventSeq,
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError>;
 
-    /// 가장 최근 이벤트 `limit` 개를 오래된 것부터.
+    /// 캐릭터의 기록에서 가장 최근 이벤트 `limit` 개를 오래된 것부터.
     ///
     /// # Errors
     /// DB 오류나 깨진 이벤트.
     async fn recent_events(
         &self,
         world_id: &str,
+        character_id: u64,
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError>;
 }
@@ -284,6 +286,16 @@ pub trait CharacterRegistry: Send + Sync + Debug {
     /// # Errors
     /// DB 오류.
     async fn characters(&self, world_id: &str) -> Result<Vec<CharacterOwnership>, StorageError>;
+
+    /// 월드의 기본 캐릭터 (번호가 가장 작은 캐릭터, 엔진의 `Roster::primary` 와 같은 규칙). 월드의 이야기 흐름(AI 연출 서술 대상)은
+    /// 이 캐릭터의 이벤트 기록이다. 캐릭터가 아직 없으면 `None`.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn primary_character(&self, world_id: &str) -> Result<Option<u64>, StorageError> {
+        let all = self.characters(world_id).await?;
+        Ok(all.first().map(|entry| entry.character_id))
+    }
 
     /// 계정이 가진 캐릭터 번호 (번호 순).
     ///

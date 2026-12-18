@@ -7,7 +7,8 @@ use living_world_protocol::EventSeq;
 use living_world_storage::{MemoryStorage, PgStorage, WorldStorage};
 use sqlx::PgPool;
 
-use super::super::doc::{capture, restore};
+use super::super::doc::capture;
+use super::{own, restore};
 use crate::clock::ClockReading;
 use crate::world::repository::builtin_state;
 use crate::world::scheduler::JobKind;
@@ -29,12 +30,16 @@ async fn a_war_survives_a_restart(storage: Arc<dyn WorldStorage>) {
 
     let saved = capture(&live, NOW).unwrap();
     storage
-        .commit("war", &live.events.since(EventSeq(0)), &saved)
+        .commit(
+            "war",
+            &own(live.character.id.0, live.events.since(EventSeq(0))),
+            &saved,
+        )
         .await
         .unwrap();
     let loaded = storage.load("war").await.unwrap().unwrap();
     let events = storage
-        .events_after("war", EventSeq(0), 1_000)
+        .events_after("war", live.character.id.0, EventSeq(0), 1_000)
         .await
         .unwrap();
     let mut restored = restore(builtin_state().unwrap(), &loaded, events).unwrap();

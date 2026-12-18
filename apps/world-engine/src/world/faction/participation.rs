@@ -14,7 +14,7 @@ use super::text;
 use super::view::summary;
 use crate::world::types::WorldState;
 use crate::world::usecase::character_point;
-use crate::world::usecase::emit::emit;
+use crate::world::usecase::emit::emit_world;
 
 /// 기여를 받아들일 수 없는 이유 (행동 응답의 오류 코드는 호출하는 쪽이 고른다).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -168,10 +168,9 @@ fn announce(state: &mut WorldState, id: &EventId, kind: ContributionKind, amount
         factions: &state.politics.factions,
     };
     let line = text::contributed(names, &event, kind, amount);
-    let body = EventBody::WorldEventUpdated {
-        event: summary(&event, state.character.id),
-    };
-    emit(state, line, body);
+    emit_world(state, &line, |viewer| EventBody::WorldEventUpdated {
+        event: summary(&event, viewer),
+    });
 }
 
 fn rule_error(error: EventError) -> ContributeError {

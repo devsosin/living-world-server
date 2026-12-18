@@ -1,12 +1,13 @@
 //! 시작 복원: 저장소에서 가장 최근 저장본과 그 뒤의 이벤트를 읽어 월드 상태를 되살린다.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use living_world_domain::time::GameTime;
 use living_world_protocol::{EventSeq, WorldEvent};
 use living_world_storage::{PersistedWorld, WorldStorage};
 
-use super::doc::restore;
+use super::doc::{character_ids, restore};
 use super::errors::PersistError;
 use crate::world::constants::RESTORE_EVENT_COUNT;
 use crate::world::types::WorldState;
@@ -63,12 +64,10 @@ pub async fn open(
             saved: None,
         });
     };
-    let mut events = storage.recent_events(world_id, RESTORE_EVENT_COUNT).await?;
-    // 저장본과 이벤트는 한 트랜잭션이라 보통 뒤 이벤트가 없다. 있으면(수동 복구 등) 이어 붙인다.
-    let after = events
-        .last()
-        .map_or(EventSeq(saved.last_seq), |event| event.seq);
-    events.extend(tail_after(storage, world_id, after).await?);
+    let mut events = BTreeMap::new();
+    for character in character_ids(&saved)? {
+        events.insert(character, recent_of(storage, world_id, character).await?);
+    }
     let state = restore(base, &saved, events)?;
     Ok(Opened {
         state,
@@ -76,15 +75,30 @@ pub async fn open(
     })
 }
 
+/// 캐릭터의 최근 이벤트(순번 순). 저장본과 이벤트는 한 트랜잭션이라 보통 뒤 이벤트가 없다: 있으면(수동 복구 등) 이어 붙인다.
+async fn recent_of(
+    storage: &Arc<dyn WorldStorage>,
+    world_id: &str,
+    character: u64,
+) -> Result<Vec<WorldEvent>, PersistError> {
+    let mut events = storage
+        .recent_events(world_id, character, RESTORE_EVENT_COUNT)
+        .await?;
+    let after = events.last().map_or(EventSeq(0), |event| event.seq);
+    events.extend(tail_after(storage, world_id, character, after).await?);
+    Ok(events)
+}
+
 async fn tail_after(
     storage: &Arc<dyn WorldStorage>,
     world_id: &str,
+    character: u64,
     mut after: EventSeq,
 ) -> Result<Vec<WorldEvent>, PersistError> {
     let mut tail = Vec::new();
     loop {
         let page = storage
-            .events_after(world_id, after, RESTORE_EVENT_COUNT)
+            .events_after(world_id, character, after, RESTORE_EVENT_COUNT)
             .await?;
         let Some(last) = page.last() else {
             return Ok(tail);
