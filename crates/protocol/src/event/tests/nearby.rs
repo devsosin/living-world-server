@@ -190,3 +190,14 @@ fn notable_hint_is_optional_and_never_carries_variant_details() {
     let raw = serde_json::to_string(&view).unwrap();
     assert!(!raw.contains("rarity") && !raw.contains("title") && !raw.contains("traits"));
 }
+
+#[test]
+fn session_replaced_is_a_seqless_connection_message() {
+    let message = serde_json::to_value(SessionMessage::replaced()).unwrap();
+    assert_eq!(
+        message,
+        serde_json::json!({"kind": "session_replaced", "payload": {"code": "SESSION_REPLACED"}})
+    );
+    let back: SessionMessage = serde_json::from_value(message).unwrap();
+    assert_eq!(back, SessionMessage::replaced());
+}

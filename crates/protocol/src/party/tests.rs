@@ -63,6 +63,7 @@ fn party_action_ids_and_error_codes_are_snake_and_screaming_case() {
         (ErrorCode::NotPartyLeader, "NOT_PARTY_LEADER", 403),
         (ErrorCode::WorldFull, "WORLD_FULL", 422),
         (ErrorCode::SignupClosed, "SIGNUP_CLOSED", 422),
+        (ErrorCode::SessionReplaced, "SESSION_REPLACED", 409),
     ] {
         assert_eq!(serde_json::to_value(code).unwrap(), json!(name));
         assert_eq!(code.http_status(), status);

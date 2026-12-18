@@ -17,7 +17,7 @@ use crate::clock::Clock;
 use crate::clock::ClockReading;
 use crate::world::errors::WorldError;
 use crate::world::repository::WorldStore;
-use crate::world::roster::Seat;
+use crate::world::roster::{Lease, Seat};
 use crate::world::types::WorldState;
 
 pub(in crate::world) use view::{invites, party_view};
@@ -197,12 +197,14 @@ fn due(book: &PartyBook, now_ms: u64) -> bool {
         })
 }
 
-/// 캐릭터의 연결이 열렸다. 첫 연결이면 파티원에게 접속으로 보인다.
-pub fn connected(state: &mut WorldState, now_ms: u64) {
+/// 캐릭터의 연결이 열렸다. 첫 연결이면 파티원에게 접속으로 보이고, 이전 연결은 밀려난다 (D-183).
+pub fn connected(state: &mut WorldState, now_ms: u64) -> Lease {
     let id = state.roster.active();
-    if state.roster.connect(id) {
+    let attach = state.roster.connect(id);
+    if attach.first {
         presence(state, id, now_ms, true);
     }
+    attach.lease
 }
 
 /// 캐릭터의 연결이 닫혔다. 마지막 연결이면 파티원에게 오프라인으로 보이고 끊긴 시간을 센다.
@@ -237,15 +239,19 @@ pub fn restored(book: &mut PartyBook, saved_at_ms: u64) {
     }
 }
 
-/// WebSocket 연결이 열렸다: 요청자의 캐릭터에 연결을 하나 더하고 그 캐릭터 번호를 돌려준다.
+/// WebSocket 연결이 열렸다: 요청자의 캐릭터에 연결을 하나 더하고 그 캐릭터 번호와 자리표를 돌려준다.
+/// 같은 캐릭터의 이전 연결은 자리표로 밀려난 것을 안다.
 ///
 /// # Errors
 /// 남의 캐릭터면 `FORBIDDEN`, 액터가 멈췄으면 `Unavailable`.
-pub async fn connect(seat: impl Into<Seat>, clock: Arc<dyn Clock>) -> Result<u64, WorldError> {
+pub async fn connect(
+    seat: impl Into<Seat>,
+    clock: Arc<dyn Clock>,
+) -> Result<(u64, Lease), WorldError> {
     let seat: Seat = seat.into();
     seat.run(move |state| {
-        connected(state, clock.now().server_time_ms);
-        state.roster.active()
+        let lease = connected(state, clock.now().server_time_ms);
+        (state.roster.active(), lease)
     })
     .await
 }

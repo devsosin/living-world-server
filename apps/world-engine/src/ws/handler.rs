@@ -14,9 +14,10 @@ use crate::world::{CatalogDelivery, Player, WorldError};
 /// 요청 헤더 (브라우저 WebSocket 은 헤더를 못 붙이므로 쿼리 `catalog_version` 이 같은 뜻이다).
 const CATALOG_VERSION_HEADER: &str = "x-catalog-version";
 
-/// 쿼리 `?resume_from=seq` (첫 메시지 `resume` 의 대안).
+/// 쿼리 `?resume_from=seq` (첫 메시지 `resume` 의 대안, design/15 의 `after_seq` 도 같은 뜻).
 #[derive(Debug, Deserialize)]
 pub(super) struct ResumeQuery {
+    #[serde(alias = "after_seq")]
     resume_from: Option<u64>,
     /// 가진 카탈로그 번들 해시 (design/30 4절). 없거나 `none` 이면 스냅샷에 아이템 정의를 싣는다.
     catalog_version: Option<String>,
