@@ -16,11 +16,11 @@ pub use memory::{
     MemoryAiUsage, MemoryAiWorkerStatus, MemoryBattleRecords, MemoryNpcMemory, MemoryStorage,
 };
 pub use model::{
-    BattleRecord, BattleRecordMeta, DocRecord, JobRecord, NpcMemoryRecord, PersistedWorld,
-    RetentionLimits, RoamerRecord,
+    AssignOutcome, BattleRecord, BattleRecordMeta, CharacterOwnership, CharacterRecord, DocRecord,
+    JobRecord, NpcMemoryRecord, PersistedWorld, RetentionLimits, RoamerRecord,
 };
 pub use port::{
-    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CommandQueue,
-    NpcMemoryStore, WorldStorage,
+    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CharacterRegistry,
+    CommandQueue, NpcMemoryStore, WorldStorage,
 };
 pub use postgres::PgStorage;

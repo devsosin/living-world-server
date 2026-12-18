@@ -1,5 +1,6 @@
 //! 저장 레코드. SQL 도 도메인 타입도 모른다: 월드 상태는 엔진이 만든 JSON 문서로 받는다.
 
+use living_world_domain::ids::AccountId;
 use serde_json::Value;
 
 /// 월드 한 개의 저장본: 시계·상태 문서·예약 작업·배회 개체 상태.
@@ -24,6 +25,37 @@ pub struct PersistedWorld {
     pub factions: Vec<DocRecord>,
     pub territories: Vec<DocRecord>,
     pub incidents: Vec<DocRecord>,
+    /// 캐릭터별 개인 상태 (D-185: 월드 공유 상태는 `state`, 개인 상태는 여기). 옛 저장본에는 없어 비어 있다.
+    pub characters: Vec<CharacterRecord>,
+}
+
+/// 캐릭터 한 명의 개인 상태 문서. 소유 계정은 여기 없다: 소유는 `CharacterRegistry` 가 따로 쥐어
+/// 상태를 다시 저장해도 소유가 지워지거나 바뀌지 않는다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CharacterRecord {
+    pub character_id: u64,
+    /// 문서의 모양은 엔진이 정한다.
+    pub doc: Value,
+}
+
+/// 캐릭터의 소유 현황. `owner` 가 `None` 이면 계정 도입 전부터 있던 소유 없는 캐릭터다 (D-184).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharacterOwnership {
+    pub character_id: u64,
+    pub owner: Option<AccountId>,
+}
+
+/// `CharacterRegistry::assign_owner` 의 결과.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssignOutcome {
+    /// 소유 없던 캐릭터를 방금 묶었다.
+    Assigned,
+    /// 이미 같은 계정의 것이다 (되풀이해도 같은 결과).
+    AlreadyOwned,
+    /// 다른 계정의 것이라 바꾸지 않았다.
+    OwnedByOther,
+    /// 이 월드에 없는 캐릭터다.
+    NoSuchCharacter,
 }
 
 /// 키로 찾는 상태 문서 한 건 (세력·영토·사건). 목록 순서는 `ordinal` 이 지킨다.

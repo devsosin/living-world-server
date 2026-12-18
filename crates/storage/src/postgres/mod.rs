@@ -4,6 +4,7 @@ mod ai_usage;
 mod ai_worker_status;
 mod battle;
 mod catalog;
+mod characters;
 mod commands;
 mod events;
 mod npc_memory;
@@ -11,6 +12,7 @@ mod numbers;
 mod snapshot;
 
 use async_trait::async_trait;
+use living_world_domain::ids::AccountId;
 use living_world_domain::world::CatalogRows;
 use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, WorldEvent};
 use serde_json::Value;
@@ -20,11 +22,11 @@ use sqlx::postgres::PgPoolOptions;
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
-use crate::model::NpcMemoryRecord;
+use crate::model::{AssignOutcome, CharacterOwnership, NpcMemoryRecord};
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 use crate::port::{
-    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CommandQueue,
-    NpcMemoryStore, WorldStorage,
+    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CharacterRegistry,
+    CommandQueue, NpcMemoryStore, WorldStorage,
 };
 
 /// 연결 풀 최대 크기 (월드 액터 쓰기 하나와 읽기 몇 개면 충분하다).
@@ -79,6 +81,7 @@ impl WorldStorage for PgStorage {
         let mut tx = self.pool.begin().await?;
         events::insert(&mut tx, world_id, events).await?;
         snapshot::replace(&mut tx, world_id, world).await?;
+        characters::upsert(&mut tx, world_id, &world.characters).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -98,6 +101,26 @@ impl WorldStorage for PgStorage {
         limit: u32,
     ) -> Result<Vec<WorldEvent>, StorageError> {
         events::recent(&self.pool, world_id, limit).await
+    }
+}
+
+#[async_trait]
+impl CharacterRegistry for PgStorage {
+    async fn characters(&self, world_id: &str) -> Result<Vec<CharacterOwnership>, StorageError> {
+        characters::ownership(&self.pool, world_id).await
+    }
+
+    async fn owned_by(&self, world_id: &str, owner: &AccountId) -> Result<Vec<u64>, StorageError> {
+        characters::owned_by(&self.pool, world_id, owner).await
+    }
+
+    async fn assign_owner(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        owner: &AccountId,
+    ) -> Result<AssignOutcome, StorageError> {
+        characters::assign_owner(&self.pool, world_id, character_id, owner).await
     }
 }
 

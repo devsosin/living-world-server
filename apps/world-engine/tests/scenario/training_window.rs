@@ -54,7 +54,7 @@ async fn window(play: &Play) -> Value {
 async fn hidden_points(play: Play, storage: &Arc<dyn WorldStorage>) -> (Play, u64) {
     let play = play.restart(SEED, storage).await;
     let saved = storage.load("dev").await.unwrap().unwrap();
-    let points = saved.state["character"]["hidden"]
+    let points = saved.characters[0].doc["character"]["hidden"]
         .as_array()
         .and_then(|rows| rows.iter().find(|row| row["stage"] == "kingdom"))
         .map_or(0, |row| row["points"].as_u64().unwrap());

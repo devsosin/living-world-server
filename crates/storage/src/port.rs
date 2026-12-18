@@ -3,6 +3,7 @@
 use std::fmt::Debug;
 
 use async_trait::async_trait;
+use living_world_domain::ids::AccountId;
 use living_world_domain::world::CatalogRows;
 use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, WorldEvent};
 use serde_json::Value;
@@ -11,7 +12,8 @@ use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::{
-    BattleRecord, BattleRecordMeta, NpcMemoryRecord, PersistedWorld, RetentionLimits,
+    AssignOutcome, BattleRecord, BattleRecordMeta, CharacterOwnership, NpcMemoryRecord,
+    PersistedWorld, RetentionLimits,
 };
 
 /// 월드 저장소. 쓰기는 `commit` 하나뿐이고 이벤트와 저장본이 한 트랜잭션이다.
@@ -268,4 +270,32 @@ pub trait AiWorkerStatusStore: Send + Sync + Debug {
         &self,
         world_id: &str,
     ) -> Result<Option<(u64, AiStatus)>, StorageError>;
+}
+
+/// 캐릭터 소유 장부 (D-184): 어느 계정이 어느 캐릭터를 가졌나. 캐릭터 상태 자체는 `WorldStorage::commit` 이 쓰고,
+/// 소유는 여기서만 바뀐다 (상태를 다시 저장해도 소유가 지워지지 않는다). 계정이 어떻게 로그인했는지는 모른다.
+#[async_trait]
+pub trait CharacterRegistry: Send + Sync + Debug {
+    /// 월드의 모든 캐릭터와 소유 현황 (캐릭터 번호 순).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn characters(&self, world_id: &str) -> Result<Vec<CharacterOwnership>, StorageError>;
+
+    /// 계정이 가진 캐릭터 번호 (번호 순).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn owned_by(&self, world_id: &str, owner: &AccountId) -> Result<Vec<u64>, StorageError>;
+
+    /// 소유 없는 캐릭터를 계정에 묶는다. 이미 소유자가 있으면 바꾸지 않는다 (선점 방지).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn assign_owner(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        owner: &AccountId,
+    ) -> Result<AssignOutcome, StorageError>;
 }
