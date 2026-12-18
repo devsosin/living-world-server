@@ -4,6 +4,7 @@
 //! 키 값은 어떤 응답에도 들어가지 않는다 (공급자별 "키가 있는가" 는 `AiStatus.providers`, 마지막 인증 결과는 `provider_auth` 에 싣는다).
 
 mod proposal;
+mod review;
 
 use std::collections::BTreeMap;
 
@@ -13,6 +14,10 @@ use crate::dialogue::LineSource;
 use crate::version::EventSeq;
 
 pub use proposal::{ProposalBody, ProposalEnvelope, RejectReason};
+pub use review::{
+    ReviewAction, ReviewApproved, ReviewAuditEntry, ReviewDetail, ReviewEdit, ReviewItem,
+    ReviewList, ReviewReject, ReviewStatus,
+};
 
 /// 워커 보고가 이 시간(ms)보다 오래되면 낡은 것으로 본다.
 pub const WORKER_STALE_MS: u64 = 30_000;
@@ -54,6 +59,22 @@ pub enum AiLayer {
 impl AiLayer {
     /// 계측 응답이 항상 싣는 세 계층.
     pub const ALL: [AiLayer; 3] = [AiLayer::World, AiLayer::Chief, AiLayer::Individual];
+
+    /// 열·질의에 쓰는 이름 (serde 이름과 같다).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AiLayer::World => "world",
+            AiLayer::Chief => "chief",
+            AiLayer::Individual => "individual",
+        }
+    }
+
+    /// 이름에서.
+    pub fn parse(value: &str) -> Option<AiLayer> {
+        AiLayer::ALL
+            .into_iter()
+            .find(|layer| layer.as_str() == value)
+    }
 }
 
 /// 서킷 차단기 상태.

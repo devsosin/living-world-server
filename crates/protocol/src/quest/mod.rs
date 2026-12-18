@@ -18,6 +18,15 @@ pub struct QuestView {
     pub npc_id: NpcId,
     pub progress: u32,
     pub goal: u32,
+    /// 끝내도 다시 맡을 수 있는 의뢰(아르바이트)인가. 아니면 필드가 없다.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repeatable: bool,
+    /// 하루에 끝낼 수 있는 최대 건수 (아르바이트만, design/35 §3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily_limit: Option<u32>,
+    /// 오늘(게임 날짜) 끝낸 건수 (아르바이트만). 날짜가 바뀌면 0 부터다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done_today: Option<u32>,
 }
 
 /// NPC 의 AI 가 제안하는 의뢰 선택 (ai-worker → world-engine 명령 `quest_offer`, SRV-178).

@@ -32,6 +32,8 @@ pub enum Command {
     Staging(StagingProposal),
     /// NPC 가 제안할 의뢰 템플릿과 문구를 정하라 (ai-worker, SRV-178). 엔진이 허용 템플릿·문구를 검증한 뒤 힌트로만 쓴다.
     QuestOffer(QuestOfferProposal),
+    /// AI 제안 한 건을 검토 큐에 올려라 (SRV-179). 관리자가 승인하기 전에는 검증도 적용도 하지 않는다.
+    ReviewProposal(ProposalEnvelope),
 }
 
 impl Command {
@@ -42,6 +44,7 @@ impl Command {
             Command::Proposal(_) => "proposal",
             Command::Staging(_) => "staging",
             Command::QuestOffer(_) => "quest_offer",
+            Command::ReviewProposal(_) => "review_proposal",
         }
     }
 }

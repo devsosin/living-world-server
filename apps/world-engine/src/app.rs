@@ -13,12 +13,13 @@ use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use living_world_storage::{
     AiUsageStore, AiWorkerStatusStore, BattleRecordStore, MemoryAiUsage, MemoryAiWorkerStatus,
-    MemoryBattleRecords,
+    MemoryBattleRecords, MemoryReviews, ProposalReviewStore,
 };
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::watch;
 
+use crate::admin;
 use crate::ai;
 use crate::battle::{self, BattleRegistry, StartBattle};
 use crate::boot;
@@ -45,6 +46,7 @@ pub struct AppState {
     records: Arc<RwLock<Arc<dyn BattleRecordStore>>>,
     ai_usage: Arc<dyn AiUsageStore>,
     ai_worker_status: Arc<dyn AiWorkerStatusStore>,
+    reviews: Arc<dyn ProposalReviewStore>,
     admin_token: Option<Arc<str>>,
 }
 
@@ -61,6 +63,7 @@ impl AppState {
             records: Arc::new(RwLock::new(Arc::new(MemoryBattleRecords::new()))),
             ai_usage: Arc::new(MemoryAiUsage::new()),
             ai_worker_status: Arc::new(MemoryAiWorkerStatus::new()),
+            reviews: Arc::new(MemoryReviews::new()),
             admin_token: None,
         }
     }
@@ -94,7 +97,17 @@ impl AppState {
         &self.ai_worker_status
     }
 
-    /// 관리자 읽기 경로(`/api/ai/usage`·`/api/ai/proposals`)의 토큰. 없으면 루프백 접속만 허용한다 (전체 관리자 인증은 PHASE 4).
+    /// AI 제안 검토 큐 저장소를 바꾼다 (영속 모드는 PostgreSQL): `/admin/proposals*` 가 읽고 쓴다 (SRV-179).
+    pub fn with_reviews(mut self, store: Arc<dyn ProposalReviewStore>) -> AppState {
+        self.reviews = store;
+        self
+    }
+
+    pub(crate) fn reviews(&self) -> &Arc<dyn ProposalReviewStore> {
+        &self.reviews
+    }
+
+    /// 관리자 토큰 (`WORLD_ADMIN_TOKEN`, D-194). 있으면 `/admin/*` 가 켜지고 읽기 경로(`/api/ai/usage`·`/api/ai/proposals`)도 이 토큰을 요구한다. 없으면 `/admin/*` 는 없고(404) 읽기 경로는 루프백 접속만 허용한다.
     pub fn set_admin_token(&mut self, token: Option<String>) {
         self.admin_token = token.map(Arc::from);
     }
@@ -338,6 +351,7 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
 /// 전체 라우터: 도메인별 라우터를 합친다 (`/api` 접두 아래에도 같은 경로).
 pub fn router(state: AppState) -> Router {
     let routes = Router::new()
+        .merge(admin::router(&state))
         .merge(health::router())
         .merge(catalog_bundle::router().with_state(state.clone()))
         .merge(ai::router().with_state(state.clone()))

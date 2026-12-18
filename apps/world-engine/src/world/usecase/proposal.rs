@@ -32,6 +32,24 @@ pub(in crate::world) async fn evaluate(
         .await
 }
 
+/// 관리자가 승인한 제안을 평가한다 (SRV-179): 검토한 사람이 지금 상태를 보고 승인했으므로 낡음 검사의 기준 버전만 지금 버전으로 맞추고,
+/// 나머지 검증·적용은 `evaluate` 와 같은 길(`evaluate_in`)을 탄다. 검토 큐는 검증 규칙을 따로 갖지 않는다.
+///
+/// # Errors
+/// 월드 액터가 멈췄을 때.
+pub(crate) async fn evaluate_approved(
+    store: &WorldStore,
+    clock: Arc<dyn Clock>,
+    mut envelope: ProposalEnvelope,
+) -> Result<ProposalDecided, WorldError> {
+    store
+        .run(move |state| {
+            envelope.based_on_version = state.state_version.0;
+            evaluate_in(state, &envelope, clock.now().game_time)
+        })
+        .await
+}
+
 /// 액터 안에서 평가한다.
 pub(in crate::world) fn evaluate_in(
     state: &mut WorldState,

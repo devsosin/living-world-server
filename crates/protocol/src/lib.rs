@@ -39,7 +39,9 @@ pub use action::{
 pub use ai::{
     AiBudget, AiLayer, AiMode, AiStatus, AiUsageRow, AiUsageSummary, AiView, Breaker,
     DecisionSource, EventStaging, LayerStats, ProposalBody, ProposalDecided, ProposalEnvelope,
-    ProviderAuth, RejectReason, StagingProposal, UsageTotals, WORKER_STALE_MS, WorkerReport,
+    ProviderAuth, RejectReason, ReviewAction, ReviewApproved, ReviewAuditEntry, ReviewDetail,
+    ReviewEdit, ReviewItem, ReviewList, ReviewReject, ReviewStatus, StagingProposal, UsageTotals,
+    WORKER_STALE_MS, WorkerReport,
 };
 pub use allocation_preview::{AllocationPreview, StatAllocationPreview};
 pub use battle::{

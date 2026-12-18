@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use living_world_domain::time::{GameTime, Position};
 use living_world_protocol::{ActionId, ActionRequest, IdempotencyKey, StateVersion};
+use living_world_storage::MemoryReviews;
 use tokio::time::sleep;
 
 use super::*;
@@ -259,6 +260,7 @@ mod external_scheduler {
             queue: queue.clone(),
             world_id: "dev".into(),
             consumer: consumer.into(),
+            reviews: Arc::new(MemoryReviews::new()),
         }
     }
 
@@ -405,6 +407,7 @@ mod proposal_commands {
                 queue: queue.clone(),
                 world_id: "dev".into(),
                 consumer: "engine-1".into(),
+                reviews: Arc::new(MemoryReviews::new()),
             }),
             store.clone(),
             clock,
@@ -497,6 +500,7 @@ mod chief_plans {
                 queue: queue.clone(),
                 world_id: "dev".into(),
                 consumer: "engine-1".into(),
+                reviews: Arc::new(MemoryReviews::new()),
             }),
             store.clone(),
             clock,
@@ -580,6 +584,7 @@ mod staging_commands {
                 queue: queue.clone(),
                 world_id: "dev".into(),
                 consumer: "engine-1".into(),
+                reviews: Arc::new(MemoryReviews::new()),
             }),
             store.clone(),
             clock,
@@ -645,6 +650,7 @@ mod quest_offer_commands {
                 queue: queue.clone(),
                 world_id: "dev".into(),
                 consumer: "engine-1".into(),
+                reviews: Arc::new(MemoryReviews::new()),
             }),
             store.clone(),
             clock,
@@ -671,5 +677,82 @@ mod quest_offer_commands {
         );
         let hinted = store.run(|state| state.dialogue.hints.len()).await.unwrap();
         assert_eq!(hinted, 1);
+    }
+}
+
+mod review_commands {
+    //! `Command::ReviewProposal` 은 검토 큐에만 쌓이고 월드는 검증도 적용도 하지 않는다 (SRV-179).
+
+    use living_world_protocol::{
+        AiLayer, Command, ProposalBody, ProposalEnvelope, ReviewAction, ReviewStatus,
+    };
+    use living_world_rules::chief::ChiefAction;
+    use living_world_storage::ProposalReviewStore;
+    use living_world_storage::{CommandQueue, CommandState, MemoryStorage, NewCommand, Submitted};
+
+    use super::*;
+
+    fn review(key: &str) -> NewCommand {
+        let command = Command::ReviewProposal(ProposalEnvelope {
+            proposal_id: "p1".into(),
+            layer: AiLayer::Chief,
+            proposer: "someone".into(),
+            based_on_version: 1,
+            body: ProposalBody::Chief {
+                action: ChiefAction::Wait,
+            },
+        });
+        let value = serde_json::to_value(&command).unwrap();
+        NewCommand {
+            world_id: "dev".into(),
+            kind: command.kind().into(),
+            payload: value["payload"].clone(),
+            idempotency_key: key.into(),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_review_command_is_queued_once_and_the_world_stays_untouched() {
+        let queue = Arc::new(MemoryStorage::new());
+        let reviews = Arc::new(MemoryReviews::new());
+        let clock = Arc::new(ScaledClock::new(
+            Arc::new(ManualTime::new()),
+            GameTime(63_189_600),
+            6.0,
+        ));
+        let store = WorldStore::spawn(builtin_state().unwrap());
+        start(
+            Scheduler::External(CommandSource {
+                queue: queue.clone(),
+                world_id: "dev".into(),
+                consumer: "engine-1".into(),
+                reviews: reviews.clone(),
+            }),
+            store.clone(),
+            clock,
+        );
+        let mut ids = Vec::new();
+        for key in ["k1", "k2"] {
+            let Submitted::Queued(id) = queue.submit(review(key), 0).await.unwrap() else {
+                panic!("새 명령이어야 한다");
+            };
+            ids.push(id);
+        }
+        sleep(Duration::from_secs(1)).await;
+        for id in ids {
+            assert_eq!(queue.state(id).await.unwrap(), Some(CommandState::Done));
+        }
+        // 같은 제안 ID 는 한 번만 쌓이고 대기 상태다.
+        let items = reviews.list_reviews("dev", None, 10).await.unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].status, ReviewStatus::Pending);
+        let audit = reviews.review_audit("dev", items[0].id).await.unwrap();
+        assert_eq!(audit.len(), 1);
+        assert_eq!(audit[0].action, ReviewAction::Submitted);
+        let decided = store
+            .run(|state| state.proposals.recent().count())
+            .await
+            .unwrap();
+        assert_eq!(decided, 0);
     }
 }
