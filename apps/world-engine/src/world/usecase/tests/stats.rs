@@ -39,11 +39,17 @@ fn code(result: Result<(), WorldError>) -> ErrorCode {
 async fn allocating_spends_points_updates_the_snapshot_and_emits_one_event() {
     let f = fixture();
     give_points(&f, 5).await;
-    let before = snapshot(&f.store, f.clock.clone()).await.unwrap().character;
+    let before = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap()
+        .character;
     assert_eq!(before.unspent_points, 5);
     let version = f.version().await.0;
     f.act(allocate("str", None, version, "a1")).await.unwrap();
-    let after = snapshot(&f.store, f.clock.clone()).await.unwrap().character;
+    let after = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap()
+        .character;
     assert_eq!(after.unspent_points, 4);
     let str_before = before
         .base_stats
@@ -155,10 +161,14 @@ async fn the_same_request_twice_spends_the_points_once() {
 #[tokio::test]
 async fn the_action_is_offered_only_with_unspent_points() {
     let f = fixture();
-    let none = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let none = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(!none.available_actions.contains(&ActionId::AllocateStat));
     give_points(&f, 1).await;
-    let some = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let some = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(some.available_actions.contains(&ActionId::AllocateStat));
 }
 

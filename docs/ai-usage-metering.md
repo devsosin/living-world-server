@@ -19,4 +19,4 @@
 
 ## 관리자 읽기 경로 보호
 
-`GET /api/ai/usage`·`/api/ai/proposals` 는 최소 가드가 있다 (전체 관리자 인증은 PHASE 4 #313): `WORLD_ENGINE_ADMIN_TOKEN` 이 있으면 `Authorization: Bearer <토큰>` 이 필요하고, 없으면 루프백(127.0.0.1·::1) 접속만 허용한다 (도커 안에서는 호스트 접속이 루프백이 아니므로 토큰을 정한다). `/api/ai/status` 는 그대로 열려 있다.
+`GET /api/ai/usage`·`/api/ai/proposals` 는 최소 가드가 있다 (전체 관리자 인증은 PHASE 4 #313): `WORLD_ADMIN_TOKEN` 이 있으면 `Authorization: Bearer <토큰>` 이 필요하고, 없으면 루프백(127.0.0.1·::1) 접속만 허용한다 (도커 안에서는 호스트 접속이 루프백이 아니므로 토큰을 정한다). `/api/ai/status` 는 그대로 열려 있다.

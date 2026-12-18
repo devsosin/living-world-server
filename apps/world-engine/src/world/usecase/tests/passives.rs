@@ -36,7 +36,9 @@ async fn a_finished_walk_counts_game_minutes_and_running_counts_one_and_a_half_t
         .await
         .unwrap();
     assert_eq!(total, 60);
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let walking = snap
         .character
         .passives

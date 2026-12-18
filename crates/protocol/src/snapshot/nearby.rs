@@ -31,6 +31,20 @@ pub enum NearbyKind {
     Sign,
 }
 
+impl NearbyKind {
+    /// 직렬화 이름 (장면 표의 `kind` 조건과 같다).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NearbyKind::MonsterGroup => "monster_group",
+            NearbyKind::Traveller => "traveller",
+            NearbyKind::Caravan => "caravan",
+            NearbyKind::Patrol => "patrol",
+            NearbyKind::Landmark => "landmark",
+            NearbyKind::Sign => "sign",
+        }
+    }
+}
+
 /// 주변 목록의 항목 하나.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NearbyEntry {
@@ -57,6 +71,9 @@ pub struct NearbyEntry {
     /// 없으면 `false`. 클라이언트는 거리 상수로 판정하지 않는다.
     #[serde(default, skip_serializing_if = "is_false")]
     pub engageable: bool,
+    /// 이 항목의 그림 자산 이름 (design/30 1절). 없으면 클라이언트가 `kind` 로 고른다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<String>,
 }
 
 /// 주변 목록 전체. 스냅샷 `nearby` 와 `nearby_updated` 페이로드가 같은 모양이다.
@@ -68,6 +85,7 @@ pub struct NearbyView {
     /// 계산 시각 (게임 초).
     pub as_of_seconds: GameTime,
 }
+
 fn is_false(value: &bool) -> bool {
     !value
 }

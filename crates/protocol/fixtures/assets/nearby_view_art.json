@@ -1,0 +1,14 @@
+{
+  "radius_km": 5.0,
+  "entries": [
+    {
+      "id": "rm_12", "kind": "monster_group", "tier": "near", "label": "고블린 무리", "size": "few",
+      "attitude": "hostile", "bearing": "ne", "distance_km": 1.5, "art": "nearby_monster_group"
+    },
+    {
+      "id": "loc_gate", "kind": "landmark", "tier": "far", "label": "성문",
+      "attitude": "neutral", "bearing": "e", "distance_km": 3.0, "location_id": "gate"
+    }
+  ],
+  "as_of_seconds": 86400
+}

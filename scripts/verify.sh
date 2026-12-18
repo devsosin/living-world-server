@@ -4,7 +4,7 @@
 # Copy to scripts/verify.sh (chmod +x, LF line endings) and run it from the repo root: scripts/verify.sh
 #
 # Runs the checks of rust-ci.yml in the same order, plus `cargo sqlx prepare --check`:
-#   fmt → clippy → test → schema → DB tests → sqlx prepare --check → item order
+#   fmt → clippy → catalog-fmt → asset names → test → schema → DB tests → sqlx prepare --check → item order
 # Stops at the first failure and names the step. On success prints a summary for the PR body ("## 검증").
 # Keep the settings below and the schema() step in step with .github/workflows/rust.yml.
 #
@@ -232,6 +232,9 @@ if [ "${VERIFY_ONLY_DB:-0}" != 1 ]; then
 
   step "Catalog seed format" cargo run -q -p catalog-fmt -- --check
   add "catalog-fmt --check (catalog/seed)" ok
+
+  step "Asset names" scripts/check-asset-names.sh
+  add "scripts/check-asset-names.sh (scenes.json art names ∈ docs assets.json)" "$(grep -q SKIPPED "$TMP/last.log" && echo "skipped (assets.json not found)" || echo ok)"
 fi
 
 # #[sqlx::test] tests run in the plain `cargo test` and need DATABASE_URL, as in CI.

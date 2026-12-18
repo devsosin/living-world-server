@@ -73,7 +73,9 @@ async fn scouting_counter(fx: &Fixture) -> Option<u32> {
 async fn the_first_waypoint_shows_as_a_sign_and_investigating_it_gives_a_clue_and_a_hint() {
     let fx = fixture();
     stand_at(&fx, 28.2, 62.0).await;
-    let snap = snapshot(&fx.store, fx.clock.clone()).await.unwrap();
+    let snap = snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let entry = snap
         .nearby
         .unwrap()
@@ -111,7 +113,7 @@ async fn the_first_waypoint_shows_as_a_sign_and_investigating_it_gives_a_clue_an
     );
     assert_eq!(scouting_counter(&fx).await, Some(1));
     // 스냅샷 places 에 진행이 보인다.
-    let places = snapshot(&fx.store, fx.clock.clone())
+    let places = snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .places
@@ -198,7 +200,7 @@ async fn an_unknown_target_is_rejected() {
 #[tokio::test]
 async fn scouting_mastery_widens_the_perception_radius() {
     let fx = fixture();
-    let before = snapshot(&fx.store, fx.clock.clone())
+    let before = snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .nearby
@@ -218,7 +220,7 @@ async fn scouting_mastery_widens_the_perception_radius() {
         })
         .await
         .unwrap();
-    let after = snapshot(&fx.store, fx.clock.clone())
+    let after = snapshot(&fx.store, fx.clock.clone(), Default::default())
         .await
         .unwrap()
         .nearby

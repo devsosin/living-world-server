@@ -1,5 +1,4 @@
 {
-  "items": [],
   "skills": [],
   "unit_traits": [
     { "id": "one_eyed", "species": "wolf", "name": "외눈", "description": "치명타 확률이 8%p 높다." },

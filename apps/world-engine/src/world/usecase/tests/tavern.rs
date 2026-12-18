@@ -83,7 +83,9 @@ async fn dismiss(fx: &Fixture, id: &str, key: &str) -> Result<(), WorldError> {
 }
 
 async fn snap(fx: &Fixture) -> Snapshot {
-    snapshot(&fx.store, fx.clock.clone()).await.unwrap()
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap()
 }
 
 async fn gold(fx: &Fixture) -> u32 {

@@ -16,8 +16,8 @@ use super::settle::settle_due;
 use super::upkeep::SECONDS_PER_DAY;
 use super::{
     auto_train, dialogue, discover, dungeon, effective, explore, feed, formation, growth,
-    leadership, nearby, npc, quest, recovery, rest, resume, shop, skills, special, stage, stats,
-    tavern, unit_combat, unit_skill_order, upkeep, view,
+    leadership, nearby, npc, quest, recovery, rest, resume, scene, shop, skills, special, stage,
+    stats, tavern, unit_combat, unit_skill_order, upkeep, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -25,16 +25,40 @@ use crate::world::faction::world_view;
 use crate::world::repository::WorldStore;
 use crate::world::types::WorldState;
 
+/// 번들이 없는 클라이언트가 보내는 `X-Catalog-Version` 값.
+const NONE_VERSION: &str = "none";
+
+/// 스냅샷의 아이템 정의 전달 방식 (design/30 4절, D-091 A).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CatalogDelivery {
+    /// `catalog.items[]` 를 싣는다: 번들 로더가 없는 옛 클라이언트, 헤더 `X-Catalog-Version: none`.
+    #[default]
+    Inline,
+    /// `catalog.items[]` 를 뺀다: 클라이언트가 `catalog_version` 번들을 가졌거나 받을 수 있다.
+    Bundled,
+}
+
+impl CatalogDelivery {
+    /// 요청 헤더 `X-Catalog-Version` 값에서: 없거나 `none` 이면 인라인, 그 밖의 값(가진 번들 해시)이면 번들.
+    pub fn from_client_version(value: Option<&str>) -> CatalogDelivery {
+        match value.map(str::trim) {
+            None | Some("" | NONE_VERSION) => CatalogDelivery::Inline,
+            Some(_) => CatalogDelivery::Bundled,
+        }
+    }
+}
+
 /// 지금의 확정 상태, 가능한 행동, 마지막 이벤트 순번.
 pub(in crate::world) async fn snapshot(
     store: &WorldStore,
     clock: Arc<dyn Clock>,
+    delivery: CatalogDelivery,
 ) -> Result<Snapshot, WorldError> {
     store
         .run(move |state| {
             let now = clock.now();
             settle_due(state, now.game_time);
-            build(state, now)
+            build(state, now, delivery)
         })
         .await
 }
@@ -74,7 +98,7 @@ pub(in crate::world) fn army_view(state: &WorldState, now: GameTime) -> ArmyView
 }
 
 /// 액터 안에서 지금 상태의 스냅샷을 만든다 (만기 작업은 먼저 처리해 둔다).
-pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
+pub(super) fn build(state: &WorldState, now: ClockReading, delivery: CatalogDelivery) -> Snapshot {
     Snapshot {
         seq: state.events.last_seq(),
         state_version: state.state_version,
@@ -95,7 +119,9 @@ pub(super) fn build(state: &WorldState, now: ClockReading) -> Snapshot {
         nearby: nearby::view(state, now.game_time),
         rest: rest::view(state),
         paused_move: resume::paused_view(state),
-        catalog: Some(catalog_view(state)),
+        catalog: Some(catalog_view(state, delivery)),
+        catalog_version: Some(state.catalog.item_bundle().version().to_owned()),
+        scene: scene::view(state, now.game_time),
         pending_loot: pending_loot_view(state),
         places: discover::places_view(state, now.game_time),
         dungeon: dungeon::snapshot(state, now.game_time),
@@ -148,10 +174,14 @@ fn character_view(state: &WorldState, now: ClockReading) -> CharacterView {
     view
 }
 
-/// 정의 묶음: 아이템 전부 (발견한 스킬 정의는 스킬 서비스가 채운다).
-pub(super) fn catalog_view(state: &WorldState) -> Catalog {
+/// 정의 묶음: 아이템 전부 (번들 전달이면 뺀다. 발견한 스킬 정의는 스킬 서비스가 채운다).
+pub(super) fn catalog_view(state: &WorldState, delivery: CatalogDelivery) -> Catalog {
+    let items = match delivery {
+        CatalogDelivery::Inline => state.catalog.items.iter().map(ItemDef::from).collect(),
+        CatalogDelivery::Bundled => Vec::new(),
+    };
     Catalog {
-        items: state.catalog.items.iter().map(ItemDef::from).collect(),
+        items,
         skills: skills::catalog_view(state),
         unit_skills: UNIT_SKILLS.iter().map(UnitSkillDef::from).collect(),
         unit_traits: state

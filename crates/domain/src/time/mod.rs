@@ -2,11 +2,13 @@
 
 mod calendar;
 mod constants;
+mod day_phase;
 mod game_time;
 mod position;
 
 pub use calendar::CalendarTime;
 pub use constants::{HOURS_PER_DAY, MINUTES_PER_HOUR, SECONDS_PER_MINUTE};
+pub use day_phase::DayPhase;
 pub use game_time::GameTime;
 pub use position::Position;
 

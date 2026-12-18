@@ -78,7 +78,9 @@ async fn bodies(f: &Fixture) -> Vec<EventBody> {
 }
 
 async fn snap(f: &Fixture) -> living_world_protocol::Snapshot {
-    snapshot(&f.store, f.clock.clone()).await.unwrap()
+    snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap()
 }
 
 #[tokio::test]

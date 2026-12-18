@@ -12,7 +12,9 @@ use crate::world::usecase::outcome::apply;
 use crate::world::usecase::snapshot;
 
 async fn window(f: &super::fixture::Fixture) -> (bool, u32, u32, u8) {
-    let view = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let view = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let window = view.character.training_window.unwrap();
     assert_eq!(window.stage_id, "kingdom");
     (

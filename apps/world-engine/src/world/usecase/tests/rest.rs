@@ -21,7 +21,7 @@ async fn hurt(f: &Fixture) {
 }
 
 async fn hp(f: &Fixture) -> u32 {
-    snapshot(&f.store, f.clock.clone())
+    snapshot(&f.store, f.clock.clone(), Default::default())
         .await
         .unwrap()
         .character
@@ -54,7 +54,9 @@ async fn resting_at_the_gate_refills_in_about_three_real_minutes() {
     let f = fixture();
     hurt(&f).await;
     f.act(rest(1, "r")).await.unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     let view = snap.rest.expect("휴식 중이다");
     assert_eq!(view.place, RestPlace::Settlement);
     assert_eq!(view.started_at_seconds.0, START);
@@ -64,7 +66,9 @@ async fn resting_at_the_gate_refills_in_about_three_real_minutes() {
     let half = hp(&f).await;
     assert!((50..=60).contains(&half), "{half}");
     f.time.advance_seconds(90);
-    let done = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let done = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert_eq!((done.character.hp, done.character.mp), (98, 39));
     assert!(done.rest.is_none());
     let events = bodies(&f).await;
@@ -92,7 +96,7 @@ async fn resting_in_the_field_is_slower_and_reaches_half_in_under_three_real_min
     hurt(&f).await;
     let version = f.version().await.0;
     f.act(rest(version, "r")).await.unwrap();
-    let view = snapshot(&f.store, f.clock.clone())
+    let view = snapshot(&f.store, f.clock.clone(), Default::default())
         .await
         .unwrap()
         .rest
@@ -113,7 +117,9 @@ async fn moving_interrupts_the_rest_and_keeps_what_was_recovered() {
     f.time.advance_seconds(60);
     let version = f.version().await.0;
     f.act(go("north_forest", version, "m")).await.unwrap();
-    let snap = snapshot(&f.store, f.clock.clone()).await.unwrap();
+    let snap = snapshot(&f.store, f.clock.clone(), Default::default())
+        .await
+        .unwrap();
     assert!(snap.rest.is_none());
     // 60 실제 초 = 360 게임 초 = 6 분 × 5% = 30%: HP 10 → 39 (최대 HP 98 의 30%, 버림).
     let ended = bodies(&f).await;
@@ -142,7 +148,7 @@ async fn rest_is_offered_only_when_still_and_hurt_and_rejected_otherwise() {
     let ids = |f: &Fixture| {
         let (store, clock) = (f.store.clone(), f.clock.clone());
         async move {
-            snapshot(&store, clock)
+            snapshot(&store, clock, Default::default())
                 .await
                 .unwrap()
                 .available_actions

@@ -15,7 +15,7 @@ use super::frame::{ClientMessage, encode_battle, encode_event, encode_nearby, en
 use super::outbound::{Outbound, Queued};
 use crate::battle::{self, BattleRegistry};
 use crate::clock::Clock;
-use crate::world::{self, Start, WorldStore};
+use crate::world::{self, CatalogDelivery, Start, WorldStore};
 
 /// 연결이 끝난 이유 (close 코드를 정한다).
 /// 접속한 월드와 그 월드의 전투 손잡이들.
@@ -40,6 +40,7 @@ pub async fn run(
     joined: Joined,
     shutdown: watch::Receiver<bool>,
     resume: Option<EventSeq>,
+    delivery: CatalogDelivery,
 ) {
     // 연결이 있는 동안은 진행 중인 전투가 직접 조종 모드다. 마지막 연결이 닫히면 자동 조종으로 넘어간다 (D-017).
     let (battles, world_id) = (joined.battles.clone(), joined.world_id.clone());
@@ -50,7 +51,7 @@ pub async fn run(
             tracing::warn!(%error, "재접속 요약을 남기지 못했다");
         }
     }
-    serve(socket, joined, shutdown, resume).await;
+    serve(socket, joined, shutdown, resume, delivery).await;
     if battles.disconnected(&world_id).await
         && let Err(error) = world::note_away(&store, clock).await
     {
@@ -63,6 +64,7 @@ async fn serve(
     joined: Joined,
     mut shutdown: watch::Receiver<bool>,
     resume: Option<EventSeq>,
+    delivery: CatalogDelivery,
 ) {
     let (sink, mut inbound) = socket.split();
     let Joined {
@@ -76,7 +78,7 @@ async fn serve(
         Some(seq) => Some(seq),
         None => first_resume(&mut inbound).await,
     };
-    let subscription = match world::subscribe(&store, clock, resume).await {
+    let subscription = match world::subscribe(&store, clock, resume, delivery).await {
         Ok(subscription) => subscription,
         Err(_) => {
             outbound.close(CLOSE_GOING_AWAY, "world unavailable").await;

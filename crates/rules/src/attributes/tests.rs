@@ -6,6 +6,7 @@ use living_world_domain::stats::{StatId, crit_basis_points, move_speed_percent};
 use living_world_domain::world::static_world;
 
 use super::*;
+use crate::stamina::stamina_max_of;
 use crate::tests::character_at;
 
 fn catalog() -> Vec<Item> {
@@ -29,7 +30,10 @@ fn field(attributes: Attributes, id: AttributeId) -> u32 {
         AttributeId::Defense => attributes.defense,
         AttributeId::Accuracy => attributes.accuracy,
         AttributeId::Evasion => attributes.evasion,
-        AttributeId::CritChance | AttributeId::MoveSpeed | AttributeId::AttackSpeed => 0,
+        AttributeId::CritChance
+        | AttributeId::MoveSpeed
+        | AttributeId::AttackSpeed
+        | AttributeId::StaminaMax => 0,
     }
 }
 
@@ -302,4 +306,23 @@ fn dagger_training_adds_a_passive_crit_part_under_the_hard_cap() {
             .iter()
             .any(|p| p.source == PartSource::Passive && p.value == 400)
     );
+}
+
+#[test]
+fn stamina_max_entry_splits_vitality_and_walking_and_adds_up() {
+    let mut hero = geared();
+    let plain = stamina_entry(&hero);
+    assert_eq!(plain.id, AttributeId::StaminaMax);
+    assert_eq!(plain.parts.len(), 1);
+    assert_eq!(plain.parts[0].source, PartSource::Stat);
+    let vitality = hero.stat_totals(hero.level).vitality;
+    assert_eq!(plain.value, 60 + 5 * vitality);
+
+    hero.passives.add_walking(0, 100 * 3_600, 0);
+    let walked = stamina_entry(&hero);
+    assert!(walked.value > plain.value);
+    assert_eq!(walked.parts[1].source, PartSource::Passive);
+    let sum: i64 = walked.parts.iter().map(|part| part.value).sum();
+    assert_eq!(sum, i64::from(walked.value));
+    assert_eq!(walked.value, stamina_max_of(&hero));
 }

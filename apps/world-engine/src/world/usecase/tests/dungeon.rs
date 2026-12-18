@@ -86,7 +86,9 @@ pub(super) async fn bodies(fx: &Fixture) -> Vec<EventBody> {
 }
 
 pub(super) async fn snap(fx: &Fixture) -> living_world_protocol::Snapshot {
-    snapshot(&fx.store, fx.clock.clone()).await.unwrap()
+    snapshot(&fx.store, fx.clock.clone(), Default::default())
+        .await
+        .unwrap()
 }
 
 pub(super) async fn resolved(fx: &Fixture) -> Vec<(String, RoomResult)> {
