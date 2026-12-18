@@ -108,6 +108,7 @@ fn print_flee_balance_table() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn a_single_phase0_foe_usually_ends_with_a_reward() {
     for (_, player) in PLAYERS {
         for (_, stats, exp, gold) in FOES {

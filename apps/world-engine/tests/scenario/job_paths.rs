@@ -320,6 +320,7 @@ fn run<F: Future>(future: F) -> F::Output {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn the_trainer_npc_and_the_event_job_lead_to_a_class_and_replay_identically() {
     let first = run(trainer_and_event_job(SEED));
     let second = run(trainer_and_event_job(SEED));

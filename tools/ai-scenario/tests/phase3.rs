@@ -68,6 +68,7 @@ fn accepted(proposals: &[Value], layer: &str) -> usize {
 }
 
 #[tokio::test(start_paused = true)]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn with_ai_off_the_orc_dispute_resolves_on_templates_alone() {
     let rig = run(Ai::Off).await;
     assert_resolved(&rig).await;
@@ -93,6 +94,7 @@ async fn with_mock_ai_the_dispute_resolves_and_the_ai_layers_took_part() {
 }
 
 #[tokio::test(start_paused = true)]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn the_same_seed_gives_the_same_world_and_ai_changes_the_course() {
     let first = run(Ai::Mock(MockBehavior::Valid)).await;
     let second = run(Ai::Mock(MockBehavior::Valid)).await;
@@ -124,6 +126,7 @@ async fn rule_breaking_proposals_are_rejected_and_the_game_still_resolves() {
 }
 
 #[tokio::test(start_paused = true)]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn an_ai_outage_falls_back_to_the_templates_and_the_world_never_stalls() {
     let off = run(Ai::Off).await;
     for behavior in [
@@ -139,6 +142,7 @@ async fn an_ai_outage_falls_back_to_the_templates_and_the_world_never_stalls() {
 }
 
 #[tokio::test(start_paused = true)]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn a_replay_without_recordings_is_an_outage_too() {
     let off = run(Ai::Off).await;
     let rig = run(Ai::Replay(temp_dir("empty"))).await;
@@ -147,6 +151,7 @@ async fn a_replay_without_recordings_is_an_outage_too() {
 }
 
 #[tokio::test(start_paused = true)]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn a_recorded_run_replays_identically_without_any_live_call() {
     let dir = temp_dir("snap");
     let recorded = run(Ai::Record(dir.clone())).await;
@@ -165,6 +170,7 @@ async fn a_recorded_run_replays_identically_without_any_live_call() {
 }
 
 #[tokio::test(start_paused = true)]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn exhausting_the_budget_stops_the_calls_but_not_the_game() {
     let free = run(Ai::Mock(MockBehavior::Valid)).await;
     let mut setup = Setup::new(Ai::Mock(MockBehavior::Valid));

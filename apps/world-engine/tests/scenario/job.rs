@@ -160,6 +160,7 @@ fn replay(seed: u64) -> (Vec<Value>, Value) {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn a_character_picks_a_starting_weapon_earns_a_class_and_keeps_it_across_a_restart() {
     let first = replay(SEED);
     let second = replay(SEED);

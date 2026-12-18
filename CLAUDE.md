@@ -66,14 +66,25 @@ Before a new feature or domain, look at an existing one of the same kind and fol
 
 | Command | What |
 |---|---|
-| `scripts/verify.sh` | all of the below in order (incl. `cargo run -p catalog-fmt -- --check`); DB steps are skipped until `migrations/` exists; prints the PR body summary |
+| `scripts/verify.sh` | **full**: all of the below in order (incl. `cargo run -p catalog-fmt -- --check`), slow tests and DB tests included; prints the PR body summary |
+| `scripts/verify.sh --quick` | **per-PR**: fmt, clippy, catalog-fmt, tests without slow ones, item order; slow group only for its own changed crate, DB steps only when `crates/storage`, `migrations/` or `catalog/` changed |
+| `scripts/verify.sh --changed-db` | full tests, but the DB steps only under that same changed-files rule (`--quick` implies it) |
 | `scripts/catalog-check.sh [--update]` | seed → fresh DB → dump must equal `catalog/catalog.dump.sql`; part of verify.sh DB step; `--update` after a seed change |
 | `cargo fmt --all --check` | format |
 | `cargo clippy --workspace --all-targets -- -D warnings` | lint |
 | `cargo test --workspace` | tests |
 | `harness:code-order` skill on `crates apps` | item order; a reorder is its own `style:` commit |
 
-Every PR, the release PR into `deploy` included: `scripts/verify.sh` passes before opening it (re-run after each push) and its summary goes into the PR body. No CI runs on PRs.
+Verification policy (the same suite must not run 4–6 times per batch). No CI runs on PRs; the summary of the script goes into the PR body.
+
+| When | Run |
+|---|---|
+| Per PR, before opening and after each push | `scripts/verify.sh --quick` |
+| Once per batch on the combined branches, and once after the merges into `develop` | full `scripts/verify.sh` |
+| Release PR `develop` → `deploy` | full `scripts/verify.sh` |
+| Merge task | do **not** re-run a PR's tests when its branch already passed and `develop` has not moved since; re-run (quick) only after a conflict resolution or when `develop` moved under it. The full run after the last merge still happens |
+
+Slow tests: phase scenarios, simulations and balance tables (≥ ~4 s each) are marked `#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]`; packages `living-world-rules`, `world-engine`, `ai-scenario` declare `slow = []`. Plain `cargo test --workspace` skips them (~7 s); `cargo test --workspace --features living-world-rules/slow,world-engine/slow,ai-scenario/slow` runs them (what the full verify does). Mark a new test that takes ≥ ~4 s the same way. DB tests (`#[ignore = "needs PostgreSQL …"]`) run in parallel (`#[sqlx::test]` gives each its own database) via the `DB tests` step only; other `#[ignore]` tests are manual measurement tables.
 
 Refactoring: clippy → find references → `ponytail:ponytail-audit` (Skill tool) → Graphify only if needed (output in `/tmp`).
 

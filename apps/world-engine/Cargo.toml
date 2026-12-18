@@ -31,5 +31,9 @@ tower.workspace = true
 tokio-tungstenite.workspace = true
 sqlx = { workspace = true, features = ["macros"] }
 
+[features]
+# 오래 걸리는 단계·시나리오·시뮬레이션 시험을 켠다 (기본은 #[ignore = "slow"]). 전체 검증: scripts/verify.sh
+slow = []
+
 [lints]
 workspace = true

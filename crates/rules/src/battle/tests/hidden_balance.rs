@@ -142,6 +142,7 @@ fn hidden_balance_ratio_candidates() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn a_full_hidden_score_never_lowers_the_win_rate_against_the_standard_monster() {
     // 목표(Lv20 +8%p·Lv100 +2%p) 대비 실제 차는 `hidden_balance_table` 로 읽는다 (환산 0.25 는 목표 밖, PR 에 보고).
     for level in [5, 20] {

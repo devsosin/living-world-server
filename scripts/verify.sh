@@ -13,13 +13,35 @@
 # docker host's published ports are not reachable (Docker runs behind a proxy), the container IP is.
 # Needs: cargo (rustfmt, clippy), node 18+, and for the DB part docker; sqlx-cli is installed when missing.
 #
+# Tiers (see CLAUDE.md "Verification policy"):
+#   scripts/verify.sh           full: everything below, slow scenario/simulation tests (feature `slow`) and DB tests included
+#   scripts/verify.sh --quick   per-PR: fmt, clippy, catalog-fmt, tests without the slow ones, item order. A slow test group runs
+#                               only when its own crate changed (rules → living-world-rules, world-engine, ai-scenario); DB steps run
+#                               only when crates/storage, migrations/ or catalog/ changed (the --changed-db rule)
+#   scripts/verify.sh --changed-db   keep the full test run but apply the DB rule above (skip DB steps when nothing DB-related changed)
+# "Changed" = diff against the merge base with origin/develop (BASE_REF, default origin/develop), plus uncommitted and untracked files.
+#
 # Environment (all optional):
+#   BASE_REF      ref the changed-files rule compares against (default origin/develop, else develop)
+#   VERIFY_SLOW   auto (default: full = on, --quick = by changed crate) | 1 | 0
 #   HARNESS_DIR   harness checkout (or its plugins/harness) to take the code-order script from
 #   HARNESS_REF   harness ref to download the script from when no local copy is found (default main)
 #   VERIFY_DB     auto (default: on when migrations/ exists and docker works, else skipped with a message) | 1 | 0
 #   VERIFY_ONLY_DB  1 = run only the DB steps (scripts/verify-db.sh sets it): fresh PostgreSQL, schema, `--ignored` tests
 set -euo pipefail
 SKIPPED_DB=0
+DB_RULE_SKIP=0
+
+QUICK=0
+CHANGED_DB=0
+for arg in "$@"; do
+  case $arg in
+    --quick) QUICK=1; CHANGED_DB=1 ;;
+    --full) QUICK=0 ;;
+    --changed-db) CHANGED_DB=1 ;;
+    *) echo "usage: scripts/verify.sh [--quick | --full] [--changed-db]" >&2; exit 2 ;;
+  esac
+done
 
 # ---------- Repo settings ----------
 WORKSPACE=(--workspace)          # also fine for a single crate
@@ -33,6 +55,21 @@ schema() {
   local f
   for f in "$MIGRATIONS"/*.sql; do
     docker exec -i "$DB_NAME" psql -U postgres -d app -q -v ON_ERROR_STOP=1 -1 < "$f"
+  done
+}
+
+# Slow test groups: package → crate directory whose change turns the group on in --quick.
+# Each package declares `slow = []`; the tests carry #[cfg_attr(not(feature = "slow"), ignore = "slow ...")].
+SLOW_PKGS=(living-world-rules world-engine ai-scenario)
+SLOW_DIRS=(crates/rules apps/world-engine tools/ai-scenario)
+
+# DB test targets: storage crate, world-engine persistence test, world-engine lib `postgres_*` tests.
+DB_TEST_CMDS=("-p living-world-storage" "-p world-engine --test persistence" "-p world-engine --lib postgres_")
+run_db_tests() {
+  local c
+  for c in "${DB_TEST_CMDS[@]}"; do
+    # shellcheck disable=SC2086
+    cargo test $c -- --ignored
   done
 }
 
@@ -115,6 +152,35 @@ wait_db() {
   return 1
 }
 
+# Files changed against the merge base with BASE_REF, plus uncommitted and untracked ones.
+changed_files() {
+  local base_ref=${BASE_REF:-origin/develop} base
+  git rev-parse --verify -q "$base_ref" >/dev/null || base_ref=develop
+  base=$(git merge-base HEAD "$base_ref" 2>/dev/null) || return 1
+  { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u
+}
+
+CHANGED=""
+if [ "$QUICK" = 1 ] || [ "$CHANGED_DB" = 1 ]; then
+  CHANGED=$(changed_files) || { echo "verify: cannot compute changed files (no merge base with origin/develop or develop); running everything" >&2; QUICK=0; CHANGED_DB=0; }
+fi
+changed_under() { printf '%s\n' "$CHANGED" | grep -qE "^($(IFS='|'; echo "$*"))(/|$)"; }
+
+# --features list for the slow groups to run (empty = none).
+SLOW_FEATURES=""
+case ${VERIFY_SLOW:-auto} in
+  1) SLOW_ON=all ;;
+  0) SLOW_ON=none ;;
+  *) if [ "$QUICK" = 1 ]; then SLOW_ON=changed; else SLOW_ON=all; fi ;;
+esac
+for i in "${!SLOW_PKGS[@]}"; do
+  if [ "$SLOW_ON" = all ] || { [ "$SLOW_ON" = changed ] && changed_under "${SLOW_DIRS[$i]}"; }; then
+    SLOW_FEATURES+="${SLOW_FEATURES:+,}${SLOW_PKGS[$i]}/slow"
+  fi
+done
+TEST_FEATURES=()
+[ -n "$SLOW_FEATURES" ] && TEST_FEATURES=(--features "$SLOW_FEATURES")
+
 [ -f Cargo.toml ] || { echo "run from the repo root (no Cargo.toml here)" >&2; exit 1; }
 
 docker_ok() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
@@ -136,6 +202,12 @@ esac
 if [ "$USE_DB" = 1 ] && ! docker_ok; then
   echo "verify: DB tests need docker, which is not available" >&2
   exit 1
+fi
+if [ "$CHANGED_DB" = 1 ] && [ "$USE_DB" != 0 ] && ! changed_under crates/storage migrations catalog; then
+  echo "verify: no change under crates/storage, migrations/ or catalog/ — DB steps skipped (--changed-db)" >&2
+  USE_DB=0
+  SKIPPED_DB=0
+  DB_RULE_SKIP=1
 fi
 # Queries are runtime-checked (no query! macros), so `cargo sqlx prepare` only runs when a .sqlx/ cache exists.
 USE_SQLX=0
@@ -171,16 +243,18 @@ if [ "$USE_DB" = 1 ]; then
 fi
 
 if [ "${VERIFY_ONLY_DB:-0}" != 1 ]; then
-  step "Test" cargo test "${WORKSPACE[@]}"
-  add "cargo test ${WORKSPACE[*]}" "$(test_counts)"
+  step "Test" cargo test "${WORKSPACE[@]}" ${TEST_FEATURES[@]+"${TEST_FEATURES[@]}"}
+  add "cargo test ${WORKSPACE[*]} ${TEST_FEATURES[*]:-(slow tests skipped)}" "$(test_counts)"
 fi
 
 if [ "$USE_DB" = 1 ]; then
   step "Schema" schema
   add "schema: $MIGRATIONS/*.sql on fresh $PG_IMAGE" ok
 
-  step "DB tests" cargo test "${WORKSPACE[@]}" -- --ignored --test-threads=1
-  add "cargo test ${WORKSPACE[*]} -- --ignored --test-threads=1" "$(test_counts)"
+  # Only the targets that hold DB tests (each #[sqlx::test] gets its own database, so they run in parallel).
+  # The other `#[ignore]` tests are manual measurement tables, not checks.
+  step "DB tests" run_db_tests
+  add "DB tests: ${DB_TEST_CMDS[*]}" "$(test_counts)"
 
   step "Catalog dump" env CATALOG_CHECK_CONTAINER="$DB_NAME" scripts/catalog-check.sh
   add "scripts/catalog-check.sh (seed applied to $PG_IMAGE → dump = catalog/catalog.dump.sql, restore keeps public)" ok
@@ -210,6 +284,8 @@ case $ORDER_SCRIPT in
 esac
 step "Item order" node "$ORDER_SCRIPT" "${ORDER_PATHS[@]}"
 add "code-order rust.mjs ${ORDER_PATHS[*]} ($ORDER_SRC)" ok
+[ "$DB_RULE_SKIP" = 1 ] && add "DB steps (tests, schema, catalog dump)" "skipped: no change under crates/storage, migrations/, catalog/ (--changed-db); the full run covers them"
+[ "$QUICK" = 1 ] && add "tier" "--quick: slow tests only for changed crates (${SLOW_FEATURES:-none}); run scripts/verify.sh (full) once per batch"
 [ "${SKIPPED_DB:-0}" = 1 ] && add "DB integration tests" "SKIPPED (docker unavailable; run scripts/verify-db.sh)"
 
 tree=$(git rev-parse 'HEAD^{tree}')

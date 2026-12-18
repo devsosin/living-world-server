@@ -143,6 +143,7 @@ fn replay(seed: u64) -> (Vec<Value>, Value) {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn the_window_closes_at_the_level_band_and_no_hidden_point_comes_after_and_replays_identically() {
     let first = replay(SEED);
     let second = replay(SEED);

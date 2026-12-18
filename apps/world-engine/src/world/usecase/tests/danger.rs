@@ -37,6 +37,7 @@ async fn stops_at_first_check(f: &Fixture) -> bool {
 }
 
 #[tokio::test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn unstable_territory_raises_the_encounter_rate() {
     let calm = encounters(|_| {}).await;
     let shaky = encounters(|state| {
@@ -50,6 +51,7 @@ async fn unstable_territory_raises_the_encounter_rate() {
 }
 
 #[tokio::test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 async fn an_active_hostile_event_raises_the_encounter_rate() {
     use living_world_domain::event::template;
     use living_world_domain::ids::RegionId;

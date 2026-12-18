@@ -151,6 +151,7 @@ fn same_seed_same_trip() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow: cargo test --features slow")]
 fn pace_report_per_route() {
     println!(
         "route | game min | real min @6x | trips | encounters/trip (ambush/noticed/approach) | trips with ≥1"
