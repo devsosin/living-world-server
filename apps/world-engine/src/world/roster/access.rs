@@ -1,4 +1,4 @@
-//! 요청을 보낸 쪽이 어느 캐릭터를 만질 수 있는가: 소유 검사. 로그인 방식은 모른다 (`AccountId` 이음새, D-182 대기).
+//! 요청을 보낸 쪽이 어느 캐릭터를 만질 수 있는가: 소유 검사. 로그인 방식은 모른다 (`AccountId` 이음새: 게스트 계정은 `auth` 모듈, D-182 A).
 
 use living_world_domain::ids::AccountId;
 use living_world_protocol::{ErrorCode, StateVersion};

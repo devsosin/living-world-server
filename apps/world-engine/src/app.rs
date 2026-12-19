@@ -12,9 +12,9 @@ use living_world_domain::ids::FactionId;
 use living_world_domain::world::WorldError as StaticWorldError;
 use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use living_world_storage::{
-    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CharacterRegistry, ChatStore,
-    MemoryAiUsage, MemoryAiWorkerStatus, MemoryBattleRecords, MemoryReviews, MemoryStorage,
-    ProposalReviewStore,
+    AccountStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CharacterRegistry,
+    ChatStore, MemoryAiUsage, MemoryAiWorkerStatus, MemoryBattleRecords, MemoryReviews,
+    MemoryStorage, ProposalReviewStore,
 };
 use tokio::net::TcpListener;
 use tokio::signal;
@@ -22,6 +22,7 @@ use tokio::sync::watch;
 
 use crate::admin;
 use crate::ai;
+use crate::auth::{self, Accounts, ClientIpSource};
 use crate::battle::{self, BattleRegistry, StartBattle};
 use crate::boot;
 use crate::catalog_bundle;
@@ -29,9 +30,8 @@ use crate::clock::Clock;
 use crate::config::Config;
 use crate::health;
 use crate::world::{
-    self, CatalogDelivery, DEV_WORLD_ID, LegacySessions, Persister, Player, Scheduler, Seat,
-    SessionResolver, SignupPolicy, Subscription, WorldError, WorldState, WorldStore, builtin_state,
-    playable_state,
+    self, CatalogDelivery, DEV_WORLD_ID, Persister, Player, Scheduler, Seat, SessionResolver,
+    SignupPolicy, Subscription, WorldError, WorldState, WorldStore, builtin_state, playable_state,
 };
 use crate::ws;
 
@@ -56,11 +56,18 @@ pub struct AppState {
     admin_token: Option<Arc<str>>,
     /// 요청 헤더 → 요청자 (로그인 방식이 정해지기 전에는 세션 없는 단일 플레이어 계약).
     sessions: Arc<dyn SessionResolver>,
+    /// 계정 서비스: `/auth/*` 와 `sessions` 의 기본 구현.
+    accounts: Accounts,
 }
 
 impl AppState {
     /// 월드 표와 시계로 만든다.
     pub fn new(worlds: HashMap<String, WorldStore>, clock: Arc<dyn Clock>) -> AppState {
+        let accounts = Accounts::new(
+            Arc::new(MemoryStorage::new()),
+            Arc::clone(&clock),
+            ClientIpSource::default(),
+        );
         AppState {
             worlds: Arc::new(worlds),
             clock,
@@ -75,11 +82,27 @@ impl AppState {
             characters: Arc::new(MemoryStorage::new()),
             chat: Arc::new(MemoryStorage::new()),
             admin_token: None,
-            sessions: Arc::new(LegacySessions),
+            sessions: Arc::new(accounts.clone()),
+            accounts,
         }
     }
 
-    /// 세션 해석을 바꾼다 (계정·세션 이슈가 끼운다).
+    /// 계정·세션 장부를 바꾼다 (영속 모드는 PostgreSQL). 세션 해석도 이 장부를 따른다.
+    pub fn with_accounts(
+        mut self,
+        store: Arc<dyn AccountStore>,
+        ip_source: ClientIpSource,
+    ) -> AppState {
+        self.accounts = Accounts::new(store, Arc::clone(&self.clock), ip_source);
+        self.sessions = Arc::new(self.accounts.clone());
+        self
+    }
+
+    pub(crate) fn accounts(&self) -> &Accounts {
+        &self.accounts
+    }
+
+    /// 세션 해석만 바꾼다 (시험이 끼운다).
     pub fn with_sessions(mut self, sessions: Arc<dyn SessionResolver>) -> AppState {
         self.sessions = sessions;
         self
@@ -454,6 +477,7 @@ pub async fn run(config: Config) -> Result<(), Box<dyn Error>> {
 pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .merge(admin::router(&state))
+        .merge(auth::router().with_state(state.clone()))
         .merge(health::router())
         .merge(catalog_bundle::router().with_state(state.clone()))
         .merge(ai::router().with_state(state.clone()))

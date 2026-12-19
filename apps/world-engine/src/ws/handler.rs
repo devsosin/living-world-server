@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use super::session::{self, Joined};
 use crate::app::AppState;
+use crate::auth::offered_protocol;
 use crate::world::{CatalogDelivery, Player, WorldError};
 
 /// 요청 헤더 (브라우저 WebSocket 은 헤더를 못 붙이므로 쿼리 `catalog_version` 이 같은 뜻이다).
@@ -32,7 +33,7 @@ pub(super) async fn subscribe(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, WorldError> {
-    let mut player = Player::from_headers(app.sessions(), &headers)?;
+    let mut player = Player::from_headers(app.sessions(), &headers).await?;
     if query.character_id.is_some() {
         player.character = query.character_id;
     }
@@ -47,6 +48,11 @@ pub(super) async fn subscribe(
             .and_then(|value| value.to_str().ok())
     });
     let delivery = CatalogDelivery::from_client_version(client_version);
+    // 브라우저는 하위 프로토콜로 세션을 보낸다: 내민 값을 그대로 골라 돌려줘야 연결이 열린다.
+    let upgrade = match offered_protocol(&headers) {
+        Some(offered) => upgrade.protocols([offered.to_owned()]),
+        None => upgrade,
+    };
     Ok(upgrade.on_upgrade(move |socket| {
         session::run(
             socket,

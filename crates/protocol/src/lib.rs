@@ -7,6 +7,7 @@
 //! **버전 규칙**: 필드·값을 지우거나 의미를 바꾸면 [`PROTOCOL_VERSION`] 을 올린다.
 //! 필드·열거형 값 추가는 올리지 않으며, 클라이언트는 모르는 필드를 무시한다.
 
+pub mod account;
 pub mod action;
 pub mod ai;
 mod allocation_preview;
@@ -35,6 +36,7 @@ pub mod trade;
 mod version;
 pub mod world;
 
+pub use account::{GuestAccount, RecoverRequest, Secret, SessionGrant};
 pub use action::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse, TrapChoice,
 };

@@ -1,5 +1,6 @@
 //! PostgreSQL + SQLx 어댑터. 쿼리는 런타임 검사(`query`)라 컴파일에 DB 가 필요 없다.
 
+mod accounts;
 mod ai_usage;
 mod ai_worker_status;
 mod audit;
@@ -22,6 +23,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
+use crate::accounts::{NewAccount, NewSession, RecoveryRecord, SessionRecord, TokenHash};
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::chat::{ChatBlock, ChatMute, ChatReport, NewChatReport};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
@@ -31,8 +33,9 @@ use crate::model::{
 };
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 use crate::port::{
-    AdminAuditStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore,
-    CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, ProposalReviewStore, WorldStorage,
+    AccountStore, AdminAuditStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore,
+    CatalogStore, CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, ProposalReviewStore,
+    WorldStorage,
 };
 use crate::review::{
     NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
@@ -143,6 +146,47 @@ impl CharacterRegistry for PgStorage {
         now_ms: u64,
     ) -> Result<AssignOutcome, StorageError> {
         characters::claim(&self.pool, world_id, character_id, owner, now_ms).await
+    }
+}
+
+#[async_trait]
+impl AccountStore for PgStorage {
+    async fn create_account(&self, new: &NewAccount, now_ms: u64) -> Result<(), StorageError> {
+        accounts::create(&self.pool, new, now_ms).await
+    }
+
+    async fn recovery_of(&self, lookup: &str) -> Result<Option<RecoveryRecord>, StorageError> {
+        accounts::recovery_of(&self.pool, lookup).await
+    }
+
+    async fn open_session(
+        &self,
+        account: &AccountId,
+        session: &NewSession,
+        now_ms: u64,
+    ) -> Result<(), StorageError> {
+        accounts::open(&self.pool, account, session, now_ms).await
+    }
+
+    async fn session(
+        &self,
+        token_hash: &TokenHash,
+        now_ms: u64,
+    ) -> Result<Option<SessionRecord>, StorageError> {
+        accounts::find(&self.pool, token_hash, now_ms).await
+    }
+
+    async fn extend_session(
+        &self,
+        token_hash: &TokenHash,
+        now_ms: u64,
+        expires_at_ms: u64,
+    ) -> Result<(), StorageError> {
+        accounts::extend(&self.pool, token_hash, now_ms, expires_at_ms).await
+    }
+
+    async fn close_session(&self, token_hash: &TokenHash) -> Result<bool, StorageError> {
+        accounts::close(&self.pool, token_hash).await
     }
 }
 

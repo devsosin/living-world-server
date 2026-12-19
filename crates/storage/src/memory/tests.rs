@@ -5,8 +5,9 @@ use living_world_protocol::{EventBody, StateVersion};
 use serde_json::json;
 
 use super::*;
+use crate::accounts::{NewAccount, NewSession};
 use crate::model::{CharacterEvent, DocRecord, JobRecord, RoamerRecord};
-use crate::port::CatalogStore;
+use crate::port::{AccountStore, CatalogStore};
 
 /// 시험 캐릭터 (기록의 주인).
 const CHARACTER: u64 = 1;
@@ -208,4 +209,70 @@ async fn memory_claim_is_audited_even_when_refused() {
     assert_eq!(entries[0].subject, "b");
     assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
     assert!(storage.audit_entries("other", 10).await.unwrap().is_empty());
+}
+
+fn session_for(byte: u8, expires_at_ms: u64) -> NewSession {
+    NewSession {
+        token_hash: [byte; 32],
+        expires_at_ms,
+    }
+}
+
+#[tokio::test]
+async fn accounts_sessions_and_recovery_follow_the_port_contract() {
+    let storage = MemoryStorage::new();
+    let account = AccountId::new("acc_1");
+    let new = NewAccount {
+        id: account.clone(),
+        recovery_lookup: "ABCDEFGHJK".into(),
+        recovery_hash: "$argon2id$stub".into(),
+        session: session_for(1, 1_000),
+    };
+    storage.create_account(&new, 10).await.unwrap();
+    assert!(storage.create_account(&new, 10).await.is_err());
+    let recovery = storage.recovery_of("ABCDEFGHJK").await.unwrap().unwrap();
+    assert_eq!(
+        (recovery.account, recovery.hash),
+        (account.clone(), "$argon2id$stub".to_owned())
+    );
+    assert!(storage.recovery_of("NOSUCHKEY0").await.unwrap().is_none());
+
+    let first = storage.session(&[1; 32], 500).await.unwrap().unwrap();
+    assert_eq!(
+        (
+            first.account.clone(),
+            first.last_used_ms,
+            first.expires_at_ms
+        ),
+        (account.clone(), 10, 1_000)
+    );
+    assert!(storage.session(&[1; 32], 1_000).await.unwrap().is_none());
+    assert!(storage.session(&[9; 32], 500).await.unwrap().is_none());
+
+    storage.extend_session(&[1; 32], 900, 5_000).await.unwrap();
+    let slid = storage.session(&[1; 32], 2_000).await.unwrap().unwrap();
+    assert_eq!((slid.last_used_ms, slid.expires_at_ms), (900, 5_000));
+
+    storage
+        .open_session(&account, &session_for(2, 100), 20)
+        .await
+        .unwrap();
+    storage
+        .open_session(&account, &session_for(3, 9_000), 6_000)
+        .await
+        .unwrap();
+    assert!(storage.session(&[2; 32], 0).await.unwrap().is_none());
+    assert!(storage.session(&[1; 32], 0).await.unwrap().is_none());
+    assert_eq!(
+        storage
+            .session(&[3; 32], 6_001)
+            .await
+            .unwrap()
+            .unwrap()
+            .account,
+        account
+    );
+
+    assert!(storage.close_session(&[3; 32]).await.unwrap());
+    assert!(!storage.close_session(&[3; 32]).await.unwrap());
 }

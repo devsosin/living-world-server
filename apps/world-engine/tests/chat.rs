@@ -6,6 +6,7 @@ use std::mem::take;
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use axum::http::header::HeaderMap;
@@ -37,8 +38,9 @@ const NAMES: [&str; 2] = ["가온", "나래"];
 #[derive(Debug)]
 struct HeaderSessions;
 
+#[async_trait]
 impl SessionResolver for HeaderSessions {
-    fn resolve(&self, headers: &HeaderMap) -> Result<Caller, WorldError> {
+    async fn resolve(&self, headers: &HeaderMap) -> Result<Caller, WorldError> {
         Ok(headers
             .get("x-test-account")
             .and_then(|value| value.to_str().ok())

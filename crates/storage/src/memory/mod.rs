@@ -1,5 +1,6 @@
 //! 메모리 저장소: DB 없이 포트를 쓰는 시험·개발용 구현.
 
+mod accounts;
 mod ai_usage;
 mod ai_worker_status;
 mod battle;
@@ -35,6 +36,7 @@ pub struct MemoryStorage {
     commands: Mutex<commands::MemoryCommands>,
     owners: Mutex<HashMap<(String, u64), AccountId>>,
     audit: Mutex<Vec<(String, AuditEntry)>>,
+    accounts: Mutex<accounts::MemoryAccounts>,
     chat: Mutex<chat::MemoryChat>,
 }
 
@@ -57,6 +59,12 @@ impl MemoryStorage {
 
     fn lock_audit(&self) -> MutexGuard<'_, Vec<(String, AuditEntry)>> {
         self.audit
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn lock_accounts(&self) -> MutexGuard<'_, accounts::MemoryAccounts> {
+        self.accounts
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }

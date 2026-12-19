@@ -4,6 +4,7 @@
 mod admin;
 mod ai;
 pub mod app;
+pub mod auth;
 pub mod battle;
 mod boot;
 mod catalog_bundle;

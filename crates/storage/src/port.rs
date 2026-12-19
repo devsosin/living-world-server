@@ -8,6 +8,7 @@ use living_world_domain::world::CatalogRows;
 use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, ReviewStatus, WorldEvent};
 use serde_json::Value;
 
+use crate::accounts::{NewAccount, NewSession, RecoveryRecord, SessionRecord, TokenHash};
 use crate::catalog::{ApplyReport, CatalogSnapshot};
 use crate::chat::{ChatBlock, ChatMute, ChatReport, NewChatReport};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
@@ -394,6 +395,61 @@ pub trait ProposalReviewStore: Send + Sync + Debug {
         transition: ReviewTransition,
         now_ms: u64,
     ) -> Result<ReviewChange, StorageError>;
+}
+
+/// 계정·세션 장부 (D-182 A). 어떤 로그인 방식(게스트·이메일·소셜)이든 같은 계정에 연결하므로 계정은 불투명 ID 만 안다.
+/// 토큰·복구 코드의 평문은 받지 않는다 (해시만).
+#[async_trait]
+pub trait AccountStore: Send + Sync + Debug {
+    /// 계정과 첫 세션을 한 번에 만든다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn create_account(&self, new: &NewAccount, now_ms: u64) -> Result<(), StorageError>;
+
+    /// 복구 코드 앞부분으로 계정을 찾는다 (없으면 `None`).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn recovery_of(&self, lookup: &str) -> Result<Option<RecoveryRecord>, StorageError>;
+
+    /// 있는 계정에 세션을 더한다 (복구). 만료된 세션 행도 이때 치운다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn open_session(
+        &self,
+        account: &AccountId,
+        session: &NewSession,
+        now_ms: u64,
+    ) -> Result<(), StorageError>;
+
+    /// 만료되지 않은 세션 (없거나 만료됐으면 `None`).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn session(
+        &self,
+        token_hash: &TokenHash,
+        now_ms: u64,
+    ) -> Result<Option<SessionRecord>, StorageError>;
+
+    /// 슬라이딩 갱신: 마지막 사용 시각과 만료 시각을 민다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn extend_session(
+        &self,
+        token_hash: &TokenHash,
+        now_ms: u64,
+        expires_at_ms: u64,
+    ) -> Result<(), StorageError>;
+
+    /// 세션을 닫는다 (로그아웃). 있었으면 `true`.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn close_session(&self, token_hash: &TokenHash) -> Result<bool, StorageError>;
 }
 
 /// 채팅 차단·신고·음소거 (D-192·D-193 A). 차단은 받는 쪽 계정 기준이고, 신고는 기록만 한다.

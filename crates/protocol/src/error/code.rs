@@ -98,6 +98,10 @@ pub enum ErrorCode {
     WorldFull,
     /// 가입이 닫혀 있다 (`WORLD_SIGNUP_OPEN` 꺼짐, 422, D-184).
     SignupClosed,
+    /// 세션이 없거나 올바르지 않거나 만료됐다, 또는 복구 코드가 틀렸다 (401, D-182). 어느 쪽인지는 알려 주지 않는다.
+    Unauthenticated,
+    /// 같은 곳에서 너무 자주 시도했다 (429): 계정 생성·복구 시도 제한.
+    RateLimited,
     /// 채널의 속도 제한(10초에 5건)을 넘었다 (429, D-192). 잠시 뒤 다시 보낸다.
     ChatRateLimited,
     /// 운영자가 채팅을 막았다 (음소거·정지, 403, D-193). 메시지에 풀리는 시각이 있다.
@@ -110,8 +114,9 @@ impl ErrorCode {
     /// 이 코드가 돌려줄 HTTP 상태 코드.
     pub fn http_status(self) -> u16 {
         match self {
+            ErrorCode::Unauthenticated => 401,
             ErrorCode::Forbidden | ErrorCode::NotPartyLeader | ErrorCode::ChatMuted => 403,
-            ErrorCode::ChatRateLimited => 429,
+            ErrorCode::RateLimited | ErrorCode::ChatRateLimited => 429,
             ErrorCode::StaleStateVersion | ErrorCode::BattleEnded | ErrorCode::SessionReplaced => {
                 409
             }
