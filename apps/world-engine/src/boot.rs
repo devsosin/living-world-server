@@ -13,7 +13,7 @@ use living_world_protocol::{AiMode, CatchUpReason};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{
     AccountStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore,
-    CharacterRegistry, CommandQueue, PgStorage, ProposalReviewStore, WorldStorage,
+    CharacterRegistry, ChatStore, CommandQueue, PgStorage, ProposalReviewStore, WorldStorage,
 };
 
 use crate::app::AppState;
@@ -72,6 +72,7 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
         Arc::clone(&storage) as Arc<dyn ProposalReviewStore>;
     let registry: Arc<dyn CharacterRegistry> = Arc::clone(&storage) as Arc<dyn CharacterRegistry>;
     let accounts: Arc<dyn AccountStore> = Arc::clone(&storage) as Arc<dyn AccountStore>;
+    let chat: Arc<dyn ChatStore> = Arc::clone(&storage) as Arc<dyn ChatStore>;
     let app = persisted_using(
         catalog,
         storage,
@@ -86,8 +87,10 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     .with_ai_worker_status(ai_worker_status)
     .with_reviews(reviews)
     .with_characters(Arc::clone(&registry))
-    .with_accounts(accounts, config.client_ip);
+    .with_accounts(accounts, config.client_ip)
+    .with_chat_store(chat);
     app.sync_owners().await?;
+    app.sync_chat().await?;
     Ok(app)
 }
 

@@ -13,7 +13,7 @@ mod usecase;
 mod war;
 
 use axum::Router;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 
 use crate::app::AppState;
 
@@ -38,6 +38,7 @@ pub use usecase::{
     away_marks, begin_battle, catch_up, current_battle_place, finish_battle, note_away,
     party_connect, party_disconnect, resolve_interrupted, subscribe, summarize_all, welcome_back,
 };
+pub(crate) use usecase::{apply_mute as apply_chat_mute, lift_mute as lift_chat_mute};
 pub(crate) use usecase::{evaluate_approved as evaluate_approved_proposal, spawn_launcher};
 
 /// 경로 표.
@@ -56,4 +57,17 @@ pub fn router() -> Router<AppState> {
             "/worlds/{world_id}/allocation_preview",
             get(handler::allocation_preview),
         )
+        .route(
+            "/worlds/{world_id}/chat",
+            get(handler::chat_history).post(handler::chat_send),
+        )
+        .route(
+            "/worlds/{world_id}/blocks",
+            get(handler::blocks).post(handler::block),
+        )
+        .route(
+            "/worlds/{world_id}/blocks/{character_id}",
+            delete(handler::unblock),
+        )
+        .route("/worlds/{world_id}/reports", post(handler::report))
 }
