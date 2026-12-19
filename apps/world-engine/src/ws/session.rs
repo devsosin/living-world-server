@@ -6,7 +6,9 @@ use std::sync::Arc;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
-use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, SessionMessage, WorldEvent};
+use living_world_protocol::{
+    BattleMessage, ChatPush, EventSeq, NearbyMessage, SessionMessage, WorldEvent,
+};
 use tokio::sync::{broadcast, watch};
 use tokio::time::{Instant, interval, timeout};
 
@@ -14,7 +16,8 @@ use super::constants::{
     CLOSE_GOING_AWAY, CLOSE_POLICY, CLOSE_REPLACED, PING_INTERVAL, PONG_TIMEOUT, RESUME_WAIT,
 };
 use super::frame::{
-    ClientMessage, encode_battle, encode_event, encode_nearby, encode_session, encode_snapshot,
+    ClientMessage, encode_battle, encode_chat, encode_event, encode_nearby, encode_session,
+    encode_snapshot,
 };
 use super::outbound::{Outbound, Queued};
 use crate::battle::{self, BattleRegistry};
@@ -37,6 +40,7 @@ struct Feeds {
     live: broadcast::Receiver<WorldEvent>,
     battle: broadcast::Receiver<BattleMessage>,
     nearby: broadcast::Receiver<NearbyMessage>,
+    chat: broadcast::Receiver<ChatPush>,
     /// 이 연결의 자리표 (남의 캐릭터라 연결을 못 얹었으면 없다).
     lease: Option<Lease>,
 }
@@ -144,6 +148,7 @@ async fn serve(
             live: subscription.live,
             battle: subscription.battle,
             nearby: subscription.nearby,
+            chat: subscription.chat,
             lease,
         },
     )
@@ -226,6 +231,7 @@ async fn pump(
         mut live,
         mut battle,
         mut nearby,
+        mut chat,
         mut lease,
     } = feeds;
     let mut ping = interval(PING_INTERVAL);
@@ -252,6 +258,12 @@ async fn pump(
             message = nearby.recv() => match message {
                 Ok(message) => push_text(outbound, encode_nearby(&message)),
                 // 놓친 갱신은 다음 갱신·스냅샷이 메운다 (재전송 대상이 아니다).
+                Err(broadcast::error::RecvError::Lagged(_)) => Queued::Ok,
+                Err(broadcast::error::RecvError::Closed) => return Ending::Shutdown,
+            },
+            message = chat.recv() => match message {
+                Ok(message) => push_text(outbound, encode_chat(&message)),
+                // 놓친 글은 재전송 대상이 아니다: `GET …/chat` 이 메운다.
                 Err(broadcast::error::RecvError::Lagged(_)) => Queued::Ok,
                 Err(broadcast::error::RecvError::Closed) => return Ending::Shutdown,
             },

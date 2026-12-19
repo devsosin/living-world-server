@@ -41,7 +41,6 @@
 - 주소는 TCP 상대 주소다. nginx 뒤에서는 모두 프록시 주소로 보이므로, 프록시가 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` 를 붙이는 배치에서 `WORLD_TRUST_FORWARDED_FOR=true` 로 켠다 (맨 오른쪽 값, 프록시가 덧붙인 것만 믿는다). 한도는 메모리에만 있어 재시작하면 비워진다.
 - 세션 토큰: 무작위 256비트, 저장은 SHA-256. 복구 코드: 30자(100비트 비밀 + 10자 찾기 열쇠), 비밀 부분은 **argon2id** 로 저장. 검증은 argon2 의 상수 시간 비교, 열쇠가 없는 시도도 같은 해시 비용을 들인다. 동시에 도는 해시는 4개로 제한한다.
 - 토큰·복구 코드는 로그·오류·`Debug` 어디에도 쓰지 않는다 (`Secret` 타입). 로그에는 계정 ID 만 남는다.
-- 저장: 마이그레이션 `0022_accounts.sql` (`accounts`, `account_sessions`). 메모리 모드는 재시작하면 계정이 사라진다.
 
 ## 캐릭터 만들기와 내 정보 (PR 2)
 
@@ -56,3 +55,4 @@
 - `can_create_character` 는 지금 만들 수 있는지(가입 열림 + 정원 여유 + 이 계정에 캐릭터 없음)다. 클라이언트는 이걸로 "캐릭터 만들기" 화면을 보일지 정한다.
 - 만든 뒤 월드 요청에는 `x-character-id: <character_id>` (생략하면 계정의 첫 캐릭터, WebSocket 은 `?character_id=`).
 - 소유 계정은 캐릭터 행이 처음 저장될 때 함께 기록된다 (한 트랜잭션). 이후 상태 저장은 소유를 바꾸지 않는다.
+- 저장: 마이그레이션 `0023_accounts.sql` (`accounts`, `account_sessions`). 메모리 모드는 재시작하면 계정이 사라진다.
