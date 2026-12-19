@@ -78,9 +78,9 @@ struct StateDoc {
 
 /// 캐릭터 한 명의 개인 상태 문서 (D-185 A). 옛 저장본은 월드 문서 안에 같은 이름으로 함께 들어 있어
 /// `legacy` 가 그 문서에서 그대로 읽는다 (필드 이름·모양을 바꾸지 않는다).
-#[derive(Debug, Serialize, Deserialize)]
-struct CharacterDoc {
-    character: Character,
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(super) struct CharacterDoc {
+    pub(super) character: Character,
     army: Army,
     pending: PendingTamed,
     tactic: Tactic,
@@ -134,8 +134,15 @@ struct CharacterDoc {
 }
 
 impl CharacterDoc {
+    /// 시작 문서를 새 캐릭터(번호·이름)의 문서로 바꾼다.
+    pub(super) fn into_new(mut self, id: EntityId, name: &str) -> CharacterDoc {
+        self.character.id = id;
+        name.clone_into(&mut self.character.name);
+        self
+    }
+
     /// 상태에서 개인 부분을 떼어 낸다.
-    fn of(view: PersonalRef<'_>) -> CharacterDoc {
+    pub(super) fn of(view: PersonalRef<'_>) -> CharacterDoc {
         CharacterDoc {
             character: view.character.clone(),
             army: view.army.clone(),
@@ -168,7 +175,7 @@ impl CharacterDoc {
 
     /// 문서와 그 캐릭터의 저장된 이벤트(순번 순)를 활성 캐릭터의 필드에 쓴다 (`saved_at` 은 시각이 없던 옛 저장본이 쓰는 저장 게임 시각,
     /// `legacy_seq` 는 `last_seq` 가 없던 옛 문서의 마지막 순번).
-    fn apply(
+    pub(super) fn apply(
         self,
         state: &mut WorldState,
         saved_at: GameTime,
@@ -390,12 +397,11 @@ pub fn starting_character(
     id: EntityId,
     name: &str,
 ) -> Result<CharacterRecord, PersistError> {
-    let mut doc = CharacterDoc::of(template.personal_ref());
-    doc.character.id = id;
-    doc.character.name = name.to_owned();
+    let doc = CharacterDoc::of(template.personal_ref()).into_new(id, name);
     Ok(CharacterRecord {
         character_id: id.0,
         doc: serde_json::to_value(doc).map_err(|error| PersistError::Corrupt(error.to_string()))?,
+        owner: None,
     })
 }
 
@@ -474,7 +480,11 @@ fn character_records(state: &WorldState) -> Result<Vec<CharacterRecord>, Persist
         let character_id = view.character.id.0;
         let doc = serde_json::to_value(CharacterDoc::of(view))
             .map_err(|error| PersistError::Corrupt(error.to_string()))?;
-        Ok(CharacterRecord { character_id, doc })
+        Ok(CharacterRecord {
+            character_id,
+            doc,
+            owner: state.roster.owner_of(character_id).cloned(),
+        })
     };
     let mut records = Vec::with_capacity(1 + state.roster.parked().count());
     records.push(record(state.personal_ref())?);

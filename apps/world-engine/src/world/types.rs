@@ -25,6 +25,7 @@ use tokio::sync::Notify;
 
 use super::constants::INITIAL_STATE_VERSION;
 use super::faction::Politics;
+use super::persist::StartingKit;
 use super::repository::{
     Catalog, ClientSignal, EventCopies, EventLog, IdempotencyLog, NearbyBus, ProposalLedger,
     TravelLog,
@@ -98,6 +99,8 @@ world_state! {
             pub signal: ClientSignal,
             /// 월드 사건의 사본 장부 (AI 연출을 모든 사본에 입히는 데 쓴다). 저장하지 않는다.
             pub event_copies: EventCopies,
+            /// 신규 캐릭터의 시작 상태 원본 (가입이 복제한다, 저장하지 않는다: 월드를 만들 때마다 정적 월드에서 다시 뜬다).
+            pub starting: StartingKit,
         }
         personal blank(character: Character, now: GameTime) {
             pub character: Character = character,

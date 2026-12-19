@@ -8,12 +8,17 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
+use living_world_domain::ids::AccountId;
 use living_world_domain::world::static_world;
-use living_world_storage::{CatalogStore, CharacterEvent, MemoryStorage, PgStorage, WorldStorage};
+use living_world_storage::{
+    AccountStore, CatalogStore, CharacterEvent, CharacterRegistry, MemoryStorage, PgStorage,
+    WorldStorage,
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use world_engine::AppState;
+use world_engine::auth::ClientIpSource;
 use world_engine::clock::ManualTime;
 use world_engine::load_catalog_world;
 
@@ -342,4 +347,87 @@ async fn memory_storage_keeps_the_formation_across_a_restart() {
 #[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
 async fn postgres_keeps_the_formation_across_a_restart(pool: PgPool) {
     formation_survives_a_restart(Arc::new(PgStorage::from_pool(pool))).await;
+}
+
+/// 계정·캐릭터 장부까지 같은 저장소로 이은 앱 (시작 조립 `build` 가 하는 연결).
+async fn start_with_accounts<S>(storage: &Arc<S>) -> Running
+where
+    S: WorldStorage + AccountStore + CharacterRegistry + 'static,
+{
+    let world: Arc<dyn WorldStorage> = storage.clone();
+    let time = Arc::new(ManualTime::new());
+    let app = world_engine::persisted(world, time.clone(), SCALE, Some(SEED))
+        .await
+        .unwrap()
+        .with_characters(storage.clone())
+        .with_accounts(storage.clone(), ClientIpSource::Peer);
+    app.sync_owners().await.unwrap();
+    Running {
+        router: world_engine::router(app.clone()),
+        app,
+        time,
+    }
+}
+
+async fn post_json(
+    router: &Router,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut request = Request::post(path).header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    call(router, request.body(Body::from(body.to_string())).unwrap()).await
+}
+
+async fn get_as(router: &Router, path: &str, token: &str) -> (StatusCode, Value) {
+    let request = Request::get(path)
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    call(router, request).await
+}
+
+/// 가입한 캐릭터와 계정은 재시작 뒤에도 같은 세션으로 돌아온다 (소유가 새 행과 함께 저장된다).
+async fn a_signed_up_character_and_session_survive_a_restart<S>(storage: Arc<S>)
+where
+    S: WorldStorage + AccountStore + CharacterRegistry + 'static,
+{
+    let first = start_with_accounts(&storage).await;
+    let (_, guest) = post_json(&first.router, "/auth/guest", None, json!(null)).await;
+    let token = guest["session_token"].as_str().unwrap().to_owned();
+    let (status, created) = post_json(
+        &first.router,
+        "/characters",
+        Some(&token),
+        json!({"name": "신입"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let id = created["character"]["character_id"].as_u64().unwrap();
+    // 저장은 비동기 대기열이다: 닫으면 모두 쓴다.
+    first.app.close_persistence().await;
+
+    let second = start_with_accounts(&storage).await;
+    let (status, me) = get_as(&second.router, "/me", &token).await;
+    assert_eq!(status, StatusCode::OK, "{me}");
+    assert_eq!(me["account_id"], guest["account_id"]);
+    assert_eq!(me["characters"][0]["character_id"], id);
+    assert_eq!(me["characters"][0]["name"], "신입");
+    assert_eq!(me["can_create_character"], false);
+    let account = AccountId::new(guest["account_id"].as_str().unwrap());
+    assert_eq!(storage.owned_by("dev", &account).await.unwrap(), vec![id]);
+}
+
+#[tokio::test]
+async fn memory_storage_signed_up_character_and_session_survive_a_restart() {
+    a_signed_up_character_and_session_survive_a_restart(Arc::new(MemoryStorage::new())).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn postgres_signed_up_character_and_session_survive_a_restart(pool: PgPool) {
+    a_signed_up_character_and_session_survive_a_restart(Arc::new(PgStorage::from_pool(pool))).await;
 }

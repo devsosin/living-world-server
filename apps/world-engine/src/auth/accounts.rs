@@ -179,7 +179,7 @@ impl Accounts {
     }
 }
 
-pub(super) fn unauthenticated() -> WorldError {
+pub(crate) fn unauthenticated() -> WorldError {
     WorldError::rejected(
         ErrorCode::Unauthenticated,
         "로그인이 필요하다",

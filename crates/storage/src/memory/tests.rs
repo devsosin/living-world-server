@@ -6,8 +6,8 @@ use serde_json::json;
 
 use super::*;
 use crate::accounts::{NewAccount, NewSession};
-use crate::model::{CharacterEvent, DocRecord, JobRecord, RoamerRecord};
-use crate::port::{AccountStore, CatalogStore};
+use crate::model::{CharacterEvent, CharacterRecord, DocRecord, JobRecord, RoamerRecord};
+use crate::port::{AccountStore, CatalogStore, CharacterRegistry};
 
 /// 시험 캐릭터 (기록의 주인).
 const CHARACTER: u64 = 1;
@@ -150,6 +150,7 @@ async fn memory_registry_follows_the_same_owner_rules_as_postgres() {
     saved.characters = vec![CharacterRecord {
         character_id: 7,
         doc: json!({"character": {}}),
+        owner: None,
     }];
     storage.commit("dev", &[], &saved).await.unwrap();
     let (alice, bob) = (AccountId::new("a"), AccountId::new("b"));
@@ -187,6 +188,7 @@ async fn memory_claim_is_audited_even_when_refused() {
     saved.characters = vec![CharacterRecord {
         character_id: 7,
         doc: json!({"character": {}}),
+        owner: None,
     }];
     storage.commit("dev", &[], &saved).await.unwrap();
     let (alice, bob) = (AccountId::new("a"), AccountId::new("b"));
@@ -275,4 +277,21 @@ async fn accounts_sessions_and_recovery_follow_the_port_contract() {
 
     assert!(storage.close_session(&[3; 32]).await.unwrap());
     assert!(!storage.close_session(&[3; 32]).await.unwrap());
+}
+
+#[tokio::test]
+async fn a_new_character_takes_its_owner_once_and_later_saves_never_change_it() {
+    let storage = MemoryStorage::new();
+    let (alice, bob) = (AccountId::new("a"), AccountId::new("b"));
+    let mut saved = world(1);
+    saved.characters = vec![CharacterRecord {
+        character_id: 7,
+        doc: json!({}),
+        owner: Some(alice.clone()),
+    }];
+    storage.commit("dev", &[], &saved).await.unwrap();
+    saved.characters[0].owner = Some(bob.clone());
+    storage.commit("dev", &[], &saved).await.unwrap();
+    assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
+    assert!(storage.owned_by("dev", &bob).await.unwrap().is_empty());
 }

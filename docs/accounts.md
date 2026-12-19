@@ -42,3 +42,17 @@
 - 세션 토큰: 무작위 256비트, 저장은 SHA-256. 복구 코드: 30자(100비트 비밀 + 10자 찾기 열쇠), 비밀 부분은 **argon2id** 로 저장. 검증은 argon2 의 상수 시간 비교, 열쇠가 없는 시도도 같은 해시 비용을 들인다. 동시에 도는 해시는 4개로 제한한다.
 - 토큰·복구 코드는 로그·오류·`Debug` 어디에도 쓰지 않는다 (`Secret` 타입). 로그에는 계정 ID 만 남는다.
 - 저장: 마이그레이션 `0022_accounts.sql` (`accounts`, `account_sessions`). 메모리 모드는 재시작하면 계정이 사라진다.
+
+## 캐릭터 만들기와 내 정보 (PR 2)
+
+| 경로 | 요청 | 응답 |
+|---|---|---|
+| `GET /me` | `Authorization: Bearer` | 200 `{account_id, characters: [{character_id, name, level}], can_create_character}` |
+| `POST /characters` | `Authorization: Bearer`, `{"name": "…"}` | 201 `{character: {character_id, name, level}}` |
+
+- 둘 다 로그인이 필요하다 (세션 없음 → 401 `UNAUTHENTICATED`).
+- `POST /characters` 는 정적 월드의 **시작 상태**(왕국 시작 지점, 레벨 1)로 새 캐릭터를 만든다. 계정당 하나이고(이미 있으면 422 `INVALID_ACTION`), 이름은 공백을 다듬은 1~16자·제어 문자 없음·월드에서 유일하다(어기면 422 `INVALID_ACTION`).
+  가입이 닫혔으면 422 `SIGNUP_CLOSED`, 정원(`WORLD_MAX_PLAYERS`, 소유 없는 캐릭터도 센다)이 찼으면 422 `WORLD_FULL` ([admin-claim-character.md](admin-claim-character.md)).
+- `can_create_character` 는 지금 만들 수 있는지(가입 열림 + 정원 여유 + 이 계정에 캐릭터 없음)다. 클라이언트는 이걸로 "캐릭터 만들기" 화면을 보일지 정한다.
+- 만든 뒤 월드 요청에는 `x-character-id: <character_id>` (생략하면 계정의 첫 캐릭터, WebSocket 은 `?character_id=`).
+- 소유 계정은 캐릭터 행이 처음 저장될 때 함께 기록된다 (한 트랜잭션). 이후 상태 저장은 소유를 바꾸지 않는다.

@@ -40,13 +40,15 @@ pub struct CharacterEvent {
     pub event: WorldEvent,
 }
 
-/// 캐릭터 한 명의 개인 상태 문서. 소유 계정은 여기 없다: 소유는 `CharacterRegistry` 가 따로 쥐어
-/// 상태를 다시 저장해도 소유가 지워지거나 바뀌지 않는다.
+/// 캐릭터 한 명의 개인 상태 문서. 소유는 `CharacterRegistry` 가 따로 쥐어 상태를 다시 저장해도 소유가 지워지거나 바뀌지 않는다.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CharacterRecord {
     pub character_id: u64,
     /// 문서의 모양은 엔진이 정한다.
     pub doc: Value,
+    /// 소유 계정. **새 행을 만들 때만** 쓴다 (가입이 계정과 캐릭터를 한 트랜잭션으로 남긴다). 있는 행의 소유는 바꾸지 않는다:
+    /// 소유는 `CharacterRegistry` 만 바꾼다. 읽을 때는 항상 `None` (소유는 `CharacterRegistry::characters`).
+    pub owner: Option<AccountId>,
 }
 
 /// 캐릭터의 소유 현황. `owner` 가 `None` 이면 계정 도입 전부터 있던 소유 없는 캐릭터다 (D-184).

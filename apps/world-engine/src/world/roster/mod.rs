@@ -80,6 +80,14 @@ impl Roster {
         self.owners.get(&id)?.as_ref()
     }
 
+    /// 계정이 소유한 캐릭터 번호 (번호 순).
+    pub fn owned_by<'a>(&'a self, account: &'a AccountId) -> impl Iterator<Item = u64> + 'a {
+        self.owners
+            .iter()
+            .filter(move |(_, owner)| owner.as_ref() == Some(account))
+            .map(|(&id, _)| id)
+    }
+
     /// 소유 장부를 맞춘다 (저장소의 `CharacterRegistry` 가 정한 값을 메모리에 반영한다). 명부에 없는 캐릭터는 무시한다.
     pub fn set_owner(&mut self, id: u64, owner: Option<AccountId>) {
         if let Some(slot) = self.owners.get_mut(&id) {

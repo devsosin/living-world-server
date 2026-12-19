@@ -12,6 +12,7 @@ pub mod clock;
 pub mod config;
 mod errors;
 mod health;
+mod profile;
 pub mod world;
 mod ws;
 

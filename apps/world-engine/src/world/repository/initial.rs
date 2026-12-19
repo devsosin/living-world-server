@@ -25,6 +25,7 @@ use super::proposals::ProposalLedger;
 use super::signal::ClientSignal;
 use super::travel_log::TravelLog;
 use crate::world::constants::{INITIAL_ENTITY_ID, INITIAL_STATE_VERSION, RNG_SEED};
+use crate::world::persist::StartingKit;
 use crate::world::roster::Roster;
 use crate::world::scheduler::{JobKind, JobQueue};
 use crate::world::types::{DialogueSession, WorldState};
@@ -34,19 +35,12 @@ use crate::world::usecase::{backfill_codex, next_midnight};
 /// 조우는 상태로만 남는다 (`WorldState::engage` 를 켜야 전투로 이어진다).
 pub fn initial_state(world: StaticWorld) -> WorldState {
     let mut jobs = JobQueue::new();
-    // 주변 갱신 작업은 월드와 함께 돈다. 첫 처리가 기준 시각을 잡고 다음을 예약한다.
-    jobs.schedule(GameTime(0), JobKind::NearbyRefresh);
+    // 개인 주기 작업(주변 갱신·부대 정산·탐색 게이지)은 월드와 함께 돈다. 주변 갱신은 첫 처리가 기준 시각을 잡고 다음을 예약한다.
+    schedule_personal(&mut jobs, GameTime(0), world.start_time);
     // 세력 틱은 시작 시각 + 6 게임시간에 처음 돈다. 처리하면서 스스로 다음을 예약한다.
     jobs.schedule(
         GameTime(world.start_time.0 + TICK_SECONDS),
         JobKind::FactionTick,
-    );
-    // 부대 정산은 첫 게임 자정에 처음 돈다 (D-033).
-    jobs.schedule(next_midnight(world.start_time), JobKind::UpkeepTick);
-    // 탐색 게이지 틱은 시작 시각 + 10 게임분에 처음 돈다 (D-097).
-    jobs.schedule(
-        GameTime(world.start_time.0 + EXPLORE_TICK_MINUTES * SECONDS_PER_MINUTE),
-        JobKind::ExplorationTick,
     );
     let roster = Roster::new(world.character.id.0);
     jobs.adopt(world.character.id.0);
@@ -76,6 +70,7 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         proposals: ProposalLedger::new(),
         signal: ClientSignal::default(),
         event_copies: EventCopies::default(),
+        starting: StartingKit::default(),
         auto_training: None,
         rng: SeededRandom::new(RNG_SEED),
         catalog: Catalog {
@@ -129,7 +124,19 @@ pub fn initial_state(world: StaticWorld) -> WorldState {
         investigating_until: None,
     };
     backfill_codex(&mut state);
+    state.starting = StartingKit::of(&state);
     state
+}
+
+/// 캐릭터 한 명의 주기 작업을 예약한다 (초점이 그 캐릭터여야 한다): 주변 갱신은 `nearby_at`, 부대 정산은 `from` 뒤 첫 게임 자정(D-033),
+/// 탐색 게이지 틱은 `from` + 10 게임분 (D-097). 처리하면서 스스로 다음을 예약한다.
+pub(crate) fn schedule_personal(jobs: &mut JobQueue, nearby_at: GameTime, from: GameTime) {
+    jobs.schedule(nearby_at, JobKind::NearbyRefresh);
+    jobs.schedule(next_midnight(from), JobKind::UpkeepTick);
+    jobs.schedule(
+        GameTime(from.0 + EXPLORE_TICK_MINUTES * SECONDS_PER_MINUTE),
+        JobKind::ExplorationTick,
+    );
 }
 
 /// 내장 정적 월드의 시작 상태.

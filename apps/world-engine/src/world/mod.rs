@@ -20,7 +20,8 @@ use crate::app::AppState;
 pub use constants::DEV_WORLD_ID;
 pub use errors::WorldError;
 pub use persist::{
-    CatchUpPlan, Opened, PersistError, Persister, SavedClock, open, plan, starting_character,
+    CatchUpPlan, EnrollError, Opened, PersistError, Persister, SavedClock, StartingKit, open, plan,
+    starting_character,
 };
 pub use repository::{
     ClientSignal, EventLog, WorldStore, builtin_state, initial_state, playable_state,

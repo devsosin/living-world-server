@@ -527,6 +527,7 @@ fn with_characters(mut world: PersistedWorld, ids: &[u64]) -> PersistedWorld {
         .map(|id| CharacterRecord {
             character_id: *id,
             doc: json!({"character": {"hp": id}}),
+            owner: None,
         })
         .collect();
     world
@@ -727,4 +728,19 @@ async fn accounts_sessions_and_recovery_follow_the_port_contract(pool: PgPool) {
 
     assert!(storage.close_session(&[3; 32]).await.unwrap());
     assert!(!storage.close_session(&[3; 32]).await.unwrap());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn a_new_character_row_takes_its_owner_once_and_later_saves_never_change_it(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool);
+    let (alice, bob) = (AccountId::new("acc_alice"), AccountId::new("acc_bob"));
+    let mut saved = with_characters(world(1), &[7]);
+    saved.characters[0].owner = Some(alice.clone());
+    storage.commit("dev", &[stored(1)], &saved).await.unwrap();
+    assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
+    saved.characters[0].owner = Some(bob.clone());
+    storage.commit("dev", &[stored(2)], &saved).await.unwrap();
+    assert_eq!(storage.owned_by("dev", &alice).await.unwrap(), vec![7]);
+    assert!(storage.owned_by("dev", &bob).await.unwrap().is_empty());
 }

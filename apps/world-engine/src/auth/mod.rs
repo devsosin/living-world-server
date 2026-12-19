@@ -23,6 +23,7 @@ use axum::routing::post;
 use crate::app::AppState;
 
 pub use accounts::Accounts;
+pub(crate) use accounts::unauthenticated;
 pub use client_ip::{ClientIp, ClientIpSource};
 pub use resolver::offered_protocol;
 
