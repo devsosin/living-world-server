@@ -29,6 +29,8 @@ fn codes_map_to_design_http_statuses() {
         (ErrorCode::NotTameable, "NOT_TAMEABLE", 422),
         (ErrorCode::BattleEnded, "BATTLE_ENDED", 409),
         (ErrorCode::Forbidden, "FORBIDDEN", 403),
+        (ErrorCode::Unauthenticated, "UNAUTHENTICATED", 401),
+        (ErrorCode::RateLimited, "RATE_LIMITED", 429),
     ];
     for (code, name, status) in table {
         assert_eq!(serde_json::to_value(code).unwrap(), Value::from(name));

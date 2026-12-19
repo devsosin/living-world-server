@@ -12,8 +12,8 @@ use living_world_domain::world::{
 use living_world_protocol::{AiMode, CatchUpReason};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{
-    AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore, CharacterRegistry,
-    CommandQueue, PgStorage, ProposalReviewStore, WorldStorage,
+    AccountStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore,
+    CharacterRegistry, CommandQueue, PgStorage, ProposalReviewStore, WorldStorage,
 };
 
 use crate::app::AppState;
@@ -71,6 +71,7 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     let reviews: Arc<dyn ProposalReviewStore> =
         Arc::clone(&storage) as Arc<dyn ProposalReviewStore>;
     let registry: Arc<dyn CharacterRegistry> = Arc::clone(&storage) as Arc<dyn CharacterRegistry>;
+    let accounts: Arc<dyn AccountStore> = Arc::clone(&storage) as Arc<dyn AccountStore>;
     let app = persisted_using(
         catalog,
         storage,
@@ -84,7 +85,8 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     .with_ai_usage(ai_usage)
     .with_ai_worker_status(ai_worker_status)
     .with_reviews(reviews)
-    .with_characters(Arc::clone(&registry));
+    .with_characters(Arc::clone(&registry))
+    .with_accounts(accounts, config.client_ip);
     app.sync_owners().await?;
     Ok(app)
 }

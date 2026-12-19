@@ -5,9 +5,9 @@ use living_world_domain::ids::AccountId;
 use living_world_domain::world::{seed_rows, static_world, static_world_from_rows};
 use living_world_protocol::{EventBody, EventSeq, StateVersion, WorldEvent};
 use living_world_storage::{
-    AdminAuditStore, AssignOutcome, CatalogStore, CharacterEvent, CharacterRecord,
-    CharacterRegistry, DocRecord, JobRecord, PersistedWorld, PgStorage, RoamerRecord, StorageError,
-    WorldStorage,
+    AccountStore, AdminAuditStore, AssignOutcome, CatalogStore, CharacterEvent, CharacterRecord,
+    CharacterRegistry, DocRecord, JobRecord, NewAccount, NewSession, PersistedWorld, PgStorage,
+    RoamerRecord, StorageError, WorldStorage,
 };
 use serde_json::json;
 use sqlx::PgPool;
@@ -648,4 +648,83 @@ async fn claim_binds_once_and_audits_every_attempt(pool: PgPool) {
     );
     assert_eq!(entries[3].action, "claim_character");
     assert_eq!(storage.audit_entries("dev", 2).await.unwrap().len(), 2);
+}
+
+fn session_for(byte: u8, expires_at_ms: u64) -> NewSession {
+    NewSession {
+        token_hash: [byte; 32],
+        expires_at_ms,
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn accounts_sessions_and_recovery_follow_the_port_contract(pool: PgPool) {
+    let storage = PgStorage::from_pool(pool);
+    let account = AccountId::new("acc_1");
+    let new = NewAccount {
+        id: account.clone(),
+        recovery_lookup: "ABCDEFGHJK".into(),
+        recovery_hash: "$argon2id$stub".into(),
+        session: session_for(1, 1_000),
+    };
+    storage.create_account(&new, 10).await.unwrap();
+    // 복구 열쇠는 하나뿐이고, 계정 ID 도 하나뿐이다 (두 번째 생성은 거절, 첫 계정은 그대로).
+    assert!(storage.create_account(&new, 10).await.is_err());
+    let recovery = storage.recovery_of("ABCDEFGHJK").await.unwrap().unwrap();
+    assert_eq!(
+        (recovery.account, recovery.hash),
+        (account.clone(), "$argon2id$stub".to_owned())
+    );
+    assert!(storage.recovery_of("NOSUCHKEY0").await.unwrap().is_none());
+
+    let first = storage.session(&[1; 32], 500).await.unwrap().unwrap();
+    assert_eq!(
+        (
+            first.account.clone(),
+            first.last_used_ms,
+            first.expires_at_ms
+        ),
+        (account.clone(), 10, 1_000)
+    );
+    assert!(
+        storage.session(&[1; 32], 1_000).await.unwrap().is_none(),
+        "만료 시각에 만료"
+    );
+    assert!(storage.session(&[9; 32], 500).await.unwrap().is_none());
+
+    // 슬라이딩.
+    storage.extend_session(&[1; 32], 900, 5_000).await.unwrap();
+    let slid = storage.session(&[1; 32], 2_000).await.unwrap().unwrap();
+    assert_eq!((slid.last_used_ms, slid.expires_at_ms), (900, 5_000));
+
+    // 복구: 같은 계정에 세션을 더하고, 만료된 행을 치운다.
+    storage
+        .open_session(&account, &session_for(2, 100), 20)
+        .await
+        .unwrap();
+    storage
+        .open_session(&account, &session_for(3, 9_000), 6_000)
+        .await
+        .unwrap();
+    assert!(
+        storage.session(&[2; 32], 0).await.unwrap().is_none(),
+        "만료 행은 치워졌다"
+    );
+    assert!(
+        storage.session(&[1; 32], 0).await.unwrap().is_none(),
+        "이것도 5000 에 만료돼 치워졌다"
+    );
+    assert_eq!(
+        storage
+            .session(&[3; 32], 6_001)
+            .await
+            .unwrap()
+            .unwrap()
+            .account,
+        account
+    );
+
+    assert!(storage.close_session(&[3; 32]).await.unwrap());
+    assert!(!storage.close_session(&[3; 32]).await.unwrap());
 }

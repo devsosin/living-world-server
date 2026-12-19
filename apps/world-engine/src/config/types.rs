@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use living_world_ai_client::{AiConfig, AiConfigError, ai_chief_factions};
 use thiserror::Error;
 
+use crate::auth::ClientIpSource;
 use crate::clock::DEFAULT_TIME_SCALE;
 use crate::world::SignupPolicy;
 
@@ -32,6 +33,9 @@ pub const LEGACY_ADMIN_TOKEN_KEY: &str = "WORLD_ENGINE_ADMIN_TOKEN";
 
 /// 월드 정원 환경변수 키 (선택): 캐릭터 수 상한, 1 이상의 정수. 기본 50 (D-184).
 pub const MAX_PLAYERS_KEY: &str = "WORLD_MAX_PLAYERS";
+
+/// 앞단 프록시의 `X-Forwarded-For` 를 요청자 주소로 믿는가 (선택, 기본 꺼짐). nginx 같은 프록시 뒤에서만 켠다: 프록시 없이 켜면 누구나 주소를 꾸며 시도 제한을 피한다.
+pub const TRUST_FORWARDED_FOR_KEY: &str = "WORLD_TRUST_FORWARDED_FOR";
 
 /// 가입 스위치 환경변수 키 (선택): `true`/`false`(또는 `1`/`0`, `on`/`off`). 기본 켜짐 (D-184).
 pub const SIGNUP_OPEN_KEY: &str = "WORLD_SIGNUP_OPEN";
@@ -63,6 +67,8 @@ pub struct Config {
     pub scheduler: SchedulerMode,
     /// 가입 정원·스위치 (`WORLD_MAX_PLAYERS`·`WORLD_SIGNUP_OPEN`).
     pub signup: SignupPolicy,
+    /// 요청자 주소를 읽는 곳 (`WORLD_TRUST_FORWARDED_FOR`).
+    pub client_ip: ClientIpSource,
     /// 관리자 읽기 경로 토큰 (비밀: 로그에 찍지 않는다).
     pub admin_token: Option<String>,
 
@@ -108,6 +114,7 @@ impl Config {
             scheduler,
             admin_token: admin_token(&lookup),
             signup: parse_signup(&lookup)?,
+            client_ip: parse_client_ip(&lookup)?,
 
             ai: AiConfig::from_lookup(&lookup)?,
             ai_chief: ai_chief_factions(&lookup),
@@ -156,18 +163,24 @@ fn parse_signup(lookup: &impl Fn(&str) -> Option<String>) -> Result<SignupPolicy
         };
     }
     if let Some(value) = lookup(SIGNUP_OPEN_KEY) {
-        policy.open = match value.trim().to_ascii_lowercase().as_str() {
-            "true" | "1" | "on" => true,
-            "false" | "0" | "off" => false,
-            _ => {
-                return Err(ConfigError::Invalid {
-                    key: SIGNUP_OPEN_KEY,
-                    value,
-                });
-            }
-        };
+        policy.open = parse_switch(SIGNUP_OPEN_KEY, value)?;
     }
     Ok(policy)
+}
+
+/// 요청자 주소: 기본은 TCP 상대 주소, `WORLD_TRUST_FORWARDED_FOR` 가 켜지면 프록시 헤더.
+fn parse_client_ip(
+    lookup: &impl Fn(&str) -> Option<String>,
+) -> Result<ClientIpSource, ConfigError> {
+    let trusted = match lookup(TRUST_FORWARDED_FOR_KEY) {
+        None => false,
+        Some(value) => parse_switch(TRUST_FORWARDED_FOR_KEY, value)?,
+    };
+    Ok(if trusted {
+        ClientIpSource::ForwardedFor
+    } else {
+        ClientIpSource::Peer
+    })
 }
 
 fn parse_seed(value: String) -> Result<u64, ConfigError> {
@@ -192,6 +205,15 @@ fn parse_scheduler(
             key: SCHEDULER_MODE_KEY,
             value,
         }),
+    }
+}
+
+/// 스위치 낱말: `true`/`false`, `1`/`0`, `on`/`off` (대소문자 무시).
+fn parse_switch(key: &'static str, value: String) -> Result<bool, ConfigError> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "on" => Ok(true),
+        "false" | "0" | "off" => Ok(false),
+        _ => Err(ConfigError::Invalid { key, value }),
     }
 }
 

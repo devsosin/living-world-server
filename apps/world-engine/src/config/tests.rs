@@ -1,4 +1,5 @@
 use super::*;
+use crate::auth::ClientIpSource;
 use crate::world::SignupPolicy;
 
 #[test]
@@ -243,6 +244,34 @@ fn bad_signup_values_are_rejected() {
         error,
         ConfigError::Invalid {
             key: "WORLD_SIGNUP_OPEN",
+            ..
+        }
+    ));
+}
+
+fn lookup_forwarded(value: Option<&'static str>) -> impl Fn(&str) -> Option<String> {
+    move |key| match key {
+        "WORLD_ENGINE_ADDR" => Some("127.0.0.1:8080".into()),
+        "WORLD_TRUST_FORWARDED_FOR" => value.map(Into::into),
+        _ => None,
+    }
+}
+
+#[test]
+fn client_address_comes_from_the_peer_unless_the_proxy_header_is_trusted() {
+    let source = |value| {
+        Config::from_lookup(lookup_forwarded(value))
+            .unwrap()
+            .client_ip
+    };
+    assert_eq!(source(None), ClientIpSource::Peer);
+    assert_eq!(source(Some("false")), ClientIpSource::Peer);
+    assert_eq!(source(Some("On")), ClientIpSource::ForwardedFor);
+    let error = Config::from_lookup(lookup_forwarded(Some("sure"))).unwrap_err();
+    assert!(matches!(
+        error,
+        ConfigError::Invalid {
+            key: "WORLD_TRUST_FORWARDED_FOR",
             ..
         }
     ));
