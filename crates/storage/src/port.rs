@@ -17,6 +17,7 @@ use crate::model::{
     AssignOutcome, AuditEntry, BattleRecord, BattleRecordMeta, CharacterEvent, CharacterOwnership,
     NpcMemoryRecord, PersistedWorld, RetentionLimits,
 };
+use crate::ops::{AuditQuery, LogEntry, LogQuery, PauseState};
 use crate::review::{
     NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
 };
@@ -329,9 +330,20 @@ pub trait CharacterRegistry: Send + Sync + Debug {
     ) -> Result<AssignOutcome, StorageError>;
 }
 
-/// 관리자 조작 감사 기록 읽기. 기록은 각 조작이 자기 트랜잭션 안에서 쓴다 (`claim_character` 등).
+/// 관리자 조작 감사 기록. 소유 장부를 바꾸는 조작은 자기 트랜잭션 안에서 쓰고(`claim_character` 등), 그 밖의 조작은 `record_audit` 로 남긴다.
+/// 지우거나 고치는 길은 없다.
 #[async_trait]
 pub trait AdminAuditStore: Send + Sync + Debug {
+    /// 조건에 맞는 감사 기록을 최신 순(ID 내림차순)으로 최대 `query.limit` 줄.
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn audit_page(
+        &self,
+        world_id: &str,
+        query: &AuditQuery,
+    ) -> Result<Vec<AuditEntry>, StorageError>;
+
     /// 최신 순 감사 기록 최대 `limit` 줄.
     ///
     /// # Errors
@@ -340,7 +352,59 @@ pub trait AdminAuditStore: Send + Sync + Debug {
         &self,
         world_id: &str,
         limit: u32,
-    ) -> Result<Vec<AuditEntry>, StorageError>;
+    ) -> Result<Vec<AuditEntry>, StorageError> {
+        let query = AuditQuery {
+            limit,
+            ..AuditQuery::default()
+        };
+        self.audit_page(world_id, &query).await
+    }
+
+    /// 감사 한 줄을 단독으로 남긴다 (상태 변경이 이 저장소 밖에 있는 조작용: 쓴 뒤 변경한다).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn record_audit(
+        &self,
+        world_id: &str,
+        now_ms: u64,
+        action: &str,
+        subject: &str,
+        detail: &Value,
+    ) -> Result<(), StorageError>;
+}
+
+/// 운영 도구 저장소 (SRV-78): 감사 기록에 더해 이벤트 로그 탐색과 월드 일시정지 상태.
+#[async_trait]
+pub trait OpsStore: AdminAuditStore {
+    /// 조건에 맞는 이벤트 로그를 최신 순으로 최대 `query.limit` 줄 (캐릭터를 가리지 않으면 모든 캐릭터의 기록을 섞어 저장 시각 순).
+    ///
+    /// # Errors
+    /// DB 오류나 깨진 행.
+    async fn event_log(
+        &self,
+        world_id: &str,
+        query: &LogQuery,
+    ) -> Result<Vec<LogEntry>, StorageError>;
+
+    /// 월드의 일시정지 상태 (한 번도 바뀐 적 없으면 `None`).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn pause_state(&self, world_id: &str) -> Result<Option<PauseState>, StorageError>;
+
+    /// 일시정지를 걸거나(`true`) 푼다. 상태가 실제로 바뀌면 변경과 감사 기록(`WORLD_PAUSE_ACTION`·`WORLD_RESUME_ACTION`,
+    /// `detail` 은 `reason`)을 한 트랜잭션으로 쓰고 `true`, 이미 그 상태면 아무것도 쓰지 않고 `false`.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn set_paused(
+        &self,
+        world_id: &str,
+        paused: bool,
+        now_ms: u64,
+        reason: Option<&str>,
+    ) -> Result<bool, StorageError>;
 }
 
 /// AI 제안 검토 큐 (SRV-179, D-111): 제안을 쌓고 관리자의 결정을 상태 전이로 남긴다. 모든 전이는 한 트랜잭션에서 감사 기록과 함께 쓰이고,

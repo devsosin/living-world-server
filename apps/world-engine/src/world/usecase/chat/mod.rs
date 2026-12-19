@@ -14,6 +14,7 @@ use living_world_protocol::{
 };
 use living_world_storage::{ChatMute, MuteKind, NewChatReport};
 
+use super::control;
 use super::nearby::character_point;
 use crate::clock::ClockReading;
 use crate::world::errors::WorldError;
@@ -30,6 +31,7 @@ pub(in crate::world) fn send(
     now: ClockReading,
     request: ChatSendRequest,
 ) -> Result<ChatSent, WorldError> {
+    control::ensure_running(state)?;
     let me = state.roster.active();
     let at = now.server_time_ms;
     let reject = |state: &WorldState, code, message: &str| {

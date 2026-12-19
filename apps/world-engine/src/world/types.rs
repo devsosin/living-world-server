@@ -89,6 +89,8 @@ world_state! {
             pub activity_time: GameTime,
             /// 재시작 따라잡기 중인가. 켜져 있으면 수련(스탯 +1)을 올리지 않는다: 접속 없이 쌓이는 카운터는 없다 (저장하지 않는다).
             pub catching_up: bool,
+            /// 운영자가 월드를 일시정지했는가 (SRV-78). 새 행동·채팅은 `WORLD_PAUSED` 로 거절한다. 저장소 `world_control` 이 정본이라 저장본 문서에는 담지 않는다.
+            pub paused: bool,
             /// 조우 잠금 (D-190): 전투가 쥔 개체. 저장하지 않는다.
             pub locks: EncounterLocks,
             /// AI 계측·상태 손잡이 (스냅샷 `ai`). 저장하지 않는다. 시작 조립이 설정대로 바꿔 끼운다.

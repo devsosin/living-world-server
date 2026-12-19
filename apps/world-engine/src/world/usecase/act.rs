@@ -13,9 +13,9 @@ use super::change::{Change, JobEffect, Rejection};
 use super::settle::settle_due;
 use super::trip_stats::{self, TripEnd};
 use super::{
-    army, auto_train, bag, contribute, dialogue, dummy, dungeon, encounter, feed, formation,
-    growth, investigate, mode, moves, nearby, party, recovery, rest, resume, shop, stamina, stats,
-    tavern, travel_log, unit_jobs, unit_skill_order, unit_stats, view,
+    army, auto_train, bag, contribute, control, dialogue, dummy, dungeon, encounter, feed,
+    formation, growth, investigate, mode, moves, nearby, party, recovery, rest, resume, shop,
+    stamina, stats, tavern, travel_log, unit_jobs, unit_skill_order, unit_stats, view,
 };
 use crate::clock::{Clock, ClockReading};
 use crate::world::errors::WorldError;
@@ -69,6 +69,7 @@ pub(super) fn apply(
         }
         Lookup::Miss => {}
     }
+    control::ensure_running(state)?;
     if state.battle.is_some() || state.engaging {
         return Err(reject(
             state,

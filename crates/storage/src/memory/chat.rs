@@ -9,7 +9,6 @@ use crate::chat::{
     CHAT_MUTE_ACTION, CHAT_UNMUTE_ACTION, ChatBlock, ChatMute, ChatReport, NewChatReport,
 };
 use crate::error::StorageError;
-use crate::model::AuditEntry;
 use crate::port::ChatStore;
 
 /// 월드별 채팅 기록 (잠금 하나 아래).
@@ -29,18 +28,7 @@ impl MemoryStorage {
         subject: u64,
         detail: serde_json::Value,
     ) {
-        let mut audit = self.lock_audit();
-        let id = u64::try_from(audit.len()).unwrap_or(u64::MAX) + 1;
-        audit.push((
-            world_id.to_owned(),
-            AuditEntry {
-                id,
-                at_ms: now_ms,
-                action: action.to_owned(),
-                subject: subject.to_string(),
-                detail,
-            },
-        ));
+        self.push_audit(world_id, now_ms, action, &subject.to_string(), detail);
     }
 }
 

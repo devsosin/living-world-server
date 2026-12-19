@@ -13,7 +13,8 @@ use living_world_protocol::{AiMode, CatchUpReason};
 use living_world_rules::battle::BattleConfig;
 use living_world_storage::{
     AccountStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore,
-    CharacterRegistry, ChatStore, CommandQueue, PgStorage, ProposalReviewStore, WorldStorage,
+    CharacterRegistry, ChatStore, CommandQueue, OpsStore, PgStorage, ProposalReviewStore,
+    WorldStorage,
 };
 
 use crate::app::AppState;
@@ -73,6 +74,12 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     let registry: Arc<dyn CharacterRegistry> = Arc::clone(&storage) as Arc<dyn CharacterRegistry>;
     let accounts: Arc<dyn AccountStore> = Arc::clone(&storage) as Arc<dyn AccountStore>;
     let chat: Arc<dyn ChatStore> = Arc::clone(&storage) as Arc<dyn ChatStore>;
+    let ops: Arc<dyn OpsStore> = Arc::clone(&storage) as Arc<dyn OpsStore>;
+    // 일시정지는 재시작을 넘어 이어진다: 따라잡기 전에 읽는다.
+    let paused = ops
+        .pause_state(DEV_WORLD_ID)
+        .await?
+        .is_some_and(|state| state.paused);
     let app = persisted_using(
         catalog,
         storage,
@@ -80,6 +87,7 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
         config.time_scale,
         config.seed,
         scheduler,
+        paused,
     )
     .await?
     .with_records(records)
@@ -88,7 +96,8 @@ async fn build_world(config: &Config) -> Result<AppState, Box<dyn Error>> {
     .with_reviews(reviews)
     .with_characters(Arc::clone(&registry))
     .with_accounts(accounts, config.client_ip)
-    .with_chat_store(chat);
+    .with_chat_store(chat)
+    .with_ops_store(ops);
     app.sync_owners().await?;
     app.sync_chat().await?;
     Ok(app)
@@ -125,11 +134,13 @@ pub async fn persisted_with(
         time_scale,
         seed,
         Scheduler::InProcess,
+        false,
     )
     .await
 }
 
 /// `persisted_with` 에 스케줄러 종류를 고른다 (바깥 scheduler-worker 를 쓰려면 `Scheduler::External`).
+/// `paused` 는 저장소가 가진 운영자 일시정지 상태다: 켜져 있으면 꺼져 있던 시간을 따라잡지 않고 시계를 멈춘 채 시작한다 (SRV-78).
 ///
 /// # Errors
 /// 월드 데이터나 저장본 복원 오류.
@@ -140,6 +151,7 @@ pub async fn persisted_using(
     time_scale: f64,
     seed: Option<u64>,
     scheduler: Scheduler,
+    paused: bool,
 ) -> Result<AppState, Box<dyn Error>> {
     let fresh_start = catalog.start_time;
     let base = world::playable_state_from(catalog, seed)?;
@@ -151,6 +163,8 @@ pub async fn persisted_using(
         Some(saved) => {
             let from = world::away_marks(&mut opened.state, saved.game_time);
             let saved = resolve_interrupted_battle(&mut opened.state, saved);
+            // 일시정지 중에 꺼졌다면 그 시간은 따라잡지 않는다.
+            let saved = if paused { saved.halted() } else { saved };
             let plan = world::plan(saved, source.unix_ms(), time_scale);
             let report = world::catch_up(&mut opened.state, plan.start);
             world::summarize_all(&mut opened.state, &from, CatchUpReason::Restart, plan.start);
@@ -166,6 +180,11 @@ pub async fn persisted_using(
         }
     };
     let clock: Arc<dyn Clock> = Arc::new(ScaledClock::new(source, start, time_scale));
+    if paused {
+        opened.state.paused = true;
+        clock.pause();
+        tracing::warn!("운영자 일시정지 상태로 시작한다 (재개 전까지 시계가 멈춰 있다)");
+    }
     let persister = Persister::spawn(
         DEV_WORLD_ID.to_owned(),
         storage,

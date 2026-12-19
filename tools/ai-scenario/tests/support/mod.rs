@@ -119,6 +119,7 @@ impl Rig {
             setup.scale,
             Some(SEED),
             scheduler,
+            false,
         )
         .await
         .unwrap();

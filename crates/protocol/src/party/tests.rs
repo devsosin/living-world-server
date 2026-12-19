@@ -70,6 +70,7 @@ fn party_action_ids_and_error_codes_are_snake_and_screaming_case() {
         (ErrorCode::ChatRateLimited, "CHAT_RATE_LIMITED", 429),
         (ErrorCode::ChatMuted, "CHAT_MUTED", 403),
         (ErrorCode::ChatInvalid, "CHAT_INVALID", 422),
+        (ErrorCode::WorldPaused, "WORLD_PAUSED", 422),
     ] {
         assert_eq!(serde_json::to_value(code).unwrap(), json!(name));
         assert_eq!(code.http_status(), status);

@@ -14,7 +14,7 @@ use living_world_protocol::{BattleMessage, BattleStartInfo, EventSeq};
 use living_world_storage::{
     AccountStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CharacterRegistry,
     ChatStore, MemoryAiUsage, MemoryAiWorkerStatus, MemoryBattleRecords, MemoryReviews,
-    MemoryStorage, ProposalReviewStore,
+    MemoryStorage, OpsStore, ProposalReviewStore,
 };
 use tokio::net::TcpListener;
 use tokio::signal;
@@ -54,6 +54,8 @@ pub struct AppState {
     characters: Arc<dyn CharacterRegistry>,
     /// 채팅 차단·신고·음소거 저장소 (영속 모드는 PostgreSQL). 차단·음소거는 시작 때 월드로 읽어 오고(`sync_chat`), 바뀔 때마다 둘 다 쓴다.
     chat: Arc<dyn ChatStore>,
+    /// 운영 도구 저장소 (영속 모드는 PostgreSQL): 감사 기록·이벤트 로그 조회와 일시정지 상태. `/admin/world/*`·`/admin/audit`·`/admin/logs` 가 쓴다.
+    ops: Arc<dyn OpsStore>,
     admin_token: Option<Arc<str>>,
     /// 요청 헤더 → 요청자 (로그인 방식이 정해지기 전에는 세션 없는 단일 플레이어 계약).
     sessions: Arc<dyn SessionResolver>,
@@ -82,6 +84,7 @@ impl AppState {
             reviews: Arc::new(MemoryReviews::new()),
             characters: Arc::new(MemoryStorage::new()),
             chat: Arc::new(MemoryStorage::new()),
+            ops: Arc::new(MemoryStorage::new()),
             admin_token: None,
             sessions: Arc::new(accounts.clone()),
             accounts,
@@ -170,6 +173,16 @@ impl AppState {
 
     pub(crate) fn chat_store(&self) -> &Arc<dyn ChatStore> {
         &self.chat
+    }
+
+    /// 운영 도구 저장소를 바꾼다 (영속 모드는 PostgreSQL).
+    pub fn with_ops_store(mut self, store: Arc<dyn OpsStore>) -> AppState {
+        self.ops = store;
+        self
+    }
+
+    pub(crate) fn ops(&self) -> &Arc<dyn OpsStore> {
+        &self.ops
     }
 
     /// 관리자 토큰 (`WORLD_ADMIN_TOKEN`, D-194). 있으면 `/admin/*` 가 켜지고 읽기 경로(`/api/ai/usage`·`/api/ai/proposals`)도 이 토큰을 요구한다. 없으면 `/admin/*` 는 없고(404) 읽기 경로는 루프백 접속만 허용한다.

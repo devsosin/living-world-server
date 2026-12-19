@@ -3,6 +3,7 @@
 
 mod chat;
 mod claim;
+mod ops;
 mod proposals;
 
 use axum::Json;
@@ -57,6 +58,12 @@ pub fn router(app: &AppState) -> Router {
             "/admin/accounts/{id}/claim-character",
             post(claim::claim_character),
         )
+        .route("/admin/world", get(ops::status))
+        .route("/admin/world/pause", post(ops::pause))
+        .route("/admin/world/resume", post(ops::resume))
+        .route("/admin/events/{id}/cancel", post(ops::cancel_event))
+        .route("/admin/audit", get(ops::audit))
+        .route("/admin/logs", get(ops::logs))
         .route("/admin/chat/reports", get(chat::reports))
         .route("/admin/chat/mutes", get(chat::mutes))
         .route(

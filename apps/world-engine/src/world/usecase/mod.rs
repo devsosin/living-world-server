@@ -16,6 +16,7 @@ mod codex;
 mod codex_view;
 mod contact;
 mod contribute;
+mod control;
 mod convoy;
 mod dialogue;
 mod discover;
@@ -88,6 +89,7 @@ pub(in crate::world) use chat::{
 };
 pub(super) use codex::{backfill as backfill_codex, observe as observe_codex};
 pub(super) use codex_view::{index as codex_index, table as codex_table};
+pub(crate) use control::{cancel_event, pause, resume};
 pub(crate) use engage::spawn_launcher;
 pub use interrupted::{InterruptedReport, resolve_interrupted};
 pub(in crate::world) use nearby::character_point;
