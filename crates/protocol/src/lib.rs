@@ -49,8 +49,9 @@ pub use battle::{
     BattleActionAccepted, BattleActionRequest, BattleActionResponse, BattleDelta, BattleEndInfo,
     BattleFrame, BattleId, BattleInput, BattleMessage, BattlePlace, BattleRecordList,
     BattleRecordQuery, BattleRecordSummary, BattleReplay, BattleResult, BattleSetting, BattleSide,
-    BattleSnapshot, BattleStartInfo, DeltaCooldowns, DeltaUnit, REPLAY_FORMAT_VERSION,
-    REPLAY_KEYFRAME_INTERVAL, Recorder, TamedInfo, UnitAppearance, UnitRecordInfo, UnitSlots,
+    BattleSnapshot, BattleStartInfo, ContributionInfo, DeltaCooldowns, DeltaUnit, MyReward,
+    PartyEndInfo, REPLAY_FORMAT_VERSION, REPLAY_KEYFRAME_INTERVAL, Recorder, TamedInfo,
+    UnitAppearance, UnitRecordInfo, UnitSlots,
 };
 pub use catalog_index::CatalogIndex;
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};

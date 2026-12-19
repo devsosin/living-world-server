@@ -164,6 +164,7 @@ fn a_fled_enemy_that_took_no_damage_gives_no_bounty_but_a_defeated_one_does() {
         gold: 1,
         boss: false,
         drops: vec![],
+        member_drops: vec![],
     };
     let mut runner = participant(3, Side::Hostile, false, stats(100, 1, 0));
     runner.hp = WOUNDED;
@@ -172,6 +173,7 @@ fn a_fled_enemy_that_took_no_damage_gives_no_bounty_but_a_defeated_one_does() {
         gold: 50,
         boss: false,
         drops: vec![],
+        member_drops: vec![],
     };
     p.push(runner);
     let (state, ticks) = run_state(start_fleeing(BattleSetup::new(BattleId(1), 1, p), 3));
@@ -191,6 +193,7 @@ fn an_enemy_side_that_fully_withdraws_without_damage_ends_the_battle_without_rew
         gold: 50,
         boss: false,
         drops: vec![],
+        member_drops: vec![],
     };
     let (state, ticks) = run_state(start_fleeing(BattleSetup::new(BattleId(1), 1, p), 2));
     assert_eq!(

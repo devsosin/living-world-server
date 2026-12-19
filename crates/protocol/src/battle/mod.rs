@@ -26,7 +26,10 @@ mod start;
 
 pub use candidate::{BattleActionCandidate, CandidateAction};
 pub use delta::{BattleDelta, DELTA_POSITION_SCALE, DeltaCooldowns, DeltaUnit, UnitSlots};
-pub use end::{BattleEndInfo, BattleResult, TamedInfo, UnitRecordInfo};
+pub use end::{
+    BattleEndInfo, BattleResult, ContributionInfo, MyReward, PartyEndInfo, TamedInfo,
+    UnitRecordInfo,
+};
 pub use frame::{BattleFrame, Cooldown, FrameEvent, FrameUnit, UnitState};
 pub use id::{BattleId, BattleSide};
 pub use input::{BattleActionRequest, BattleInput, Point};

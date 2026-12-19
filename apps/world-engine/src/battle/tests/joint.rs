@@ -1,16 +1,21 @@
 //! 공동 전투 (D-188): 한 전투에 캐릭터 여럿, 같은 틱, 각자 자기 캐릭터만 조종한다.
 
+use std::sync::{Arc, Mutex};
+
 use living_world_protocol::{
-    BattleActionRequest, BattleId, BattleInput, BattleMessage, ErrorCode, EventBody, IdempotencyKey,
+    BattleActionRequest, BattleId, BattleInput, BattleMessage, BattleResult, ErrorCode, EventBody,
+    IdempotencyKey,
 };
 use living_world_rules::battle::BattleCommand;
 
 use super::fixture::{Captured, JOINT_CHARACTERS, Rig, joint_rig, joint_setup};
-use crate::battle::StartBattle;
 use crate::battle::usecase::submit;
+use crate::battle::{BattleReport, StartBattle};
 use crate::world::{Caller, DEV_WORLD_ID, Player, Seat, WorldError};
 
 const BATTLE: BattleId = BattleId(21);
+
+type Paid = Arc<Mutex<Vec<(u64, BattleReport)>>>;
 
 fn members() -> Vec<u64> {
     JOINT_CHARACTERS[..2].to_vec()
@@ -178,4 +183,56 @@ async fn another_battle_runs_in_the_same_world_at_the_same_time() {
     assert!(rig.app.start_battle(DEV_WORLD_ID, again).await.is_err());
     rig.ticks(190).await;
     assert!(rig.app.battles().is_idle(DEV_WORLD_ID));
+}
+
+/// 쉽게 이기는 공동 전투: 약한 적이 경험치·골드 현상금을 건다.
+fn winnable() -> StartBattle {
+    let mut setup = joint_setup(21, &members(), 900);
+    let foe = setup.participants.last_mut().unwrap();
+    foe.stats.max_hp = 20;
+    foe.hp = 20;
+    foe.bounty.experience = 100;
+    foe.bounty.gold = 40;
+    StartBattle::new(setup).members(members())
+}
+
+/// 멤버마다 불리는 종료 훅이 받은 보고서를 (캐릭터, 보고서)로 모은다.
+fn collecting(request: StartBattle) -> (StartBattle, Paid) {
+    let paid = Paid::default();
+    let slot = Paid::clone(&paid);
+    let request = request.on_end(Box::new(move |state, report| {
+        slot.lock()
+            .unwrap()
+            .push((state.character.id.0, report.clone()));
+    }));
+    (request, paid)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_member_who_never_took_part_gets_nothing_and_their_share_vanishes() {
+    let rig = joint_rig();
+    let (request, paid) = collecting(winnable());
+    // 둘째는 처음부터 끊겨 있다: 접속 틱이 0 이라 참가 조건을 못 채운다.
+    rig.app.start_battle(DEV_WORLD_ID, request).await.unwrap();
+    rig.app
+        .battles()
+        .disconnected(DEV_WORLD_ID, JOINT_CHARACTERS[1])
+        .await;
+    rig.ticks(190).await;
+    let paid = paid.lock().unwrap().clone();
+    let reward_of = |character: u64| {
+        let (_, report) = paid.iter().find(|(id, _)| *id == character).unwrap();
+        match &report.end.result {
+            BattleResult::Victory {
+                experience, gold, ..
+            } => (*experience, *gold),
+            other => panic!("승리가 아니다: {other:?}"),
+        }
+    };
+    assert_eq!(reward_of(JOINT_CHARACTERS[0]), (100, 40));
+    assert_eq!(reward_of(JOINT_CHARACTERS[1]), (0, 0));
+    let party = paid[0].1.end.party.clone().expect("공동 전투 요약");
+    assert_eq!(party.sharers, 2, "참가 못 한 멤버도 인원에 센다");
+    let flags: Vec<bool> = party.contributions.iter().map(|c| c.participated).collect();
+    assert_eq!(flags, vec![true, false]);
 }

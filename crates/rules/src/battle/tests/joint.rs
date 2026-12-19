@@ -224,3 +224,16 @@ fn logged_commands_keep_the_old_wire_shape_for_a_single_player() {
     let new: LoggedCommand = serde_json::from_value(by).unwrap();
     assert_eq!(new, LoggedCommand::by(B, 4, command));
 }
+
+#[test]
+fn each_member_gets_their_own_drop_roll_and_the_rest_fall_back_to_the_default() {
+    use living_world_domain::ids::ItemId;
+
+    let bounty = Bounty {
+        drops: vec![ItemId::new("herb")],
+        member_drops: vec![(B, vec![ItemId::new("fang")])],
+        ..Bounty::default()
+    };
+    assert_eq!(bounty.drops_for(B), [ItemId::new("fang")]);
+    assert_eq!(bounty.drops_for(A), [ItemId::new("herb")]);
+}

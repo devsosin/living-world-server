@@ -85,6 +85,39 @@ pub struct BattleEndInfo {
     /// 다시 보기 기록이 저장됐는지 (`GET /api/battles/{battle_id}/replay`). 저장에 실패했거나 옛 이벤트면 생략한다 (= false).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub replay_available: bool,
+    /// 공동 전투의 분배 요약 (D-189): 기여도 표시와 내 몫. 단독 전투면 생략한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub party: Option<PartyEndInfo>,
+}
+
+/// 공동 전투 결과의 분배 요약. 기여도는 보여 주기만 하고 몫을 정하지 않는다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PartyEndInfo {
+    /// 경험치를 나눌 때 센 인원: 멤버와 출전한 포획 몬스터 (D-055 배수의 n).
+    pub sharers: u32,
+    /// 멤버별 기여도 (전투에 든 순서).
+    pub contributions: Vec<ContributionInfo>,
+    /// 받는 쪽 캐릭터가 실제로 받은 몫. 승리가 아니거나 참가 조건을 채우지 못했으면 생략한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub my_reward: Option<MyReward>,
+}
+
+/// 멤버 한 명의 기여도.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContributionInfo {
+    pub character: u64,
+    pub damage_dealt: u32,
+    pub damage_taken: u32,
+    /// 참가 조건(전투 시간의 20% 이상 접속, 피해·치유·피격 기록)을 채웠는가: 못 채우면 몫이 없다.
+    pub participated: bool,
+}
+
+/// 한 캐릭터가 받은 승리 보상.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MyReward {
+    pub experience: u64,
+    pub gold: u32,
+    pub drops: Vec<ItemId>,
 }
 
 fn is_zero(value: &u32) -> bool {

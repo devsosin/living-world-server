@@ -28,6 +28,8 @@ pub(super) struct Session {
     state: BattleState,
     /// 플레이어 캐릭터들 (유닛 순서). 하나뿐이면 옛 단일 플레이어 전투와 같은 로그 모양을 쓴다.
     players: Vec<EntityId>,
+    /// 플레이어마다 직접 조종한(자동 조종이 아닌) 틱 수 (`players` 와 같은 순서): 보상 참가 조건의 입력이다.
+    connected: Vec<u32>,
     /// 적용 틱이 붙은 명령 로그: 재현의 근거. 검증을 통과한 입력만 든다.
     log: Vec<LoggedCommand>,
     /// 멱등 키는 낸 캐릭터마다 따로 센다 (다른 사람의 키와 겹쳐도 충돌이 아니다).
@@ -41,15 +43,17 @@ impl Session {
     /// 플레이어 캐릭터가 없는 전투는 직접 입력을 받지 않는다 (모든 입력이 거절된다).
     pub fn new(state: BattleState) -> Session {
         let recorder = Recorder::new(&BattleSnapshot::from(&state));
-        let players = state
+        let players: Vec<EntityId> = state
             .units
             .iter()
             .filter(|u| u.is_player_character)
             .map(|u| u.id)
             .collect();
+        let connected = vec![0; players.len()];
         Session {
             state,
             players,
+            connected,
             log: Vec::new(),
             keys: HashMap::new(),
             previous: None,
@@ -62,8 +66,9 @@ impl Session {
     }
 
     /// 끝난 전투의 상태와 쌓은 재생 기록.
-    pub fn into_parts(self) -> (BattleState, BattleReplay) {
-        (self.state, self.recorder.finish())
+    pub fn into_parts(self) -> (BattleState, BattleReplay, Vec<(EntityId, u32)>) {
+        let connected = self.players.into_iter().zip(self.connected).collect();
+        (self.state, self.recorder.finish(), connected)
     }
 
     /// `actor` 캐릭터의 입력을 검증해 다음 틱에 적용하도록 쌓는다. 같은 캐릭터의 같은 키·같은 입력은 첫 응답을 그대로 돌려준다.
@@ -129,12 +134,26 @@ impl Session {
     /// 틱 하나를 진행한다 (쌓인 입력은 그 틱에 적용된다).
     pub fn advance(&mut self) -> Result<Advance, BattleError> {
         let result = step_logged(&mut self.state, &self.log)?;
+        self.count_connected();
         let battle_id = self.state.battle_id;
         let frame = BattleFrame::from_tick(battle_id, &result, self.previous.as_deref());
         self.recorder.push(&frame);
         let end = BattleEndInfo::from_tick(battle_id, &result, self.state.tamed());
         self.previous = Some(result.units);
         Ok(Advance { frame, end })
+    }
+
+    /// 이번 틱에 직접 조종 중인 플레이어의 접속 틱을 센다.
+    fn count_connected(&mut self) {
+        for (player, ticks) in self.players.iter().zip(&mut self.connected) {
+            let direct = self
+                .state
+                .units
+                .iter()
+                .find(|unit| unit.id == *player)
+                .is_some_and(|unit| !unit.autopilot);
+            *ticks += u32::from(direct);
+        }
     }
 
     /// `viewer` 캐릭터가 받을 프레임: 틱 프레임에 그 캐릭터의 행동 후보를 얹는다.

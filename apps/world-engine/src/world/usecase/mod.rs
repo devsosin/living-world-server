@@ -81,6 +81,7 @@ pub(super) use act::{act, malformed};
 pub(super) use allocation_preview::allocation_preview;
 pub use battle::{
     Begun, abort_engaging, begin_battle, current_battle_place, finish_battle, finish_joint_battle,
+    party_sharers,
 };
 pub use catch_up::{CatchUpReport, catch_up};
 pub(super) use codex::{backfill as backfill_codex, observe as observe_codex};

@@ -36,8 +36,8 @@ pub use types::{AwayMark, WorldState};
 pub use usecase::{
     Begun, CatalogDelivery, CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging,
     away_marks, begin_battle, catch_up, current_battle_place, finish_battle, finish_joint_battle,
-    note_away, party_connect, party_disconnect, resolve_interrupted, subscribe, summarize_all,
-    welcome_back,
+    note_away, party_connect, party_disconnect, party_sharers, resolve_interrupted, subscribe,
+    summarize_all, welcome_back,
 };
 pub(crate) use usecase::{evaluate_approved as evaluate_approved_proposal, spawn_launcher};
 

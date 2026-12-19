@@ -258,6 +258,7 @@ mod tests {
             }],
             place: None,
             replay_available: false,
+            party: None,
         }
     }
 

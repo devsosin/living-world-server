@@ -286,3 +286,34 @@ fn a_won_battle_elsewhere_does_not_touch_events() {
             .all(|e| e.progress == 0 || e.contributions.iter().all(|c| c.contributor.0 == 0))
     );
 }
+
+/// 공동 전투의 경험치는 멤버 수로 나눈다 (D-053·D-055 배수): 같은 승리도 나누는 인원이 많으면 한 몫이 줄고,
+/// 참가하지 못한 멤버가 인원에 들어도 남은 사람의 몫은 늘지 않는다 (D-189).
+#[test]
+fn a_joint_victory_splits_experience_by_the_party_size() {
+    use living_world_protocol::PartyEndInfo;
+    use living_world_rules::growth::party_xp_share;
+
+    let paid = |sharers: Option<u32>| {
+        let mut state = world("orc_scout");
+        let mut report = fight(&mut state, &[]);
+        let BattleResult::Victory { experience, .. } = report.end.result else {
+            panic!("승리여야 한다");
+        };
+        report.end.party = sharers.map(|sharers| PartyEndInfo {
+            sharers,
+            contributions: Vec::new(),
+            my_reward: None,
+        });
+        let before = state.character.exp;
+        apply(&mut state, &report);
+        (u64::from(experience), state.character.exp - before)
+    };
+    let (total, alone) = paid(None);
+    assert_eq!(alone, party_xp_share(total, 1));
+    let (_, of_two) = paid(Some(2));
+    assert_eq!(of_two, party_xp_share(total, 2));
+    assert!(of_two < alone);
+    let (_, of_three) = paid(Some(3));
+    assert_eq!(of_three, party_xp_share(total, 3));
+}
