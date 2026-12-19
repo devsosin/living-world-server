@@ -24,23 +24,6 @@ struct Rig {
     time: Arc<ManualTime>,
 }
 
-async fn rig() -> Rig {
-    let storage = Arc::new(MemoryStorage::new());
-    let time = Arc::new(ManualTime::new());
-    let world_storage: Arc<dyn WorldStorage> = storage.clone();
-    let mut app = world_engine::persisted(world_storage, time.clone(), SCALE, Some(7))
-        .await
-        .unwrap()
-        .with_ops_store(storage.clone())
-        .with_chat_store(storage);
-    app.set_admin_token(Some(ADMIN.to_owned()));
-    Rig {
-        router: world_engine::router(app.clone()),
-        app,
-        time,
-    }
-}
-
 impl Rig {
     async fn call(
         &self,
@@ -100,6 +83,23 @@ impl Rig {
 
     async fn state_version(&self) -> u64 {
         self.snapshot().await["state_version"].as_u64().unwrap()
+    }
+}
+
+async fn rig() -> Rig {
+    let storage = Arc::new(MemoryStorage::new());
+    let time = Arc::new(ManualTime::new());
+    let world_storage: Arc<dyn WorldStorage> = storage.clone();
+    let mut app = world_engine::persisted(world_storage, time.clone(), SCALE, Some(7))
+        .await
+        .unwrap()
+        .with_ops_store(storage.clone())
+        .with_chat_store(storage);
+    app.set_admin_token(Some(ADMIN.to_owned()));
+    Rig {
+        router: world_engine::router(app.clone()),
+        app,
+        time,
     }
 }
 
