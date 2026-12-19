@@ -39,6 +39,14 @@ impl SavedClock {
         }
     }
 
+    /// 시계가 멈춘 채 저장된 것으로 본다 (운영자 일시정지): 따라잡기가 0 이다.
+    pub fn halted(self) -> SavedClock {
+        SavedClock {
+            clock_running: false,
+            ..self
+        }
+    }
+
     fn of(saved: &PersistedWorld) -> SavedClock {
         SavedClock {
             game_time: GameTime(saved.game_time),

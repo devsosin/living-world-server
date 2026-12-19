@@ -39,7 +39,10 @@ pub use usecase::{
     away_marks, begin_battle, catch_up, current_battle_place, finish_battle, note_away,
     party_connect, party_disconnect, resolve_interrupted, subscribe, summarize_all, welcome_back,
 };
-pub(crate) use usecase::{apply_mute as apply_chat_mute, lift_mute as lift_chat_mute};
+pub(crate) use usecase::{
+    apply_mute as apply_chat_mute, cancel_event as cancel_world_event, lift_mute as lift_chat_mute,
+    pause as pause_world, resume as resume_world,
+};
 pub(crate) use usecase::{evaluate_approved as evaluate_approved_proposal, spawn_launcher};
 
 /// 경로 표.

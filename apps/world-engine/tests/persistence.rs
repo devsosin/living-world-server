@@ -11,8 +11,8 @@ use http_body_util::BodyExt;
 use living_world_domain::ids::AccountId;
 use living_world_domain::world::static_world;
 use living_world_storage::{
-    AccountStore, CatalogStore, CharacterEvent, CharacterRegistry, MemoryStorage, PgStorage,
-    WorldStorage,
+    AccountStore, CatalogStore, CharacterEvent, CharacterRegistry, MemoryStorage, OpsStore,
+    PgStorage, WorldStorage,
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -430,4 +430,108 @@ async fn memory_storage_signed_up_character_and_session_survive_a_restart() {
 #[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
 async fn postgres_signed_up_character_and_session_survive_a_restart(pool: PgPool) {
     a_signed_up_character_and_session_survive_a_restart(Arc::new(PgStorage::from_pool(pool))).await;
+}
+
+/// 운영자 일시정지(SRV-78)는 재시작을 넘어 이어진다: 꺼져 있던 시간을 따라잡지 않고, 시계는 멈춘 채 시작하며, 새 행동은 거절한다.
+/// 재개하면 멈춘 자리에서 이어진다.
+async fn pause_survives_a_restart_without_catch_up<S>(storage: Arc<S>)
+where
+    S: WorldStorage + OpsStore + 'static,
+{
+    let world_storage: Arc<dyn WorldStorage> = storage.clone();
+    let ops: Arc<dyn OpsStore> = storage;
+    let time = Arc::new(ManualTime::new());
+    let mut first = world_engine::persisted(world_storage.clone(), time.clone(), SCALE, Some(SEED))
+        .await
+        .unwrap()
+        .with_ops_store(ops.clone());
+    first.set_admin_token(Some("admin".to_owned()));
+    let router = world_engine::router(first.clone());
+    let running = Running {
+        app: first.clone(),
+        router: router.clone(),
+        time: time.clone(),
+    };
+    change_world(&running).await;
+    let pause = Request::post("/admin/world/pause")
+        .header(header::AUTHORIZATION, "Bearer admin")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(call(&router, pause).await.0, StatusCode::OK);
+    let before = get(&router, "/worlds/dev/snapshot").await;
+    first.close_persistence().await;
+    assert!(ops.pause_state("dev").await.unwrap().unwrap().paused);
+
+    // 실제 3000 초(게임 5 시간: 이동이 끝나고도 남는 시간) 뒤에 다시 띄운다.
+    let time = Arc::new(ManualTime::new());
+    time.advance_seconds(3_000);
+    let paused = ops
+        .pause_state("dev")
+        .await
+        .unwrap()
+        .is_some_and(|s| s.paused);
+    let mut second = world_engine::persisted_using(
+        static_world().unwrap(),
+        world_storage,
+        time.clone(),
+        SCALE,
+        Some(SEED),
+        world_engine::Scheduler::InProcess,
+        paused,
+    )
+    .await
+    .unwrap()
+    .with_ops_store(ops);
+    second.set_admin_token(Some("admin".to_owned()));
+    let router = world_engine::router(second.clone());
+    let after = get(&router, "/worlds/dev/snapshot").await;
+    assert_eq!(
+        game_time(&after),
+        game_time(&before),
+        "멈춘 시간은 따라잡지 않는다"
+    );
+    assert_eq!(
+        after["movement"]["to"], "north_forest",
+        "이동이 그대로 남아 있다"
+    );
+    assert_eq!(after["state_version"], before["state_version"]);
+    time.advance_seconds(3_000);
+    assert_eq!(
+        game_time(&get(&router, "/worlds/dev/snapshot").await),
+        game_time(&before)
+    );
+    let blocked = Request::post("/worlds/dev/actions")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({"action_id": "set_tactic", "target_id": "defend",
+                   "expected_state_version": after["state_version"], "idempotency_key": "p1"})
+            .to_string(),
+        ))
+        .unwrap();
+    let (status, body) = call(&router, blocked).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["code"], "WORLD_PAUSED");
+
+    // 재개하면 거기서부터 흐른다.
+    let resume = Request::post("/admin/world/resume")
+        .header(header::AUTHORIZATION, "Bearer admin")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(call(&router, resume).await.0, StatusCode::OK);
+    time.advance_seconds(100);
+    assert_eq!(
+        game_time(&get(&router, "/worlds/dev/snapshot").await),
+        game_time(&before) + 600
+    );
+}
+
+#[tokio::test]
+async fn memory_storage_keeps_the_pause_across_a_restart() {
+    pause_survives_a_restart_without_catch_up(Arc::new(MemoryStorage::new())).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+#[ignore = "needs PostgreSQL (scripts/verify-db.sh)"]
+async fn postgres_keeps_the_pause_across_a_restart(pool: PgPool) {
+    pause_survives_a_restart_without_catch_up(Arc::new(PgStorage::from_pool(pool))).await;
 }

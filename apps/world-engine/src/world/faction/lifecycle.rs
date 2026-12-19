@@ -8,8 +8,8 @@ use living_world_domain::ids::{EventId, FactionId, RegionId};
 use living_world_domain::time::GameTime;
 use living_world_protocol::{EventBody, WorldEventId, WorldEventOutcome};
 use living_world_rules::events::{
-    Closing, Followup, ORC_FACTION, SpawnContext, activate, close_by_war as rules_close_by_war,
-    contribute, followup, open, plan, settle,
+    Closing, Followup, ORC_FACTION, SpawnContext, activate, cancel as rules_cancel,
+    close_by_war as rules_close_by_war, contribute, followup, open, plan, settle,
 };
 use living_world_rules::random::SeededRandom;
 use living_world_rules::war::WarOutcome;
@@ -201,6 +201,27 @@ pub(super) fn assist(state: &mut WorldState, faction: &FactionId, food: u32, now
         event: summary(&event, viewer),
     });
     close_if_due(state, &id, now);
+}
+
+/// 운영자 취소 (SRV-78): 아직 끝나지 않은 사건(제안·진행 중)을 결과 없이 거둔다. 보상·피해·통제권 변화는 일어나지 않고, 국경전이면 전쟁 기록도 거둔다
+/// (남은 `WarStage` 작업은 기록이 없어 아무 일도 하지 않는다). 이미 끝난 사건은 건드리지 않는다.
+///
+/// # Errors
+/// 사건이 없거나(`None`) 이미 끝났으면(`Some(상태)`).
+pub(in crate::world) fn cancel(
+    state: &mut WorldState,
+    id: &EventId,
+    now: GameTime,
+) -> Result<WorldEvent, Option<EventState>> {
+    let event = state.politics.event_mut(id).ok_or(None)?;
+    rules_cancel(event, now).map_err(|_| Some(event.state))?;
+    let event = event.clone();
+    state.politics.wars.retain(|active| &active.event != id);
+    let line = text::cancelled(names(state), &event);
+    emit_world(state, &line, |viewer| EventBody::WorldEventUpdated {
+        event: summary(&event, viewer),
+    });
+    Ok(event)
 }
 
 /// 끝난 사건을 오래된 것부터 잊는다 (쿨다운·최근 소식에 필요한 만큼만 남긴다).

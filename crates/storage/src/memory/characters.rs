@@ -6,8 +6,8 @@ use serde_json::json;
 
 use super::MemoryStorage;
 use crate::error::StorageError;
-use crate::model::{AssignOutcome, AuditEntry, CLAIM_ACTION, CharacterOwnership};
-use crate::port::{AdminAuditStore, CharacterRegistry};
+use crate::model::{AssignOutcome, CLAIM_ACTION, CharacterOwnership};
+use crate::port::CharacterRegistry;
 
 #[async_trait]
 impl CharacterRegistry for MemoryStorage {
@@ -77,36 +77,13 @@ impl CharacterRegistry for MemoryStorage {
         now_ms: u64,
     ) -> Result<AssignOutcome, StorageError> {
         let outcome = self.assign_owner(world_id, character_id, owner).await?;
-        let mut audit = self.lock_audit();
-        let id = u64::try_from(audit.len()).unwrap_or(u64::MAX) + 1;
-        audit.push((
-            world_id.to_owned(),
-            AuditEntry {
-                id,
-                at_ms: now_ms,
-                action: CLAIM_ACTION.to_owned(),
-                subject: owner.0.clone(),
-                detail: json!({ "character_id": character_id, "outcome": outcome.as_str() }),
-            },
-        ));
+        self.push_audit(
+            world_id,
+            now_ms,
+            CLAIM_ACTION,
+            &owner.0,
+            json!({ "character_id": character_id, "outcome": outcome.as_str() }),
+        );
         Ok(outcome)
-    }
-}
-
-#[async_trait]
-impl AdminAuditStore for MemoryStorage {
-    async fn audit_entries(
-        &self,
-        world_id: &str,
-        limit: u32,
-    ) -> Result<Vec<AuditEntry>, StorageError> {
-        Ok(self
-            .lock_audit()
-            .iter()
-            .rev()
-            .filter(|(world, _)| world == world_id)
-            .take(usize::try_from(limit).unwrap_or(usize::MAX))
-            .map(|(_, entry)| entry.clone())
-            .collect())
     }
 }

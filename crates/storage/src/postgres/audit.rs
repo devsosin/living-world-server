@@ -1,12 +1,13 @@
-//! 관리자 조작 감사 기록 SQL. 쓰기는 조작이 자기 트랜잭션 안에서 `record` 로 하고, 읽기만 따로 있다.
+//! 관리자 조작 감사 기록 SQL. 쓰기는 조작이 자기 트랜잭션 안에서 `record` 로 하고, 읽기(`page`)만 따로 있다.
 
 use serde_json::Value;
 use sqlx::types::Json;
-use sqlx::{PgConnection, PgPool, Row, query};
+use sqlx::{PgConnection, PgPool, Postgres, QueryBuilder, Row, query};
 
 use super::numbers::{from_db, to_db};
 use crate::error::StorageError;
 use crate::model::AuditEntry;
+use crate::ops::AuditQuery;
 
 /// 한 줄을 더한다 (호출한 조작의 트랜잭션 안에서).
 pub(super) async fn record(
@@ -31,29 +32,51 @@ pub(super) async fn record(
     Ok(())
 }
 
-pub(super) async fn latest(
+/// 조건에 맞는 감사 기록을 최신 순으로 (`before_id` 가 있으면 그보다 오래된 것만).
+pub(super) async fn page(
     pool: &PgPool,
     world_id: &str,
-    limit: u32,
+    filter: &AuditQuery,
 ) -> Result<Vec<AuditEntry>, StorageError> {
-    query(
-        "SELECT id, at_ms, action, subject, detail FROM admin_audit \
-         WHERE world_id = $1 ORDER BY id DESC LIMIT $2",
-    )
-    .bind(world_id)
-    .bind(i64::from(limit))
-    .fetch_all(pool)
-    .await?
-    .iter()
-    .map(|row| {
-        let detail: Json<Value> = row.try_get("detail")?;
-        Ok(AuditEntry {
-            id: from_db(row.try_get("id")?)?,
-            at_ms: from_db(row.try_get("at_ms")?)?,
-            action: row.try_get("action")?,
-            subject: row.try_get("subject")?,
-            detail: detail.0,
+    let mut sql = QueryBuilder::<Postgres>::new(
+        "SELECT id, at_ms, action, subject, detail FROM admin_audit WHERE world_id = ",
+    );
+    sql.push_bind(world_id);
+    if let Some(before_id) = filter.before_id {
+        sql.push(" AND id < ").push_bind(to_db(before_id)?);
+    }
+    if let Some(action) = &filter.action {
+        sql.push(" AND action = ").push_bind(action);
+    }
+    if let Some(character_id) = filter.character_id {
+        let text = character_id.to_string();
+        sql.push(" AND (subject = ")
+            .push_bind(text.clone())
+            .push(" OR detail ->> 'character_id' = ")
+            .push_bind(text)
+            .push(")");
+    }
+    if let Some(from_ms) = filter.from_ms {
+        sql.push(" AND at_ms >= ").push_bind(to_db(from_ms)?);
+    }
+    if let Some(to_ms) = filter.to_ms {
+        sql.push(" AND at_ms < ").push_bind(to_db(to_ms)?);
+    }
+    sql.push(" ORDER BY id DESC LIMIT ")
+        .push_bind(i64::from(filter.limit));
+    sql.build()
+        .fetch_all(pool)
+        .await?
+        .iter()
+        .map(|row| {
+            let detail: Json<Value> = row.try_get("detail")?;
+            Ok(AuditEntry {
+                id: from_db(row.try_get("id")?)?,
+                at_ms: from_db(row.try_get("at_ms")?)?,
+                action: row.try_get("action")?,
+                subject: row.try_get("subject")?,
+                detail: detail.0,
+            })
         })
-    })
-    .collect()
+        .collect()
 }

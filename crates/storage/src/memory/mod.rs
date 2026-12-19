@@ -9,10 +9,13 @@ mod characters;
 mod chat;
 mod commands;
 mod npc_memory;
+mod ops;
 mod review;
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use living_world_domain::ids::AccountId;
@@ -20,6 +23,7 @@ use living_world_protocol::{EventSeq, WorldEvent};
 
 use crate::error::StorageError;
 use crate::model::{AuditEntry, CharacterEvent, PersistedWorld};
+use crate::ops::PauseState;
 use crate::port::WorldStorage;
 
 pub use ai_usage::MemoryAiUsage;
@@ -38,6 +42,7 @@ pub struct MemoryStorage {
     audit: Mutex<Vec<(String, AuditEntry)>>,
     accounts: Mutex<accounts::MemoryAccounts>,
     chat: Mutex<chat::MemoryChat>,
+    control: Mutex<HashMap<String, PauseState>>,
 }
 
 impl MemoryStorage {
@@ -53,6 +58,12 @@ impl MemoryStorage {
 
     fn lock_chat(&self) -> MutexGuard<'_, chat::MemoryChat> {
         self.chat
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn lock_control(&self) -> MutexGuard<'_, HashMap<String, PauseState>> {
+        self.control
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
@@ -98,10 +109,11 @@ impl WorldStorage for MemoryStorage {
             event,
         } in events
         {
-            record
-                .events
-                .entry((*character_id, event.seq.0))
-                .or_insert_with(|| event.clone());
+            let key = (*character_id, event.seq.0);
+            if let Entry::Vacant(slot) = record.events.entry(key) {
+                slot.insert(event.clone());
+                record.logged_at_us.insert(key, now_us());
+            }
         }
         let mut owners = self.lock_owners();
         for character in &world.characters {
@@ -156,10 +168,21 @@ impl WorldStorage for MemoryStorage {
     }
 }
 
+/// 지금 시각 (Unix 마이크로초).
+fn now_us() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX)
+        })
+}
+
 #[derive(Debug, Default)]
 struct Record {
     /// `(캐릭터, 순번)` 순.
     events: BTreeMap<(u64, u64), WorldEvent>,
+    /// 이벤트를 저장한 시각 (Unix 마이크로초, 같은 키).
+    logged_at_us: BTreeMap<(u64, u64), u64>,
     snapshot: Option<PersistedWorld>,
 }
 

@@ -9,6 +9,7 @@ mod catalog;
 mod characters;
 mod chat;
 mod commands;
+mod control;
 mod events;
 mod npc_memory;
 mod numbers;
@@ -32,10 +33,11 @@ use crate::model::{
     AssignOutcome, AuditEntry, CharacterEvent, CharacterOwnership, NpcMemoryRecord,
 };
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
+use crate::ops::{AuditQuery, LogEntry, LogQuery, PauseState};
 use crate::port::{
     AccountStore, AdminAuditStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore,
-    CatalogStore, CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, ProposalReviewStore,
-    WorldStorage,
+    CatalogStore, CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, OpsStore,
+    ProposalReviewStore, WorldStorage,
 };
 use crate::review::{
     NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
@@ -192,12 +194,49 @@ impl AccountStore for PgStorage {
 
 #[async_trait]
 impl AdminAuditStore for PgStorage {
-    async fn audit_entries(
+    async fn audit_page(
         &self,
         world_id: &str,
-        limit: u32,
+        query: &AuditQuery,
     ) -> Result<Vec<AuditEntry>, StorageError> {
-        audit::latest(&self.pool, world_id, limit).await
+        audit::page(&self.pool, world_id, query).await
+    }
+
+    async fn record_audit(
+        &self,
+        world_id: &str,
+        now_ms: u64,
+        action: &str,
+        subject: &str,
+        detail: &Value,
+    ) -> Result<(), StorageError> {
+        let mut conn = self.pool.acquire().await?;
+        audit::record(&mut conn, world_id, now_ms, action, subject, detail).await
+    }
+}
+
+#[async_trait]
+impl OpsStore for PgStorage {
+    async fn event_log(
+        &self,
+        world_id: &str,
+        query: &LogQuery,
+    ) -> Result<Vec<LogEntry>, StorageError> {
+        events::log(&self.pool, world_id, query).await
+    }
+
+    async fn pause_state(&self, world_id: &str) -> Result<Option<PauseState>, StorageError> {
+        control::state(&self.pool, world_id).await
+    }
+
+    async fn set_paused(
+        &self,
+        world_id: &str,
+        paused: bool,
+        now_ms: u64,
+        reason: Option<&str>,
+    ) -> Result<bool, StorageError> {
+        control::set_paused(&self.pool, world_id, paused, now_ms, reason).await
     }
 }
 

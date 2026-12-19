@@ -405,7 +405,7 @@ pub fn starting_character(
     })
 }
 
-/// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
+/// 지금 상태를 저장본으로 만든다. 전투 중(또는 전투 시작 직전)이거나 운영자 일시정지 중이면 시계는 멈춘 것으로 적고 전투는 담지 않는다
 /// (재시작하면 그 전투는 끊긴 것: 조우도 버린다).
 ///
 /// # Errors
@@ -441,7 +441,7 @@ pub(super) fn capture(
         state_version: state.state_version.0,
         game_time: now.game_time.0,
         time_scale: now.time_scale,
-        clock_running: !interrupted,
+        clock_running: !(interrupted || state.paused),
         saved_at_ms: now.server_time_ms,
         state: doc,
         jobs: state

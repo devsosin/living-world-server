@@ -8,6 +8,7 @@ mod commands;
 mod error;
 mod memory;
 mod model;
+mod ops;
 mod port;
 mod postgres;
 mod review;
@@ -28,10 +29,14 @@ pub use model::{
     CharacterOwnership, CharacterRecord, DocRecord, JobRecord, NpcMemoryRecord, PersistedWorld,
     RetentionLimits, RoamerRecord,
 };
+pub use ops::{
+    AuditQuery, EVENT_CANCEL_ACTION, LogCursor, LogEntry, LogQuery, PAGE_MAX, PauseState,
+    WORLD_PAUSE_ACTION, WORLD_RESUME_ACTION,
+};
 pub use port::{
     AccountStore, AdminAuditStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore,
-    CatalogStore, CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, ProposalReviewStore,
-    WorldStorage,
+    CatalogStore, CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, OpsStore,
+    ProposalReviewStore, WorldStorage,
 };
 pub use postgres::PgStorage;
 pub use review::{

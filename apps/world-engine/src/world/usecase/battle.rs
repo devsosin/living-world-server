@@ -99,7 +99,10 @@ where
     store
         .run_battle(move |state| {
             conclude(state, clock.now().game_time, end, apply);
-            clock.resume();
+            // 운영자 일시정지 중이면 시계는 재개 때까지 멈춰 둔다.
+            if !state.paused {
+                clock.resume();
+            }
         })
         .await?;
     store.set_battle_owner(None);

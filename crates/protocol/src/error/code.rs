@@ -108,6 +108,8 @@ pub enum ErrorCode {
     ChatMuted,
     /// 글을 보낼 수 없다: 빈 글·200자 초과·읽기 전용 채널·파티 없음·내가 받지 않은 글 신고 (422).
     ChatInvalid,
+    /// 운영자가 월드를 일시정지했다: 새 행동·채팅은 받지 않는다 (422, D-194). 진행 중인 전투 입력과 읽기는 허용한다.
+    WorldPaused,
 }
 
 impl ErrorCode {
@@ -158,6 +160,7 @@ impl ErrorCode {
             | ErrorCode::WorldFull
             | ErrorCode::SignupClosed
             | ErrorCode::ChatInvalid
+            | ErrorCode::WorldPaused
             | ErrorCode::EncounterLocked
             | ErrorCode::NoUnspentPoints => 422,
         }

@@ -213,6 +213,15 @@ pub(super) fn supplied(names: Names<'_>, event: &WorldEvent, food: u32) -> Strin
     )
 }
 
+/// 운영자가 사건을 거뒀다는 뉴스 (결과 없이 끝난다).
+pub(super) fn cancelled(names: Names<'_>, event: &WorldEvent) -> String {
+    let title = template(&event.template.0).map_or(event.template.0.as_str(), |t| t.title);
+    format!(
+        "{}의 {title} 사건이 거두어졌다.",
+        names.region(&event.region)
+    )
+}
+
 /// 플레이어의 기여가 사건을 밀었다는 뉴스: 사건 이름·누적 진행도에 근거한다.
 pub(super) fn contributed(
     names: Names<'_>,
