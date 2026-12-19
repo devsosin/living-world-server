@@ -12,6 +12,7 @@ pub mod ai;
 mod allocation_preview;
 pub mod battle;
 mod catalog_index;
+pub mod chat;
 pub mod codex;
 pub mod dialogue;
 pub mod discovery;
@@ -53,6 +54,12 @@ pub use battle::{
     REPLAY_KEYFRAME_INTERVAL, Recorder, TamedInfo, UnitAppearance, UnitRecordInfo, UnitSlots,
 };
 pub use catalog_index::CatalogIndex;
+pub use chat::{
+    BlockList, BlockRequest, CHAT_HISTORY_LEN, CHAT_MAX_CHARS, CHAT_RATE_LIMIT,
+    CHAT_RATE_WINDOW_MS, CHAT_REASON_MAX_CHARS, CHAT_RETENTION_MS, ChatChannel, ChatHistory,
+    ChatHistoryQuery, ChatMessage, ChatPush, ChatSendRequest, ChatSender, ChatSent, ReportAccepted,
+    ReportRequest,
+};
 pub use codex::{CodexDetail, CodexEntry, CodexIndex, CodexQuery, CodexTable, CodexTableCount};
 pub use dialogue::{
     ClassOffer, ClassOfferSource, DialogueChoiceView, DialogueOutcome, DialogueText, LineSource,

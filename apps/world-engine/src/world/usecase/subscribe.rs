@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, Snapshot, WorldEvent};
+use living_world_protocol::{
+    BattleMessage, ChatPush, EventSeq, NearbyMessage, Snapshot, WorldEvent,
+};
 use tokio::sync::broadcast;
 
 use super::nearby;
@@ -31,6 +33,8 @@ pub struct Subscription {
     pub battle: broadcast::Receiver<BattleMessage>,
     /// 주변 갱신 (비버전, 재전송 없음).
     pub nearby: broadcast::Receiver<NearbyMessage>,
+    /// 채팅 글 (비버전, 재전송 없음: 놓친 글은 `GET …/chat` 이 메운다).
+    pub chat: broadcast::Receiver<ChatPush>,
     /// 이벤트 재전송으로 시작할 때 함께 주는 현재 주변 목록 (스냅샷으로 시작하면 스냅샷에 들어 있다).
     pub nearby_now: Option<NearbyMessage>,
 }
@@ -64,6 +68,7 @@ pub async fn subscribe(
             live: state.events.subscribe(),
             battle,
             nearby: state.nearby.subscribe(),
+            chat: state.chat_feed.subscribe(),
             nearby_now,
         }
     })

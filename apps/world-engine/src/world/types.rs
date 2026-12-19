@@ -26,8 +26,8 @@ use tokio::sync::Notify;
 use super::constants::INITIAL_STATE_VERSION;
 use super::faction::Politics;
 use super::repository::{
-    Catalog, ClientSignal, EventCopies, EventLog, IdempotencyLog, NearbyBus, ProposalLedger,
-    TravelLog,
+    Catalog, ChatBook, ChatBus, ClientSignal, EventCopies, EventLog, IdempotencyLog, NearbyBus,
+    ProposalLedger, TravelLog,
 };
 use super::roster::{Roster, world_state};
 use super::scheduler::JobQueue;
@@ -98,6 +98,8 @@ world_state! {
             pub signal: ClientSignal,
             /// 월드 사건의 사본 장부 (AI 연출을 모든 사본에 입히는 데 쓴다). 저장하지 않는다.
             pub event_copies: EventCopies,
+            /// 채팅 장부 (채널별 최근 글·속도 제한·차단·음소거). 저장하지 않는다: 차단·음소거는 저장소가 정본이라 시작 때 읽어 온다.
+            pub chat: ChatBook,
         }
         personal blank(character: Character, now: GameTime) {
             pub character: Character = character,
@@ -130,6 +132,8 @@ world_state! {
             pub encounter_cooldown_until: Option<GameTime> = None,
             /// 주변 갱신 발행 장부 (비버전 메시지).
             pub nearby: NearbyBus = NearbyBus::new(),
+            /// 이 캐릭터의 WebSocket 으로 가는 채팅 메시지 (비버전, 재전송 없음).
+            pub chat_feed: ChatBus = ChatBus::new(),
             /// 이동 서술 기록 (빈도 제한·이미 말한 것).
             pub travel_log: TravelLog = TravelLog::default(),
             /// `character.stamina` 를 마지막으로 확정한 게임 시각 (멈춰 있는 동안의 회복은 여기서부터 센다).

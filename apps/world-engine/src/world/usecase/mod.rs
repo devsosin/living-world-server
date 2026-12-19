@@ -11,6 +11,7 @@ mod battle;
 mod bond;
 mod catch_up;
 mod change;
+mod chat;
 mod codex;
 mod codex_view;
 mod contact;
@@ -81,6 +82,10 @@ pub(super) use act::{act, malformed};
 pub(super) use allocation_preview::allocation_preview;
 pub use battle::{abort_engaging, begin_battle, current_battle_place, finish_battle};
 pub use catch_up::{CatchUpReport, catch_up};
+pub(crate) use chat::{apply_mute, lift_mute};
+pub(in crate::world) use chat::{
+    blocked_list, blocker, history as chat_history, report_of, send as chat_send,
+};
 pub(super) use codex::{backfill as backfill_codex, observe as observe_codex};
 pub(super) use codex_view::{index as codex_index, table as codex_table};
 pub(crate) use engage::spawn_launcher;

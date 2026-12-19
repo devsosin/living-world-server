@@ -9,6 +9,7 @@ use living_world_protocol::{AiStatus, AiUsageRow, EventSeq, ReviewStatus, WorldE
 use serde_json::Value;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
+use crate::chat::{ChatBlock, ChatMute, ChatReport, NewChatReport};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::{
@@ -393,4 +394,87 @@ pub trait ProposalReviewStore: Send + Sync + Debug {
         transition: ReviewTransition,
         now_ms: u64,
     ) -> Result<ReviewChange, StorageError>;
+}
+
+/// 채팅 차단·신고·음소거 (D-192·D-193 A). 차단은 받는 쪽 계정 기준이고, 신고는 기록만 한다.
+/// 음소거 설정·해제는 한 트랜잭션으로 감사 기록(`admin_audit`)과 함께 쓰인다.
+#[async_trait]
+pub trait ChatStore: Send + Sync + Debug {
+    /// 월드의 모든 차단 (시작 때 한 번 읽어 엔진이 메모리에 둔다).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn chat_blocks(&self, world_id: &str) -> Result<Vec<ChatBlock>, StorageError>;
+
+    /// 차단을 더한다. 이미 있으면 `false` (멱등).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn add_chat_block(
+        &self,
+        world_id: &str,
+        account: &AccountId,
+        blocked: u64,
+        now_ms: u64,
+    ) -> Result<bool, StorageError>;
+
+    /// 차단을 푼다. 없었으면 `false`.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn remove_chat_block(
+        &self,
+        world_id: &str,
+        account: &AccountId,
+        blocked: u64,
+    ) -> Result<bool, StorageError>;
+
+    /// 신고를 기록하고 번호를 돌려준다. 같은 신고자가 같은 글을 되풀이하면 처음 번호를 돌려준다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn add_chat_report(
+        &self,
+        world_id: &str,
+        report: NewChatReport,
+        now_ms: u64,
+    ) -> Result<u64, StorageError>;
+
+    /// 최신 순 신고 최대 `limit` 건.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn chat_reports(
+        &self,
+        world_id: &str,
+        limit: u32,
+    ) -> Result<Vec<ChatReport>, StorageError>;
+
+    /// 걸려 있는 음소거·정지 (만료된 것도 지우기 전까지 남아 있다, 캐릭터 번호 순).
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn chat_mutes(&self, world_id: &str) -> Result<Vec<ChatMute>, StorageError>;
+
+    /// 음소거·정지를 건다 (이미 있으면 바꾼다). 감사 기록과 같은 트랜잭션이다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn set_chat_mute(
+        &self,
+        world_id: &str,
+        mute: &ChatMute,
+        now_ms: u64,
+    ) -> Result<(), StorageError>;
+
+    /// 음소거·정지를 푼다. 걸려 있지 않았으면 `false`. 감사 기록(`removed`)은 어느 쪽이든 남는다.
+    ///
+    /// # Errors
+    /// DB 오류.
+    async fn clear_chat_mute(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        now_ms: u64,
+    ) -> Result<bool, StorageError>;
 }

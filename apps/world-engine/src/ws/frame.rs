@@ -1,7 +1,7 @@
 //! 선로 위 메시지 모양: 서버 → 클라이언트 프레임 인코딩과 클라이언트 → 서버 메시지 해석.
 
 use living_world_protocol::{
-    BattleMessage, EventSeq, NearbyMessage, SessionMessage, Snapshot, WorldEvent,
+    BattleMessage, ChatPush, EventSeq, NearbyMessage, SessionMessage, Snapshot, WorldEvent,
 };
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,11 @@ pub fn encode_event(event: &WorldEvent) -> Option<String> {
 
 /// `nearby_updated` (`seq`·`state_version` 없음).
 pub fn encode_nearby(message: &NearbyMessage) -> Option<String> {
+    serde_json::to_string(message).ok()
+}
+
+/// `chat_message` (`seq`·`state_version` 없음).
+pub fn encode_chat(message: &ChatPush) -> Option<String> {
     serde_json::to_string(message).ok()
 }
 
