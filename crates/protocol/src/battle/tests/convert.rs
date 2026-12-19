@@ -35,6 +35,7 @@ fn participant(id: u64, side: rules::Side, player: bool) -> rules::BattlePartici
             gold: 3,
             boss: false,
             drops: Vec::new(),
+            member_drops: vec![],
         },
     }
 }

@@ -94,7 +94,13 @@ pub(in crate::world::usecase) fn player_share(
 /// 두 풀을 나눠 정산한다. `total` 은 쓰러뜨린 적 경험치 합, `boss_kill` 은 그중 보스 몫.
 fn settle(state: &WorldState, end: &BattleEndInfo, total: u64, boss_kill: u64) -> Share {
     let tamed = tamed_sharers(state, end);
-    let normal = party_xp_share(total.saturating_sub(boss_kill), 1 + tamed);
+    // 공동 전투는 멤버 모두와 그 포획 몬스터를 센 인원으로 나눈다 (참가 못 한 멤버의 몫은 사라진다, D-189).
+    let sharers = end
+        .party
+        .as_ref()
+        .filter(|party| party.sharers > 0)
+        .map_or(1 + tamed, |party| u64::from(party.sharers));
+    let normal = party_xp_share(total.saturating_sub(boss_kill), sharers);
     let mut share = Share {
         player: normal,
         monster: monster_xp_share(normal),
@@ -114,7 +120,7 @@ fn settle(state: &WorldState, end: &BattleEndInfo, total: u64, boss_kill: u64) -
 }
 
 /// 경험치를 나눠 받는 출전한 포획 몬스터 수: 이탈하지 않은 포획 몬스터 아군 (쓰러진 몫은 남은 이에게 가지 않는다).
-fn tamed_sharers(state: &WorldState, end: &BattleEndInfo) -> u64 {
+pub(in crate::world::usecase) fn tamed_sharers(state: &WorldState, end: &BattleEndInfo) -> u64 {
     end.unit_records
         .iter()
         .filter(|record| record.side == BattleSide::Allied && !record.withdrawn)

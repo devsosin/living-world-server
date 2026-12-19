@@ -8,7 +8,7 @@ use living_world_domain::time::GameTime;
 use living_world_protocol::TrainingStopReason;
 use living_world_protocol::{
     BattleEndInfo, BattlePlace, BattleResult, BattleSide, BattleStartInfo, ErrorCode, EventBody,
-    RestEndReason,
+    MyReward, RestEndReason,
 };
 use living_world_rules::movement::cooldown_until;
 
@@ -151,6 +151,27 @@ where
     Ok(())
 }
 
+/// 공동 전투의 경험치를 나눌 인원 (D-055 배수의 n): 멤버마다 본인 하나와 출전한 포획 몬스터를 센 합이다.
+/// 참가 조건을 못 채운 멤버도 센다: 그 몫은 남에게 가지 않고 사라진다 (D-189).
+pub async fn party_sharers(
+    store: &WorldStore,
+    ends: Vec<(u64, BattleEndInfo)>,
+) -> Result<u32, WorldError> {
+    store
+        .run(move |state| {
+            ends.iter()
+                .map(|(member, end)| {
+                    state
+                        .with_character(*member, |state| {
+                            1 + outcome::reward::tamed_sharers(state, end)
+                        })
+                        .unwrap_or(1)
+                })
+                .sum::<u64>() as u32
+        })
+        .await
+}
+
 /// 활성 캐릭터 한 명의 전투 종료를 확정한다 (단독 전투).
 pub async fn finish_battle<F>(
     store: &WorldStore,
@@ -169,6 +190,26 @@ where
         }
     })
     .await
+}
+
+/// 공동 전투의 결과에 이 캐릭터가 받은 몫(`my_reward`)을 적는다: 승리했고 참가 조건을 채웠을 때만 있다.
+fn claim_summary(state: &WorldState, end: &mut BattleEndInfo, experience: u64) {
+    let BattleResult::Victory { gold, drops, .. } = &end.result else {
+        return;
+    };
+    let Some(party) = &mut end.party else {
+        return;
+    };
+    let me = state.character.id.0;
+    let took_part = party
+        .contributions
+        .iter()
+        .any(|line| line.character == me && line.participated);
+    party.my_reward = took_part.then(|| MyReward {
+        experience,
+        gold: *gold,
+        drops: drops.clone(),
+    });
 }
 
 /// 전투 종료의 월드 쪽 확정 (시계는 건드리지 않는다): 전투 해제, 쿨다운, `battle_ended` 이벤트,
@@ -192,6 +233,11 @@ where
     let in_dungeon = dungeon::foes(state).is_some();
     state.activity_time = now;
     let share = outcome::player_share(state, &end);
+    claim_summary(
+        state,
+        &mut end,
+        share.as_ref().map_or(0, |share| share.player),
+    );
     let text = narration::battle_ended(&end, foe, share.as_ref());
     emit(state, text, EventBody::BattleEnded(end));
     apply(state);

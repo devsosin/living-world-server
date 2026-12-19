@@ -27,6 +27,7 @@ mod record;
 mod replay;
 mod skills;
 mod spatial;
+pub mod split;
 mod state;
 mod step;
 mod tame;

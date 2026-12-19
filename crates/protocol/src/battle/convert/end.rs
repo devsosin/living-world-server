@@ -67,6 +67,7 @@ impl BattleEndInfo {
             unit_records: result.records.iter().map(UnitRecordInfo::from).collect(),
             place: None,
             replay_available: false,
+            party: None,
         })
     }
 }

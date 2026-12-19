@@ -70,5 +70,6 @@ fn draw(battle_id: living_world_protocol::BattleId, state: &BattleState) -> Batt
         unit_records: Vec::new(),
         place: None,
         replay_available: false,
+        party: None,
     }
 }

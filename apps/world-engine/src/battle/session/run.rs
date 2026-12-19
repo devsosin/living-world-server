@@ -20,7 +20,9 @@ use crate::battle::record::{Finished, save};
 use crate::battle::repository::{BattleRegistry, Message};
 use crate::battle::types::{BattleReport, EndHook};
 use crate::clock::Clock;
-use crate::world::{WorldState, WorldStore, current_battle_place, finish_joint_battle};
+use crate::world::{
+    WorldState, WorldStore, current_battle_place, finish_joint_battle, party_sharers,
+};
 
 /// 태스크가 끝날 때 월드에 확정하는 데 필요한 것들.
 pub(in crate::battle) struct Context {
@@ -130,6 +132,7 @@ fn aborted(session: &Session) -> BattleEndInfo {
         unit_records: Vec::new(),
         place: None,
         replay_available: false,
+        party: None,
     }
 }
 
@@ -146,7 +149,7 @@ async fn conclude(session: Session, mut end: BattleEndInfo, context: Context) {
         mut on_end,
     } = context;
     registry.remove(&world_id, end.battle_id);
-    let (state, replay) = session.into_parts();
+    let (state, replay, connected) = session.into_parts();
     let finished = Finished {
         world_id: world_id.clone(),
         ended_at_ms: i64::try_from(clock.now().server_time_ms).unwrap_or(i64::MAX),
@@ -167,7 +170,22 @@ async fn conclude(session: Session, mut end: BattleEndInfo, context: Context) {
         end: end.clone(),
         state,
     };
-    let reports = member_reports(&report, &members);
+    let mut reports = member_reports(&report, &members, &connected);
+    if members.len() > 1 {
+        // 경험치를 나눌 인원은 멤버의 부대(포획 몬스터)까지 세어야 해서 월드에서 센다.
+        let ends = reports
+            .iter()
+            .map(|(member, report)| (*member, report.end.clone()))
+            .collect();
+        let sharers = party_sharers(&store, ends)
+            .await
+            .unwrap_or(members.len() as u32);
+        for (_, report) in &mut reports {
+            if let Some(party) = &mut report.end.party {
+                party.sharers = sharers;
+            }
+        }
+    }
     let ends = reports
         .iter()
         .map(|(member, report)| (*member, report.end.clone()))

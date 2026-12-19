@@ -127,6 +127,7 @@ fn a_fireball_finishes_a_fleeing_unit_for_the_full_reward() {
         gold: 20,
         boss: false,
         drops: vec![],
+        member_drops: vec![],
     };
     let mut state = start_fleeing(BattleSetup::new(BattleId(1), 1, p), 2);
     state.units[0].position = Vec2::new(3.0, 4.0);
@@ -150,6 +151,7 @@ fn a_fled_enemy_pays_in_proportion_to_the_damage_dealt() {
         gold: 11,
         boss: false,
         drops: vec![ItemId("wolf_pelt".into())],
+        member_drops: vec![],
     };
     let mut state = start_fleeing(BattleSetup::new(BattleId(1), 1, p), 2);
     state.units[1].hp = 60;

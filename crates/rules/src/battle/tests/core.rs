@@ -79,6 +79,7 @@ fn a_boss_bounty_is_counted_apart_inside_the_total_experience() {
         gold: 0,
         boss: true,
         drops: vec![],
+        member_drops: vec![],
     };
     let mut minion = participant(3, Side::Hostile, false, stats(5, 1, 0));
     minion.bounty = Bounty {
@@ -86,6 +87,7 @@ fn a_boss_bounty_is_counted_apart_inside_the_total_experience() {
         gold: 0,
         boss: false,
         drops: vec![],
+        member_drops: vec![],
     };
     p.push(minion);
     let (state, _) = run(BattleSetup::new(BattleId(1), 1, p));
@@ -103,6 +105,7 @@ fn victory_pays_summed_bounty() {
         gold: 12,
         boss: false,
         drops: vec![ItemId::new("fang")],
+        member_drops: vec![],
     };
     let (state, ticks) = run(BattleSetup::new(BattleId(1), 1, p));
     let reward = BattleReward {

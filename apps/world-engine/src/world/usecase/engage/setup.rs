@@ -200,6 +200,7 @@ fn foes_against(
         })
         .collect();
     let joint = parts.len() > 1;
+    let owners: Vec<EntityId> = parts.iter().map(|(owner, _)| *owner).collect();
     let mut setup = BattleSetup::new(id, seed, Vec::new());
     let mut morale = MoraleTally::default();
     for (owner, part) in parts {
@@ -231,6 +232,15 @@ fn foes_against(
                 foe(state, id, encounter, species, index, variant)
             })),
     }
+    if joint {
+        roll_member_drops(
+            state,
+            id,
+            &hostile,
+            &owners[1..],
+            &mut setup.participants[foes_from..],
+        );
+    }
     setup
         .unit_skills
         .extend(foe_skills(encounter, species, dungeon_foes.as_deref()));
@@ -252,6 +262,31 @@ fn foes_against(
         setup.formation = formation::for_battle(state, &allied);
     }
     Some(setup)
+}
+
+/// 공동 전투: 조우를 만난 쪽이 아닌 멤버마다 적의 드롭표를 따로 굴려 둔다 (개별 굴림, D-189). 월드 시드에 멤버를 섞어 파생하므로 같은 입력이면 같은 드롭이다.
+fn roll_member_drops(
+    state: &WorldState,
+    id: BattleId,
+    hostile: &[(EntityId, &MonsterSpecies)],
+    others: &[EntityId],
+    foes: &mut [BattleParticipant],
+) {
+    for foe in foes {
+        let Some((_, species)) = hostile.iter().find(|(foe_id, _)| *foe_id == foe.id) else {
+            continue;
+        };
+        let Some(table) = state.catalog.drops(&species.id) else {
+            continue;
+        };
+        foe.bounty.member_drops = others
+            .iter()
+            .map(|owner| {
+                let seed = state.world_seed.wrapping_add(owner.0);
+                (*owner, roll_drops(table, seed, id.0, foe.id))
+            })
+            .collect();
+    }
 }
 
 /// 아군 한 사람의 몫을 전투 설정에 합친다. 혼자 나가면 옛 설정과 같은 모양이고(`loadout`, 소유자 표 없음),
@@ -683,6 +718,7 @@ fn build_foe(
             ),
             gold: effects.gold(scaled_reward(species.gold_reward, tier, leader)),
             drops,
+            member_drops: Vec::new(),
         },
     }
 }

@@ -41,6 +41,19 @@ pub struct Bounty {
     pub drops: Vec<ItemId>,
     /// 던전 보스 방의 보스인가: 처치 경험치가 일반 풀이 아니라 보스 풀로 정산된다 (D-093).
     pub boss: bool,
+    /// 공동 전투에서 조우를 만난 쪽(`drops`)이 아닌 멤버가 따로 굴린 드롭 (개별 굴림, D-189). 단독 전투는 비어 있다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub member_drops: Vec<(EntityId, Vec<ItemId>)>,
+}
+
+impl Bounty {
+    /// `member` 가 받는 드롭: 따로 굴린 몫이 있으면 그것, 없으면 기본 `drops`.
+    pub fn drops_for(&self, member: EntityId) -> &[ItemId] {
+        self.member_drops
+            .iter()
+            .find(|(id, _)| *id == member)
+            .map_or(&self.drops, |(_, drops)| drops)
+    }
 }
 
 /// 전투 참가자. 시작 위치는 서버가 정한다.
