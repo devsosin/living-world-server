@@ -14,6 +14,7 @@ use living_world_rules::movement::{
     MoveError, MovementMode, PartyPlan, Travel, plan_party_move, resting_point, slowest,
 };
 use living_world_rules::party::{self, Departure, Draft, MIN_GROUP, MoveOutcome};
+use living_world_rules::perception::approach_reached;
 
 use super::rejection;
 use crate::clock::ClockReading;
@@ -286,6 +287,35 @@ fn eligible(state: &WorldState, anchor: EntityId, candidates: Vec<EntityId>) -> 
         .into_iter()
         .filter(|&id| can_go(state, id) && rest_point(state, id) == Some(at))
         .collect()
+}
+
+/// 조우에서 시작하는 전투에 함께 나가는 캐릭터들 (D-188): 조우를 만난 `roller` 가 먼저, 이어 같은 파티의
+/// 접속 중이고 쉬는 멤버 중 `roller` 와 접근 거리(0.5 km) 안에 선 사람 (가입 순서). 던전·파티 없음이면 혼자다.
+pub(in crate::world::usecase) fn battle_members(state: &WorldState, roller: u64) -> Vec<u64> {
+    let mut members = vec![roller];
+    let Some(party) = state.parties.party_of(EntityId(roller)) else {
+        return members;
+    };
+    let Some(at) = rest_point(state, EntityId(roller)) else {
+        return members;
+    };
+    let in_dungeon = state
+        .personal_of(roller)
+        .is_some_and(|own| own.character.dungeon_run.is_some());
+    if in_dungeon {
+        return members;
+    }
+    members.extend(
+        party
+            .online()
+            .map(|member| member.character)
+            .filter(|&id| id.0 != roller && can_go(state, id))
+            .filter(|&id| {
+                rest_point(state, id).is_some_and(|point| approach_reached(point.distance(at)))
+            })
+            .map(|id| id.0),
+    );
+    members
 }
 
 /// 멤버가 지금 파티 이동에 나설 수 있는가: 이동·전투·던전 중이 아니다.

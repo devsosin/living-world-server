@@ -23,7 +23,7 @@ pub use persist::{
     CatchUpPlan, Opened, PersistError, Persister, SavedClock, open, plan, starting_character,
 };
 pub use repository::{
-    ClientSignal, EventLog, WorldStore, builtin_state, initial_state, playable_state,
+    BattleCast, ClientSignal, EventLog, WorldStore, builtin_state, initial_state, playable_state,
     playable_state_from,
 };
 pub use roster::{
@@ -34,9 +34,10 @@ pub(crate) use scheduler::spawn_party_ticker;
 pub use scheduler::{CommandSource, Scheduler, spawn as spawn_scheduler, start as start_scheduler};
 pub use types::{AwayMark, WorldState};
 pub use usecase::{
-    CatalogDelivery, CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging,
-    away_marks, begin_battle, catch_up, current_battle_place, finish_battle, note_away,
-    party_connect, party_disconnect, resolve_interrupted, subscribe, summarize_all, welcome_back,
+    Begun, CatalogDelivery, CatchUpReport, InterruptedReport, Start, Subscription, abort_engaging,
+    away_marks, begin_battle, catch_up, current_battle_place, finish_battle, finish_joint_battle,
+    note_away, party_connect, party_disconnect, resolve_interrupted, subscribe, summarize_all,
+    welcome_back,
 };
 pub(crate) use usecase::{evaluate_approved as evaluate_approved_proposal, spawn_launcher};
 

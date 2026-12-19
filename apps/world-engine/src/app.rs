@@ -311,7 +311,7 @@ impl AppState {
         Ok(store)
     }
 
-    /// 월드의 구독자에게 전투 프레임·스냅샷을 보낸다 (`seq` 없음, 재전송 없음; 틱 루프는 `battle` 모듈이 낸다).
+    /// 월드의 구독자 모두에게 전투 프레임·스냅샷을 보낸다 (`seq` 없음, 재전송 없음; 틱 루프는 `battle` 모듈이 낸다).
     ///
     /// # Errors
     /// 월드가 없으면 `WorldError::NotFound`.
@@ -320,12 +320,12 @@ impl AppState {
         Ok(())
     }
 
-    /// 월드에서 전투를 시작한다: `battle_started` 이벤트, 월드 시계 정지, 틱 루프 기동.
-    /// 끝나면 `battle_ended` 이벤트와 함께 시계가 재개되고 `StartBattle::on_end` 훅이 불린다
+    /// 월드에서 전투를 시작한다: `battle_started` 이벤트, 멤버의 개인 시간 정지, 틱 루프 기동.
+    /// 끝나면 `battle_ended` 이벤트와 함께 개인 시간이 재개되고 `StartBattle::on_end` 훅이 불린다
     /// (조우 연결·보상 반영은 server#13). tokio 런타임 안에서 부른다.
     ///
     /// # Errors
-    /// 월드가 없거나, 이미 전투 중이거나, 참가자가 올바르지 않으면 `WorldError`.
+    /// 월드가 없거나, 멤버가 이미 전투 중이거나, 참가자가 올바르지 않으면 `WorldError`.
     pub async fn start_battle(
         &self,
         world_id: &str,

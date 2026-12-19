@@ -21,7 +21,7 @@ use tokio::time::timeout;
 use tower::ServiceExt;
 use world_engine::AppState;
 use world_engine::clock::{ManualTime, ScaledClock};
-use world_engine::world::CatalogDelivery;
+use world_engine::world::{BattleCast, CatalogDelivery};
 use world_engine::world::{DEV_WORLD_ID, Persister, WorldState, playable_state};
 
 const FRAME_WAIT: Duration = Duration::from_secs(2);
@@ -39,7 +39,7 @@ pub struct Play {
     router: Router,
     pub time: Arc<ManualTime>,
     pub events: Receiver<living_world_protocol::WorldEvent>,
-    pub battle: Receiver<BattleMessage>,
+    pub battle: Receiver<BattleCast>,
     pub event_log: Vec<Value>,
     pub frame_log: Vec<Value>,
     pub last_frame: Option<BattleFrame>,
@@ -144,7 +144,10 @@ impl Play {
     pub async fn next_frame(&mut self) -> bool {
         loop {
             match timeout(FRAME_WAIT, self.battle.recv()).await {
-                Ok(Ok(BattleMessage::BattleFrame(frame))) => {
+                Ok(Ok(BattleCast {
+                    message: BattleMessage::BattleFrame(frame),
+                    ..
+                })) => {
                     self.frame_log.push(serde_json::to_value(&frame).unwrap());
                     self.last_frame = Some(frame);
                     return true;

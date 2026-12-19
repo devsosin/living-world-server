@@ -1,5 +1,6 @@
-//! 전투 경계: 시작과 끝만 월드 상태를 건드린다 (이벤트 `seq`·`state_version` 소비, 시계 정지·재개).
-//! 전투 중의 틱·프레임은 월드 상태를 바꾸지 않는다 (`crate::battle`).
+//! 전투 경계: 시작과 끝만 월드 상태를 건드린다 (이벤트 `seq`·`state_version` 소비, 전투원의 개인 시간 정지·재개).
+//! 전투 중의 틱·프레임은 월드 상태를 바꾸지 않는다 (`crate::battle`). 월드 시계는 멈추지 않는다 (D-188):
+//! 전투 중인 캐릭터의 예약만 멈췄다가 끝나면 멈춘 만큼 뒤로 밀리고, 다른 캐릭터는 그대로 흐른다.
 
 use std::sync::Arc;
 
@@ -28,65 +29,129 @@ use crate::world::types::WorldState;
 /// 조우 상대 이름을 알 수 없을 때(조우 없이 시작한 헤드리스 전투) 문장에 쓰는 이름.
 const UNKNOWN_FOE: &str = "상대";
 
-/// 전투 시작을 확정한다: `battle_started` 이벤트, 월드 시계 정지. 이미 전투 중이면 거절한다.
-/// 시계를 멈추기 전에 이미 만기된 예약 작업을 먼저 처리해, 멈춘 시각에 밀린 일이 없게 한다.
+/// 시작이 확정된 전투의 멤버들.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Begun {
+    /// 전투를 치르는 캐릭터들 (요청 순서).
+    pub members: Vec<u64>,
+    /// 그중 지금 접속하지 않은 캐릭터: 처음부터 자동 조종으로 돈다 (D-017).
+    pub absent: Vec<u64>,
+}
+
+/// 전투 시작을 확정한다: 멤버마다 `battle_started` 이벤트, 개인 시간 정지. 멤버가 이미 전투 중이면 거절한다.
+/// `members` 가 비어 있으면 활성 캐릭터 하나다. 멈추기 전에 이미 만기된 예약 작업을 먼저 처리해, 멈춘 시각에 밀린 일이 없게 한다.
 pub async fn begin_battle(
     store: &WorldStore,
     clock: Arc<dyn Clock>,
-    mut start: BattleStartInfo,
-) -> Result<(), WorldError> {
-    let owner = store
-        .run_battle(move |state| {
-            settle_due(state, clock.now().game_time);
-            if state.battle.is_some() {
+    start: BattleStartInfo,
+    members: Vec<u64>,
+) -> Result<Begun, WorldError> {
+    store
+        .run(move |state| {
+            let now = clock.now().game_time;
+            settle_due(state, now);
+            let members = if members.is_empty() {
+                vec![state.roster.active()]
+            } else {
+                members
+            };
+            let busy = members.iter().any(|&id| {
+                !state.roster.contains(id)
+                    || state.personal_of(id).is_none_or(|own| own.battle.is_some())
+            });
+            if busy {
                 return Err(WorldError::rejected(
                     ErrorCode::InvalidAction,
                     "이미 전투 중이다",
                     state.state_version,
                 ));
             }
-            // 쉬던 중이면 끊고 회복한 만큼 확정한다 (조우가 없던 헤드리스 전투 대비).
-            rest::interrupt(state, clock.now().game_time, RestEndReason::Battle);
-            let notables: Vec<String> = start
-                .units
+            let absent = members
                 .iter()
-                .filter(|unit| unit.side == BattleSide::Hostile)
-                .filter_map(|unit| unit.variant.as_ref()?.title.clone())
+                .copied()
+                .filter(|&id| !state.roster.is_connected(id))
                 .collect();
-            state.battle = Some(start.battle_id);
-            auto_train::stop(state, TrainingStopReason::BattleStarted);
-            state.engaging = false;
-            start.place = place::battle_place(state);
-            emit(
-                state,
-                text::battle_started(&notables, start.place.as_ref()),
-                EventBody::BattleStarted(start),
-            );
-            clock.pause();
-            Ok(state.roster.active())
+            for &id in &members {
+                state.with_character(id, |state| enter(state, now, &start));
+            }
+            Ok(Begun { members, absent })
         })
-        .await??;
-    store.set_battle_owner(Some(owner));
-    Ok(())
+        .await?
 }
 
-/// 전투 시작 요청이 실패했을 때 조우에서 전투로 가던 잠금을 푼다.
-pub async fn abort_engaging(store: &WorldStore) -> Result<(), WorldError> {
+/// 멤버 한 명의 전투 시작: 쉬던 중이면 끊고(회복한 만큼 확정), 전투 상태로 들어가 `battle_started` 를 낸다.
+fn enter(state: &mut WorldState, now: GameTime, start: &BattleStartInfo) {
+    rest::interrupt(state, now, RestEndReason::Battle);
+    let notables: Vec<String> = start
+        .units
+        .iter()
+        .filter(|unit| unit.side == BattleSide::Hostile)
+        .filter_map(|unit| unit.variant.as_ref()?.title.clone())
+        .collect();
+    let mut start = start.clone();
+    state.battle = Some(start.battle_id);
+    auto_train::stop(state, TrainingStopReason::BattleStarted);
+    state.engaging = false;
+    start.place = place::battle_place(state);
+    emit(
+        state,
+        text::battle_started(&notables, start.place.as_ref()),
+        EventBody::BattleStarted(start),
+    );
+    let me = state.roster.active();
+    state.jobs.hold(me, now);
+}
+
+/// 전투 시작 요청이 실패했을 때 조우에서 전투로 가던 멤버들의 대기와 개체 잠금을 푼다.
+pub async fn abort_engaging(store: &WorldStore, members: Vec<u64>) -> Result<(), WorldError> {
     store
-        .run_battle(|state| {
-            state.engaging = false;
-            // 시작하지 못한 전투가 잡은 개체 잠금도 푼다.
+        .run(move |state| {
+            // 시작하지 못한 전투가 잡은 개체 잠금은 조우를 만난 쪽(첫 멤버)의 마지막 전투 번호가 가리킨다.
             encounter_lock::release(state, state.last_battle);
-            state.roster.end_battle();
+            for id in members {
+                state.with_character(id, |state| state.engaging = false);
+            }
+        })
+        .await
+}
+
+/// 전투 종료를 확정한다: 멤버마다 `battle_ended` 이벤트, 호출자가 준 결과 반영(`apply`: 보상·위치 복귀·편입),
+/// 개인 시간 재개 (멈춘 만큼 예약이 뒤로 밀린다). 한 액터 작업이라 중간 상태가 보이지 않는다.
+/// `ends` 는 멤버별 종료 정보다 (첫 멤버가 조우를 만난 쪽이고, 그의 조우·접촉이 모든 멤버의 서술과 정산에 쓰인다).
+/// 이벤트 순서는 `battle_ended` 가 먼저, 결과 반영으로 생긴 이벤트(편입 등)가 그 뒤다.
+pub async fn finish_joint_battle<F>(
+    store: &WorldStore,
+    clock: Arc<dyn Clock>,
+    ends: Vec<(u64, BattleEndInfo)>,
+    mut apply: F,
+) -> Result<(), WorldError>
+where
+    F: FnMut(&mut WorldState, u64) + Send + 'static,
+{
+    store
+        .run(move |state| {
+            let now = clock.now().game_time;
+            // 조우를 만난 쪽(첫 멤버)만 조우를 들고 있다: 다른 멤버의 서술·정산에 같은 상대를 쓰게 먼저 복사해 둔다.
+            let encounter = ends
+                .first()
+                .and_then(|(id, _)| state.with_character(*id, |state| state.encounter.clone()))
+                .flatten();
+            for (id, end) in ends {
+                state.with_character(id, |state| {
+                    if state.encounter.is_none() {
+                        state.encounter = encounter.clone();
+                    }
+                    conclude(state, now, end, |state| apply(state, id));
+                    state.jobs.release(id, now);
+                });
+            }
         })
         .await?;
-    store.set_battle_owner(None);
+    store.wake();
     Ok(())
 }
 
-/// 전투 종료를 확정한다: `battle_ended` 이벤트, 호출자가 준 결과 반영(`apply`: 보상·위치 복귀·편입),
-/// 월드 시계 재개 (멈춘 게임 시각에서). 한 액터 작업이라 중간 상태가 보이지 않는다.
-/// 이벤트 순서는 `battle_ended` 가 먼저, 결과 반영으로 생긴 이벤트(편입 등)가 그 뒤다.
+/// 활성 캐릭터 한 명의 전투 종료를 확정한다 (단독 전투).
 pub async fn finish_battle<F>(
     store: &WorldStore,
     clock: Arc<dyn Clock>,
@@ -96,15 +161,14 @@ pub async fn finish_battle<F>(
 where
     F: FnOnce(&mut WorldState) + Send + 'static,
 {
-    store
-        .run_battle(move |state| {
-            conclude(state, clock.now().game_time, end, apply);
-            clock.resume();
-        })
-        .await?;
-    store.set_battle_owner(None);
-    store.wake();
-    Ok(())
+    let me = store.run(|state| state.roster.active()).await?;
+    let mut apply = Some(apply);
+    finish_joint_battle(store, clock, vec![(me, end)], move |state, _| {
+        if let Some(apply) = apply.take() {
+            apply(state);
+        }
+    })
+    .await
 }
 
 /// 전투 종료의 월드 쪽 확정 (시계는 건드리지 않는다): 전투 해제, 쿨다운, `battle_ended` 이벤트,
@@ -120,7 +184,6 @@ where
         encounter_lock::release(state, battle.0);
     }
     state.battle_seed = None;
-    state.roster.end_battle();
     state.encounter_cooldown_until = Some(cooldown_until(now));
     let foe = state
         .encounter
@@ -149,6 +212,15 @@ where
 }
 
 /// 전투가 끝나기 직전의 위치 (다시 보기 기록에 붙인다: `battle_ended.place` 와 같은 값).
-pub async fn current_battle_place(store: &WorldStore) -> Result<Option<BattlePlace>, WorldError> {
-    store.run_battle(|state| place::battle_place(state)).await
+pub async fn current_battle_place(
+    store: &WorldStore,
+    character: u64,
+) -> Result<Option<BattlePlace>, WorldError> {
+    store
+        .run(move |state| {
+            state
+                .with_character(character, |state| place::battle_place(state))
+                .flatten()
+        })
+        .await
 }

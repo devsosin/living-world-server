@@ -342,13 +342,14 @@ async fn one_idempotency_key_means_one_thing_per_character() {
 }
 
 #[test]
-fn the_world_has_one_battle_pipeline_at_a_time() {
+fn encounters_wait_in_line_for_their_battle_without_blocking_each_other() {
     let (mut state, first) = two_characters();
-    assert!(state.roster.try_begin_battle(first));
-    assert!(!state.roster.try_begin_battle(SECOND));
-    assert_eq!(state.roster.battle_focus(), first);
-    state.roster.end_battle();
-    assert!(state.roster.try_begin_battle(SECOND));
+    state.roster.queue_launch(SECOND);
+    state.roster.queue_launch(first);
+    state.roster.queue_launch(SECOND);
+    assert_eq!(state.roster.next_launch(), Some(SECOND));
+    assert_eq!(state.roster.next_launch(), Some(first));
+    assert_eq!(state.roster.next_launch(), None);
 }
 
 #[tokio::test]

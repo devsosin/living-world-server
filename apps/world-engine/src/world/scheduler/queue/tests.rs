@@ -103,3 +103,60 @@ fn cancel_removes_every_job_of_the_kind() {
     assert!(queue.is_empty());
     assert_eq!(queue.next_due(), None);
 }
+
+fn personal(queue: &mut JobQueue, owner: u64, due: u64, kind: JobKind) {
+    queue.set_focus(owner);
+    queue.schedule(GameTime(due), kind);
+}
+
+#[test]
+fn a_held_characters_jobs_wait_while_the_others_and_the_world_go_on() {
+    let mut queue = JobQueue::new();
+    personal(&mut queue, 1, 100, JobKind::RestEnd);
+    personal(&mut queue, 2, 120, JobKind::RestEnd);
+    queue.schedule(GameTime(130), JobKind::FactionTick);
+    queue.hold(1, GameTime(50));
+    assert_eq!(queue.next_due(), Some(GameTime(120)));
+    let owners: Vec<Option<u64>> = from_fn(|| queue.pop_due(GameTime(200)))
+        .map(|job| job.owner)
+        .collect();
+    assert_eq!(owners, vec![Some(2), None]);
+    assert_eq!(queue.len(), 1);
+    assert_eq!(queue.next_due(), None);
+}
+
+#[test]
+fn releasing_pushes_the_characters_jobs_back_by_the_time_held() {
+    let mut queue = JobQueue::new();
+    personal(&mut queue, 1, 100, JobKind::RestEnd);
+    personal(&mut queue, 2, 100, JobKind::RestEnd);
+    queue.hold(1, GameTime(50));
+    queue.release(1, GameTime(80));
+    let due: Vec<(Option<u64>, u64)> = queue
+        .entries()
+        .iter()
+        .map(|job| (job.owner, job.due.0))
+        .collect();
+    assert_eq!(due, vec![(Some(2), 100), (Some(1), 130)]);
+    // 풀린 뒤에는 보통 작업처럼 나온다.
+    assert_eq!(
+        queue.pop_due(GameTime(100)).map(|job| job.owner),
+        Some(Some(2))
+    );
+    assert_eq!(
+        queue.pop_due(GameTime(130)).map(|job| job.owner),
+        Some(Some(1))
+    );
+}
+
+#[test]
+fn holding_twice_keeps_the_first_moment_and_releasing_an_unheld_character_does_nothing() {
+    let mut queue = JobQueue::new();
+    personal(&mut queue, 1, 100, JobKind::RestEnd);
+    queue.release(1, GameTime(500));
+    assert_eq!(queue.next_due(), Some(GameTime(100)));
+    queue.hold(1, GameTime(10));
+    queue.hold(1, GameTime(40));
+    queue.release(1, GameTime(60));
+    assert_eq!(queue.next_due(), Some(GameTime(150)));
+}

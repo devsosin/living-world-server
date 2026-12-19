@@ -62,9 +62,10 @@ fn print_session_advance_time() {
                 bytes += serde_json::to_vec(&advance.frame).unwrap().len();
                 unit_bytes += serde_json::to_vec(&advance.frame.units).unwrap().len();
                 event_bytes += serde_json::to_vec(&advance.frame.events).unwrap().len();
-                let actions = serde_json::to_vec(&advance.frame.available_actions).unwrap();
+                let options = session.frame_for(&advance.frame, 1).available_actions;
+                let actions = serde_json::to_vec(&options).unwrap();
                 action_bytes += actions.len();
-                action_count += advance.frame.available_actions.len();
+                action_count += options.len();
                 if advance.end.is_some() {
                     break;
                 }

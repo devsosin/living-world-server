@@ -25,7 +25,7 @@ use living_world_rules::random::RandomSource;
 use living_world_rules::variant::{TraitEffects, resolve_effects, scaled_xp, variant_stats};
 
 use super::super::{
-    dungeon, effective, encounter_lock, formation, leadership, outcome, skills, unit_combat,
+    dungeon, effective, encounter_lock, formation, leadership, outcome, party, skills, unit_combat,
     unit_skill_order,
 };
 use super::variants;
@@ -49,12 +49,26 @@ struct FoeParams<'a> {
     variant: Option<&'a Variant>,
 }
 
+/// 아군 한 사람의 몫: 플레이어 캐릭터와 출전 부대 유닛, 그리고 그 유닛들의 입력표. 활성 캐릭터의 상태에서 만든다.
+struct AlliedPart {
+    setup: BattleSetup,
+    /// 출전한 부대 유닛 사기의 합과 수 (여러 사람의 평균 사기를 한 값으로 합칠 때 쓴다).
+    morale: MoraleTally,
+}
+
+/// 사기 합계와 유닛 수.
+#[derive(Clone, Copy, Default)]
+struct MoraleTally {
+    sum: u32,
+    count: u32,
+}
+
 /// 조우를 전투 시작 요청으로 만든다. 조우가 없거나 이미 전투 중이면 `None` (잠금도 푼다).
+/// 활성 캐릭터가 조우를 만난 쪽(첫 멤버)이고, 파티와 함께라면 같은 자리의 접속 중인 쉬는 파티원이 함께 나간다 (D-188).
 pub(in crate::world::usecase) fn prepare(state: &mut WorldState) -> Option<StartBattle> {
     let request = build(state);
     if request.is_none() {
         state.engaging = false;
-        state.roster.end_battle();
     }
     request
 }
@@ -65,23 +79,31 @@ fn build(state: &mut WorldState) -> Option<StartBattle> {
     }
     let encounter = state.encounter.as_ref()?;
     state.catalog.species(&encounter.species)?;
+    let roller = state.roster.active();
+    let members = party::battle_members(state, roller);
     let battle = state.last_battle + 1;
-    if encounter_lock::lock_contact(state, battle).is_err() {
+    let ids: Vec<EntityId> = members.iter().copied().map(EntityId).collect();
+    if encounter_lock::lock_contact(state, battle, &ids).is_err() {
         return None;
     }
     state.last_battle = battle;
     let seed = (state.rng.next_unit() * (1u64 << SEED_BITS) as f64) as u64;
     state.battle_seed = Some(seed);
-    let Some(setup) = setup_for(state, BattleId(battle), seed) else {
+    let Some(setup) = joint_setup(state, BattleId(battle), seed, &members) else {
         encounter_lock::release(state, battle);
         return None;
     };
-    Some(StartBattle::new(setup).on_end(Box::new(outcome::apply)))
+    Some(
+        StartBattle::new(setup)
+            .members(members)
+            .on_end(Box::new(outcome::apply)),
+    )
 }
 
 /// 재시작으로 끊긴 전투의 설정을 저장된 ID·시드와 (전투 중 멈춰 있던) 월드 상태에서 다시 만든다.
+/// 공동 전투였어도 조우를 만난 캐릭터 혼자의 전투로 다시 만든다 (다른 멤버는 상태 그대로 풀린다).
 pub(in crate::world::usecase) fn rebuild(state: &WorldState) -> Option<BattleSetup> {
-    setup_for(state, BattleId(state.battle?.0), state.battle_seed?)
+    solo_setup(state, BattleId(state.battle?.0), state.battle_seed?)
 }
 
 /// 플레이어 쪽 출전자(플레이어 + 출전 가능하고 HP 가 남은 부대 유닛)의 능력치. 조우 마릿수 계산이 쓴다.
@@ -101,11 +123,56 @@ fn fighter_stats(unit: &Unit) -> Attributes {
     morale_stats(unit.stats, unit.upkeep.morale_or_default())
 }
 
-fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup> {
-    let encounter = state.encounter.as_ref()?;
-    let species = state.catalog.species(&encounter.species)?;
+fn allied_part(state: &WorldState, id: BattleId, seed: u64) -> AlliedPart {
     let mut participants = vec![player(state)];
     participants.extend(ready_units(state).map(|unit| ally(unit, state)));
+    let mut setup = BattleSetup::new(id, seed, participants);
+    setup.loadout = Some(skills::loadout(state));
+    setup.looks = looks(state, &setup.participants, &[]);
+    add_growth(state, &mut setup);
+    add_ally_variants(state, &mut setup);
+    add_ally_speeds(state, &mut setup);
+    let morale = add_ally_temper(state, &mut setup);
+    add_unit_skill_orders(state, &mut setup);
+    add_player_combat(state, &mut setup);
+    add_unit_combat(state, &mut setup);
+    add_ranges(state, &mut setup);
+    add_leadership(state, &mut setup);
+    AlliedPart { setup, morale }
+}
+
+/// 조우를 만난 캐릭터 혼자의 전투 설정.
+fn solo_setup(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup> {
+    let part = allied_part(state, id, seed);
+    foes_against(state, id, seed, vec![(state.character.id, part)])
+}
+
+/// 파티원이 함께 나가는 전투 설정. `members[0]` 이 활성인 캐릭터(조우를 만난 쪽)이고 적·지형은 그 상태에서 나온다.
+fn joint_setup(
+    state: &mut WorldState,
+    id: BattleId,
+    seed: u64,
+    members: &[u64],
+) -> Option<BattleSetup> {
+    let mut parts = Vec::with_capacity(members.len());
+    for &member in members {
+        let part = state.with_character(member, |state| {
+            (state.character.id, allied_part(state, id, seed))
+        })?;
+        parts.push(part);
+    }
+    foes_against(state, id, seed, parts)
+}
+
+/// 아군 몫들과 조우 상대를 합쳐 전투 설정을 만든다. 적·지형·진형은 활성 캐릭터(조우를 만난 쪽)의 상태에서 나온다.
+fn foes_against(
+    state: &WorldState,
+    id: BattleId,
+    seed: u64,
+    parts: Vec<(EntityId, AlliedPart)>,
+) -> Option<BattleSetup> {
+    let encounter = state.encounter.as_ref()?;
+    let species = state.catalog.species(&encounter.species)?;
     // 던전 전투 방은 방의 고정 구성이 적이고, 그 밖은 조우의 한 종이다.
     let dungeon_foes = dungeon::foes(state);
     let hostile: Vec<(EntityId, &MonsterSpecies)> = match &dungeon_foes {
@@ -132,49 +199,105 @@ fn setup_for(state: &WorldState, id: BattleId, seed: u64) -> Option<BattleSetup>
             )
         })
         .collect();
-    match &dungeon_foes {
-        Some(foes) => participants.extend(foes.iter().enumerate().map(|(index, foe)| {
-            let params = FoeParams {
-                species: &foe.species,
-                tier: foe.tier,
-                level: foe.level,
-                leader: foe.leader,
-                boss: foe.leader,
-                tameable: false,
-                variant: foe_variants[index].as_ref(),
-            };
-            build_foe(state, id, foe_id(encounter, index), &params)
-        })),
-        None => participants.extend((0..encounter.count.max(1)).map(|index| {
-            let variant = foe_variants[index as usize].as_ref();
-            foe(state, id, encounter, species, index, variant)
-        })),
+    let joint = parts.len() > 1;
+    let mut setup = BattleSetup::new(id, seed, Vec::new());
+    let mut morale = MoraleTally::default();
+    for (owner, part) in parts {
+        morale.sum += part.morale.sum;
+        morale.count += part.morale.count;
+        merge_allied(&mut setup, part.setup, owner, joint);
     }
-    let foe_skills = foe_skills(encounter, species, dungeon_foes.as_deref());
-    let mut setup = BattleSetup::new(id, seed, participants);
-    setup.unit_skills.extend(foe_skills);
-    setup.loadout = Some(skills::loadout(state));
-    setup.looks = looks(state, &setup.participants, &hostile);
-    add_growth(state, &mut setup);
-    add_variants(state, &hostile, &foe_variants, &mut setup);
-    add_speeds(state, &hostile, &mut setup);
+    setup.army_morale = morale.sum.checked_div(morale.count);
+    let foes_from = setup.participants.len();
+    match &dungeon_foes {
+        Some(foes) => setup
+            .participants
+            .extend(foes.iter().enumerate().map(|(index, foe)| {
+                let params = FoeParams {
+                    species: &foe.species,
+                    tier: foe.tier,
+                    level: foe.level,
+                    leader: foe.leader,
+                    boss: foe.leader,
+                    tameable: false,
+                    variant: foe_variants[index].as_ref(),
+                };
+                build_foe(state, id, foe_id(encounter, index), &params)
+            })),
+        None => setup
+            .participants
+            .extend((0..encounter.count.max(1)).map(|index| {
+                let variant = foe_variants[index as usize].as_ref();
+                foe(state, id, encounter, species, index, variant)
+            })),
+    }
+    setup
+        .unit_skills
+        .extend(foe_skills(encounter, species, dungeon_foes.as_deref()));
+    let foe_looks = looks(state, &setup.participants[foes_from..], &hostile);
+    setup.looks.extend(foe_looks);
+    add_foe_variants(state, &hostile, &foe_variants, &mut setup);
+    add_foe_speeds(&hostile, &mut setup);
     add_temper(&hostile, &mut setup);
-    add_ally_temper(state, &mut setup);
-    add_unit_skill_orders(state, &mut setup);
-    add_player_combat(state, &mut setup);
-    add_unit_combat(state, &mut setup);
-    add_ranges(state, &mut setup);
-    add_leadership(state, &mut setup);
     setup.terrain = terrain(state);
-    // 진형: 이번에 나가는 아군(플레이어 + 준비된 부대 유닛)의 칸만. 못 나가는 유닛의 칸은 건너뛴다 (D-086).
-    let allied: Vec<EntityId> = setup
-        .participants
-        .iter()
-        .filter(|p| p.side == Side::Allied)
-        .map(|p| p.id)
-        .collect();
-    setup.formation = formation::for_battle(state, &allied);
+    // 진형: 혼자 나가면 이번에 나가는 아군(플레이어 + 준비된 부대 유닛)의 칸만. 못 나가는 유닛의 칸은 건너뛴다 (D-086).
+    // 여럿이 나가면 칸이 사람마다 겹칠 수 있어 자동 배치다.
+    if !joint {
+        let allied: Vec<EntityId> = setup
+            .participants
+            .iter()
+            .filter(|p| p.side == Side::Allied)
+            .map(|p| p.id)
+            .collect();
+        setup.formation = formation::for_battle(state, &allied);
+    }
     Some(setup)
+}
+
+/// 아군 한 사람의 몫을 전투 설정에 합친다. 혼자 나가면 옛 설정과 같은 모양이고(`loadout`, 소유자 표 없음),
+/// 여럿이면 캐릭터별 스킬(`loadouts`)과 유닛 소유자 표를 싣는다.
+fn merge_allied(setup: &mut BattleSetup, part: BattleSetup, owner: EntityId, joint: bool) {
+    let BattleSetup {
+        participants,
+        loadout,
+        looks,
+        unit_skills,
+        unit_levels,
+        unit_speeds,
+        unit_variants,
+        unit_traits,
+        unit_combat,
+        unit_temper,
+        unit_ranges,
+        unit_skill_orders,
+        unit_leadership_flee,
+        ..
+    } = part;
+    if joint {
+        setup.unit_owners.extend(
+            participants
+                .iter()
+                .filter(|p| !p.is_player_character)
+                .map(|p| (p.id, owner)),
+        );
+        setup
+            .loadouts
+            .extend(loadout.map(|loadout| (owner, loadout)));
+    } else {
+        setup.loadout = loadout;
+    }
+    setup.participants.extend(participants);
+    setup.looks.extend(looks);
+    setup.unit_skills.extend(unit_skills);
+    setup.unit_levels.extend(unit_levels);
+    setup.unit_speeds.extend(unit_speeds);
+    setup.unit_variants.extend(unit_variants);
+    setup.unit_traits.extend(unit_traits);
+    setup.unit_combat.extend(unit_combat);
+    setup.unit_temper.extend(unit_temper);
+    setup.unit_ranges.extend(unit_ranges);
+    setup.unit_skill_orders.extend(unit_skill_orders);
+    setup.unit_leadership_flee.extend(unit_leadership_flee);
 }
 
 /// 전투 배경 지형: 멈춘 캐릭터 좌표에서 정한다 (SRV-131). 던전 방 전투는 좌표와 무관하게 `dungeon` 이다.
@@ -225,6 +348,7 @@ fn add_temper(hostile: &[(EntityId, &MonsterSpecies)], setup: &mut BattleSetup) 
         ));
     }
 }
+
 /// 출전하는 용병·병사의 스킬 사용 순서를 싣는다 (D-159 A, 규칙 23 부터 쓴다). 순서가 빈 유닛은 싣지 않는다.
 fn add_unit_skill_orders(state: &WorldState, setup: &mut BattleSetup) {
     for unit in ready_units(state) {
@@ -235,13 +359,12 @@ fn add_unit_skill_orders(state: &WorldState, setup: &mut BattleSetup) {
     }
 }
 
-/// 출전하는 부대 유닛의 겁과 평균 사기를 싣는다 (D-158 A, 규칙 22 부터 아군 도주에 쓴다). 포획 몬스터는 종 겁, 용병·병사는 직업 라인 겁이다.
-fn add_ally_temper(state: &WorldState, setup: &mut BattleSetup) {
-    let mut morale_sum = 0u32;
-    let mut count = 0u32;
+/// 출전하는 부대 유닛의 겁을 싣고 사기 합계를 돌려준다 (평균 사기는 합쳐서 정한다) (D-158 A, 규칙 22 부터 아군 도주에 쓴다). 포획 몬스터는 종 겁, 용병·병사는 직업 라인 겁이다.
+fn add_ally_temper(state: &WorldState, setup: &mut BattleSetup) -> MoraleTally {
+    let mut tally = MoraleTally::default();
     for unit in ready_units(state) {
-        morale_sum += unit.upkeep.morale_or_default();
-        count += 1;
+        tally.sum += unit.upkeep.morale_or_default();
+        tally.count += 1;
         setup.unit_temper.push((
             unit.id,
             Temper {
@@ -250,7 +373,7 @@ fn add_ally_temper(state: &WorldState, setup: &mut BattleSetup) {
             },
         ));
     }
-    setup.army_morale = morale_sum.checked_div(count);
+    tally
 }
 
 fn ally_timidity(state: &WorldState, unit: &Unit) -> u32 {
@@ -268,25 +391,37 @@ fn ally_timidity(state: &WorldState, unit: &Unit) -> u32 {
     }
 }
 
-/// 종이 정한 이동 속도를 싣는다 (D-056): 적은 조우 종, 출전한 포획 몬스터는 자기 종의 값. 플레이어·용병·병사는 기준값이다.
-fn add_speeds(
-    state: &WorldState,
-    hostile: &[(EntityId, &MonsterSpecies)],
+/// 출전한 포획 몬스터는 자기 종의 이동 속도를 싣는다 (D-056, 특성 효과 반영). 플레이어·용병·병사는 기준값이다.
+fn add_ally_speeds(state: &WorldState, setup: &mut BattleSetup) {
+    let species_of = |id: EntityId| match state.army.get(id).map(|unit| &unit.kind) {
+        Some(UnitKind::CapturedMonster { species }) => state.catalog.species(species),
+        _ => None,
+    };
+    push_speeds(setup, Side::Allied, species_of);
+}
+
+/// 적은 조우 종의 이동 속도를 싣는다 (D-056, 특성 효과 반영).
+fn add_foe_speeds(hostile: &[(EntityId, &MonsterSpecies)], setup: &mut BattleSetup) {
+    let species_of = |id: EntityId| {
+        hostile
+            .iter()
+            .find(|(foe, _)| *foe == id)
+            .map(|(_, species)| *species)
+    };
+    push_speeds(setup, Side::Hostile, species_of);
+}
+
+/// `side` 참가자 중 `species_of` 가 종을 알려 주는 유닛의 이동 속도(종 값에 특성 효과)를 기준값과 다를 때만 싣는다.
+fn push_speeds<'a>(
     setup: &mut BattleSetup,
+    side: Side,
+    species_of: impl Fn(EntityId) -> Option<&'a MonsterSpecies>,
 ) {
     let traits = setup.unit_traits.clone();
-    for participant in &setup.participants {
-        let species = match participant.side {
-            Side::Hostile => hostile
-                .iter()
-                .find(|(id, _)| *id == participant.id)
-                .map(|(_, species)| *species),
-            Side::Allied => match state.army.get(participant.id).map(|unit| &unit.kind) {
-                Some(UnitKind::CapturedMonster { species }) => state.catalog.species(species),
-                _ => None,
-            },
+    for participant in setup.participants.iter().filter(|p| p.side == side) {
+        let Some(species) = species_of(participant.id) else {
+            continue;
         };
-        let Some(species) = species else { continue };
         let effects = traits
             .iter()
             .find(|(id, _)| *id == participant.id)
@@ -607,31 +742,35 @@ fn equipped_weapon_type(state: &WorldState) -> Option<WeaponType> {
         .and_then(|item| item.weapon_type)
 }
 
-/// 적 몬스터와 출전한 포획 몬스터 아군의 개체 변이와 그 전투 효과를 싣는다 (D-045). 변이 없는 유닛은 싣지 않는다.
-fn add_variants(
+/// 적 몬스터의 개체 변이와 그 전투 효과를 싣는다 (D-045). 변이 없는 유닛은 싣지 않는다.
+fn add_foe_variants(
     state: &WorldState,
     hostile: &[(EntityId, &MonsterSpecies)],
     foe_variants: &[Option<Variant>],
     setup: &mut BattleSetup,
 ) {
-    let traits = &state.catalog.variant_traits;
-    let mut put = |id: EntityId, variant: &Variant| {
-        setup.unit_variants.push((id, variant.clone()));
-        let effects = resolve_effects(variant, traits);
-        if !effects.is_empty() {
-            setup.unit_traits.push((id, effects));
-        }
-    };
     for ((id, _), variant) in hostile.iter().zip(foe_variants) {
         if let Some(variant) = variant {
-            put(*id, variant);
+            put_variant(state, setup, *id, variant);
         }
     }
+}
+
+/// 출전한 포획 몬스터 아군의 개체 변이와 그 전투 효과를 싣는다 (D-045).
+fn add_ally_variants(state: &WorldState, setup: &mut BattleSetup) {
     for unit in
         ready_units(state).filter(|unit| matches!(unit.kind, UnitKind::CapturedMonster { .. }))
     {
         if let Some(variant) = &unit.growth.variant {
-            put(unit.id, variant);
+            put_variant(state, setup, unit.id, variant);
         }
+    }
+}
+
+fn put_variant(state: &WorldState, setup: &mut BattleSetup, id: EntityId, variant: &Variant) {
+    setup.unit_variants.push((id, variant.clone()));
+    let effects = resolve_effects(variant, &state.catalog.variant_traits);
+    if !effects.is_empty() {
+        setup.unit_traits.push((id, effects));
     }
 }

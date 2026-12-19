@@ -30,7 +30,10 @@ fn log_records_commands_for_their_tick_and_replays() {
     while !state.is_finished() {
         step(&mut state, &log).unwrap();
     }
-    assert_eq!(state.command_log(), &[(2, BattleCommand::ResumeAuto)]);
+    assert_eq!(
+        state.command_log(),
+        &[LoggedCommand::solo(2, BattleCommand::ResumeAuto)]
+    );
     assert_eq!(state.seed(), 3);
     assert_eq!(state.rule_version(), constants::RULE_VERSION);
     let (again, _) = replay(setup, &log).unwrap();
@@ -217,9 +220,9 @@ fn setup_is_validated() {
         start(vec![participant(1, Side::Allied, true, s)]),
         Some(BattleError::NoOpponent)
     );
-    let mut twice = duel(s, s);
-    twice[1].is_player_character = true;
-    assert_eq!(start(twice), Some(BattleError::MultiplePlayerCharacters));
+    let mut hostile_player = duel(s, s);
+    hostile_player[1].is_player_character = true;
+    assert_eq!(start(hostile_player), Some(BattleError::PlayerNotAllied));
     let mut enemy_player = duel(s, s);
     (
         enemy_player[0].is_player_character,

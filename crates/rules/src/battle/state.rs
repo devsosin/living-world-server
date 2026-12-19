@@ -19,9 +19,9 @@ use super::errors::BattleError;
 use super::flee::army_morale_multiplier;
 use super::formation::place_allied;
 use super::geometry::Vec2;
-use super::input::BattleCommand;
 use super::input::CommandError;
 use super::loadout::SkillLoadout;
+use super::logged::LoggedCommand;
 use super::look::UnitLook;
 use super::outcome::BattleOutcome;
 use super::policy::AutoPolicy;
@@ -112,6 +112,10 @@ pub struct Combatant {
     /// 돌진으로 달려든 뒤 아직 치지 않았다면 다음 일반 공격이 강화된다.
     pub charge_primed: bool,
     pub withdrawn_at: Option<Tick>,
+    /// 이 유닛을 거느린 플레이어 캐릭터 (아군만, 플레이어 캐릭터는 자기 자신). 적은 `None`.
+    pub owner: Option<EntityId>,
+    /// 자동 조종 중인가 (플레이어 캐릭터만, D-017): 접속이 끊긴 소유자의 캐릭터가 스킬·테이밍을 정책대로 쓴다.
+    pub autopilot: bool,
 }
 
 impl Combatant {
@@ -243,8 +247,6 @@ pub struct BattleState {
     pub tick: Tick,
     pub units: Vec<Combatant>,
     pub outcome: Option<BattleOutcome>,
-    /// 자동 조종 중인가 (접속이 끊긴 전투). 켜져 있으면 플레이어 캐릭터가 스킬·테이밍을 자동으로 쓴다.
-    pub autopilot: bool,
     /// 전투 배경 지형 (표시용). 모르면 `None`.
     pub terrain: Option<BattleTerrain>,
     pub(super) tamed: Vec<TamedMonster>,
@@ -253,7 +255,9 @@ pub struct BattleState {
     pub(super) rule_version: u32,
     pub(super) seed: u64,
     pub(super) rng: SeededRandom,
-    pub(super) command_log: Vec<(Tick, BattleCommand)>,
+    pub(super) command_log: Vec<LoggedCommand>,
+    /// 플레이어 캐릭터가 둘 이상인가 (공동 전투): 도주는 개인이고 종료 판정이 다르다. 하나뿐이면 옛 동작 그대로다.
+    pub(super) joint: bool,
 }
 
 impl BattleState {
@@ -267,14 +271,24 @@ impl BattleState {
         self.rule_version
     }
 
-    /// 지금까지 적용된 `(틱, 명령)` 로그.
-    pub fn command_log(&self) -> &[(Tick, BattleCommand)] {
+    /// 지금까지 적용된 명령 로그.
+    pub fn command_log(&self) -> &[LoggedCommand] {
         &self.command_log
     }
 
     /// 이 전투에서 포획한 개체 (전투에서는 빠진 상태). 전투가 끝나도 남는다.
     pub fn tamed(&self) -> &[TamedMonster] {
         &self.tamed
+    }
+
+    /// 플레이어 캐릭터가 둘 이상인 공동 전투인가 (D-188).
+    pub fn is_joint(&self) -> bool {
+        self.joint
+    }
+
+    /// 포획한 개체 중 `keep` 이 참인 것만 남긴다 (공동 전투에서 소유자별 결과를 만들 때 쓴다).
+    pub fn retain_tamed(&mut self, keep: impl FnMut(&TamedMonster) -> bool) {
+        self.tamed.retain(keep);
     }
 
     pub fn is_finished(&self) -> bool {
@@ -297,6 +311,8 @@ struct PerUnit<'a> {
     army_morale: Option<u32>,
     unit_leadership_flee: &'a [(EntityId, f64)],
     formation: &'a [FormationCell],
+    loadouts: &'a [(EntityId, SkillLoadout)],
+    unit_owners: &'a [(EntityId, EntityId)],
 }
 
 /// 참가자를 검증하고 진영별 시작 위치에 놓아 전투를 시작한다.
@@ -320,16 +336,18 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
             army_morale: setup.army_morale,
             unit_leadership_flee: &setup.unit_leadership_flee,
             formation: &setup.formation,
+            loadouts: &setup.loadouts,
+            unit_owners: &setup.unit_owners,
         },
     )?;
     let rule_version = setup.config.rule_version;
+    let joint = units.iter().filter(|u| u.is_player_character).count() > 1;
     Ok(BattleState {
         battle_id: setup.battle_id,
         config: setup.config,
         tick: 0,
         units,
         outcome: None,
-        autopilot: false,
         terrain: setup.terrain,
         tamed: Vec::new(),
         spatial: SpatialIndex::new(),
@@ -337,6 +355,7 @@ pub fn start_battle(setup: BattleSetup) -> Result<BattleState, BattleError> {
         seed: setup.seed,
         rng: SeededRandom::new(setup.seed),
         command_log: Vec::new(),
+        joint,
     })
 }
 
@@ -345,12 +364,14 @@ fn validate(participants: &[BattleParticipant]) -> Result<(), BattleError> {
     if !participants.iter().all(|p| seen.insert(p.id.0)) {
         return Err(BattleError::DuplicateUnit);
     }
-    let mut players = participants.iter().filter(|p| p.is_player_character);
-    let player = players.next().ok_or(BattleError::NoPlayerCharacter)?;
-    if players.next().is_some() {
-        return Err(BattleError::MultiplePlayerCharacters);
+    let mut players = participants
+        .iter()
+        .filter(|p| p.is_player_character)
+        .peekable();
+    if players.peek().is_none() {
+        return Err(BattleError::NoPlayerCharacter);
     }
-    if player.side != Side::Allied {
+    if players.any(|p| p.side != Side::Allied) {
         return Err(BattleError::PlayerNotAllied);
     }
     if !participants.iter().any(|p| p.side == Side::Hostile) {
@@ -381,7 +402,10 @@ fn place(
         army_morale,
         unit_leadership_flee,
         formation,
+        loadouts,
+        unit_owners,
     } = per_unit;
+    let first_player = first_player_of(&participants);
     let count_of = |side: Side| participants.iter().filter(|p| p.side == side).count();
     let (allied, hostile) = (count_of(Side::Allied), count_of(Side::Hostile));
     let (mut next_allied, mut next_hostile) = (0usize, 0usize);
@@ -409,6 +433,7 @@ fn place(
             let temper = temper_of(unit_temper, p.id, config);
             let attack_range = range_of(unit_ranges, p.id, config);
             let flee_scale = flee_scale_of(config, &p, army_morale, unit_leadership_flee);
+            let owner = owner_of(&p, unit_owners, first_player);
             Combatant {
                 id: p.id,
                 side: p.side,
@@ -434,7 +459,12 @@ fn place(
                 damage_taken: 0,
                 lowest_hp: p.hp.min(p.stats.max_hp),
                 counters: BattleCounters::default(),
-                loadout: p.is_player_character.then(|| loadout.clone()).flatten(),
+                loadout: p
+                    .is_player_character
+                    .then(|| lookup(loadouts, p.id).or(loadout.as_ref()).cloned())
+                    .flatten(),
+                owner,
+                autopilot: false,
                 look: lookup(looks, p.id).cloned(),
                 withdrawn_at: None,
                 morale: MORALE_MAX,
@@ -457,6 +487,14 @@ fn place(
         })
         .collect();
     Ok(units)
+}
+
+/// 첫 플레이어 캐릭터 (주인이 정해지지 않은 아군의 기본 주인).
+fn first_player_of(participants: &[BattleParticipant]) -> Option<EntityId> {
+    participants
+        .iter()
+        .find(|p| p.is_player_character)
+        .map(|p| p.id)
 }
 
 /// 유닛 ID 로 표에서 값을 찾는다.
@@ -575,4 +613,20 @@ fn skill_order_of(
         .filter(|_| config.rule_version >= ALLY_SKILL_RULE_VERSION)
         .map(|(_, order)| order.clone())
         .unwrap_or_default()
+}
+
+/// 아군 유닛을 거느린 플레이어 캐릭터: 플레이어 캐릭터는 자기 자신, 부대·포획 몬스터는 표에 있는 소유자(없으면 첫 플레이어 캐릭터).
+/// 적은 소유자가 없다.
+fn owner_of(
+    p: &BattleParticipant,
+    unit_owners: &[(EntityId, EntityId)],
+    first_player: Option<EntityId>,
+) -> Option<EntityId> {
+    if p.side != Side::Allied {
+        return None;
+    }
+    if p.is_player_character {
+        return Some(p.id);
+    }
+    lookup(unit_owners, p.id).copied().or(first_player)
 }

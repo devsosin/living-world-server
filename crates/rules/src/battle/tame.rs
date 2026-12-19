@@ -43,8 +43,9 @@ pub(super) fn attempt(
         state.units[player].taming_skill,
     );
     let success = state.rng.next_unit() < chance;
+    let tamer = state.units[player].id;
     events.push(BattleEvent::TameAttempted {
-        unit: state.units[player].id,
+        unit: tamer,
         target,
         success,
     });
@@ -57,6 +58,7 @@ pub(super) fn attempt(
             hp: unit.hp,
             tick: state.tick,
             variant: unit.variant,
+            tamer: Some(tamer),
         });
     }
 }

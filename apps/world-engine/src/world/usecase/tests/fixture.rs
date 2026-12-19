@@ -11,7 +11,7 @@ use living_world_protocol::{
 use living_world_rules::army::roll_hire;
 use living_world_rules::random::SeededRandom;
 
-use crate::clock::{ManualTime, ScaledClock};
+use crate::clock::{Clock, ManualTime, ScaledClock};
 use crate::world::errors::WorldError;
 use crate::world::repository::{WorldStore, builtin_state};
 use crate::world::usecase::{act, settle};
@@ -40,6 +40,28 @@ impl Fixture {
             .run(|state| state.character.position.clone())
             .await
             .unwrap()
+    }
+
+    /// 활성 캐릭터의 개인 시간을 지금부터 멈춘다 (전투 시작과 같다): 그 캐릭터.
+    pub(super) async fn hold_time(&self) -> u64 {
+        let clock = self.clock.clone();
+        self.store
+            .run(move |state| {
+                let (me, now) = (state.roster.active(), clock.now().game_time);
+                state.jobs.hold(me, now);
+                me
+            })
+            .await
+            .unwrap()
+    }
+
+    /// `hold_time` 으로 멈춘 개인 시간을 다시 흐르게 한다 (전투 끝과 같다).
+    pub(super) async fn release_time(&self, me: u64) {
+        let clock = self.clock.clone();
+        self.store
+            .run(move |state| state.jobs.release(me, clock.now().game_time))
+            .await
+            .unwrap();
     }
 
     pub(super) async fn version(&self) -> StateVersion {

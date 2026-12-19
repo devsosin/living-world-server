@@ -107,7 +107,15 @@ pub struct BattleSetup {
     pub config: BattleConfig,
     pub participants: Vec<BattleParticipant>,
     /// 플레이어 캐릭터가 쓸 수 있는 스킬(발견·숙련·요건). 없으면 옛 동작 (화염구·방패 방어, 숙련 1).
+    /// `loadouts` 에 항목이 없는 플레이어 캐릭터는 이 값을 쓴다 (플레이어가 하나인 전투).
     pub loadout: Option<SkillLoadout>,
+    /// 플레이어 캐릭터별 스킬 (공동 전투, D-188). 항목이 있는 캐릭터는 `loadout` 대신 이것을 쓴다. 옛 기록에는 없다.
+    #[serde(default)]
+    pub loadouts: Vec<(EntityId, SkillLoadout)>,
+    /// 아군 유닛의 소유자 (플레이어 캐릭터 ID, 공동 전투). 항목이 없는 아군 유닛은 첫 플레이어 캐릭터의 것이고,
+    /// 플레이어 캐릭터는 늘 자기 소유다. 옛 기록에는 없다.
+    #[serde(default)]
+    pub unit_owners: Vec<(EntityId, EntityId)>,
     /// 유닛별 외형 단서 (참가자 ID 기준, 없으면 비어 있다).
     pub looks: Vec<(EntityId, UnitLook)>,
     /// 유닛별 해금한 고유 스킬 (포획 몬스터 아군, 없으면 비어 있다).
@@ -157,6 +165,8 @@ impl BattleSetup {
             config: BattleConfig::default(),
             participants,
             loadout: None,
+            loadouts: Vec::new(),
+            unit_owners: Vec::new(),
             looks: Vec::new(),
             unit_skills: Vec::new(),
             unit_levels: Vec::new(),

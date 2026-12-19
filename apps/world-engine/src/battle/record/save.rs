@@ -3,7 +3,7 @@
 use living_world_protocol::{
     BattleEndInfo, BattlePlace, BattleReplay, BattleResult, PROTOCOL_VERSION, REPLAY_FORMAT_VERSION,
 };
-use living_world_rules::battle::{BattleCommand, BattleSetup, Tick};
+use living_world_rules::battle::{BattleSetup, LoggedCommand};
 use living_world_storage::{BattleRecord, BattleRecordMeta, BattleRecordStore, RetentionLimits};
 use tokio::task::spawn_blocking;
 
@@ -17,7 +17,7 @@ pub struct Finished {
     pub ended_at_ms: i64,
     pub rule_version: u32,
     pub setup: BattleSetup,
-    pub commands: Vec<(Tick, BattleCommand)>,
+    pub commands: Vec<LoggedCommand>,
     pub replay: BattleReplay,
     pub end: BattleEndInfo,
     pub place: Option<BattlePlace>,

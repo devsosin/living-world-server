@@ -3,7 +3,7 @@
 use living_world_protocol::{
     BattleActionRequest, BattleEndInfo, BattleId, BattleInput, IdempotencyKey,
 };
-use living_world_rules::battle::{constants::RULE_VERSION, replay};
+use living_world_rules::battle::{constants::RULE_VERSION, replay_logged};
 
 use super::fixture::{Captured, Rig, rig, setup};
 use crate::battle::BattleReport;
@@ -51,7 +51,7 @@ async fn same_seed_and_inputs_give_the_same_result() {
 async fn the_recorded_log_replays_to_the_same_end_and_the_rule_version_is_kept() {
     let report = play(9).await;
     assert_eq!(report.state.rule_version(), RULE_VERSION);
-    let (state, ticks) = replay(setup(9), report.state.command_log()).unwrap();
+    let (state, ticks) = replay_logged(setup(9), report.state.command_log()).unwrap();
     let last = ticks.last().unwrap();
     let replayed = BattleEndInfo::from_tick(state.battle_id, last, state.tamed()).unwrap();
     // 다시 돌린 결과에는 저장 여부(`replay_available`)가 없다: 나머지가 같으면 된다.

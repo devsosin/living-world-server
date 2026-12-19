@@ -1,4 +1,4 @@
-//! 전투 시작: 규칙으로 전투를 만들고, 월드에 시작을 확정(이벤트·시계 정지)한 뒤 틱 루프를 띄운다.
+//! 전투 시작: 규칙으로 전투를 만들고, 월드에 시작을 확정(멤버마다 이벤트·개인 시간 정지)한 뒤 틱 루프를 띄운다.
 //! 조우에서 이 함수를 부르는 연결과 결과 반영은 server#13 이다.
 
 use std::sync::Arc;
@@ -14,10 +14,10 @@ use crate::battle::repository::{BattleHandle, BattleRegistry};
 use crate::battle::session::{Context, spawn};
 use crate::battle::types::StartBattle;
 use crate::clock::Clock;
-use crate::world::{WorldError, WorldStore, begin_battle};
+use crate::world::{Begun, WorldError, WorldStore, begin_battle};
 
 /// 전투를 시작하고 `battle_started` 의 본문을 돌려준다 (tokio 런타임 안에서 부른다).
-/// 이미 전투 중이거나 참가자가 올바르지 않으면 거절한다.
+/// 멤버가 이미 전투 중이거나 참가자가 올바르지 않으면 거절한다.
 pub(crate) async fn start(
     world_id: &str,
     store: &WorldStore,
@@ -26,17 +26,23 @@ pub(crate) async fn start(
     records: Arc<dyn BattleRecordStore>,
     request: StartBattle,
 ) -> Result<BattleStartInfo, WorldError> {
-    let StartBattle { setup, on_end } = request;
+    let StartBattle {
+        setup,
+        members,
+        on_end,
+    } = request;
     let seed_setup = setup.clone();
     let state = match start_battle(setup) {
         Ok(state) => state,
         Err(error) => return Err(reject(store, ErrorCode::InvalidAction, error.to_string()).await),
     };
     let info = BattleStartInfo::from(&state);
-    begin_battle(store, Arc::clone(&clock), info.clone()).await?;
+    let Begun { members, absent } =
+        begin_battle(store, Arc::clone(&clock), info.clone(), members).await?;
     let (sender, inbox) = mpsc::channel(INBOX_CAPACITY);
     let handle = BattleHandle {
         battle_id: info.battle_id,
+        members: members.clone(),
         inbox: sender,
     };
     if !registry.insert(world_id, handle) {
@@ -60,9 +66,15 @@ pub(crate) async fn start(
         store: store.clone(),
         clock,
         registry: registry.clone(),
+        members,
         on_end,
     };
-    let absent = registry.is_absent(world_id);
+    // 접속을 추적하지 않는 레지스트리(직접 시작하는 시험)에서는 모두 접속 중으로 본다.
+    let absent = if registry.tracks_presence() {
+        absent
+    } else {
+        Vec::new()
+    };
     spawn(state, &info, inbox, context, absent);
     Ok(info)
 }

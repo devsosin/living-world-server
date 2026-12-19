@@ -62,6 +62,9 @@ pub struct BattleUnitInfo {
     pub side: BattleSide,
     /// 플레이어 캐릭터면 `true` (직접 입력 대상).
     pub is_player: bool,
+    /// 이 유닛을 거느린 플레이어 캐릭터 (공동 전투의 아군만, D-188). 플레이어가 하나인 전투와 적은 생략한다 — 생략하면 모두 내 것이다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<EntityId>,
     pub max_hp: u32,
     pub max_mp: u32,
     /// 일반 공격 사거리 (전투 맵 단위, 규칙 24 부터 유닛마다 다르다). 옛 저장본은 근접 사거리(1.5)다.

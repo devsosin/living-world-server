@@ -71,6 +71,9 @@ impl RewardLedger {
 
 /// 틱을 처리한 뒤의 종료 판정. 끝나지 않았으면 `None`.
 pub(super) fn judge(state: &BattleState) -> Option<BattleOutcome> {
+    if state.joint {
+        return judge_joint(state);
+    }
     let player = state.units.iter().find(|u| u.is_player_character)?;
     if !player.is_alive() {
         return Some(defeat(state));
@@ -83,6 +86,26 @@ pub(super) fn judge(state: &BattleState) -> Option<BattleOutcome> {
         return Some(victory(state));
     }
     if state.config.in_flee_zone(player.position) {
+        return Some(BattleOutcome::Fled);
+    }
+    (state.tick >= state.config.max_ticks).then(|| judge_at_cap(state))
+}
+
+/// 공동 전투(플레이어 캐릭터가 여럿)의 판정. 순서는 하나뿐일 때와 같다: 모든 플레이어 캐릭터가 쓰러지면 패배,
+/// 적이 남지 않으면 승리, 남은 플레이어가 모두 도주 구역으로 떠났으면 도주, 틱 상한. 한 사람이 떠나거나 쓰러져도 나머지는 계속 싸운다.
+fn judge_joint(state: &BattleState) -> Option<BattleOutcome> {
+    let mut players = state.units.iter().filter(|u| u.is_player_character);
+    if !players.clone().any(Combatant::is_alive) {
+        return Some(defeat(state));
+    }
+    if !state
+        .units
+        .iter()
+        .any(|u| u.side == Side::Hostile && u.is_active())
+    {
+        return Some(victory(state));
+    }
+    if !players.any(Combatant::is_active) {
         return Some(BattleOutcome::Fled);
     }
     (state.tick >= state.config.max_ticks).then(|| judge_at_cap(state))

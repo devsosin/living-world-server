@@ -26,8 +26,9 @@ pub(super) fn apply(
         Accepted::Move(to) => state.units[player].move_target = Some(to),
         Accepted::Auto => state.units[player].move_target = None,
         Accepted::Autopilot(on) => {
-            state.autopilot = on;
-            state.units[player].move_target = None;
+            let unit = &mut state.units[player];
+            unit.autopilot = on;
+            unit.move_target = None;
         }
         Accepted::Skill { ability, target } => {
             let damage = cast(state, player, ability, target);

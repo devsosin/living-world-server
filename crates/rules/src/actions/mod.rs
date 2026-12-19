@@ -8,7 +8,7 @@ mod exploration;
 mod types;
 
 pub use available::available_actions;
-pub use combat::battle_options;
+pub use combat::{battle_options, battle_options_for};
 pub use types::{
     ActionContext, ActionOption, ArmyOption, Availability, CombatAction, CombatOption, InfoView,
 };

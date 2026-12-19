@@ -278,6 +278,7 @@ fn a_captured_unit_inherits_the_variant_and_keeps_it_through_level_ups() {
         hp: 9_999,
         tick: 3,
         variant: Some(variant.clone()),
+        tamer: None,
     };
     let mut unit = unit_from_tamed(&tamed, Some(boar), &world.variant_traits);
     assert!(matches!(unit.kind, UnitKind::CapturedMonster { .. }));

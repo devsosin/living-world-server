@@ -9,8 +9,6 @@ use super::formation::FormationError;
 pub enum BattleError {
     #[error("플레이어 캐릭터가 없다")]
     NoPlayerCharacter,
-    #[error("플레이어 캐릭터는 하나여야 한다")]
-    MultiplePlayerCharacters,
     #[error("플레이어 캐릭터는 아군이어야 한다")]
     PlayerNotAllied,
     #[error("적이 없다")]

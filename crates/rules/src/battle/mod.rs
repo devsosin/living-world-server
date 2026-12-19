@@ -18,6 +18,7 @@ mod geometry;
 mod initiative;
 mod input;
 mod loadout;
+mod logged;
 mod look;
 mod outcome;
 mod policy;
@@ -42,6 +43,7 @@ pub use formation::{FormationError, allowed_cells, cell_center, validate_formati
 pub use geometry::Vec2;
 pub use input::{Accepted, BattleCommand, CommandError, validate_command};
 pub use loadout::{AbilityGrant, SkillLoadout};
+pub use logged::LoggedCommand;
 pub use look::UnitLook;
 pub use outcome::{
     BattleOutcome, BattleReward, DefeatPenalty, RewardLedger, experience_after_defeat,
@@ -49,13 +51,13 @@ pub use outcome::{
 pub use policy::{AutoPolicy, TargetRule};
 pub use range::{line_attack_range, weapon_attack_range};
 pub use record::UnitRecord;
-pub use replay::replay;
+pub use replay::{replay, replay_logged};
 pub use skills::{
     Ability, AbilityCooldown, AbilitySpec, Cooldowns, fireball_damage, strike_damage,
     strike_damage_at,
 };
 pub use state::{BattleState, Combatant, start_battle};
-pub use step::step;
+pub use step::{step, step_logged};
 pub use types::{BattleId, BattleParticipant, BattleSetup, Bounty, Side, Temper, Tick, UnitCombat};
 
 #[cfg(test)]

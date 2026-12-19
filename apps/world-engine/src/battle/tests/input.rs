@@ -157,7 +157,9 @@ async fn a_reconnect_mid_battle_gets_the_current_snapshot() {
     let rig = rig();
     rig.start(1).await;
     rig.ticks(3).await;
-    let Some(BattleMessage::BattleSnapshot(snap)) = snapshot(rig.app.battles(), DEV_WORLD_ID).await
+    let me = rig.world(|state| state.roster.active()).await;
+    let Some(BattleMessage::BattleSnapshot(snap)) =
+        snapshot(rig.app.battles(), DEV_WORLD_ID, me).await
     else {
         panic!("전투 중인데 스냅샷이 없다");
     };
@@ -165,5 +167,9 @@ async fn a_reconnect_mid_battle_gets_the_current_snapshot() {
     assert_eq!(snap.start.battle_id, BattleId(7));
     assert!(!snap.frame.available_actions.is_empty());
     rig.ticks(160).await;
-    assert!(snapshot(rig.app.battles(), DEV_WORLD_ID).await.is_none());
+    assert!(
+        snapshot(rig.app.battles(), DEV_WORLD_ID, me)
+            .await
+            .is_none()
+    );
 }

@@ -9,7 +9,7 @@ mod seat;
 mod session;
 mod signup;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::iter::once;
 
 use living_world_domain::ids::AccountId;
@@ -36,8 +36,8 @@ pub struct Roster {
     parked: BTreeMap<u64, Personal>,
     /// 모든 캐릭터(활성 포함)의 소유 계정. `None` 은 계정 도입 전부터 있던 소유 없는 캐릭터다 (D-184).
     owners: BTreeMap<u64, Option<AccountId>>,
-    /// 지금 조우·전투를 진행 중인 캐릭터. 월드당 전투는 하나라(#516 전까지) 전투 런타임이 이 캐릭터로 상태를 만진다.
-    battle_owner: Option<u64>,
+    /// 조우가 났고 전투를 아직 시작하지 않은 캐릭터들 (먼저 난 순서). 시작 태스크가 하나씩 꺼낸다.
+    launches: VecDeque<u64>,
     /// 캐릭터마다 열린 연결 수. 첫 연결이 열릴 때·마지막 연결이 닫힐 때만 접속 상태가 바뀐다 (연결 교체 중 순서가 뒤집혀도 오프라인으로 잘못 보이지 않는다).
     connections: BTreeMap<u64, Link>,
     /// 가입 정원·스위치 (D-184).
@@ -52,7 +52,7 @@ impl Roster {
             active: primary,
             parked: BTreeMap::new(),
             owners: BTreeMap::from([(primary, None)]),
-            battle_owner: None,
+            launches: VecDeque::new(),
             connections: BTreeMap::new(),
             signup: SignupPolicy::default(),
         }
@@ -114,23 +114,16 @@ impl Roster {
         self.connections.contains_key(&id)
     }
 
-    /// 월드당 전투는 하나라(#516 전까지) 이미 다른 캐릭터가 쓰고 있으면 `false` 이고, 그 조우는 상태로만 남는다.
-    pub fn try_begin_battle(&mut self, id: u64) -> bool {
-        if self.battle_owner.is_some() {
-            return false;
+    /// 조우가 난 캐릭터를 전투 시작 대기열에 올린다 (이미 올라 있으면 그대로). 전투는 월드마다 여러 개가 동시에 돌 수 있다.
+    pub fn queue_launch(&mut self, id: u64) {
+        if !self.launches.contains(&id) {
+            self.launches.push_back(id);
         }
-        self.battle_owner = Some(id);
-        true
     }
 
-    /// 전투가 끝났거나 취소됐다.
-    pub fn end_battle(&mut self) {
-        self.battle_owner = None;
-    }
-
-    /// 전투 런타임이 만질 캐릭터 (진행 중인 전투가 없으면 기본 캐릭터).
-    pub fn battle_focus(&self) -> u64 {
-        self.battle_owner.unwrap_or(self.primary)
+    /// 다음에 전투를 시작할 캐릭터 (없으면 `None`).
+    pub fn next_launch(&mut self) -> Option<u64> {
+        self.launches.pop_front()
     }
 }
 

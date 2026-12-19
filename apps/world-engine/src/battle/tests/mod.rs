@@ -5,5 +5,6 @@ mod away;
 mod determinism;
 mod fixture;
 mod input;
+mod joint;
 mod lifecycle;
 mod record;

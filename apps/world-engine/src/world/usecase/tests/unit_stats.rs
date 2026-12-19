@@ -397,6 +397,7 @@ fn a_captured_wolf_with_the_species_sheet_levels_up_through_the_sheet_and_keeps_
         hp: species.stats.max_hp,
         tick: 0,
         variant: None,
+        tamer: None,
     };
     state.army.remove(EntityId(601));
     let mut unit = unit_from_tamed(&tamed, Some(&species), &[]);

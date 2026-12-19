@@ -6,7 +6,7 @@ use std::io;
 use living_world_protocol::Recorder;
 use living_world_protocol::{BattleFrame, BattleReplay, BattleSnapshot};
 use living_world_rules::battle::constants::{REPLAYABLE_RULE_VERSIONS, RULE_VERSION};
-use living_world_rules::battle::{BattleError, replay, start_battle};
+use living_world_rules::battle::{BattleError, replay_logged, start_battle};
 use living_world_storage::{BattleRecordStore, StorageError};
 
 use super::codec::{SeedLog, decode_replay, decode_seed_log};
@@ -94,7 +94,7 @@ pub async fn verify_stored(
 pub fn resimulate(log: SeedLog) -> Result<BattleReplay, BattleError> {
     let initial = BattleSnapshot::from(&start_battle(log.setup.clone())?);
     let mut recorder = Recorder::new(&initial);
-    let (state, ticks) = replay(log.setup, &log.commands)?;
+    let (state, ticks) = replay_logged(log.setup, &log.commands)?;
     let mut previous: Option<Vec<_>> = None;
     for result in ticks {
         let frame = BattleFrame::from_tick(state.battle_id, &result, previous.as_deref());

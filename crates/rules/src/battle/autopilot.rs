@@ -1,6 +1,8 @@
-//! 자동 조종 (D-017): 접속이 끊긴 전투에서 플레이어 캐릭터가 스킬·테이밍을 정책대로 쓴다.
+//! 자동 조종 (D-017): 접속이 끊긴 소유자의 플레이어 캐릭터가 스킬·테이밍을 정책대로 쓴다 (공동 전투에서는 캐릭터마다 켜고 끈다).
 //! 명령 검증(`validate_command`)을 그대로 거치므로 MP·재사용 대기·사거리 규칙이 직접 입력과 같다.
 //! 상태만으로 정해지는 순수한 판단이라 같은 시드·같은 로그면 같은 결과다.
+
+use living_world_domain::EntityId;
 
 use super::constants::{AUTOPILOT_GUARD_BELOW, AUTOPILOT_TAME_AT_OR_BELOW, RANGE_EPSILON};
 use super::direct;
@@ -10,15 +12,24 @@ use super::skills::Ability;
 use super::state::{BattleState, Combatant};
 use super::types::Side;
 
-/// 이번 틱에 플레이어 캐릭터가 쓸 능력이 있으면 쓴다. 유닛 행동 전에 부른다
-/// (테이밍이 유닛을 목록에서 빼므로 유닛 순회 안에서는 부를 수 없다).
+/// 이번 틱에 자동 조종 중인 플레이어 캐릭터가 쓸 능력이 있으면 쓴다 (목록 순서). 유닛 행동 전에 부른다
+/// (테이밍이 유닛을 목록에서 빼므로 유닛 순회 안에서는 부를 수 없다: 캐릭터마다 위치를 다시 찾는다).
 pub(super) fn act(state: &mut BattleState, events: &mut Vec<BattleEvent>) {
-    if !state.autopilot {
-        return;
+    let drivers: Vec<EntityId> = state
+        .units
+        .iter()
+        .filter(|u| u.is_player_character && u.autopilot)
+        .map(|u| u.id)
+        .collect();
+    for driver in drivers {
+        if let Some(index) = state.units.iter().position(|u| u.id == driver) {
+            drive(state, index, events);
+        }
     }
-    let Some(index) = state.units.iter().position(|u| u.is_player_character) else {
-        return;
-    };
+}
+
+/// `index` 의 플레이어 캐릭터 하나의 자동 조종.
+fn drive(state: &mut BattleState, index: usize, events: &mut Vec<BattleEvent>) {
     let player = &state.units[index];
     // 행동 슬롯(일반 공격 간격)이 비어 있고 도주·이탈 중이 아닐 때만 쓴다.
     if !player.is_active() || player.fleeing || player.attack_cooldown > 0 {

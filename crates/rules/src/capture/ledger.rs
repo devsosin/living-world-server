@@ -20,6 +20,8 @@ pub struct TamedMonster {
     pub tick: u32,
     /// 개체 변이 (D-045). 포획 몬스터 유닛이 그대로 이어받는다. 없으면 일반 개체.
     pub variant: Option<Variant>,
+    /// 테이밍을 시도해 성공한 플레이어 캐릭터. 공동 전투(D-189)에서 포획은 시도한 사람의 소유다. 옛 입력은 `None`.
+    pub tamer: Option<EntityId>,
 }
 
 /// 이미 지급한 개체 ID 장부. 엔진이 영속화해 두고, 같은 개체를 두 번 지급하지 않는다.

@@ -1,5 +1,6 @@
 //! 테스트 공용: 수동 시계 위의 월드 하나와 전투 설정.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -15,12 +16,17 @@ use tokio::time::sleep;
 use crate::app::AppState;
 use crate::battle::{BattleReport, StartBattle};
 use crate::clock::{ManualTime, ScaledClock};
-use crate::world::{DEV_WORLD_ID, WorldState};
+use crate::world::{BattleCast, DEV_WORLD_ID, WorldState};
+use crate::world::{Personal, Roster};
+use crate::world::{WorldStore, builtin_state};
 
 pub(super) const START: u64 = 63_189_600;
 pub(super) const TICK: Duration = Duration::from_millis(200);
 pub(super) const PLAYER: EntityId = EntityId(1);
 pub(super) const ENEMY: EntityId = EntityId(2);
+
+/// 같은 월드의 캐릭터 셋 (소유 없음): 앞의 둘이 공동 전투를 치르고 셋째는 밖에 있다.
+pub(super) const JOINT_CHARACTERS: [u64; 3] = [3_000_001, 3_000_002, 3_000_003];
 
 pub(super) type Captured = Arc<Mutex<Option<BattleReport>>>;
 
@@ -28,7 +34,7 @@ pub(super) struct Rig {
     pub app: AppState,
     pub clock: Arc<ScaledClock>,
     pub time: Arc<ManualTime>,
-    pub frames: broadcast::Receiver<BattleMessage>,
+    pub frames: broadcast::Receiver<BattleCast>,
 }
 
 impl Rig {
@@ -58,8 +64,8 @@ impl Rig {
     /// 지금까지 받은 프레임.
     pub fn drain(&mut self) -> Vec<BattleFrame> {
         let mut frames = Vec::new();
-        while let Ok(message) = self.frames.try_recv() {
-            if let BattleMessage::BattleFrame(frame) = message {
+        while let Ok(cast) = self.frames.try_recv() {
+            if let BattleMessage::BattleFrame(frame) = cast.message {
                 frames.push(frame);
             }
         }
@@ -152,4 +158,34 @@ pub(super) fn setup_for(player: EntityId, seed: u64) -> BattleSetup {
         }
     }
     setup
+}
+
+/// 캐릭터가 셋인 월드 (접속은 추적하지 않아 시작할 때 모두 직접 조종이다).
+pub(super) fn joint_rig() -> Rig {
+    let time = Arc::new(ManualTime::new());
+    let clock = Arc::new(ScaledClock::new(time.clone(), GameTime(START), 6.0));
+    let mut state = builtin_state().unwrap();
+    state.character.id = EntityId(JOINT_CHARACTERS[0]);
+    state.roster = Roster::new(JOINT_CHARACTERS[0]);
+    state.roster.set_owner(JOINT_CHARACTERS[0], None);
+    for id in &JOINT_CHARACTERS[1..] {
+        let mut other = builtin_state().unwrap();
+        other.character.id = EntityId(*id);
+        other.character.name = format!("동료{id}");
+        assert!(state.admit(Personal::of(other), None));
+    }
+    let store = WorldStore::spawn(state);
+    let worlds = HashMap::from([(DEV_WORLD_ID.to_owned(), store)]);
+    let app = AppState::new(worlds, clock.clone());
+    rig_with(time, clock, app)
+}
+
+/// 두 캐릭터가 같은 편에서 오래 끄는 적 하나와 싸운다 (전투 번호 `id`, 적 ID `foe`).
+pub(super) fn joint_setup(id: u64, players: &[u64], foe: u64) -> BattleSetup {
+    let mut parts: Vec<_> = players
+        .iter()
+        .map(|&player| unit(EntityId(player), Side::Allied, true, stats(400, 5)))
+        .collect();
+    parts.push(unit(EntityId(foe), Side::Hostile, false, stats(900, 3)));
+    BattleSetup::new(BattleId(id), 11, parts)
 }

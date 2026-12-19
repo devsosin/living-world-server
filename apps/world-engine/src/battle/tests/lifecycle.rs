@@ -36,21 +36,19 @@ async fn start_and_end_consume_a_seq_but_frames_do_not() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_world_game_time_is_the_same_before_and_after_a_battle() {
+async fn the_world_clock_keeps_running_during_a_battle() {
     let rig = rig();
     rig.time.advance_seconds(100);
     let before = rig.clock.now().game_time;
     rig.start(1).await;
-    // 전투 중에 실제 시간이 흘러도 월드 게임 시각은 서지 않고 움직이지 않는다.
+    // 전투 중에도 월드 시계는 멈추지 않는다 (D-188): 다른 캐릭터의 시간은 그대로 흐른다.
     rig.time.advance_seconds(30);
-    rig.ticks(40).await;
-    assert_eq!(rig.clock.now().game_time, before);
-    rig.ticks(150).await;
-    assert!(rig.world(|s| s.battle).await.is_none());
-    assert_eq!(rig.clock.now().game_time, before);
-    // 끝난 뒤에는 다시 흐른다.
-    rig.time.advance_seconds(10);
     assert!(rig.clock.now().game_time > before);
+    rig.ticks(190).await;
+    assert!(rig.world(|s| s.battle).await.is_none());
+    let after = rig.clock.now().game_time;
+    rig.time.advance_seconds(10);
+    assert!(rig.clock.now().game_time > after);
 }
 
 #[tokio::test(start_paused = true)]
@@ -73,7 +71,7 @@ async fn a_battle_ends_by_itself_without_any_connection() {
         // 월드가 전투 장소(`place`)를 채워 확정한다. 나머지는 보고와 같다.
         Some(EventBody::BattleEnded(end)) if BattleEndInfo { place: None, ..end.clone() } == report.end
     ));
-    assert!(rig.app.battles().get(DEV_WORLD_ID).is_none());
+    assert!(rig.app.battles().is_idle(DEV_WORLD_ID));
 }
 
 #[tokio::test(start_paused = true)]

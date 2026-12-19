@@ -587,3 +587,29 @@ async fn a_party_encounter_stops_everyone_and_only_the_roller_meets_it() {
     assert_eq!(places[0], places[1]);
     assert_eq!(places[1], places[2]);
 }
+
+/// 전투에 함께 나가는 사람 (D-188): 조우를 만난 캐릭터가 먼저, 접속 중이고 쉬는 파티원이 가입 순서로 따른다.
+#[tokio::test]
+async fn battle_members_are_the_online_idle_party_members_next_to_the_roller() {
+    let rig = party_of_three().await;
+    let t0 = rig.now_ms().await;
+    for who in 0..3 {
+        seat(&rig, who)
+            .run(move |state| drop(super::super::connected(state, t0)))
+            .await
+            .unwrap();
+    }
+    let members = |roller: u64| {
+        rig.store
+            .run(move |state| super::super::battle_members(state, roller))
+    };
+    assert_eq!(members(IDS[0]).await.unwrap(), vec![IDS[0], IDS[1], IDS[2]]);
+    // 만난 쪽이 앞선다.
+    assert_eq!(members(IDS[1]).await.unwrap(), vec![IDS[1], IDS[0], IDS[2]]);
+    // 끊긴 파티원은 빠진다.
+    seat(&rig, 2)
+        .run(move |state| super::super::disconnected(state, t0))
+        .await
+        .unwrap();
+    assert_eq!(members(IDS[0]).await.unwrap(), vec![IDS[0], IDS[1]]);
+}

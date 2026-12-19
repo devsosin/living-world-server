@@ -36,9 +36,9 @@ fn autopilot_casts_fireball_when_a_foe_is_in_range() {
     let mut state = battle(duel(strong, strong));
     state.units[1].position = Vec2::new(state.units[0].position.x + 5.0, state.units[0].position.y);
     let first = step(&mut state, &[(1, ON)]).unwrap();
-    assert!(state.autopilot);
+    assert!(state.units[0].autopilot);
     assert_eq!(skills_used(&[first]), vec![Ability::Fireball]);
-    assert_eq!(state.command_log(), &[(1, ON)]);
+    assert_eq!(state.command_log(), &[LoggedCommand::solo(1, ON)]);
 }
 
 #[test]
@@ -77,5 +77,5 @@ fn autopilot_battles_replay_to_the_same_result() {
     let (b, _) = replay(setup(), &log).unwrap();
     assert_eq!(a.outcome, b.outcome);
     assert_eq!(a.tick, b.tick);
-    assert!(a.autopilot);
+    assert!(a.units[0].autopilot);
 }

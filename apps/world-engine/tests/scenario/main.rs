@@ -28,16 +28,16 @@ async fn play(seed: u64) -> (Vec<Value>, Vec<Value>, Value) {
     let start = play.snapshot().await;
     assert_eq!(start["army"]["units"], json!([]), "솔로로 시작한다");
 
-    // 첫 조우: 입력 없이 자동으로 끝난다. 전투 시간은 게임 시각을 먹지 않는다.
+    // 첫 조우: 입력 없이 자동으로 끝난다. 월드 시계는 전투 중에도 멈추지 않는다 (D-188).
     play.walk_into_battle().await;
     let during = play.snapshot().await["clock"]["game_time_seconds"].clone();
-    // 전투 한 판 분량(30초)의 실제 시간이 지나도 월드 시계는 서 있다.
+    // 전투 한 판 분량(30초)의 실제 시간이 지나면 월드 시계도 그만큼 흐른다.
     play.time.advance_ms(BATTLE_REAL_MS);
     play.finish_battle().await;
     let after = play.snapshot().await;
-    assert_eq!(
-        after["clock"]["game_time_seconds"], during,
-        "전투 전후 게임 시각 동일"
+    assert!(
+        after["clock"]["game_time_seconds"].as_u64() > during.as_u64(),
+        "전투 중에도 게임 시각이 흐른다"
     );
     assert_eq!(
         play.last("battle_ended")["payload"]["result"]["type"],

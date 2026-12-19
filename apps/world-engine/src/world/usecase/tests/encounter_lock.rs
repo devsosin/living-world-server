@@ -229,7 +229,12 @@ async fn a_battle_that_fails_to_start_does_not_keep_the_roamer_locked() {
     assert!(prepare(&mut state).is_some());
     assert!(state.locks.is_locked(WOLVES));
     let store = WorldStore::spawn(state);
-    abort_engaging(&store).await.unwrap();
+    abort_engaging(
+        &store,
+        vec![store.run(|state| state.roster.active()).await.unwrap()],
+    )
+    .await
+    .unwrap();
     let (locked, engaging) = store
         .run(|state| (state.locks.is_locked(WOLVES), state.engaging))
         .await

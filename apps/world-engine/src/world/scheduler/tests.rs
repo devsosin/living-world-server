@@ -199,25 +199,6 @@ async fn scale_60_arrives_after_a_sixtieth_of_the_game_time() {
     assert!(arrived(&store).await);
 }
 
-#[tokio::test(start_paused = true)]
-async fn paused_clock_holds_the_jobs_until_it_resumes() {
-    let (time, clock, store) = safe_world(6.0).await;
-    spawn(store.clone(), clock.clone());
-    usecase::act(&store, clock.clone(), move_request())
-        .await
-        .unwrap();
-    // 전투가 시작돼 시계가 멈춘다: 실제 시간이 아무리 지나도 게임 시각이 같아 도착하지 않는다.
-    clock.pause();
-    time.advance_seconds(100_000);
-    sleep(Duration::from_secs(100_000)).await;
-    assert!(!arrived(&store).await);
-    clock.resume();
-    let real = travel_seconds(&store).await / 6;
-    time.advance_seconds(real + 1);
-    sleep(Duration::from_secs(real + 2)).await;
-    assert!(arrived(&store).await);
-}
-
 async fn source(store: &WorldStore, seq: u64) -> living_world_protocol::LineSource {
     store
         .run(move |state| {

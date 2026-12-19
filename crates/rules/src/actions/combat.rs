@@ -13,12 +13,19 @@ pub(super) fn combat_options(ctx: &ActionContext<'_>) -> Vec<ActionOption> {
 }
 
 /// 월드 상태 없이 전투 상태만으로 만든 전투 후보 (전투 런타임이 매 틱 프레임에 싣는다).
-/// `combat_options` 와 같은 목록·같은 활성 판정이다.
+/// `combat_options` 와 같은 목록·같은 활성 판정이다. 플레이어 캐릭터가 여럿이면 첫 캐릭터의 후보다 (`battle_options_for`).
 pub fn battle_options(battle: &BattleState) -> Vec<ActionOption> {
+    let first = battle.units.iter().find(|u| u.is_player_character);
+    first.map_or_else(Vec::new, |player| battle_options_for(battle, player.id))
+}
+
+/// `actor` 플레이어 캐릭터의 전투 후보 (공동 전투에서는 캐릭터마다 자기 후보를 받는다).
+/// 전투가 끝났거나 그 캐릭터가 쓰러졌거나 플레이어 캐릭터가 아니면 비어 있다.
+pub fn battle_options_for(battle: &BattleState, actor: EntityId) -> Vec<ActionOption> {
     let Some(player) = battle
         .units
         .iter()
-        .find(|u| u.is_player_character && u.is_alive())
+        .find(|u| u.id == actor && u.is_player_character && u.is_alive())
         .filter(|_| !battle.is_finished())
     else {
         return Vec::new();

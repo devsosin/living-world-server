@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
-use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, SessionMessage, WorldEvent};
+use living_world_protocol::{EventSeq, NearbyMessage, SessionMessage, WorldEvent};
 use tokio::sync::{broadcast, watch};
 use tokio::time::{Instant, interval, timeout};
 
@@ -19,7 +19,7 @@ use super::frame::{
 use super::outbound::{Outbound, Queued};
 use crate::battle::{self, BattleRegistry};
 use crate::clock::Clock;
-use crate::world::{self, CatalogDelivery, Lease, Player, Seat, Start, WorldStore};
+use crate::world::{self, BattleCast, CatalogDelivery, Lease, Player, Seat, Start, WorldStore};
 
 /// 연결이 끝난 이유 (close 코드를 정한다).
 /// 접속한 월드와 그 월드의 전투 손잡이들.
@@ -35,7 +35,7 @@ pub(super) struct Joined {
 struct Feeds {
     character: u64,
     live: broadcast::Receiver<WorldEvent>,
-    battle: broadcast::Receiver<BattleMessage>,
+    battle: broadcast::Receiver<BattleCast>,
     nearby: broadcast::Receiver<NearbyMessage>,
     /// 이 연결의 자리표 (남의 캐릭터라 연결을 못 얹었으면 없다).
     lease: Option<Lease>,
@@ -64,27 +64,34 @@ pub async fn run(
     let (store, clock) = (joined.store.clone(), Arc::clone(&joined.clock));
     let player = joined.player.clone();
     let seat = Seat::new(&store, &player);
-    if battles.connected(&world_id).await {
-        // 긴 부재 뒤 첫 접속이면 요약을 먼저 남겨 이 연결이 받게 한다 (D-019).
-        if let Err(error) = world::welcome_back(&seat, Arc::clone(&clock)).await {
-            tracing::warn!(%error, "재접속 요약을 남기지 못했다");
-        }
-    }
     // 파티원에게 접속으로 보인다 (이 캐릭터의 첫 연결일 때). 남의 캐릭터면 구독이 거절되므로 여기서는 무시한다.
     let (character, lease) = match world::party_connect(seat.clone(), Arc::clone(&clock)).await {
-        Ok((character, lease)) => (Some(character), Some(lease)),
+        Ok((character, lease, first)) => {
+            if first {
+                // 이 캐릭터의 첫 연결: 진행 중인 전투의 자동 조종을 끄고 (D-017), 긴 부재 뒤라면 요약을 먼저 남겨 이 연결이 받게 한다 (D-019).
+                battles.connected(&world_id, character).await;
+                if let Err(error) = world::welcome_back(&seat, Arc::clone(&clock)).await {
+                    tracing::warn!(%error, "재접속 요약을 남기지 못했다");
+                }
+            }
+            (Some(character), Some(lease))
+        }
         Err(_) => (None, None),
     };
     serve(socket, joined, shutdown, resume, delivery, lease).await;
-    if let Some(character) = character
-        && let Err(error) = world::party_disconnect(&store, character, Arc::clone(&clock)).await
-    {
-        tracing::warn!(%error, "파티 접속 표시를 지우지 못했다");
-    }
-    if battles.disconnected(&world_id).await
-        && let Err(error) = world::note_away(&seat, clock).await
-    {
-        tracing::warn!(%error, "부재 표식을 남기지 못했다");
+    let Some(character) = character else {
+        return;
+    };
+    match world::party_disconnect(&store, character, Arc::clone(&clock)).await {
+        // 마지막 연결이 닫혔다: 진행 중인 전투의 이 캐릭터가 자동 조종으로 넘어간다 (D-017).
+        Ok(true) => {
+            battles.disconnected(&world_id, character).await;
+            if let Err(error) = world::note_away(&seat, clock).await {
+                tracing::warn!(%error, "부재 표식을 남기지 못했다");
+            }
+        }
+        Ok(false) => {}
+        Err(error) => tracing::warn!(%error, "파티 접속 표시를 지우지 못했다"),
     }
 }
 
@@ -127,10 +134,7 @@ async fn serve(
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
     }
-    let mine = store
-        .battle_owner()
-        .is_none_or(|owner| owner == subscription.character);
-    if mine && !deliver_battle_snapshot(&outbound, &battles, &world_id).await {
+    if !deliver_battle_snapshot(&outbound, &battles, &world_id, subscription.character).await {
         outbound.close(CLOSE_POLICY, "slow consumer").await;
         return;
     }
@@ -203,8 +207,9 @@ async fn deliver_battle_snapshot(
     outbound: &Outbound,
     battles: &BattleRegistry,
     world_id: &str,
+    character: u64,
 ) -> bool {
-    match battle::snapshot(battles, world_id)
+    match battle::snapshot(battles, world_id, character)
         .await
         .as_ref()
         .and_then(encode_battle)
@@ -241,8 +246,8 @@ async fn pump(
             },
             message = battle.recv() => match message {
                 // 전투 프레임은 그 전투를 치르는 캐릭터의 연결에만 간다.
-                Ok(message) if store.battle_owner().is_none_or(|owner| owner == character) => {
-                    push_text(outbound, encode_battle(&message))
+                Ok(cast) if cast.hears(character) => {
+                    push_text(outbound, encode_battle(&cast.message))
                 }
                 Ok(_) => Queued::Ok,
                 // 전투 프레임은 재전송 대상이 아니다: 놓치면 다음 프레임·스냅샷이 메운다.

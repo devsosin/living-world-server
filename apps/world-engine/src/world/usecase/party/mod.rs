@@ -23,7 +23,7 @@ use crate::world::repository::WorldStore;
 use crate::world::roster::{Lease, Seat};
 use crate::world::types::WorldState;
 
-pub(super) use travel::departed_id;
+pub(super) use travel::{battle_members, departed_id};
 pub(in crate::world) use view::{invites, party_view};
 
 /// 파티 규칙을 몇 초마다 돌릴까 (초대 만료·자동 위임·자동 탈퇴·준비 확인 마감은 이 간격 안에서 반영된다).
@@ -282,7 +282,7 @@ pub fn restored(book: &mut PartyBook, saved_at_ms: u64) {
     }
 }
 
-/// WebSocket 연결이 열렸다: 요청자의 캐릭터에 연결을 하나 더하고 그 캐릭터 번호와 자리표를 돌려준다.
+/// WebSocket 연결이 열렸다: 요청자의 캐릭터에 연결을 하나 더하고 그 캐릭터 번호·자리표·첫 연결 여부를 돌려준다.
 /// 같은 캐릭터의 이전 연결은 자리표로 밀려난 것을 안다.
 ///
 /// # Errors
@@ -290,16 +290,18 @@ pub fn restored(book: &mut PartyBook, saved_at_ms: u64) {
 pub async fn connect(
     seat: impl Into<Seat>,
     clock: Arc<dyn Clock>,
-) -> Result<(u64, Lease), WorldError> {
+) -> Result<(u64, Lease, bool), WorldError> {
     let seat: Seat = seat.into();
     seat.run(move |state| {
+        let id = state.roster.active();
+        let first = !state.roster.is_connected(id);
         let lease = connected(state, clock.now().server_time_ms);
-        (state.roster.active(), lease)
+        (id, lease, first)
     })
     .await
 }
 
-/// WebSocket 연결이 닫혔다 (`connect` 가 돌려준 캐릭터).
+/// WebSocket 연결이 닫혔다 (`connect` 가 돌려준 캐릭터). 그 캐릭터의 마지막 연결이었으면 `true`.
 ///
 /// # Errors
 /// 액터가 멈췄을 때.
@@ -307,10 +309,11 @@ pub async fn disconnect(
     store: &WorldStore,
     character: u64,
     clock: Arc<dyn Clock>,
-) -> Result<(), WorldError> {
+) -> Result<bool, WorldError> {
     store
         .run_as(character, move |state| {
             disconnected(state, clock.now().server_time_ms);
+            !state.roster.is_connected(character)
         })
         .await
 }

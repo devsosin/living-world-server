@@ -11,6 +11,7 @@ use super::events::{BattleEvent, TickResult, UnitFrame};
 use super::flee::roll_flee;
 use super::initiative;
 use super::input::{BattleCommand, validate_command};
+use super::logged::LoggedCommand;
 use super::outcome::judge;
 use super::policy::{Action, decide};
 use super::record::{record_damage, unit_records};
@@ -18,15 +19,34 @@ use super::state::BattleState;
 use super::state::Combatant;
 use super::types::Tick;
 use super::unit_skill;
-use super::withdraw::check_withdrawal;
+use super::withdraw::{self, check_withdrawal};
 use crate::random::RandomSource;
 
-/// 전투를 한 틱 진행한다. `commands` 중 이번 틱에 붙은 것만 플레이어 캐릭터의 입력으로 검증해
-/// 적용·기록한다 (거부된 것은 `rejected` 에만 남는다). 명령은 유닛 행동보다 먼저 적용한다.
-/// 유닛은 민첩 순(26 부터, 동률은 시드 해시. 25 이하는 목록 순서)으로 행동하고, 난수는 일반 공격마다 한 번 뽑는다.
+/// 플레이어가 하나인 전투를 한 틱 진행한다 (`step_logged` 의 짧은 꼴). `commands` 는 그 플레이어 캐릭터의 입력이다.
 pub fn step(
     state: &mut BattleState,
     commands: &[(Tick, BattleCommand)],
+) -> Result<TickResult, BattleError> {
+    let due = commands
+        .iter()
+        .map(|&(tick, command)| LoggedCommand::solo(tick, command));
+    advance(state, due)
+}
+
+/// 전투를 한 틱 진행한다. `commands` 중 이번 틱에 붙은 것만 낸 플레이어 캐릭터의 입력으로 검증해
+/// 적용·기록한다 (거부된 것은 `rejected` 에만 남는다). 명령은 유닛 행동보다 먼저 적용한다.
+/// 유닛은 민첩 순(26 부터, 동률은 시드 해시. 25 이하는 목록 순서)으로 행동하고, 난수는 일반 공격마다 한 번 뽑는다.
+pub fn step_logged(
+    state: &mut BattleState,
+    commands: &[LoggedCommand],
+) -> Result<TickResult, BattleError> {
+    advance(state, commands.iter().copied())
+}
+
+/// 한 틱: 명령 → 자동 조종 → 유닛 행동 → 판정. 명령은 이번 틱 것만 걸러 쓴다.
+fn advance(
+    state: &mut BattleState,
+    commands: impl Iterator<Item = LoggedCommand>,
 ) -> Result<TickResult, BattleError> {
     if state.is_finished() {
         return Err(BattleError::AlreadyFinished);
@@ -36,16 +56,22 @@ pub fn step(
 
     let mut events = Vec::new();
     let mut rejected = Vec::new();
-    for (_, command) in commands.iter().filter(|(t, _)| *t == tick) {
-        let Some(player) = state.units.iter().position(|u| u.is_player_character) else {
+    for logged in commands.filter(|logged| logged.tick == tick) {
+        // 낸 사람을 밝히지 않은 명령은 (유일한) 플레이어 캐릭터의 것이다.
+        let Some(actor) = logged.actor.or_else(|| {
+            let player = state.units.iter().find(|u| u.is_player_character);
+            player.map(|u| u.id)
+        }) else {
             continue;
         };
-        match validate_command(state, state.units[player].id, command) {
+        match validate_command(state, actor, &logged.command) {
             Ok(accepted) => {
-                state.command_log.push((tick, *command));
-                direct::apply(state, player, accepted, &mut events);
+                state.command_log.push(logged);
+                if let Some(player) = state.units.iter().position(|u| u.id == actor) {
+                    direct::apply(state, player, accepted, &mut events);
+                }
             }
-            Err(error) => rejected.push((*command, error)),
+            Err(error) => rejected.push((logged.command, error)),
         }
     }
     autopilot::act(state, &mut events);
@@ -58,6 +84,7 @@ pub fn step(
     for index in order {
         act(state, index, &mut events);
     }
+    withdraw::leave_players(state, &mut events);
     state.spatial.retire();
     state.outcome = judge(state);
     let records = state

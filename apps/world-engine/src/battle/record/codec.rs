@@ -3,7 +3,7 @@
 use std::io;
 
 use living_world_protocol::BattleReplay;
-use living_world_rules::battle::{BattleCommand, BattleSetup, Tick};
+use living_world_rules::battle::{BattleSetup, LoggedCommand};
 use serde::{Deserialize, Serialize};
 
 use super::constants::ZSTD_LEVEL;
@@ -14,7 +14,7 @@ use super::constants::ZSTD_LEVEL;
 pub struct SeedLog {
     pub rule_version: u32,
     pub setup: BattleSetup,
-    pub commands: Vec<(Tick, BattleCommand)>,
+    pub commands: Vec<LoggedCommand>,
 }
 
 /// 기록 본문을 JSON 으로 만들어 zstd 로 압축한다.

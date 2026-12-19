@@ -148,7 +148,10 @@ fn rejected_commands_are_reported_not_logged() {
     let log = [(1, bad), (1, BattleCommand::ResumeAuto)];
     let result = step(&mut state, &log).unwrap();
     assert_eq!(result.rejected, vec![(bad, CommandError::OutOfRange)]);
-    assert_eq!(state.command_log(), &[(1, BattleCommand::ResumeAuto)]);
+    assert_eq!(
+        state.command_log(),
+        &[LoggedCommand::solo(1, BattleCommand::ResumeAuto)]
+    );
 }
 
 #[test]
@@ -234,7 +237,7 @@ fn same_seed_and_command_log_replay_identically() {
     assert_eq!(a.command_log(), b.command_log());
     assert_eq!(a.units, b.units);
     // 재생은 기록된 로그만으로도 같다.
-    let (c, ticks_c) = replay(mk(5), a.command_log()).unwrap();
+    let (c, ticks_c) = replay_logged(mk(5), a.command_log()).unwrap();
     assert_eq!(ticks_a, ticks_c);
     assert_eq!(a.units, c.units);
 }

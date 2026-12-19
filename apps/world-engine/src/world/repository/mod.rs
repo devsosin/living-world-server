@@ -19,7 +19,7 @@ pub use initial::{builtin_state, initial_state, playable_state, playable_state_f
 pub use nearby::NearbyBus;
 pub use proposals::{ProposalLedger, ProposalLedgerDoc};
 pub use signal::ClientSignal;
-pub use store::WorldStore;
+pub use store::{BattleCast, WorldStore};
 pub use travel_log::TravelLog;
 
 #[cfg(test)]

@@ -140,16 +140,19 @@ async fn next_move_clears_the_encounter() {
 }
 
 #[tokio::test]
-async fn paused_world_clock_does_not_complete_moves() {
+async fn a_character_in_battle_does_not_complete_moves_until_released() {
     let f = fixture();
     f.set_encounter(false).await;
     f.act(go("north_forest", 1, "a")).await.unwrap();
-    f.clock.pause();
+    let me = f.hold_time().await;
     f.time.advance_seconds(10_000);
     f.settle().await;
     assert!(matches!(f.position().await, Position::OnRoute { .. }));
-    f.clock.resume();
+    // 풀리면 멈춘 만큼 도착이 뒤로 밀린다: 풀린 직후에는 끝나지 않고 남은 시간이 지나야 끝난다.
+    f.release_time(me).await;
+    f.settle().await;
+    assert!(matches!(f.position().await, Position::OnRoute { .. }));
     f.time.advance_seconds(300);
     f.settle().await;
-    assert_eq!(f.version().await, StateVersion(3));
+    assert!(!matches!(f.position().await, Position::OnRoute { .. }));
 }

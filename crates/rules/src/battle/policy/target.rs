@@ -1,8 +1,10 @@
 //! 대상 선택. 같은 점수면 앞선 유닛이라 결과가 결정적이다.
 
+use living_world_domain::EntityId;
+
 use super::data::TargetRule;
 use crate::battle::geometry::Vec2;
-use crate::battle::state::BattleState;
+use crate::battle::state::{BattleState, Combatant};
 use crate::battle::types::Side;
 
 /// 이 유닛(`index`)이 정책에 따라 고른 대상.
@@ -78,7 +80,9 @@ fn ally_player(state: &BattleState, index: usize) -> Option<Vec2> {
     state
         .units
         .iter()
-        .find(|u| u.is_player_character && u.side == me.side && u.is_active())
+        .find(|u| {
+            u.is_player_character && u.side == me.side && u.is_active() && is_leader_of(me, u.id)
+        })
         .map(|u| u.position)
 }
 
@@ -91,7 +95,7 @@ fn endangered_player(state: &BattleState, index: usize) -> Option<f64> {
     state
         .units
         .iter()
-        .find(|u| u.is_player_character && u.is_alive())
+        .find(|u| u.is_player_character && u.is_alive() && is_leader_of(me, u.id))
         .map(|u| u.hp_ratio())
 }
 
@@ -101,4 +105,9 @@ fn opposing(side: Side) -> Side {
         Side::Allied => Side::Hostile,
         Side::Hostile => Side::Allied,
     }
+}
+
+/// `player` 가 이 유닛을 거느린 플레이어 캐릭터인가 (공동 전투에서 부대는 자기 소유자를 따르고 지킨다).
+fn is_leader_of(unit: &Combatant, player: EntityId) -> bool {
+    unit.owner == Some(player)
 }

@@ -5,6 +5,7 @@
 
 mod constants;
 mod handler;
+mod joint;
 mod record;
 mod repository;
 mod session;

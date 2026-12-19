@@ -16,19 +16,23 @@ pub(in crate::battle) async fn submit(
 ) -> Result<BattleActionAccepted, WorldError> {
     let seat: Seat = seat.into();
     let store = seat.store();
-    let Some(handle) = registry
-        .get(world_id)
-        .filter(|handle| handle.battle_id == request.battle_id)
-    else {
+    let battle_id = request.battle_id;
+    // 남의 전투에는 입력할 수 없다: 요청자의 캐릭터가 그 전투를 치르고 있어야 한다 (남의 전투는 없는 것처럼 답한다).
+    let (actor, fighting) = seat
+        .run(|state| (state.roster.active(), state.battle))
+        .await?;
+    let handle = registry
+        .get(world_id, battle_id)
+        .filter(|handle| fighting == Some(battle_id) && handle.members.contains(&actor));
+    let Some(handle) = handle else {
         return Err(reject(store, ErrorCode::BattleNotFound, "진행 중인 전투가 아니다").await);
     };
-    // 남의 전투에는 입력할 수 없다: 요청자의 캐릭터가 그 전투를 치르고 있어야 한다 (남의 전투는 없는 것처럼 답한다).
-    let battle_id = request.battle_id;
-    if seat.run(move |state| state.battle).await? != Some(battle_id) {
-        return Err(reject(store, ErrorCode::BattleNotFound, "진행 중인 전투가 아니다").await);
-    }
     let (reply, answer) = oneshot::channel();
-    let message = Message::Input { request, reply };
+    let message = Message::Input {
+        actor,
+        request,
+        reply,
+    };
     // 보내거나 받는 도중 전투가 끝났다: 끝난 전투다.
     let outcome = match handle.inbox.send(message).await {
         Ok(()) => answer.await.unwrap_or(Err(ErrorCode::BattleEnded)),

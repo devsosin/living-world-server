@@ -1,7 +1,6 @@
 //! 월드 액터: 한 태스크가 상태를 소유하고 mailbox 의 작업을 도착 순서대로 하나씩 실행한다.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use living_world_protocol::{BattleMessage, ErrorCode};
 use tokio::sync::{Notify, broadcast, mpsc, oneshot};
@@ -10,22 +9,31 @@ use crate::world::constants::{BATTLE_CHANNEL_CAPACITY, MAILBOX_CAPACITY};
 use crate::world::errors::WorldError;
 use crate::world::persist::Persister;
 use crate::world::repository::ClientSignal;
-use crate::world::roster::{Caller, Roster};
+use crate::world::roster::Caller;
 use crate::world::types::WorldState;
 
-/// `battle_owner` 가 비었음을 뜻하는 값 (캐릭터 번호는 이 값이 될 수 없다).
-const NO_BATTLE_OWNER: u64 = u64::MAX;
-
 type Job = Box<dyn FnOnce(&mut WorldState) + Send>;
+
+/// 전투 채널로 흐르는 메시지: 받을 캐릭터(없으면 연결된 모두)와 본문.
+#[derive(Debug, Clone)]
+pub struct BattleCast {
+    pub to: Option<u64>,
+    pub message: BattleMessage,
+}
+
+impl BattleCast {
+    /// 이 캐릭터의 연결이 받을 메시지인가.
+    pub fn hears(&self, character: u64) -> bool {
+        self.to.is_none_or(|to| to == character)
+    }
+}
 
 /// 액터에 작업을 보내는 손잡이. 복제해도 같은 액터를 가리킨다.
 #[derive(Debug, Clone)]
 pub struct WorldStore {
     mailbox: mpsc::Sender<Job>,
     wake: Arc<Notify>,
-    battle: broadcast::Sender<BattleMessage>,
-    /// 지금 전투 중인 캐릭터 (`NO_BATTLE_OWNER` 면 없음). 전투 프레임을 그 캐릭터의 연결에만 보내는 데 쓴다.
-    battle_owner: Arc<AtomicU64>,
+    battle: broadcast::Sender<BattleCast>,
     signal: ClientSignal,
 }
 
@@ -56,33 +64,26 @@ impl WorldStore {
             mailbox,
             wake: Arc::new(Notify::new()),
             battle: broadcast::channel(BATTLE_CHANNEL_CAPACITY).0,
-            battle_owner: Arc::new(AtomicU64::new(NO_BATTLE_OWNER)),
             signal,
         }
     }
 
-    /// 전투 프레임·스냅샷을 연결된 구독자에게 보낸다 (`seq` 없음, 재전송 없음; 틱 루프는 `battle` 모듈이 낸다).
+    /// 전투 프레임·스냅샷을 연결된 모든 구독자에게 보낸다 (`seq` 없음, 재전송 없음). 전투 런타임은 받는 캐릭터를 정해 `publish_battle_to` 로 낸다.
     pub fn publish_battle(&self, message: BattleMessage) {
         // 구독자가 없으면 보낼 곳이 없을 뿐이다.
-        let _ = self.battle.send(message);
+        let _ = self.battle.send(BattleCast { to: None, message });
     }
 
-    /// 전투 중인 캐릭터를 적는다 (`None` 은 전투 끝).
-    pub fn set_battle_owner(&self, owner: Option<u64>) {
-        self.battle_owner
-            .store(owner.unwrap_or(NO_BATTLE_OWNER), Ordering::Release);
+    /// 전투 메시지를 한 캐릭터의 연결에만 보낸다 (공동 전투는 캐릭터마다 자기 행동 후보를 받는다).
+    pub fn publish_battle_to(&self, character: u64, message: BattleMessage) {
+        let _ = self.battle.send(BattleCast {
+            to: Some(character),
+            message,
+        });
     }
 
-    /// 지금 전투 중인 캐릭터.
-    pub fn battle_owner(&self) -> Option<u64> {
-        match self.battle_owner.load(Ordering::Acquire) {
-            NO_BATTLE_OWNER => None,
-            owner => Some(owner),
-        }
-    }
-
-    /// 앞으로 나오는 전투 메시지의 구독.
-    pub fn subscribe_battle(&self) -> broadcast::Receiver<BattleMessage> {
+    /// 앞으로 나오는 전투 메시지의 구독 (받을 것은 `BattleCast::hears` 로 거른다).
+    pub fn subscribe_battle(&self) -> broadcast::Receiver<BattleCast> {
         self.battle.subscribe()
     }
 
@@ -169,22 +170,5 @@ impl WorldStore {
             Ok(work(state))
         })
         .await?
-    }
-
-    /// `run` 과 같되, 진행 중인 조우·전투의 캐릭터를 활성으로 올린다 (전투 런타임은 월드당 하나라 호출자가 캐릭터를 모른다).
-    ///
-    /// # Errors
-    /// 액터가 멈췄으면 `WorldError::Unavailable`.
-    pub async fn run_battle<R, F>(&self, work: F) -> Result<R, WorldError>
-    where
-        R: Send + 'static,
-        F: FnOnce(&mut WorldState) -> R + Send + 'static,
-    {
-        self.run(move |state| {
-            let focus = Roster::battle_focus(&state.roster);
-            state.activate(focus);
-            work(state)
-        })
-        .await
     }
 }

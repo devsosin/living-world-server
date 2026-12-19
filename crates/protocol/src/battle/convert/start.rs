@@ -33,6 +33,7 @@ impl From<&rules::BattleState> for BattleStartInfo {
                     id: u.id,
                     side: u.side.into(),
                     is_player: u.is_player_character,
+                    owner: u.owner.filter(|_| state.is_joint()),
                     max_hp: u.stats.max_hp,
                     max_mp: u.stats.max_mp,
                     attack_range: u.attack_range,

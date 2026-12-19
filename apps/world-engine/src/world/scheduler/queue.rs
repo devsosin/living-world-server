@@ -103,6 +103,9 @@ pub struct JobQueue {
     registered: u64,
     /// 지금 작업을 거는 캐릭터 (`WorldState::activate` 가 옮긴다).
     focus: Option<u64>,
+    /// 전투 중이라 개인 시간이 멈춘 캐릭터와 멈춘 게임 시각. 월드 시계는 흐르지만 이 캐릭터의 예약은 처리하지 않고,
+    /// 풀릴 때 멈춘 만큼 뒤로 민다 (D-188: 전투하는 사람의 시간만 정지).
+    held: BTreeMap<u64, GameTime>,
 }
 
 impl JobQueue {
@@ -140,12 +143,14 @@ impl JobQueue {
         });
     }
 
-    /// 완료 시각이 `now` 이하인 가장 이른 작업과 그 예정 시각을 꺼낸다.
+    /// 완료 시각이 `now` 이하인 가장 이른 작업과 그 예정 시각을 꺼낸다. 시간이 멈춘 캐릭터의 작업은 건너뛴다.
     pub fn pop_due(&mut self, now: GameTime) -> Option<ScheduledJob> {
-        let (&key, _) = self.jobs.first_key_value()?;
-        if key.0 > now {
-            return None;
-        }
+        let key = self
+            .jobs
+            .iter()
+            .take_while(|((due, _), _)| *due <= now)
+            .find(|(_, (_, owner))| !self.is_held(*owner))
+            .map(|(&key, _)| key)?;
         self.jobs.remove(&key).map(|(kind, owner)| ScheduledJob {
             due: key.0,
             kind,
@@ -154,9 +159,45 @@ impl JobQueue {
         })
     }
 
-    /// 다음 완료 시각.
+    /// 다음 완료 시각 (시간이 멈춘 캐릭터의 작업은 세지 않는다).
     pub fn next_due(&self) -> Option<GameTime> {
-        self.jobs.first_key_value().map(|((due, _), _)| *due)
+        self.jobs
+            .iter()
+            .find(|(_, (_, owner))| !self.is_held(*owner))
+            .map(|(&(due, _), _)| due)
+    }
+
+    /// `owner` 의 개인 시간을 `at` 에서 멈춘다 (전투 시작). 이미 멈춰 있으면 처음 시각을 지킨다.
+    pub fn hold(&mut self, owner: u64, at: GameTime) {
+        self.held.entry(owner).or_insert(at);
+    }
+
+    /// `owner` 의 개인 시간을 다시 흐르게 한다 (전투 끝): 멈춘 동안 흐른 게임 시간만큼 이 캐릭터의 예약을 뒤로 민다.
+    /// 멈춰 있지 않았으면 아무것도 하지 않는다.
+    pub fn release(&mut self, owner: u64, now: GameTime) {
+        let Some(since) = self.held.remove(&owner) else {
+            return;
+        };
+        let shift = now.0.saturating_sub(since.0);
+        if shift == 0 {
+            return;
+        }
+        let moved: Vec<(GameTime, u64)> = self
+            .jobs
+            .iter()
+            .filter(|(_, (_, job_owner))| *job_owner == Some(owner))
+            .map(|(&key, _)| key)
+            .collect();
+        for key in moved {
+            if let Some(job) = self.jobs.remove(&key) {
+                self.jobs.insert((GameTime(key.0.0 + shift), key.1), job);
+            }
+        }
+    }
+
+    /// 이 작업 주인의 시간이 멈춰 있는가.
+    fn is_held(&self, owner: Option<u64>) -> bool {
+        owner.is_some_and(|owner| self.held.contains_key(&owner))
     }
 
     /// 대기 중인 작업을 처리 순서대로 `ScheduledJob` 으로 (영속용).
@@ -191,6 +232,7 @@ impl JobQueue {
             jobs,
             registered,
             focus: None,
+            held: BTreeMap::new(),
         }
     }
 

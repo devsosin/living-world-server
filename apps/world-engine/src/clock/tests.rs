@@ -43,19 +43,6 @@ fn sub_second_real_time_counts() {
 }
 
 #[test]
-fn paused_clock_does_not_advance_and_resumes_where_it_stopped() {
-    let (clock, time) = clock(6.0);
-    time.advance_seconds(10);
-    clock.pause();
-    time.advance_seconds(1_000);
-    assert_eq!(clock.now().game_time, GameTime(START + 60));
-    clock.pause();
-    clock.resume();
-    time.advance_seconds(10);
-    assert_eq!(clock.now().game_time, GameTime(START + 120));
-}
-
-#[test]
 fn reading_reports_server_time_from_the_source() {
     let (clock, time) = clock(6.0);
     time.advance_ms(42);

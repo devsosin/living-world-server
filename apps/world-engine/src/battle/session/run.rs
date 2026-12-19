@@ -3,7 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use living_world_protocol::{BattleEndInfo, BattleMessage, BattleResult, BattleStartInfo};
+use living_world_protocol::{
+    BattleEndInfo, BattleFrame, BattleMessage, BattleResult, BattleStartInfo,
+};
 use living_world_rules::battle::{BattleError, BattleSetup, BattleState};
 use living_world_storage::BattleRecordStore;
 use tokio::runtime::{Handle, RuntimeFlavor};
@@ -13,11 +15,12 @@ use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at};
 
 use super::state::{Advance, Session};
 use crate::battle::constants::{LARGE_BATTLE_UNITS, SLOW_TICK_RATIO};
+use crate::battle::joint::member_reports;
 use crate::battle::record::{Finished, save};
 use crate::battle::repository::{BattleRegistry, Message};
 use crate::battle::types::{BattleReport, EndHook};
 use crate::clock::Clock;
-use crate::world::{WorldState, WorldStore, current_battle_place, finish_battle};
+use crate::world::{WorldState, WorldStore, current_battle_place, finish_joint_battle};
 
 /// 태스크가 끝날 때 월드에 확정하는 데 필요한 것들.
 pub(in crate::battle) struct Context {
@@ -28,6 +31,8 @@ pub(in crate::battle) struct Context {
     pub store: WorldStore,
     pub clock: Arc<dyn Clock>,
     pub registry: BattleRegistry,
+    /// 전투를 치르는 캐릭터들 (공동 전투면 여럿).
+    pub members: Vec<u64>,
     pub on_end: Option<EndHook>,
 }
 
@@ -37,13 +42,13 @@ pub(in crate::battle) fn spawn(
     start: &BattleStartInfo,
     inbox: mpsc::Receiver<Message>,
     context: Context,
-    absent: bool,
+    absent: Vec<u64>,
 ) {
     let period = Duration::from_millis(u64::from(start.tick_ms));
     let mut session = Session::new(state);
-    if absent {
-        // 접속자가 없을 때 시작한 전투는 처음부터 자동 조종이다.
-        session.set_present(false);
+    // 시작할 때 접속하지 않은 멤버는 처음부터 자동 조종이다.
+    for member in absent {
+        session.set_present(member, false);
     }
     tokio::spawn(run(session, inbox, period, context));
 }
@@ -59,7 +64,7 @@ async fn run(
         tokio::select! {
             _ = ticker.tick() => match advance(&mut session, period) {
                 Ok(Advance { frame, end }) => {
-                    context.store.publish_battle(BattleMessage::BattleFrame(frame));
+                    publish(&session, &context, &frame);
                     if let Some(end) = end {
                         break end;
                     }
@@ -87,15 +92,29 @@ fn tick_timer(period: Duration) -> Interval {
     ticker
 }
 
+/// 틱 프레임을 멤버마다 그 사람의 행동 후보를 얹어 그 사람에게만 낸다 (D-188: 각자 자기 캐릭터만 조종한다).
+fn publish(session: &Session, context: &Context, frame: &BattleFrame) {
+    for &member in &context.members {
+        let frame = session.frame_for(frame, member);
+        context
+            .store
+            .publish_battle_to(member, BattleMessage::BattleFrame(frame));
+    }
+}
+
 fn answer(session: &mut Session, message: Message) {
     // 받는 쪽이 끊겼어도 입력은 이미 쌓였거나 거절됐다.
     match message {
-        Message::Input { request, reply } => {
-            let _ = reply.send(session.submit(&request));
+        Message::Input {
+            actor,
+            request,
+            reply,
+        } => {
+            let _ = reply.send(session.submit(actor, &request));
         }
-        Message::Presence { present } => session.set_present(present),
-        Message::Snapshot { reply } => {
-            let _ = reply.send(session.snapshot());
+        Message::Presence { character, present } => session.set_present(character, present),
+        Message::Snapshot { viewer, reply } => {
+            let _ = reply.send(session.snapshot(viewer));
         }
     }
 }
@@ -123,7 +142,8 @@ async fn conclude(session: Session, mut end: BattleEndInfo, context: Context) {
         store,
         clock,
         registry,
-        on_end,
+        members,
+        mut on_end,
     } = context;
     registry.remove(&world_id, end.battle_id);
     let (state, replay) = session.into_parts();
@@ -135,19 +155,35 @@ async fn conclude(session: Session, mut end: BattleEndInfo, context: Context) {
         commands: state.command_log().to_vec(),
         replay,
         end: end.clone(),
-        place: current_battle_place(&store).await.unwrap_or_default(),
+        place: match members.first() {
+            Some(&first) => current_battle_place(&store, first)
+                .await
+                .unwrap_or_default(),
+            None => None,
+        },
     };
     end.replay_available = save(records.as_ref(), finished).await;
     let report = BattleReport {
         end: end.clone(),
         state,
     };
-    let apply = move |world: &mut WorldState| {
-        if let Some(hook) = on_end {
-            hook(world, &report);
+    let reports = member_reports(&report, &members);
+    let ends = reports
+        .iter()
+        .map(|(member, report)| (*member, report.end.clone()))
+        .collect();
+    let apply = move |world: &mut WorldState, member: u64| {
+        let Some(hook) = on_end.as_mut() else {
+            return;
+        };
+        if let Some((_, report)) = reports.iter().find(|(id, _)| *id == member) {
+            hook(world, report);
         }
     };
-    if finish_battle(&store, clock, end, apply).await.is_err() {
+    if finish_joint_battle(&store, clock, ends, apply)
+        .await
+        .is_err()
+    {
         tracing::error!(world = %world_id, "전투 종료를 월드에 확정하지 못했다");
     }
 }

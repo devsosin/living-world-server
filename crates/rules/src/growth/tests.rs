@@ -200,6 +200,7 @@ fn a_freshly_tamed_monster_has_the_wild_species_stats() {
             hp: sp.stats.max_hp,
             tick: 0,
             variant: None,
+            tamer: None,
         };
         let unit = unit_from_tamed(&tamed, Some(&sp), &[]);
         // 스탯 시트가 있는 종은 시트에서 식으로 나온 값이고, 야생 값에 가깝다 (표는 `army/tests/sheet.rs` 가 비교한다).

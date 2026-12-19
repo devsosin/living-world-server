@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use living_world_protocol::{BattleMessage, EventSeq, NearbyMessage, Snapshot, WorldEvent};
+use living_world_protocol::{EventSeq, NearbyMessage, Snapshot, WorldEvent};
 use tokio::sync::broadcast;
 
 use super::nearby;
@@ -10,6 +10,7 @@ use super::settle::settle_due;
 use super::snapshot::{CatalogDelivery, build};
 use crate::clock::Clock;
 use crate::world::errors::WorldError;
+use crate::world::repository::BattleCast;
 use crate::world::roster::Seat;
 
 /// 구독자가 가장 먼저 받는 것.
@@ -28,7 +29,7 @@ pub struct Subscription {
     /// 이 구독이 따르는 캐릭터 (전투 프레임은 이 캐릭터의 전투만 받는다).
     pub character: u64,
     pub live: broadcast::Receiver<WorldEvent>,
-    pub battle: broadcast::Receiver<BattleMessage>,
+    pub battle: broadcast::Receiver<BattleCast>,
     /// 주변 갱신 (비버전, 재전송 없음).
     pub nearby: broadcast::Receiver<NearbyMessage>,
     /// 이벤트 재전송으로 시작할 때 함께 주는 현재 주변 목록 (스냅샷으로 시작하면 스냅샷에 들어 있다).
