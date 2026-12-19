@@ -179,8 +179,8 @@ async fn audit_scenario(store: &impl OpsStore) {
     assert_eq!(subjects(&combined), ["7"]);
 }
 
-async fn log_scenario(store: &(impl OpsStore + WorldStorage)) {
-    // 두 캐릭터의 기록을 따로 저장해(저장 시각이 갈린다) 섞어 읽는다.
+/// 두 캐릭터의 기록을 따로 저장해(저장 시각이 갈린다) 섞어 읽을 수 있게 한다.
+async fn seed_log(store: &(impl OpsStore + WorldStorage)) {
     store
         .commit(
             "w",
@@ -206,6 +206,10 @@ async fn log_scenario(store: &(impl OpsStore + WorldStorage)) {
         .commit("other", &[stored(1, 1, moved())], &baseline())
         .await
         .unwrap();
+}
+
+async fn log_paging(store: &(impl OpsStore + WorldStorage)) {
+    seed_log(store).await;
 
     let all = store
         .event_log(
@@ -249,7 +253,10 @@ async fn log_scenario(store: &(impl OpsStore + WorldStorage)) {
         paged.push(line.clone());
     }
     assert_eq!(paged, all);
+}
 
+async fn log_filters(store: &(impl OpsStore + WorldStorage)) {
+    seed_log(store).await;
     // 캐릭터·종류·시간 필터.
     let mine = store
         .event_log(
@@ -332,7 +339,8 @@ async fn memory_audit_page_filters() {
 
 #[tokio::test]
 async fn memory_event_log_filters_and_pages() {
-    log_scenario(&MemoryStorage::new()).await;
+    log_paging(&MemoryStorage::new()).await;
+    log_filters(&MemoryStorage::new()).await;
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -350,7 +358,8 @@ async fn postgres_audit_page_filters(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 #[ignore = "PostgreSQL 이 필요하다 (scripts/verify-db.sh)"]
 async fn postgres_event_log_filters_and_pages(pool: PgPool) {
-    log_scenario(&PgStorage::from_pool(pool)).await;
+    log_paging(&PgStorage::from_pool(pool.clone())).await;
+    log_filters(&PgStorage::from_pool(pool)).await;
 }
 
 /// 감사와 상태가 한 트랜잭션이다: 감사 쓰기가 실패하면 상태도 바뀌지 않는다.

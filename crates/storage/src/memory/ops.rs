@@ -1,7 +1,9 @@
 //! 메모리 운영 저장소: 감사 기록 조회, 이벤트 로그 탐색, 일시정지 상태 (PostgreSQL 어댑터와 같은 규칙).
 
+use std::cmp::Reverse;
+
 use async_trait::async_trait;
-use serde_json::{Value, json};
+use serde_json::{Value, json, to_value};
 
 use super::MemoryStorage;
 use crate::error::StorageError;
@@ -106,7 +108,7 @@ impl OpsStore for MemoryStorage {
             .filter(|line| query.character_id.is_none_or(|id| id == line.character_id))
             .filter(|line| {
                 query.kind.as_ref().is_none_or(|kind| {
-                    serde_json::to_value(&line.event.body)
+                    to_value(&line.event.body)
                         .ok()
                         .and_then(|body| {
                             body.get("kind").and_then(Value::as_str).map(str::to_owned)
@@ -127,7 +129,7 @@ impl OpsStore for MemoryStorage {
             .collect();
         lines.sort_by_key(|line| {
             let key = line.cursor();
-            std::cmp::Reverse((key.at_us, key.character_id, key.seq))
+            Reverse((key.at_us, key.character_id, key.seq))
         });
         lines.truncate(usize::try_from(query.limit).unwrap_or(usize::MAX));
         Ok(lines)
