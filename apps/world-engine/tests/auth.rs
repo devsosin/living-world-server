@@ -19,7 +19,7 @@ use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tower::ServiceExt;
 use world_engine::AppState;
 use world_engine::clock::FrozenClock;
-use world_engine::world::DEV_WORLD_ID;
+use world_engine::world::{DEV_WORLD_ID, SignupPolicy};
 
 const START: u64 = 63_189_600;
 const ADMIN: &str = "test-admin-token";
@@ -191,6 +191,7 @@ async fn persist_primary(rig: &mut Rig) -> u64 {
         characters: vec![CharacterRecord {
             character_id: character,
             doc: json!({}),
+            owner: None,
         }],
     };
     storage.commit(DEV_WORLD_ID, &[], &saved).await.unwrap();
@@ -298,5 +299,128 @@ async fn a_browser_websocket_authenticates_through_the_bearer_subprotocol() {
     assert!(
         connect("bearer.wrong".to_owned()).await.is_err(),
         "틀린 토큰은 업그레이드 전에 401 로 막힌다"
+    );
+}
+
+async fn signup(rig: &Rig, token: &str, name: &str) -> (StatusCode, Value) {
+    call(
+        &rig.router,
+        Method::POST,
+        "/characters",
+        Some(token),
+        Some(json!({"name": name})),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn signup_and_me_require_a_session() {
+    let rig = rig().await;
+    let (status, body) = signup_without_session(&rig).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    let (status, _) = call(&rig.router, Method::GET, "/me", None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+async fn signup_without_session(rig: &Rig) -> (StatusCode, Value) {
+    call(
+        &rig.router,
+        Method::POST,
+        "/api/characters",
+        None,
+        Some(json!({"name": "손님"})),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_guest_signs_up_one_fresh_character_and_plays_it_without_touching_the_legacy_one() {
+    let rig = rig().await;
+    let (_, original) = call(&rig.router, Method::GET, "/worlds/dev/snapshot", None, None).await;
+    let created = guest(&rig).await;
+    let token = text(&created, "session_token");
+
+    let (status, me) = call(&rig.router, Method::GET, "/me", Some(token), None).await;
+    assert_eq!(status, StatusCode::OK, "{me}");
+    assert_eq!(me["account_id"], created["account_id"]);
+    assert_eq!(me["characters"], json!([]));
+    assert_eq!(me["can_create_character"], true);
+
+    let (status, made) = signup(&rig, token, "  신입  ").await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    let brief = &made["character"];
+    assert_eq!(brief["name"], "신입");
+    let id = brief["character_id"].as_u64().unwrap();
+    assert_ne!(Some(id), original["character"]["id"].as_u64());
+
+    let (_, me) = call(&rig.router, Method::GET, "/me", Some(token), None).await;
+    assert_eq!(me["characters"], json!([brief]));
+    assert_eq!(me["can_create_character"], false);
+
+    // 새 캐릭터는 시작 상태 그대로, 세션 없는 호출자의 캐릭터는 그대로다.
+    let request = Request::get("/worlds/dev/snapshot")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header("x-character-id", id.to_string())
+        .body(Body::empty())
+        .unwrap();
+    let response = rig.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let mine: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(mine["character"]["name"], "신입");
+    assert_eq!(
+        mine["character"]["position"],
+        original["character"]["position"]
+    );
+    assert_eq!(mine["state_version"], 1);
+    let (_, still) = call(&rig.router, Method::GET, "/worlds/dev/snapshot", None, None).await;
+    assert_eq!(still["character"], original["character"]);
+
+    // 계정당 하나.
+    let (status, again) = signup(&rig, token, "둘째").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{again}");
+    assert_eq!(again["code"], "INVALID_ACTION");
+}
+
+#[tokio::test]
+async fn signup_rejects_bad_and_taken_names_and_respects_the_switch_and_the_cap() {
+    let rig = rig().await;
+    let (a, b) = (guest(&rig).await, guest(&rig).await);
+    let (ta, tb) = (text(&a, "session_token"), text(&b, "session_token"));
+
+    for bad in ["", "   ", "열일곱글자열일곱글자열일곱글자열일곱글자"] {
+        let (status, body) = signup(&rig, ta, bad).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {body}");
+    }
+    assert_eq!(signup(&rig, ta, "같은이름").await.0, StatusCode::CREATED);
+    let (status, body) = signup(&rig, tb, "같은이름").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+
+    rig.app
+        .set_signup(SignupPolicy {
+            open: false,
+            max_players: 50,
+        })
+        .await
+        .unwrap();
+    let (status, body) = signup(&rig, tb, "다른이름").await;
+    assert_eq!(
+        (status, &body["code"]),
+        (StatusCode::UNPROCESSABLE_ENTITY, &json!("SIGNUP_CLOSED"))
+    );
+    let (_, me) = call(&rig.router, Method::GET, "/me", Some(tb), None).await;
+    assert_eq!(me["can_create_character"], false);
+
+    rig.app
+        .set_signup(SignupPolicy {
+            open: true,
+            max_players: 2,
+        })
+        .await
+        .unwrap();
+    let (status, body) = signup(&rig, tb, "다른이름").await;
+    assert_eq!(
+        (status, &body["code"]),
+        (StatusCode::UNPROCESSABLE_ENTITY, &json!("WORLD_FULL"))
     );
 }

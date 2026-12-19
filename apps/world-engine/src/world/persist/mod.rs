@@ -2,6 +2,7 @@
 
 mod catch_up;
 mod doc;
+mod enroll;
 mod errors;
 mod persister;
 mod relocate;
@@ -9,6 +10,7 @@ mod start;
 
 pub use catch_up::{CatchUpPlan, plan};
 pub use doc::starting_character;
+pub use enroll::{EnrollError, StartingKit};
 pub use errors::PersistError;
 pub use persister::Persister;
 pub use start::{Opened, SavedClock, open};

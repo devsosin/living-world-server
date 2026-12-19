@@ -54,5 +54,34 @@ pub struct SessionGrant {
     pub expires_at_ms: u64,
 }
 
+/// `POST /characters` 요청 (가입): 계정의 첫 캐릭터. 이름은 월드에서 유일하다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreateCharacter {
+    pub name: String,
+}
+
+/// 캐릭터 한 줄 요약 (선택 화면용). 자세한 상태는 월드 스냅샷이다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CharacterBrief {
+    pub character_id: u64,
+    pub name: String,
+    pub level: u32,
+}
+
+/// `POST /characters` 응답 (201).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CharacterCreated {
+    pub character: CharacterBrief,
+}
+
+/// `GET /me` 응답: 계정과 그 계정의 캐릭터들 (번호 순). 이후 월드 요청은 `x-character-id` 로 캐릭터를 고른다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Me {
+    pub account_id: AccountId,
+    pub characters: Vec<CharacterBrief>,
+    /// 지금 새 캐릭터를 만들 수 있는가 (가입이 열려 있고 정원이 남았고 이 계정에 캐릭터가 아직 없다).
+    pub can_create_character: bool,
+}
+
 #[cfg(test)]
 mod tests;

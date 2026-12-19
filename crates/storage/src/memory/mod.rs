@@ -103,6 +103,15 @@ impl WorldStorage for MemoryStorage {
                 .entry((*character_id, event.seq.0))
                 .or_insert_with(|| event.clone());
         }
+        let mut owners = self.lock_owners();
+        for character in &world.characters {
+            if let Some(owner) = &character.owner {
+                // 소유는 새 캐릭터를 처음 남길 때만 정해진다 (있는 소유는 바꾸지 않는다).
+                owners
+                    .entry((world_id.to_owned(), character.character_id))
+                    .or_insert_with(|| owner.clone());
+            }
+        }
         record.snapshot = Some(world.clone());
         Ok(())
     }

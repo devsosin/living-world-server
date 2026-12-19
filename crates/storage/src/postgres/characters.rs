@@ -27,12 +27,13 @@ pub(super) async fn load(
         Ok(CharacterRecord {
             character_id: from_db(row.try_get("character_id")?)?,
             doc: doc.0,
+            owner: None,
         })
     })
     .collect()
 }
 
-/// 상태 문서를 쓴다 (없으면 소유 없이 새로 만들고, 있으면 문서만 바꾼다: 소유 열은 건드리지 않는다).
+/// 상태 문서를 쓴다 (없으면 `owner` 와 함께 새로 만들고, 있으면 문서만 바꾼다: 소유 열은 건드리지 않는다).
 /// 목록에 없는 캐릭터는 지우지 않는다.
 pub(super) async fn upsert(
     conn: &mut PgConnection,
@@ -41,12 +42,14 @@ pub(super) async fn upsert(
 ) -> Result<(), StorageError> {
     for record in characters {
         query(
-            "INSERT INTO world_characters (world_id, character_id, doc) VALUES ($1, $2, $3) \
+            "INSERT INTO world_characters (world_id, character_id, doc, owner_account_id) \
+             VALUES ($1, $2, $3, $4) \
              ON CONFLICT (world_id, character_id) DO UPDATE SET doc = $3, updated_at = now()",
         )
         .bind(world_id)
         .bind(to_db(record.character_id)?)
         .bind(Json(&record.doc))
+        .bind(record.owner.as_ref().map(|owner| owner.0.as_str()))
         .execute(&mut *conn)
         .await?;
     }

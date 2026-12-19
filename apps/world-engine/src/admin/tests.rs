@@ -368,6 +368,7 @@ async fn claim_rig() -> (Rig, Arc<MemoryStorage>, u64) {
         characters: vec![CharacterRecord {
             character_id: character,
             doc: json!({}),
+            owner: None,
         }],
     };
     storage.commit(DEV_WORLD_ID, &[], &saved).await.unwrap();

@@ -36,7 +36,10 @@ pub mod trade;
 mod version;
 pub mod world;
 
-pub use account::{GuestAccount, RecoverRequest, Secret, SessionGrant};
+pub use account::{
+    CharacterBrief, CharacterCreated, CreateCharacter, GuestAccount, Me, RecoverRequest, Secret,
+    SessionGrant,
+};
 pub use action::{
     ActionAccepted, ActionId, ActionJobId, ActionRequest, ActionResponse, TrapChoice,
 };

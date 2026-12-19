@@ -8,7 +8,7 @@
 | `WORLD_SIGNUP_OPEN` | `true` | 가입 스위치 (`true`/`false`, `1`/`0`, `on`/`off`) |
 
 틀린 값이면 시작하지 않는다. 새 캐릭터를 받는 코드는 `WorldState::admit_new` 를 거쳐야 하고, 닫혔으면 `SIGNUP_CLOSED`, 정원이 찼으면 `WORLD_FULL`(둘 다 422)로 거절한다.
-저장본을 되살리는 길(`admit`)은 정원을 보지 않아 정원을 줄여도 이미 있는 캐릭터는 그대로다. 가입 경로(`POST /characters`, #129)가 생기면 `admit_new` 와 `SignupError::rejection` 을 쓴다.
+저장본을 되살리는 길(`admit`)은 정원을 보지 않아 정원을 줄여도 이미 있는 캐릭터는 그대로다. 가입 경로 `POST /characters` ([accounts.md](accounts.md))가 `WorldState::enroll`(= `admit_new`)과 `SignupError::rejection` 으로 이 규칙을 쓴다.
 
 ## claim: 소유 없는 캐릭터를 계정에 묶기
 

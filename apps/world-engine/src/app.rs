@@ -29,6 +29,7 @@ use crate::catalog_bundle;
 use crate::clock::Clock;
 use crate::config::Config;
 use crate::health;
+use crate::profile;
 use crate::world::{
     self, CatalogDelivery, DEV_WORLD_ID, Persister, Player, Scheduler, Seat, SessionResolver,
     SignupPolicy, Subscription, WorldError, WorldState, WorldStore, builtin_state, playable_state,
@@ -478,6 +479,7 @@ pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .merge(admin::router(&state))
         .merge(auth::router().with_state(state.clone()))
+        .merge(profile::router().with_state(state.clone()))
         .merge(health::router())
         .merge(catalog_bundle::router().with_state(state.clone()))
         .merge(ai::router().with_state(state.clone()))

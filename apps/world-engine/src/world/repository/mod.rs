@@ -17,6 +17,7 @@ pub use chat::{ChatBook, ChatBus, ChatRoom, is_blocked};
 pub use event_copies::EventCopies;
 pub use events::EventLog;
 pub use idempotency::{IdempotencyLog, Lookup};
+pub(crate) use initial::schedule_personal;
 pub use initial::{builtin_state, initial_state, playable_state, playable_state_from};
 pub use nearby::NearbyBus;
 pub use proposals::{ProposalLedger, ProposalLedgerDoc};
