@@ -89,3 +89,6 @@ pub const SUMMARY_HIGHLIGHT_LIMIT: usize = 5;
 
 /// AI 제안이 근거로 삼은 상태 버전이 이보다 더 낡으면 거부한다 (가설, open-questions 27번).
 pub const PROPOSAL_MAX_STALE_VERSIONS: u64 = 50;
+
+/// 채팅(`chat_message`) 구독 채널 크기 (느린 구독자는 놓친다: `GET …/chat` 이 메운다).
+pub const CHAT_CHANNEL_CAPACITY: usize = 64;

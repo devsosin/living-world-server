@@ -5,6 +5,7 @@ mod ai_worker_status;
 mod battle;
 mod catalog;
 mod characters;
+mod chat;
 mod commands;
 mod npc_memory;
 mod review;
@@ -34,6 +35,7 @@ pub struct MemoryStorage {
     commands: Mutex<commands::MemoryCommands>,
     owners: Mutex<HashMap<(String, u64), AccountId>>,
     audit: Mutex<Vec<(String, AuditEntry)>>,
+    chat: Mutex<chat::MemoryChat>,
 }
 
 impl MemoryStorage {
@@ -43,6 +45,12 @@ impl MemoryStorage {
 
     fn lock_owners(&self) -> MutexGuard<'_, HashMap<(String, u64), AccountId>> {
         self.owners
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn lock_chat(&self) -> MutexGuard<'_, chat::MemoryChat> {
+        self.chat
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }

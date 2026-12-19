@@ -2,6 +2,7 @@
 //! SQL 은 이 crate 안에만 있고 domain·rules 는 SQL 을 모른다.
 
 mod catalog;
+mod chat;
 mod commands;
 mod error;
 mod memory;
@@ -11,6 +12,9 @@ mod postgres;
 mod review;
 
 pub use catalog::{ApplyReport, CatalogChange, CatalogSnapshot, ChangeOp, StoredRow, short_hash};
+pub use chat::{
+    CHAT_MUTE_ACTION, CHAT_UNMUTE_ACTION, ChatBlock, ChatMute, ChatReport, MuteKind, NewChatReport,
+};
 pub use commands::{ClaimedCommand, CommandState, MAX_ATTEMPTS, NewCommand, Submitted};
 pub use error::StorageError;
 pub use memory::{
@@ -24,7 +28,7 @@ pub use model::{
 };
 pub use port::{
     AdminAuditStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore,
-    CharacterRegistry, CommandQueue, NpcMemoryStore, ProposalReviewStore, WorldStorage,
+    CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, ProposalReviewStore, WorldStorage,
 };
 pub use postgres::PgStorage;
 pub use review::{

@@ -3,6 +3,7 @@
 use living_world_domain::EntityId;
 use living_world_protocol::{EventBody, StateVersion};
 
+use super::chat;
 use crate::world::types::WorldState;
 
 /// 상태 변경 하나를 확정한다: 버전을 올리고 이벤트를 남긴다 (지금 활성인 캐릭터의 기록에).
@@ -26,4 +27,6 @@ pub(in crate::world) fn emit_world(
     });
     // AI 연출은 사건 하나에 한 번 오므로 모든 사본을 한 사건으로 묶어 둔다.
     state.event_copies.record(copies);
+    // 세계 소식 채널에도 한 줄 남긴다 (서버가 만든 읽기 전용).
+    chat::world_news(state, text);
 }

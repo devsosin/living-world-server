@@ -6,6 +6,7 @@ mod audit;
 mod battle;
 mod catalog;
 mod characters;
+mod chat;
 mod commands;
 mod events;
 mod npc_memory;
@@ -22,6 +23,7 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 use crate::catalog::{ApplyReport, CatalogSnapshot};
+use crate::chat::{ChatBlock, ChatMute, ChatReport, NewChatReport};
 use crate::commands::{ClaimedCommand, CommandState, NewCommand, Submitted};
 use crate::error::StorageError;
 use crate::model::{
@@ -30,7 +32,7 @@ use crate::model::{
 use crate::model::{BattleRecord, BattleRecordMeta, PersistedWorld, RetentionLimits};
 use crate::port::{
     AdminAuditStore, AiUsageStore, AiWorkerStatusStore, BattleRecordStore, CatalogStore,
-    CharacterRegistry, CommandQueue, NpcMemoryStore, ProposalReviewStore, WorldStorage,
+    CharacterRegistry, ChatStore, CommandQueue, NpcMemoryStore, ProposalReviewStore, WorldStorage,
 };
 use crate::review::{
     NewReview, ReviewAuditRecord, ReviewChange, ReviewRecord, ReviewSubmitted, ReviewTransition,
@@ -152,6 +154,71 @@ impl AdminAuditStore for PgStorage {
         limit: u32,
     ) -> Result<Vec<AuditEntry>, StorageError> {
         audit::latest(&self.pool, world_id, limit).await
+    }
+}
+
+#[async_trait]
+impl ChatStore for PgStorage {
+    async fn chat_blocks(&self, world_id: &str) -> Result<Vec<ChatBlock>, StorageError> {
+        chat::blocks(&self.pool, world_id).await
+    }
+
+    async fn add_chat_block(
+        &self,
+        world_id: &str,
+        account: &AccountId,
+        blocked: u64,
+        now_ms: u64,
+    ) -> Result<bool, StorageError> {
+        chat::add_block(&self.pool, world_id, account, blocked, now_ms).await
+    }
+
+    async fn remove_chat_block(
+        &self,
+        world_id: &str,
+        account: &AccountId,
+        blocked: u64,
+    ) -> Result<bool, StorageError> {
+        chat::remove_block(&self.pool, world_id, account, blocked).await
+    }
+
+    async fn add_chat_report(
+        &self,
+        world_id: &str,
+        report: NewChatReport,
+        now_ms: u64,
+    ) -> Result<u64, StorageError> {
+        chat::add_report(&self.pool, world_id, &report, now_ms).await
+    }
+
+    async fn chat_reports(
+        &self,
+        world_id: &str,
+        limit: u32,
+    ) -> Result<Vec<ChatReport>, StorageError> {
+        chat::reports(&self.pool, world_id, limit).await
+    }
+
+    async fn chat_mutes(&self, world_id: &str) -> Result<Vec<ChatMute>, StorageError> {
+        chat::mutes(&self.pool, world_id).await
+    }
+
+    async fn set_chat_mute(
+        &self,
+        world_id: &str,
+        mute: &ChatMute,
+        now_ms: u64,
+    ) -> Result<(), StorageError> {
+        chat::set_mute(&self.pool, world_id, mute, now_ms).await
+    }
+
+    async fn clear_chat_mute(
+        &self,
+        world_id: &str,
+        character_id: u64,
+        now_ms: u64,
+    ) -> Result<bool, StorageError> {
+        chat::clear_mute(&self.pool, world_id, character_id, now_ms).await
     }
 }
 
